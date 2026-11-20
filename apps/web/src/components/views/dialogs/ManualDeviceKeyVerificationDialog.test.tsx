@@ -67,7 +67,7 @@ describe("ManualDeviceKeyVerificationDialog", () => {
 
         // And an error is displayed
         expect(
-            screen.getByText(
+            await screen.findByText(
                 "the supplied fingerprint 'WRONG_FINGERPRINT' does not match the device fingerprint, 'FINGERPRINT'",
                 { exact: false },
             ),
@@ -108,7 +108,7 @@ describe("ManualDeviceKeyVerificationDialog", () => {
 
         // And an error is displayed
         expect(
-            screen.getByText("The supplied fingerprint does not match, but the device is already verified!", {
+            await screen.findByText("The supplied fingerprint does not match, but the device is already verified!", {
                 exact: false,
             }),
         ).toBeVisible();
@@ -128,7 +128,7 @@ describe("ManualDeviceKeyVerificationDialog", () => {
         });
 
         // And an error is displayed
-        expect(screen.getByText("device 'WRONG_DEVICE_ID' was not found", { exact: false })).toBeVisible();
+        expect(await screen.findByText("device 'WRONG_DEVICE_ID' was not found", { exact: false })).toBeVisible();
     });
 
     it("should call onFinished but not crossSignDevice if we click Cancel", () => {
