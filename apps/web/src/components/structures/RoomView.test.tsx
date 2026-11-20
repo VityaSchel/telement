@@ -336,7 +336,7 @@ describe("RoomView", () => {
         // Now rerender with hideRightPanel=true
         rerender(<RoomView threepidInvite={undefined} forceTimeline={false} hideRightPanel={true} />);
         // Check that the right panel is not rendered
-        await expect(screen.findByTestId("right-panel")).rejects.toThrow();
+        await expect(screen.findByTestId("right-panel", undefined, { timeout: 1000 })).rejects.toThrow();
         expect(asFragment()).toMatchSnapshot();
     });
 
@@ -365,7 +365,7 @@ describe("RoomView", () => {
         // Now rerender with hidePinnedMessagesBanner=true
         rerender(<RoomView threepidInvite={undefined} forceTimeline={false} hidePinnedMessageBanner={true} />);
         // Check that the pinned message banner is not rendered
-        await expect(screen.findByTestId("pinned-message-banner")).rejects.toThrow();
+        await expect(screen.findByTestId("pinned-message-banner", undefined, { timeout: 1000 })).rejects.toThrow();
         expect(asFragment()).toMatchSnapshot();
     });
 

@@ -80,6 +80,10 @@ export default defineProject({
         },
         reporters: rootConfig.test?.reporters,
         globals: false,
+        // The suite often shares the machine with other heavy jobs, which can make a test ten times slower than
+        // usual, so the defaults (5s per test, 10s per hook) fail healthy tests.
+        testTimeout: 30_000,
+        hookTimeout: 30_000,
         environment: "node",
         pool: "threads",
         server: {

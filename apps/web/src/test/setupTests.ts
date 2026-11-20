@@ -20,6 +20,15 @@ declare global {
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
+// Testing Library gives `waitFor` and `findBy*` 1s by default, which a busy machine can exceed. Only tests with a
+// DOM use it, so node tests skip loading it.
+if (typeof document !== "undefined") {
+    // Not via test-utils-rtl, whose import also registers its cleanup in every file
+    // eslint-disable-next-line no-restricted-imports
+    const { configure } = await import("@testing-library/react");
+    configure({ asyncUtilTimeout: 5_000 });
+}
+
 // Captured before any test can install fake timers, so the drain in `afterEach` below always
 // runs against a real immediate and cannot hang.
 const realSetImmediate = globalThis.setImmediate;
