@@ -50,7 +50,8 @@ export const test = base.extend<{}, Services & WorkerOptions>({
             await use(backend);
             await backend.stop();
         },
-        { scope: "worker" },
+        // Containers can take longer to start on a busy machine than the first test is allowed
+        { scope: "worker", timeout: 120_000 },
     ],
     _homeserver: [
         async ({ homeserverType, matrixRTCBackend }, use) => {

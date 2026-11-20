@@ -94,7 +94,8 @@ export default defineConfig<{}, WorkerOptions>({
         command: process.env.CI ? "pnpm exec serve -p 8080 -L -u ./webapp" : "nx --outputStyle stream start",
         url: `${baseURL}/config.json`,
         reuseExistingServer: true,
-        timeout: (process.env.CI ? 30 : 120) * 1000,
+        // Locally the first webpack compile alone can take over two minutes on a busy machine
+        timeout: (process.env.CI ? 30 : 300) * 1000,
         stdout: "pipe",
     },
     testDir: "playwright/e2e",

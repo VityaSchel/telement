@@ -61,7 +61,8 @@ export const masHomeserver: Fixtures = {
             await use(container);
             await container.stop();
         },
-        { scope: "worker" },
+        // Containers can take longer to start on a busy machine than the first test is allowed
+        { scope: "worker", timeout: 120_000 },
     ],
 
     context: async ({ homeserverType, context }, use, testInfo) => {

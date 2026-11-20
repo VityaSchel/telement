@@ -24,6 +24,9 @@ import { Logger } from "../utils/logger.js";
 import { test as base } from "./axe.js";
 import { makePostgres } from "../testcontainers/postgres.js";
 
+// On a busy machine starting Synapse alone can take about 30s, which would otherwise come out of the first test's time.
+const containerStartTimeout = 120_000;
+
 /**
  * Test-scoped fixtures available in the test
  */
@@ -96,7 +99,7 @@ export const test = base.extend<TestFixtures, WorkerOptions & Services>({
             await use(network);
             await network.stop();
         },
-        { scope: "worker" },
+        { scope: "worker", timeout: containerStartTimeout },
     ],
     postgres: [
         async ({ logger, network }, use) => {
@@ -104,7 +107,7 @@ export const test = base.extend<TestFixtures, WorkerOptions & Services>({
             await use(container);
             await container.stop();
         },
-        { scope: "worker" },
+        { scope: "worker", timeout: containerStartTimeout },
     ],
 
     mailpit: [
@@ -117,7 +120,7 @@ export const test = base.extend<TestFixtures, WorkerOptions & Services>({
             await use(container);
             await container.stop();
         },
-        { scope: "worker" },
+        { scope: "worker", timeout: containerStartTimeout },
     ],
     mailpitClient: async ({ mailpit: container }, use) => {
         await container.client.deleteMessages();
@@ -148,7 +151,7 @@ export const test = base.extend<TestFixtures, WorkerOptions & Services>({
             await use(container);
             await container.stop();
         },
-        { scope: "worker" },
+        { scope: "worker", timeout: containerStartTimeout },
     ],
     mas: [
         async ({}, use) => {
