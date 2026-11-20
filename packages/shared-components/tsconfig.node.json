@@ -10,5 +10,10 @@
         "allowSyntheticDefaultImports": true,
         "skipLibCheck": true
     },
-    "include": ["vite.config.ts", "vitest.config.ts", "../../vitest.config.ts"]
+    "include": [
+        "vite.config.ts",
+        "vitest.config.ts",
+        "../../vitest.config.ts",
+        ".storybook/vitest-provided-context.d.ts"
+    ]
 }

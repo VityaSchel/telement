@@ -5,17 +5,32 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial
 Please see LICENSE files in the repository root for full details.
 */
 
-import { beforeEach } from "vitest";
+import { beforeEach, inject } from "vitest";
 import * as a11yAddonAnnotations from "@storybook/addon-a11y/preview";
 import { setProjectAnnotations } from "@storybook/react-vite";
+import { expect } from "storybook/test";
 import { vis, visAnnotations } from "storybook-addon-vis/vitest-setup";
 import { cdp } from "vitest/browser";
 
 import * as projectAnnotations from "./preview.tsx";
 
+const canCompareScreenshots = inject("canCompareScreenshots");
+
+/** Passes the screenshots that stories take themselves in their play functions. */
+const skipScreenshotsAnnotations = {
+    beforeEach(): void {
+        expect.extend({ toMatchImageSnapshot: () => ({ pass: true, message: () => "" }) });
+    },
+};
+
 // This is an important step to apply the right configuration when testing your stories.
 // More info at: https://storybook.js.org/docs/api/portable-stories/portable-stories-vitest#setprojectannotations
-setProjectAnnotations([a11yAddonAnnotations, projectAnnotations, visAnnotations]);
+setProjectAnnotations([
+    a11yAddonAnnotations,
+    projectAnnotations,
+    visAnnotations,
+    ...(canCompareScreenshots ? [] : [skipScreenshotsAnnotations]),
+]);
 
 // Playwright 1.62's bundled Chromium (151) stopped clearing :hover/:focus-visible state when the DOM under
 // the pointer/active element is swapped out between story renders, so a previous story's real hover or
@@ -50,6 +65,8 @@ beforeEach(async () => {
 
 vis.setup({
     async auto() {
+        if (!canCompareScreenshots) return false;
+
         const style = document.createElement("style");
         style.setAttribute("type", "text/css");
         style.appendChild(
@@ -65,5 +82,6 @@ vis.setup({
             `),
         );
         document.head.appendChild(style);
+        return true;
     },
 });

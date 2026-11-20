@@ -34,6 +34,10 @@ const commonLaunchOptions = {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+// Only linux story baselines are committed, compared by CI and `test:storybook:update` (CI=1). Anywhere else every
+// story would fail for a missing baseline, so the stories only render and play there.
+const canCompareScreenshots = Boolean(process.env.CI);
+
 /**
  * Move the real pointer to the bottom-right corner of the page, outside the test iframe,
  * so that nothing a test renders is hovered unless the test hovers it itself.
@@ -110,6 +114,7 @@ export default defineConfig({
                         viewport,
                     },
                     setupFiles: [".storybook/vitest.setup.ts"],
+                    provide: { canCompareScreenshots },
                 },
             },
             {
