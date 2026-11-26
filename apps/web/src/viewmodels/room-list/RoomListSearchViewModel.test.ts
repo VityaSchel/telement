@@ -108,6 +108,7 @@ describe("RoomListSearchViewModel", () => {
                 activeSpace: MetaSpace.Home,
                 legacyCallHandler: context.legacyCallHandler,
             });
+            tearDownAfterTest(vm);
 
             expect(vm.getSnapshot().searchShortcut).toBe(searchShortcut);
         });

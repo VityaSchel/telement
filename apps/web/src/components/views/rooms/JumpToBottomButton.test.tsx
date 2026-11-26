@@ -10,7 +10,7 @@ Please see LICENSE files in the repository root for full details.
 import React from "react";
 import { act, render, screen } from "test-utils-rtl";
 import { type Room } from "matrix-js-sdk/src/matrix";
-import { createTestClient, mkStubRoom } from "test-utils";
+import { createTestClient, mkStubRoom, tearDownAfterTest } from "test-utils";
 import { beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 
 import JumpToBottomButton from "./JumpToBottomButton";
@@ -25,7 +25,7 @@ describe("<JumpToBottomButton />", () => {
 
     beforeEach(() => {
         room = mkStubRoom("!room:example.org", "Room", createTestClient());
-        notificationState = new RoomNotificationState(room, false);
+        notificationState = tearDownAfterTest(new RoomNotificationState(room, false));
         muted = vi.spyOn(notificationState, "muted", "get").mockReturnValue(false);
         vi.spyOn(RoomNotificationStateStore.instance, "getRoomState").mockReturnValue(notificationState);
     });

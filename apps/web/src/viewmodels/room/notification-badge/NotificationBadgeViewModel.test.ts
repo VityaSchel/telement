@@ -79,6 +79,7 @@ describe("NotificationBadgeViewModel", () => {
 
     it("marks only messages that failed to send as unsent, so mentions don't take their red", () => {
         const vm = new NotificationBadgeViewModel({ symbol: null, count: 1, level: NotificationLevel.Highlight });
+        tearDownAfterTest(vm);
 
         expect(vm.getSnapshot()).toMatchObject({ isHighlight: true, isUnsent: false });
         vm.setNotificationData({ symbol: "!", count: 1, level: NotificationLevel.Unsent });

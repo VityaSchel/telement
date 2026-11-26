@@ -93,6 +93,7 @@ describe("DisambiguatedProfileViewModel", () => {
 
     it("should have no onClick without a click handler, so that the view draws no button that does nothing", () => {
         const vm = new DisambiguatedProfileViewModel({ member, fallbackName: "Fallback" });
+        tearDownAfterTest(vm);
 
         expect(vm.onClick).toBeUndefined();
     });

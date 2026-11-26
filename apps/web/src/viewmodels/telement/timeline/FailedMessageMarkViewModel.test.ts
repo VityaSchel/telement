@@ -8,6 +8,7 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { tearDownAfterTest } from "test-utils/teardown";
 import { EventStatus, type MatrixClient, MatrixEvent } from "matrix-js-sdk/src/matrix";
 
 import Resend from "../../../Resend";
@@ -27,6 +28,7 @@ describe("FailedMessageMarkViewModel", () => {
 
     it("opens and closes its menu", () => {
         const vm = new FailedMessageMarkViewModel({ mxEvent: message(EventStatus.NOT_SENT), client });
+        tearDownAfterTest(vm);
         expect(vm.getSnapshot()).toEqual({ menuOpen: false });
 
         vm.setMenuOpen(true);
@@ -41,6 +43,7 @@ describe("FailedMessageMarkViewModel", () => {
         const removeFromQueue = vi.spyOn(Resend, "removeFromQueue").mockImplementation(() => {});
         const mxEvent = message(EventStatus.NOT_SENT);
         const vm = new FailedMessageMarkViewModel({ mxEvent, client });
+        tearDownAfterTest(vm);
 
         vm.resend();
         vm.delete();
@@ -56,6 +59,7 @@ describe("FailedMessageMarkViewModel", () => {
         const edit = message(EventStatus.NOT_SENT, "$edit");
         vi.spyOn(mxEvent, "replacingEvent").mockReturnValue(edit);
         const vm = new FailedMessageMarkViewModel({ mxEvent, client });
+        tearDownAfterTest(vm);
 
         vm.resend();
         vm.delete();
@@ -67,6 +71,7 @@ describe("FailedMessageMarkViewModel", () => {
     it("follows the tile to another message", () => {
         const resend = vi.spyOn(Resend, "resend").mockResolvedValue();
         const vm = new FailedMessageMarkViewModel({ mxEvent: message(EventStatus.NOT_SENT), client });
+        tearDownAfterTest(vm);
         const other = message(EventStatus.NOT_SENT, "$other");
 
         vm.setEvent(other);
@@ -79,6 +84,7 @@ describe("FailedMessageMarkViewModel", () => {
         const resend = vi.spyOn(Resend, "resend").mockResolvedValue();
         const removeFromQueue = vi.spyOn(Resend, "removeFromQueue").mockImplementation(() => {});
         const vm = new FailedMessageMarkViewModel({ mxEvent: message(null), client });
+        tearDownAfterTest(vm);
 
         vm.resend();
         vm.delete();

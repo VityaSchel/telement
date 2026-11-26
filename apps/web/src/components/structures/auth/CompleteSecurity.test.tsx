@@ -108,6 +108,7 @@ describe("CompleteSecurity", () => {
 
     it("ends in text buttons with the best way to confirm last, and says why one can't be used", async () => {
         const store = new SetupEncryptionStore();
+        tearDownAfterTest(store);
         vi.spyOn(store, "fetchKeyInfo").mockImplementation(async () => {
             store.hasDevicesToVerifyAgainst = true;
             store.phase = Phase.Intro;
@@ -136,6 +137,7 @@ describe("CompleteSecurity", () => {
         { phase: Phase.Done, labels: ["Done"] },
     ])("ends the other steps in text buttons, going back before going on ($phase)", async ({ phase, labels }) => {
         const store = new SetupEncryptionStore();
+        tearDownAfterTest(store);
         vi.spyOn(store, "fetchKeyInfo").mockImplementation(async () => {
             store.phase = phase;
             store.emit("update");

@@ -101,6 +101,7 @@ describe("ReactionsRowButtonTooltipViewModel", () => {
         const vm = new ReactionsRowButtonTooltipViewModel(
             createProps({ content: "lol", reactionEvents: [reactionEvent] }),
         );
+        tearDownAfterTest(vm);
 
         expect(vm.getSnapshot().caption).toBe("reacted with lol");
     });

@@ -129,6 +129,7 @@ describe("ReactionsRowButtonViewModel", () => {
                     count: 3,
                 }),
             );
+            tearDownAfterTest(vm);
 
             expect(vm.getSnapshot().reactors).toEqual([
                 {
@@ -150,6 +151,7 @@ describe("ReactionsRowButtonViewModel", () => {
                     ],
                 }),
             );
+            tearDownAfterTest(vm);
 
             expect(vm.getSnapshot().reactors?.map(({ id }) => id)).toEqual(["@alice:example.org"]);
         });
@@ -161,6 +163,7 @@ describe("ReactionsRowButtonViewModel", () => {
                     count: 4,
                 }),
             );
+            tearDownAfterTest(vm);
 
             expect(vm.getSnapshot().reactors).toBeUndefined();
         });
@@ -171,6 +174,7 @@ describe("ReactionsRowButtonViewModel", () => {
             } as unknown as DMRoomMap);
 
             const vm = new ReactionsRowButtonViewModel(createProps());
+            tearDownAfterTest(vm);
 
             expect(vm.getSnapshot().reactors?.map(({ name }) => name)).toEqual(["Alice", "Bob"]);
         });
@@ -179,6 +183,7 @@ describe("ReactionsRowButtonViewModel", () => {
             const vm = new ReactionsRowButtonViewModel(
                 createProps({ reactionEvents: [createReactionEvent("@alice:example.org")], count: 1 }),
             );
+            tearDownAfterTest(vm);
             const listener = vi.fn();
             vm.subscribe(listener);
 

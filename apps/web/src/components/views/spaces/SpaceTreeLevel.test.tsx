@@ -188,6 +188,7 @@ describe("SpaceButton", () => {
 
         it("leaves a press on the space's badge to the badge", () => {
             const notificationState = new StaticNotificationState(null, 8, NotificationLevel.Notification);
+            tearDownAfterTest(notificationState);
             renderSpaceButton(false, { notificationState });
 
             fireEvent.pointerDown(document.querySelector(".mx_SpacePanel_notificationBadge")!, press);

@@ -209,6 +209,7 @@ describe("LeftPanelResizerViewModel", () => {
             ["lost with the window's focus", () => window.dispatchEvent(new Event("blur"))],
         ])("until the pointer is %s", (_, release) => {
             const vm = new ResizerViewModel(CallStore.instance);
+            tearDownAfterTest(vm);
 
             vm.onPointerDown(pointerAt(100, 100));
             expect(container().style.pointerEvents).toBe("none");

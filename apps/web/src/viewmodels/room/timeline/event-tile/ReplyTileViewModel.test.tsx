@@ -106,6 +106,7 @@ describe("ReplyTileViewModel", () => {
             const link = document.createElement("a");
             container.append(link);
             const vm = new ReplyTileViewModel({ mxEvent: createEvent(), cli });
+            tearDownAfterTest(vm);
             vm.onClick({
                 target: link,
                 currentTarget: link,
