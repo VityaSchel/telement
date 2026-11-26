@@ -421,30 +421,23 @@ exports[`LogoutDialog > generating a recovery key inline > confirms the new key 
       </p>
     </div>
     <div
-      class="mx_EncryptionCard_buttons"
+      class="_footer mx_Dialog_buttons"
     >
       <button
         class="_button"
-        data-kind="primary"
-        data-size="lg"
-        role="button"
-        tabindex="0"
+        type="button"
       >
-        Continue to remove this device
+        Take me back to the app
       </button>
       <button
         class="_button"
-        data-kind="tertiary"
-        data-size="lg"
-        role="button"
-        tabindex="0"
+        type="button"
       >
-        Take me back to the app
+        Continue to remove this device
       </button>
     </div>
   </div>
   <div
-    aria-describedby="react-use-id-1"
     aria-label="Close dialog"
     class="mx_AccessibleButton mx_Dialog_cancelButton"
     role="button"

@@ -39,10 +39,8 @@ describe("openDeleteKeyStorageDialog", () => {
         const dialog = await open();
 
         await user.click(screen.getByRole("button", { name: "Delete" }));
-        await waitFor(() =>
-            expect(screen.getByRole("button", { name: "Delete" })).toHaveAttribute("aria-disabled", "true"),
-        );
-        expect(screen.getByRole("button", { name: "Cancel" })).toHaveAttribute("aria-disabled", "true");
+        await waitFor(() => expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled());
+        expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
 
         await user.keyboard("{Escape}");
         await user.click(document.querySelector(".mx_Dialog_background")!);
