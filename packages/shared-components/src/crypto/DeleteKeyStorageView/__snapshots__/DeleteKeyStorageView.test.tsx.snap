@@ -1,0 +1,129 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`DeleteKeyStorageView > Storybook snapshots > renders the busy state 1`] = `
+<div>
+  <div
+    style="width: 480px;"
+  >
+    <div
+      class="Flex-module_flex"
+      style="--mx-flex-display: flex; --mx-flex-direction: column; --mx-flex-align: start; --mx-flex-justify: start; --mx-flex-gap: var(--cpd-space-6x); --mx-flex-wrap: nowrap;"
+    >
+      <p
+        class="_typography_6v6n8_153 _font-body-md-regular_6v6n8_50"
+      >
+        You will lose your encrypted chat history and need to reset your digital identity if you remove all your devices.
+      </p>
+      <div
+        class="DialogFooterView-module_footer"
+      >
+        <button
+          class="DialogFooterView-module_button"
+          disabled=""
+          type="button"
+        >
+          Cancel
+        </button>
+        <button
+          class="DialogFooterView-module_button DialogFooterView-module_destructive"
+          disabled=""
+          type="button"
+        >
+          <svg
+            class="_icon_1855a_18"
+            fill="currentColor"
+            height="1em"
+            style="width: 20px; height: 20px;"
+            viewBox="0 0 24 24"
+            width="1em"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              clip-rule="evenodd"
+              d="M12 4.031a8 8 0 1 0 8 8 1 1 0 0 1 2 0c0 5.523-4.477 10-10 10s-10-4.477-10-10 4.477-10 10-10a1 1 0 1 1 0 2"
+              fill-rule="evenodd"
+            />
+          </svg>
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`DeleteKeyStorageView > Storybook snapshots > renders the default state 1`] = `
+<div>
+  <div
+    style="width: 480px;"
+  >
+    <div
+      class="Flex-module_flex"
+      style="--mx-flex-display: flex; --mx-flex-direction: column; --mx-flex-align: start; --mx-flex-justify: start; --mx-flex-gap: var(--cpd-space-6x); --mx-flex-wrap: nowrap;"
+    >
+      <p
+        class="_typography_6v6n8_153 _font-body-md-regular_6v6n8_50"
+      >
+        You will lose your encrypted chat history and need to reset your digital identity if you remove all your devices.
+      </p>
+      <div
+        class="DialogFooterView-module_footer"
+      >
+        <button
+          class="DialogFooterView-module_button"
+          type="button"
+        >
+          Cancel
+        </button>
+        <button
+          class="DialogFooterView-module_button DialogFooterView-module_destructive"
+          type="button"
+        >
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`DeleteKeyStorageView > Storybook snapshots > renders the failed state 1`] = `
+<div>
+  <div
+    style="width: 480px;"
+  >
+    <div
+      class="Flex-module_flex"
+      style="--mx-flex-display: flex; --mx-flex-direction: column; --mx-flex-align: start; --mx-flex-justify: start; --mx-flex-gap: var(--cpd-space-6x); --mx-flex-wrap: nowrap;"
+    >
+      <p
+        class="_typography_6v6n8_153 _font-body-md-regular_6v6n8_50"
+      >
+        You will lose your encrypted chat history and need to reset your digital identity if you remove all your devices.
+      </p>
+      <p
+        class="_typography_6v6n8_153 _font-body-md-regular_6v6n8_50 DeleteKeyStorageView-module_error"
+        role="alert"
+      >
+        Failed to delete key storage. Please try again.
+      </p>
+      <div
+        class="DialogFooterView-module_footer"
+      >
+        <button
+          class="DialogFooterView-module_button"
+          type="button"
+        >
+          Cancel
+        </button>
+        <button
+          class="DialogFooterView-module_button DialogFooterView-module_destructive"
+          type="button"
+        >
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+`;

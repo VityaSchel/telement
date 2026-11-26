@@ -53,6 +53,7 @@ import RoomAvatar from "../avatars/RoomAvatar";
 import MessageContextMenu from "../context_menus/MessageContextMenu";
 import { aboveRightOf } from "../../structures/ContextMenu";
 import { objectHasDiff } from "../../../utils/objects";
+import { readReceiptsEqual } from "../../../utils/read-receipts";
 import type EditorStateTransfer from "../../../utils/EditorStateTransfer";
 import { type RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks";
 import type LegacyCallEventGrouper from "../../structures/LegacyCallEventGrouper";
@@ -621,30 +622,8 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
 
             // need to deep-compare readReceipts, and who has read the message, whose read times its menu shows
             if (key === "readReceipts" || key === "seenBy") {
-                const rA = objA[key];
-                const rB = objB[key];
-                if (rA === rB) {
-                    continue;
-                }
-
-                if (!rA || !rB) {
+                if (!readReceiptsEqual(objA[key], objB[key])) {
                     return false;
-                }
-
-                if (rA.length !== rB.length) {
-                    return false;
-                }
-                for (let j = 0; j < rA.length; j++) {
-                    if (rA[j].userId !== rB[j].userId) {
-                        return false;
-                    }
-                    // one has a member set and the other doesn't?
-                    if (rA[j].roomMember !== rB[j].roomMember) {
-                        return false;
-                    }
-                    if (key === "seenBy" && rA[j].ts !== rB[j].ts) {
-                        return false;
-                    }
                 }
             } else {
                 if (objA[key] !== objB[key]) {
@@ -947,6 +926,8 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
 
     private createViewModelProps(inputs: EventTileRenderInputs = this.createRenderInputs()): EventTileViewModelProps {
         const { hasPinnedMessageBadge, hasReactionsRow, threadState, isOwnEvent } = inputs;
+        // Telement: a captioned media stays a media line, as its bubble draws the media and the caption, with the
+        // caption's timestamp, as one bubble (EventTileView.module.css)
         const isProbablyMedia = MediaEventHelper.isEligible(this.props.mxEvent);
         const isEditing = !!this.props.editState;
         const isSending =

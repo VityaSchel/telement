@@ -7,6 +7,7 @@
 
 import { Alert, InlineSpinner, VisualList, VisualListItem } from "@vector-im/compound-web";
 import CheckCircle from "@vector-im/compound-design-tokens/assets/web/icons/check-circle";
+import Devices from "@vector-im/compound-design-tokens/assets/web/icons/devices";
 import Group from "@vector-im/compound-design-tokens/assets/web/icons/group";
 import UserProfileSolid from "@vector-im/compound-design-tokens/assets/web/icons/user-profile-solid";
 import VisibilityOff from "@vector-im/compound-design-tokens/assets/web/icons/visibility-off";
@@ -61,7 +62,13 @@ interface ResetIdentityBodyProps {
  * a cross-signed device. When this variant is used, a "Sign out" button is displayed
  * instead of the normal cancel ("Go back") button.
  */
-export type ResetIdentityBodyVariant = "compromised" | "forgot" | "sync_failed" | "confirm" | "no_verification_method";
+export type ResetIdentityBodyVariant =
+    | "compromised"
+    | "forgot"
+    | "sync_failed"
+    | "confirm"
+    | "no_verification_method"
+    | "no_encrypted_rooms";
 
 /**
  * User interface component allowing the user to reset their cryptographic identity.
@@ -83,17 +90,30 @@ export function ResetIdentityBody({ onCancelClick, onReset, variant, className }
             className={className}
         >
             <EncryptionCardEmphasisedContent>
-                <VisualList>
-                    <VisualListItem Icon={CheckCircle} success={true}>
-                        {_t("settings|encryption|advanced|breadcrumb_first_description")}
-                    </VisualListItem>
-                    <VisualListItem Icon={VisibilityOff}>
-                        {_t("settings|encryption|advanced|breadcrumb_second_description")}
-                    </VisualListItem>
-                    <VisualListItem Icon={Group}>
-                        {_t("settings|encryption|advanced|breadcrumb_third_description")}
-                    </VisualListItem>
-                </VisualList>
+                {variant === "no_encrypted_rooms" ? (
+                    <VisualList>
+                        <VisualListItem Icon={CheckCircle} success={true}>
+                            {_t("settings|encryption|advanced|breadcrumb_first_description_no_encrypted_devices")}
+                        </VisualListItem>
+                    </VisualList>
+                ) : (
+                    <VisualList>
+                        <VisualListItem Icon={CheckCircle} success={true}>
+                            {_t("settings|encryption|advanced|breadcrumb_first_description")}
+                        </VisualListItem>
+                        <VisualListItem Icon={VisibilityOff}>
+                            {_t("settings|encryption|advanced|breadcrumb_second_description")}
+                        </VisualListItem>
+                        <VisualListItem Icon={Group}>
+                            {_t("settings|encryption|advanced|breadcrumb_third_description")}
+                        </VisualListItem>
+                        {destructiveForVariant(variant) && (
+                            <VisualListItem Icon={Devices}>
+                                {_t("settings|encryption|advanced|breadcrumb_fourth_description")}
+                            </VisualListItem>
+                        )}
+                    </VisualList>
+                )}
                 {variant === "compromised" && <span>{_t("settings|encryption|advanced|breadcrumb_warning")}</span>}
             </EncryptionCardEmphasisedContent>
             {alertForVariant(variant)}
@@ -143,6 +163,7 @@ function titleForVariant(variant: ResetIdentityBodyVariant): string {
         case "forgot":
             return _t("settings|encryption|advanced|breadcrumb_title_forgot");
         case "no_verification_method":
+        case "no_encrypted_rooms":
             return _t("settings|encryption|advanced|breadcrumb_title_cant_confirm");
     }
 }
@@ -150,6 +171,7 @@ function titleForVariant(variant: ResetIdentityBodyVariant): string {
 function descriptionForVariant(variant: ResetIdentityBodyVariant): string | undefined {
     switch (variant) {
         case "no_verification_method":
+        case "no_encrypted_rooms":
             return _t("settings|encryption|advanced|breadcrumb_description_no_verification_method");
         case "confirm":
             return _t("settings|encryption|advanced|breadcrumb_description");
@@ -163,7 +185,13 @@ function descriptionForVariant(variant: ResetIdentityBodyVariant): string | unde
 function alertForVariant(variant: string): JSX.Element | undefined {
     switch (variant) {
         case "confirm":
-            return <Alert type="critical" title={_t("settings|encryption|advanced|breadcrumb_alert_cant_confirm")} />;
+            return (
+                <Alert
+                    className="mx_AlertNoIcon"
+                    type="critical"
+                    title={_t("settings|encryption|advanced|breadcrumb_alert_cant_confirm")}
+                />
+            );
         case "no_verification_method":
         case "compromised":
         case "sync_failed":
@@ -180,6 +208,7 @@ function cancelTextForVariant(variant: ResetIdentityBodyVariant): string {
         case "forgot":
             return _t("action|go_back");
         case "no_verification_method":
+        case "no_encrypted_rooms":
             return _t("action|sign_out_before_verify");
     }
 }
@@ -187,6 +216,7 @@ function cancelTextForVariant(variant: ResetIdentityBodyVariant): string {
 function destructiveForVariant(variant: ResetIdentityBodyVariant): boolean {
     switch (variant) {
         case "no_verification_method":
+        case "no_encrypted_rooms":
             return false;
         case "confirm":
         case "compromised":

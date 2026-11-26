@@ -7,10 +7,11 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX } from "react";
+import React, { type JSX, useState } from "react";
 import { type MatrixClient } from "matrix-js-sdk/src/matrix";
 import { Text } from "@vector-im/compound-web";
 import { DialogFooterButton, DialogFooterView } from "@element-hq/web-shared-components";
+import CheckCircleIcon from "@vector-im/compound-design-tokens/assets/web/icons/check-circle-solid";
 import ErrorIcon from "@vector-im/compound-design-tokens/assets/web/icons/error-solid";
 import InfoIcon from "@vector-im/compound-design-tokens/assets/web/icons/info";
 import PopOutIcon from "@vector-im/compound-design-tokens/assets/web/icons/pop-out";
@@ -29,9 +30,21 @@ import { useHasOtherVerifiedDevices } from "../../../hooks/useHasOtherVerifiedDe
 import { EncryptionCard } from "../settings/encryption/EncryptionCard";
 import { EncryptionCardEmphasisedContent } from "../settings/encryption/EncryptionCardEmphasisedContent";
 import { type State as EncryptionState } from "../settings/tabs/user/EncryptionUserSettingsTab";
+import { ChangeRecoveryKeyBody } from "../settings/encryption/ChangeRecoveryKeyBody";
+import MatrixClientContext from "../../../contexts/MatrixClientContext";
 
 interface IProps {
     onFinished: (success: boolean) => void;
+}
+
+/** The recovery key steps the dialog can show. */
+enum Step {
+    /** The starting screen, chosen from the device's backup and verification state. */
+    Start = "start",
+    /** The user is creating a new recovery key from the starting screen. Cancelling returns to {@link Step.Start}. */
+    GenerateKey = "generate_key",
+    /** Shown after {@link Step.GenerateKey} succeeds, confirming the new key is set up before the user signs out. */
+    KeyActive = "key_active",
 }
 
 /**
@@ -48,6 +61,7 @@ export default function LogoutDialog(props: IProps): JSX.Element {
     const client = MatrixClientPeg.safeGet();
     const backupStatus = useKeyBackupStatus(client);
     const hasOtherVerifiedDevices = useHasOtherVerifiedDevices(client);
+    const [step, setStep] = useState<Step>(Step.Start);
 
     const onFinished = (confirmed?: boolean): void => {
         if (confirmed) {
@@ -76,6 +90,57 @@ export default function LogoutDialog(props: IProps): JSX.Element {
 
         props.onFinished(false);
     };
+
+    if (step === Step.GenerateKey) {
+        return (
+            <BaseDialog
+                contentId="mx_Dialog_content"
+                hasCancel={true}
+                onFinished={onFinished}
+                className="mx_LogoutDialog"
+                aria-label={_t("action|sign_out")}
+            >
+                <MatrixClientContext.Provider value={client}>
+                    <ChangeRecoveryKeyBody
+                        userHasRecoveryKey={backupStatus === BackupStatus.BACKUP_ACTIVE}
+                        className="mx_EncryptionCard_noBorder"
+                        onCancelClick={() => setStep(Step.Start)}
+                        onFinish={() => setStep(Step.KeyActive)}
+                    />
+                </MatrixClientContext.Provider>
+            </BaseDialog>
+        );
+    } else if (step === Step.KeyActive) {
+        return (
+            <BaseDialog
+                contentId="mx_Dialog_content"
+                hasCancel={true}
+                onFinished={onFinished}
+                className="mx_LogoutDialog"
+                aria-label={_t("action|sign_out")}
+            >
+                <EncryptionCard
+                    Icon={CheckCircleIcon}
+                    success={true}
+                    title={_t("settings|encryption|recovery|key_active_title")}
+                    className="mx_EncryptionCard_noBorder"
+                >
+                    <EncryptionCardEmphasisedContent>
+                        <Text>{_t("settings|encryption|recovery|key_active_description")}</Text>
+                    </EncryptionCardEmphasisedContent>
+                    {/* Telement: the shared dialog footer, going back to the app before the action, signing out */}
+                    <DialogFooterView className="mx_Dialog_buttons">
+                        <DialogFooterButton onClick={() => props.onFinished(false)}>
+                            {_t("auth|logout_dialog|back_to_app")}
+                        </DialogFooterButton>
+                        <DialogFooterButton onClick={onLogoutConfirm}>
+                            {_t("auth|logout_dialog|continue")}
+                        </DialogFooterButton>
+                    </DialogFooterView>
+                </EncryptionCard>
+            </BaseDialog>
+        );
+    }
 
     if (hasOtherVerifiedDevices === undefined) {
         return <Loading onFinished={onFinished} />;
@@ -109,7 +174,7 @@ export default function LogoutDialog(props: IProps): JSX.Element {
                         </EncryptionCardEmphasisedContent>
                         {/* Telement: the shared dialog footer, the other choices before the action, signing out */}
                         <DialogFooterView className="mx_Dialog_buttons">
-                            <DialogFooterButton onClick={() => openSettingsWithState("change_recovery_key")}>
+                            <DialogFooterButton onClick={() => setStep(Step.GenerateKey)}>
                                 {_t("auth|logout_dialog|generate_recovery_key")}
                             </DialogFooterButton>
                             <DialogFooterButton onClick={() => openSettingsWithState("main")}>
@@ -152,7 +217,7 @@ export default function LogoutDialog(props: IProps): JSX.Element {
                             <DialogFooterButton destructive onClick={onLogoutConfirm}>
                                 {_t("auth|logout_dialog|skip_key_backup")}
                             </DialogFooterButton>
-                            <DialogFooterButton onClick={() => openSettingsWithState("set_recovery_key")}>
+                            <DialogFooterButton onClick={() => setStep(Step.GenerateKey)}>
                                 {_t("settings|encryption|recovery|set_up_recovery")}
                             </DialogFooterButton>
                         </DialogFooterView>

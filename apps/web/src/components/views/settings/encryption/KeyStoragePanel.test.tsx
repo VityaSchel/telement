@@ -17,12 +17,12 @@ import SdkConfig from "../../../../SdkConfig";
 vi.mock("../../../viewmodels/settings/encryption/KeyStoragePanelViewModel", () => ({
     useKeyStoragePanelViewModel: vi
         .fn()
-        .mockReturnValue({ setEnabled: vi.fn(), isEnabled: true, loading: false, busy: false }),
+        .mockReturnValue({ enable: vi.fn(), isEnabled: true, loading: false, busy: false }),
 }));
 
 describe("<KeyStoragePanel />", () => {
     it("links to the key storage help as a link that leaves the app, like the other settings links", () => {
-        render(<KeyStoragePanel onKeyStorageDisableClick={vi.fn()} />);
+        render(<KeyStoragePanel />);
         const link = screen.getByRole("link", { name: "Learn more" });
 
         expect(link).toHaveAttribute("href", SdkConfig.get("help_key_storage_url"));

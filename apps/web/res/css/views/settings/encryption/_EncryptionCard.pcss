@@ -22,6 +22,7 @@
         align-items: center;
 
         > h2 {
+            color: var(--cpd-color-text-primary);
             margin: 0;
         }
 
@@ -51,6 +52,15 @@
         border: none;
         box-shadow: none;
         padding: var(--cpd-space-6x);
+    }
+
+    .mx_AlertNoIcon {
+        color: var(--cpd-color-text-critical-primary);
+        margin-top: -var(cpd-space-2x);
+
+        svg {
+            display: none;
+        }
     }
 }
 

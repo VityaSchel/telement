@@ -11,6 +11,8 @@ import React, { type ComponentProps, type JSX, useCallback, useContext, useState
 import { Text, Button, IconButton, Menu, MenuItem, Tooltip } from "@vector-im/compound-web";
 import VideoCallIcon from "@vector-im/compound-design-tokens/assets/web/icons/video-call";
 import VoiceCallIcon from "@vector-im/compound-design-tokens/assets/web/icons/voice-call";
+import PopOutIcon from "@vector-im/compound-design-tokens/assets/web/icons/pop-out";
+import PopInIcon from "@vector-im/compound-design-tokens/assets/web/icons/pop-in";
 import CloseCallIcon from "@vector-im/compound-design-tokens/assets/web/icons/close";
 import ThreadsIcon from "@vector-im/compound-design-tokens/assets/web/icons/threads";
 import RoomInfoIcon from "@vector-im/compound-design-tokens/assets/web/icons/info";
@@ -29,6 +31,7 @@ import { RightPanelPhases } from "../../../../stores/right-panel/RightPanelStore
 import { useRoomMemberCount, useRoomMembers } from "../../../../hooks/useRoomMembers.ts";
 import { _t } from "../../../../languageHandler";
 import { getPlatformCallTypeProps, useRoomCall } from "../../../../hooks/room/useRoomCall";
+import { useDocumentPip } from "../../../../hooks/room/useDocumentPip";
 import { useRoomThreadNotifications } from "../../../../hooks/room/useRoomThreadNotifications.ts";
 import { useGlobalNotificationState } from "../../../../hooks/useGlobalNotificationState.ts";
 import { useFeatureEnabled } from "../../../../hooks/useSettings.ts";
@@ -93,6 +96,7 @@ function RoomHeaderButtons({
         showVoiceCallButton,
         showVideoCallButton,
     } = useRoomCall(room);
+    const documentPip = useDocumentPip(room);
     const threadNotifications = useRoomThreadNotifications(room);
     const globalNotificationState = useGlobalNotificationState();
 
@@ -120,13 +124,23 @@ function RoomHeaderButtons({
     );
 
     // While the call is shown, its button is marked like a button whose right panel card is open
-    const toggleCallButton = (
+    const toggleCallButton = !documentPip.available ? (
         <Tooltip label={isViewingCall ? _t("voip|minimise_call") : _t("voip|maximise_call")}>
             <IconButton onClick={toggleCall}>
                 <VideoCallIcon className={isViewingCall ? "mx_RoomHeader_toggled" : undefined} />
             </IconButton>
         </Tooltip>
-    );
+    ) : undefined;
+
+    // ...and the browser's, a window of its own that can leave the browser. Only the Element Call React
+    // component can be moved there, so this is only offered when the call is rendered that way.
+    const documentPipButton = documentPip.available ? (
+        <Tooltip label={documentPip.active ? _t("voip|document_pip_close") : _t("voip|document_pip_open")}>
+            <IconButton onClick={documentPip.toggle} data-testid="document-pip-button">
+                {documentPip.active ? <PopInIcon /> : <PopOutIcon />}
+            </IconButton>
+        </Tooltip>
+    ) : undefined;
 
     const joinCallButton = (
         <Tooltip
@@ -283,9 +297,13 @@ function RoomHeaderButtons({
     );
     let videoCallButton: JSX.Element | undefined = startVideoCallButton;
     let voiceCallButton: JSX.Element | undefined = startVoiceCallButton;
+    let pipButton: JSX.Element | undefined;
     if (isConnectedToCall) {
+        // In a call there is nothing to start: the two buttons are the two ways of taking the call out of
+        // the room view
         videoCallButton = toggleCallButton;
         voiceCallButton = undefined;
+        pipButton = documentPipButton;
     } else if (isViewingCall) {
         videoCallButton = closeLobbyButton;
         voiceCallButton = undefined;
@@ -293,6 +311,7 @@ function RoomHeaderButtons({
 
     if (!showVideoCallButton) {
         videoCallButton = undefined;
+        pipButton = undefined;
     }
 
     if (!showVoiceCallButton) {
@@ -315,6 +334,7 @@ function RoomHeaderButtons({
                 joinCallButton
             ) : (
                 <>
+                    {!isVideoRoom && pipButton}
                     {!isVideoRoom && videoCallButton}
                     {!isVideoRoom && voiceCallButton}
                 </>

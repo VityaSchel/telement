@@ -24,7 +24,7 @@ import {
     RoomMemberEvent,
 } from "matrix-js-sdk/src/matrix";
 import { CallType } from "matrix-js-sdk/src/webrtc/call";
-import { createTestClient, flushPromises, mkMessage } from "test-utils";
+import { createTestClient, flushPromises, mkMessage, tearDownAfterTest } from "test-utils";
 
 import { RoomNotificationState } from "../../stores/notifications/RoomNotificationState";
 import { RoomNotificationStateStore } from "../../stores/notifications/RoomNotificationStateStore";
@@ -104,7 +104,7 @@ describe("RoomListItemViewModel", () => {
         // Set room name
         room.name = "Test Room";
 
-        notificationState = new RoomNotificationState(room, false);
+        notificationState = tearDownAfterTest(new RoomNotificationState(room, false));
         vi.spyOn(RoomNotificationStateStore.instance, "getRoomState").mockReturnValue(notificationState);
 
         const dmRoomMap = {

@@ -29,6 +29,7 @@ import { RoomListItemViewModel } from "./RoomListItemViewModel";
 import { PreviewRoomListItemViewModel, type PreviewRoomListItemProps } from "./PreviewRoomListItemViewModel";
 import { hasCreateRoomRights } from "./utils";
 import { keepIfSame } from "../../utils/keepIfSame";
+import { SettingLevel } from "../../settings/SettingLevel";
 import { type RoomViewStore } from "../../stores/RoomViewStore.tsx";
 import { UPDATE_EVENT } from "../../stores/AsyncStore";
 import { EffectiveMembership, getEffectiveMembership } from "../../utils/membership";
@@ -51,6 +52,29 @@ const filterKeyToIdMap: Map<FilterEnum, FilterId> = new Map([
     [FilterEnum.InvitesFilter, "invites"],
     [FilterEnum.LowPriorityFilter, "low_priority"],
 ]);
+
+/**
+ * Read the primary filter persisted at the device level, if it is still one of the filters.
+ */
+function getPersistedFilter(): FilterEnum | undefined {
+    const filterId = SettingsStore.getValue("RoomList.activeFilter");
+    if (!filterId) return undefined;
+    // Find the filter key.
+    for (const [key, id] of filterKeyToIdMap.entries()) {
+        if (id === filterId) return key;
+    }
+    // We don't know this filter ID, such as Element's favourites filter, which Telement doesn't have.
+    return undefined;
+}
+
+/**
+ * Persist the active primary filter at the device level so it survives a reload or relaunch.
+ * @param filterKey - The active filter, or undefined when no filter is selected.
+ */
+function persistFilter(filterKey: FilterEnum | undefined): void {
+    const filterId = filterKey !== undefined ? (filterKeyToIdMap.get(filterKey) ?? null) : null;
+    void SettingsStore.setValue("RoomList.activeFilter", null, SettingLevel.DEVICE, filterId);
+}
 
 export class RoomListViewModel
     extends BaseViewModel<RoomListViewSnapshot, RoomListViewModelProps>
@@ -117,8 +141,12 @@ export class RoomListViewModel
     public constructor(props: RoomListViewModelProps) {
         const activeSpace = props.spaceStore.activeSpaceRoom;
 
+        // Restore the filter selection.
+        const activeFilter = getPersistedFilter();
+
         // Get initial rooms
-        const roomsResult = RoomListStoreV3.instance.getSortedRoomsInActiveSpace(undefined);
+        const filterKeys = activeFilter !== undefined ? [activeFilter] : undefined;
+        const roomsResult = RoomListStoreV3.instance.getSortedRoomsInActiveSpace(filterKeys);
         const canCreateRoom = hasCreateRoomRights(props.client, activeSpace);
         const filterIds = [...filterKeyToIdMap.values()];
 
@@ -127,16 +155,17 @@ export class RoomListViewModel
             isLoadingRooms: RoomListStoreV3.instance.isLoadingRooms,
             isRoomListEmpty: roomsResult.rooms.length === 0,
             filterIds,
-            activeFilterId: undefined,
+            activeFilterId: activeFilter !== undefined ? filterKeyToIdMap.get(activeFilter) : undefined,
             roomListState: {
                 activeRoomIndex: undefined,
                 spaceId: roomsResult.spaceId,
-                filterKeys: undefined,
+                filterKeys: roomsResult.filterKeys?.map((k) => String(k)),
             },
             roomIds: roomsResult.rooms.map((room) => room.roomId),
             canCreateRoom,
         });
 
+        this.activeFilter = activeFilter;
         this.roomsResult = roomsResult;
         this.rooms = roomsResult.rooms;
 
@@ -303,6 +332,7 @@ export class RoomListViewModel
         // Toggle the filter - if it's already active, deactivate it
         const newFilter = this.activeFilter === filterKey ? undefined : filterKey;
         this.activeFilter = newFilter;
+        persistFilter(newFilter);
 
         // Update rooms result with new filter
         const filterKeys = this.activeFilter !== undefined ? [this.activeFilter] : undefined;

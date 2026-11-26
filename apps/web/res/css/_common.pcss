@@ -677,7 +677,13 @@ summary {
 
 /* Telement: alerts and confirmations, so that a sentence or two wraps under the title rather than stretching the
    dialog into a strip around one long line */
-:is(.mx_ErrorDialog, .mx_QuestionDialog, .mx_TextInputDialog, .mx_ConfirmUserActionDialog).mx_Dialog_fixedWidth {
+:is(
+    .mx_ErrorDialog,
+    .mx_QuestionDialog,
+    .mx_TextInputDialog,
+    .mx_ConfirmUserActionDialog,
+    .mx_DeleteKeyStorageDialog
+).mx_Dialog_fixedWidth {
     width: calc(400px - 2 * var(--cpd-space-6x));
 }
 

@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 // @vitest-environment happy-dom
 
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from "vitest";
 import { EventType, KnownMembership, MatrixEvent, Room } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
 import { mkEvent, mkMessage, mkSpace, mkStubRoom, stubClient, upsertRoomStateEvents } from "test-utils";
@@ -35,12 +35,19 @@ import { SDKContextClass } from "../../contexts/SDKContextClass.ts";
 import { UPDATE_EVENT } from "../AsyncStore.ts";
 
 describe("RoomListStoreV3", () => {
+    /** Creates a store which is destroyed when the test finishes, so stores do not pile up across tests. */
+    function createStore(): RoomListStoreV3Class {
+        const store = new RoomListStoreV3Class(dispatcher);
+        onTestFinished(() => store.destroy());
+        return store;
+    }
+
     async function getRoomListStore() {
         const client = stubClient();
         const rooms = getMockedRooms(client);
         client.getVisibleRooms = vi.fn().mockReturnValue(rooms);
         vi.spyOn(AsyncStoreWithClient.prototype, "matrixClient", "get").mockReturnValue(client);
-        const store = new RoomListStoreV3Class(dispatcher);
+        const store = createStore();
         await store.start();
         return { client, rooms, store, dispatcher };
     }
@@ -72,6 +79,19 @@ describe("RoomListStoreV3", () => {
 
     afterEach(() => {
         vi.restoreAllMocks();
+    });
+
+    it("should stop listening to the dispatcher, settings and space store when destroyed", async () => {
+        const { store } = await getRoomListStore();
+        const unregisterSpy = vi.spyOn(dispatcher, "unregister");
+        const unwatchSpy = vi.spyOn(SettingsStore, "unwatchSetting");
+        const offSpy = vi.spyOn(SDKContextClass.instance.spaceStore, "off");
+
+        store.destroy();
+
+        expect(unregisterSpy).toHaveBeenCalledTimes(2);
+        expect(unwatchSpy).toHaveBeenCalledTimes(2);
+        expect(offSpy).toHaveBeenCalledWith(UPDATE_SELECTED_SPACE, expect.any(Function));
     });
 
     it("Provides an unsorted list of rooms", async () => {
@@ -471,7 +491,7 @@ describe("RoomListStoreV3", () => {
                 const { client, rooms } = getClientAndRooms();
                 const infoSpy = vi.spyOn(logger, "info");
 
-                const store = new RoomListStoreV3Class(dispatcher);
+                const store = createStore();
                 await store.start();
 
                 // Create a space and let the store know about it
@@ -505,7 +525,7 @@ describe("RoomListStoreV3", () => {
                     return false;
                 });
 
-                const store = new RoomListStoreV3Class(dispatcher);
+                const store = createStore();
                 await store.start();
                 const fn = vi.fn();
                 store.on(LISTS_UPDATE_EVENT, fn);
@@ -552,7 +572,7 @@ describe("RoomListStoreV3", () => {
                     return "watcher-id";
                 });
 
-                const store = new RoomListStoreV3Class(dispatcher);
+                const store = createStore();
                 await store.start();
                 const fn = vi.fn();
                 store.on(LISTS_UPDATE_EVENT, fn);
@@ -589,7 +609,7 @@ describe("RoomListStoreV3", () => {
                 });
 
                 setupMocks(spaceRoom, roomIds);
-                const store = new RoomListStoreV3Class(dispatcher);
+                const store = createStore();
                 await store.start();
 
                 // Let's say 27 is no longer low priority
@@ -637,7 +657,7 @@ describe("RoomListStoreV3", () => {
                     });
 
                     setupMocks(spaceRoom, roomIds);
-                    const store = new RoomListStoreV3Class(dispatcher);
+                    const store = createStore();
                     await store.start();
 
                     // Should only give us rooms at index 8 and 27 when Notifications.activityIsUnread=false
@@ -655,7 +675,7 @@ describe("RoomListStoreV3", () => {
                 const { spaceRoom, roomIds } = createSpace(rooms, [6, 8, 13, 27, 75], client);
 
                 setupMocks(spaceRoom, roomIds);
-                const store = new RoomListStoreV3Class(dispatcher);
+                const store = createStore();
                 await store.start();
 
                 // Since there's no unread yet, we expect zero results
@@ -698,7 +718,7 @@ describe("RoomListStoreV3", () => {
                 });
 
                 setupMocks(spaceRoom, roomIds);
-                const store = new RoomListStoreV3Class(dispatcher);
+                const store = createStore();
                 await store.start();
 
                 // When we ask which rooms to display
@@ -725,7 +745,7 @@ describe("RoomListStoreV3", () => {
                 }) as () => DMRoomMap);
 
                 setupMocks(spaceRoom, roomIds);
-                const store = new RoomListStoreV3Class(dispatcher);
+                const store = createStore();
                 await store.start();
 
                 // Should only give us rooms at index 8 and 27
@@ -757,7 +777,7 @@ describe("RoomListStoreV3", () => {
                 // Let's choose 5 rooms to put in space
                 const { spaceRoom, roomIds } = createSpace(rooms, [6, 8, 100, 101, 102, 103, 104], client);
                 setupMocks(spaceRoom, roomIds);
-                const store = new RoomListStoreV3Class(dispatcher);
+                const store = createStore();
                 await store.start();
 
                 const result = store.getSortedRoomsInActiveSpace([FilterEnum.InvitesFilter]).rooms;
@@ -781,7 +801,7 @@ describe("RoomListStoreV3", () => {
                 });
 
                 setupMocks(spaceRoom, roomIds);
-                const store = new RoomListStoreV3Class(dispatcher);
+                const store = createStore();
                 await store.start();
 
                 // Should only give us rooms at index 8 and 27
@@ -803,7 +823,7 @@ describe("RoomListStoreV3", () => {
                 });
 
                 setupMocks(spaceRoom, roomIds);
-                const store = new RoomListStoreV3Class(dispatcher);
+                const store = createStore();
                 await store.start();
 
                 // Sorted, filtered rooms should be 8, 27 and 75
@@ -831,7 +851,7 @@ describe("RoomListStoreV3", () => {
                 });
 
                 setupMocks(spaceRoom, roomIds);
-                const store = new RoomListStoreV3Class(dispatcher);
+                const store = createStore();
                 await store.start();
 
                 // Should give us only room at 8 since that's the only room which matches both filters
@@ -924,7 +944,7 @@ describe("RoomListStoreV3", () => {
                 vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue(rooms[13].roomId);
 
                 setupMocks(spaceRoom, roomIds);
-                const store = new RoomListStoreV3Class(dispatcher);
+                const store = createStore();
                 await store.start();
 
                 // Then the current room is in the room list
@@ -968,7 +988,7 @@ describe("RoomListStoreV3", () => {
                 vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue(rooms[13].roomId);
 
                 setupMocks(spaceRoom, roomIds);
-                const store = new RoomListStoreV3Class(dispatcher);
+                const store = createStore();
                 await store.start();
 
                 const unreadRooms = (): Room[] => store.getSortedRoomsInActiveSpace([FilterEnum.UnreadFilter]).rooms;
@@ -995,7 +1015,7 @@ describe("RoomListStoreV3", () => {
                 // Tag rooms 8 and 27 as server notice rooms
                 [8, 27].forEach((i) => (rooms[i].tags[DefaultTagID.ServerNotice] = {}));
 
-                const store = new RoomListStoreV3Class(dispatcher);
+                const store = createStore();
                 await store.start();
 
                 const result = store.getServerNoticeRooms();
@@ -1007,7 +1027,7 @@ describe("RoomListStoreV3", () => {
 
             it("returns an empty array when there are no server notice rooms", async () => {
                 getClientAndRooms();
-                const store = new RoomListStoreV3Class(dispatcher);
+                const store = createStore();
                 await store.start();
                 expect(store.getServerNoticeRooms()).toEqual([]);
             });
@@ -1023,7 +1043,7 @@ describe("RoomListStoreV3", () => {
 
                 // Activate the space
                 setupMocks(spaceRoom, roomIds);
-                const store = new RoomListStoreV3Class(dispatcher);
+                const store = createStore();
                 await store.start();
 
                 // Only the server notice room within the active space is returned
@@ -1044,7 +1064,7 @@ describe("RoomListStoreV3", () => {
                     };
                 }) as () => DMRoomMap);
 
-                const store = new RoomListStoreV3Class(dispatcher);
+                const store = createStore();
                 await store.start();
 
                 const result = store.getDmRooms();
@@ -1057,7 +1077,7 @@ describe("RoomListStoreV3", () => {
             it("returns an empty array when there are no DM rooms", async () => {
                 // The top-level beforeEach mocks the DM map to match no rooms.
                 getClientAndRooms();
-                const store = new RoomListStoreV3Class(dispatcher);
+                const store = createStore();
                 await store.start();
                 expect(store.getDmRooms()).toEqual([]);
             });
@@ -1077,7 +1097,7 @@ describe("RoomListStoreV3", () => {
 
                 // Activate the space
                 setupMocks(spaceRoom, roomIds);
-                const store = new RoomListStoreV3Class(dispatcher);
+                const store = createStore();
                 await store.start();
 
                 // Only the DM room within the active space is returned
@@ -1113,7 +1133,7 @@ describe("RoomListStoreV3", () => {
             // Room 2 is a favourite with a pending invitation
             vi.spyOn(rooms[2], "getMyMembership").mockReturnValue(KnownMembership.Invite);
 
-            const store = new RoomListStoreV3Class(dispatcher);
+            const store = createStore();
             await store.start();
 
             const result = store.getSortedRoomsInActiveSpace();
@@ -1128,7 +1148,7 @@ describe("RoomListStoreV3", () => {
             const client = stubClient();
             client.getVisibleRooms = vi.fn().mockReturnValue(getMockedRooms(client));
             vi.spyOn(AsyncStoreWithClient.prototype, "matrixClient", "get").mockReturnValue(client);
-            const store = new RoomListStoreV3Class(dispatcher);
+            const store = createStore();
 
             expect(store.isLoadingRooms).toBe(true);
             expect(store.getSortedRoomsInActiveSpace().rooms).toEqual([]);
@@ -1152,7 +1172,7 @@ describe("RoomListStoreV3", () => {
 
             client.getVisibleRooms = vi.fn().mockReturnValue(rooms);
             vi.spyOn(AsyncStoreWithClient.prototype, "matrixClient", "get").mockReturnValue(client);
-            const store = new RoomListStoreV3Class(dispatcher);
+            const store = createStore();
             await store.start();
             return { client, rooms, mutedIndices, mutedRooms, store, dispatcher };
         }
@@ -1238,7 +1258,7 @@ describe("RoomListStoreV3", () => {
 
             client.getVisibleRooms = vi.fn().mockReturnValue(rooms);
             vi.spyOn(AsyncStoreWithClient.prototype, "matrixClient", "get").mockReturnValue(client);
-            const store = new RoomListStoreV3Class(dispatcher);
+            const store = createStore();
             await store.start();
 
             // We expect the following order: Low Priority -> Low Priority & Muted -> Muted
@@ -1272,7 +1292,7 @@ describe("RoomListStoreV3", () => {
             }
             client.getVisibleRooms = vi.fn().mockReturnValue(rooms);
             vi.spyOn(AsyncStoreWithClient.prototype, "matrixClient", "get").mockReturnValue(client);
-            const store = new RoomListStoreV3Class(dispatcher);
+            const store = createStore();
             await store.start();
             return { client, rooms, store };
         }

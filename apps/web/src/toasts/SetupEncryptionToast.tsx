@@ -27,6 +27,7 @@ import { Action } from "../dispatcher/actions";
 import { UserTab } from "../components/views/dialogs/UserTab";
 import defaultDispatcher from "../dispatcher/dispatcher";
 import ConfirmKeyStorageOffDialog from "../components/views/dialogs/ConfirmKeyStorageOffDialog";
+import { ChangeRecoveryKeyDialog } from "../components/views/dialogs/security/ChangeRecoveryKeyDialog";
 import { MatrixClientPeg } from "../MatrixClientPeg";
 import { resetKeyBackupAndWait } from "../utils/crypto/resetKeyBackup";
 import { encryptionSettingsStateForKeyStorageOutOfSyncForgotRecovery } from "../components/views/settings/tabs/user/EncryptionUserSettingsTab.tsx";
@@ -157,7 +158,11 @@ export const showToast = (state: DeviceStateForToast): void => {
 
     const onPrimaryClick = async (): Promise<void> => {
         switch (state) {
-            case "set_up_recovery":
+            case "set_up_recovery": {
+                myLogger.debug("Primary button clicked: opening recovery setup dialog");
+                Modal.createDialog(ChangeRecoveryKeyDialog, { userHasRecoveryKey: false });
+                break;
+            }
             case "turn_on_key_storage": {
                 myLogger.debug("Primary button clicked: opening encryption settings dialog");
                 // Open the user settings dialog to the encryption tab

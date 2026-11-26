@@ -7,7 +7,7 @@
 
 import { type Visibility } from "matrix-js-sdk/src/matrix";
 import { type Page } from "@playwright/test";
-import { rejectToast } from "@element-hq/element-web-playwright-common";
+import { rejectToast, rejectToastIfExists } from "@element-hq/element-web-playwright-common";
 
 import { expect, test } from "../../../element-web-test";
 import { SettingLevel } from "../../../../src/settings/SettingLevel";
@@ -198,6 +198,48 @@ test.describe("Room list filters and sort", () => {
             await primaryFilters.getByRole("option", { name: "Invites" }).click();
             await expect(roomList.getByRole("option", { name: "Open room invited room" })).toBeVisible();
             await expect.poll(() => roomList.locator("role=option").count()).toBe(1);
+        });
+
+        test("should keep the selected primary filter across a reload", async ({ page }) => {
+            const roomList = getRoomList(page);
+            const primaryFilters = getPrimaryFilters(page);
+
+            await primaryFilters.getByRole("option", { name: "Unread" }).click();
+            await expect(primaryFilters.getByRole("option", { name: "Unread" })).toHaveAttribute(
+                "aria-selected",
+                "true",
+            );
+            await expect(roomList.getByRole("option", { name: "Open room empty room" })).not.toBeVisible();
+
+            // The selection is persisted at the device level, so it survives a reload.
+            await page.reload();
+            await rejectToastIfExists(page, "Verify this device");
+            await rejectToastIfExists(page, "Notifications");
+
+            await expect(primaryFilters.getByRole("option", { name: "Unread" })).toHaveAttribute(
+                "aria-selected",
+                "true",
+            );
+            await expect(roomList.getByRole("option", { name: "Open room unread dm" })).toBeVisible();
+            await expect(roomList.getByRole("option", { name: "Open room unread room" })).toBeVisible();
+            await expect(roomList.getByRole("option", { name: "Open room empty room" })).not.toBeVisible();
+
+            // Deselecting the filter is persisted too.
+            await primaryFilters.getByRole("option", { name: "Unread" }).click();
+            await expect(primaryFilters.getByRole("option", { name: "Unread" })).toHaveAttribute(
+                "aria-selected",
+                "false",
+            );
+
+            await page.reload();
+            await rejectToastIfExists(page, "Verify this device");
+            await rejectToastIfExists(page, "Notifications");
+
+            await expect(primaryFilters.getByRole("option", { name: "Unread" })).toHaveAttribute(
+                "aria-selected",
+                "false",
+            );
+            await expect(roomList.getByRole("option", { name: "Open room empty room" })).toBeVisible();
         });
 
         test.describe("Unread filter", () => {
