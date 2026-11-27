@@ -417,7 +417,7 @@ What Telement changes in Element's behavior, apart from the features described f
   dims nothing, leaves the desktop app's title bar free and has no close button, as Escape or a click outside closes
   either of its steps.
 - **Explore rooms:** a public room's result shows its address only when it has one, never the raw room ID.
-- **English text** is in sentence case: Telement overrides the English of 248 upstream strings (see
+- **English text** is in sentence case: Telement overrides the English of 245 upstream strings (see
   [Strings](#changing-upstream-code)), mostly titles and labels written in Title Case, for example "Security & privacy"
   and "Voice & video". Since 2026-11-23 the overrides also fix wording and punctuation: both leave dialogs ask "Leave
   <name>?", the search hint's quotes are curly, "typing…" has no space before its ellipsis, Upgrade room no longer asks

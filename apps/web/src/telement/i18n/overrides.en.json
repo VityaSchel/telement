@@ -463,14 +463,6 @@
         "upstream": "Enter Recovery Key",
         "telement": "Enter recovery key"
     },
-    "restore_key_backup_dialog|enter_phrase_description": {
-        "upstream": "Access your secure message history and set up secure messaging by entering your Security Phrase.",
-        "telement": "Access your secure message history and set up secure messaging by entering your security phrase."
-    },
-    "restore_key_backup_dialog|enter_phrase_title": {
-        "upstream": "Enter Security Phrase",
-        "telement": "Enter security phrase"
-    },
     "restore_key_backup_dialog|incorrect_security_phrase_dialog": {
         "upstream": "Backup could not be decrypted with this Security Phrase: please verify that you entered the correct Security Phrase.",
         "telement": "Backup could not be decrypted with this security phrase: please verify that you entered the correct security phrase."
@@ -490,10 +482,6 @@
     "restore_key_backup_dialog|key_is_valid": {
         "upstream": "This looks like a valid Recovery Key!",
         "telement": "This looks like a valid recovery key!"
-    },
-    "restore_key_backup_dialog|phrase_forgotten_text": {
-        "upstream": "If you've forgotten your Security Phrase you can <button1>use your Recovery Key</button1> or <button2>set up new recovery options</button2>",
-        "telement": "If you've forgotten your security phrase you can <button1>use your recovery key</button1> or <button2>set up new recovery options</button2>"
     },
     "restore_key_backup_dialog|recovery_key_mismatch_description": {
         "upstream": "Backup could not be decrypted with this Recovery Key: please verify that you entered the correct Recovery Key.",
