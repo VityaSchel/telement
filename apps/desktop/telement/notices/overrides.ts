@@ -98,6 +98,16 @@ const PACKAGES_WITHOUT_LICENSE_FILE: Record<string, Override> = {
     "truncate-utf8-bytes": { sameAs: "utf8-byte-length" },
 };
 
+/**
+ * Modules that the build of formatjs generates from CLDR's and Unicode's data, which the source maps of its packages
+ * name as packages. They have the license of the package that bundles them, besides the Unicode License.
+ */
+const FORMATJS_GENERATED_DATA: Record<string, Override> = {
+    "@formatjs_generated/cldr.core": { sameAs: "@formatjs/intl-localematcher" },
+    "@formatjs_generated/cldr.supported-locales": { sameAs: "@formatjs/intl-segmenter" },
+    "@formatjs_generated/unicode": { sameAs: "@formatjs/intl-segmenter" },
+};
+
 /** What packages contain besides their modules. */
 const CONTENTS: Record<string, Override> = {
     "@braintree/sanitize-url": { license: "MIT", texts: ["texts/sanitize-url.txt"] },
@@ -220,6 +230,7 @@ export const overrides: Overrides = {
     notices: {
         ...ELEMENT_CALL_PACKAGES,
         ...PACKAGES_WITHOUT_LICENSE_FILE,
+        ...FORMATJS_GENERATED_DATA,
         ...CONTENTS,
         ...VENDORED_WORKS,
         "@element-hq/element-call-component": ELEMENT_CALL,
@@ -232,11 +243,6 @@ export const overrides: Overrides = {
         "@vector-im/matrix-wysiwyg": MATRIX_WYSIWYG,
         "@vector-im/matrix-wysiwyg-wasm": MATRIX_WYSIWYG,
         "applescript": { license: "MIT" },
-        "caniuse-lite": {
-            remark:
-                "Browser support data of https://caniuse.com by Alexis Deveria and contributors, licensed under CC-BY-4.0\n" +
-                "(https://creativecommons.org/licenses/by/4.0/), as condensed by caniuse-lite (https://github.com/browserslist/caniuse-lite).",
-        },
         // The LGPL adds to the terms of the GPL
         "diff-dom": {
             extraTexts: [GPL],
@@ -258,8 +264,11 @@ export const overrides: Overrides = {
             "rolldown",
             "vite",
         ],
+        // Older builds of formatjs keep the modules of their data in their build directories, which name no package
+        "@formatjs/intl-durationformat": ["Unicode data"],
         "@formatjs/intl-localematcher": ["Unicode data"],
         "@formatjs/intl-segmenter": ["Unicode data"],
+        ...Object.fromEntries(Object.keys(FORMATJS_GENERATED_DATA).map((name) => [name, ["Unicode data"]])),
         "@matrix-org/matrix-sdk-crypto-wasm": ["Rust's standard library"],
         "@matrix-org/seshat@6.0.1": ["OpenSSL", "Rust's standard library", "SQLCipher", "SQLite"],
         "@mediapipe/tasks-vision@0.10.35": MEDIAPIPE_LIBRARIES,
@@ -304,8 +313,6 @@ export const overrides: Overrides = {
         "vite-plugin-node-polyfills": ["*"],
         // Types
         "dom-helpers": ["csstype"],
-        // Updates the package's data when it is installed
-        "browserslist": ["update-browserslist-db"],
     },
 
     origins: {
