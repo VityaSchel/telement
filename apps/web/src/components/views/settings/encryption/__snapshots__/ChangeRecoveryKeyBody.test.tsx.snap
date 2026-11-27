@@ -80,20 +80,27 @@ exports[`<ChangeRecoveryKeyBody /> > flow to change the recovery key > should as
         </div>
       </div>
       <div
-        class="_footer mx_EncryptionCard_buttons"
+        class="mx_EncryptionCard_buttons"
       >
         <button
+          aria-disabled="true"
           class="_button"
-          type="button"
+          data-kind="primary"
+          data-size="lg"
+          role="button"
+          tabindex="0"
         >
-          Cancel
+          Confirm new recovery key
         </button>
         <button
           class="_button"
-          disabled=""
-          type="submit"
+          data-kind="tertiary"
+          data-size="lg"
+          role="button"
+          tabindex="0"
+          type="button"
         >
-          Confirm new recovery key
+          Cancel
         </button>
       </div>
     </form>
@@ -203,20 +210,27 @@ exports[`<ChangeRecoveryKeyBody /> > flow to change the recovery key > should as
         </span>
       </div>
       <div
-        class="_footer mx_EncryptionCard_buttons"
+        class="mx_EncryptionCard_buttons"
       >
         <button
+          aria-disabled="true"
           class="_button"
-          type="button"
+          data-kind="primary"
+          data-size="lg"
+          role="button"
+          tabindex="0"
         >
-          Cancel
+          Confirm new recovery key
         </button>
         <button
           class="_button"
-          disabled=""
-          type="submit"
+          data-kind="tertiary"
+          data-size="lg"
+          role="button"
+          tabindex="0"
+          type="button"
         >
-          Confirm new recovery key
+          Cancel
         </button>
       </div>
     </form>
@@ -309,19 +323,25 @@ exports[`<ChangeRecoveryKeyBody /> > flow to change the recovery key > should di
       </button>
     </div>
     <div
-      class="_footer mx_EncryptionCard_buttons"
+      class="mx_EncryptionCard_buttons"
     >
       <button
         class="_button"
-        type="button"
+        data-kind="primary"
+        data-size="lg"
+        role="button"
+        tabindex="0"
       >
-        Cancel
+        Continue
       </button>
       <button
         class="_button"
-        type="button"
+        data-kind="tertiary"
+        data-size="lg"
+        role="button"
+        tabindex="0"
       >
-        Continue
+        Cancel
       </button>
     </div>
   </div>
@@ -408,20 +428,27 @@ exports[`<ChangeRecoveryKeyBody /> > flow to set up a recovery key > should ask 
         </div>
       </div>
       <div
-        class="_footer mx_EncryptionCard_buttons"
+        class="mx_EncryptionCard_buttons"
       >
         <button
+          aria-disabled="true"
           class="_button"
-          type="button"
+          data-kind="primary"
+          data-size="lg"
+          role="button"
+          tabindex="0"
         >
-          Cancel
+          Finish set up
         </button>
         <button
           class="_button"
-          disabled=""
-          type="submit"
+          data-kind="tertiary"
+          data-size="lg"
+          role="button"
+          tabindex="0"
+          type="button"
         >
-          Finish set up
+          Cancel
         </button>
       </div>
     </form>
@@ -531,20 +558,27 @@ exports[`<ChangeRecoveryKeyBody /> > flow to set up a recovery key > should ask 
         </span>
       </div>
       <div
-        class="_footer mx_EncryptionCard_buttons"
+        class="mx_EncryptionCard_buttons"
       >
         <button
+          aria-disabled="true"
           class="_button"
-          type="button"
+          data-kind="primary"
+          data-size="lg"
+          role="button"
+          tabindex="0"
         >
-          Cancel
+          Finish set up
         </button>
         <button
           class="_button"
-          disabled=""
-          type="submit"
+          data-kind="tertiary"
+          data-size="lg"
+          role="button"
+          tabindex="0"
+          type="button"
         >
-          Finish set up
+          Cancel
         </button>
       </div>
     </form>
@@ -637,19 +671,25 @@ exports[`<ChangeRecoveryKeyBody /> > flow to set up a recovery key > should disp
       </button>
     </div>
     <div
-      class="_footer mx_EncryptionCard_buttons"
+      class="mx_EncryptionCard_buttons"
     >
       <button
         class="_button"
-        type="button"
+        data-kind="primary"
+        data-size="lg"
+        role="button"
+        tabindex="0"
       >
-        Cancel
+        Continue
       </button>
       <button
         class="_button"
-        type="button"
+        data-kind="tertiary"
+        data-size="lg"
+        role="button"
+        tabindex="0"
       >
-        Continue
+        Cancel
       </button>
     </div>
   </div>

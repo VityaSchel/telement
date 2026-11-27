@@ -33,6 +33,7 @@ import { SettingLevel } from "../../../../../settings/SettingLevel";
 import { type SettingKey } from "../../../../../settings/Settings.tsx";
 import MatrixClientBackedController from "../../../../../settings/controllers/MatrixClientBackedController";
 import { MatrixClientPeg } from "../../../../../MatrixClientPeg";
+import SdkConfig from "../../../../../SdkConfig";
 
 describe("<SecurityUserSettingsTab />", () => {
     const getIgnoredUsers = vi.fn();
@@ -96,6 +97,35 @@ describe("<SecurityUserSettingsTab />", () => {
             );
         });
         expect(getByText("You have no ignored users.")).toBeVisible();
+    });
+
+    describe("discovery section", () => {
+        afterEach(() => {
+            SdkConfig.reset();
+        });
+
+        it("is shown by default", () => {
+            render(getComponent());
+
+            expect(screen.getByTestId("discoverySection")).toBeInTheDocument();
+        });
+
+        it("is hidden if the identity server feature is disabled", () => {
+            SdkConfig.put({ setting_defaults: { [UIFeature.IdentityServer]: false } });
+
+            render(getComponent());
+
+            expect(screen.queryByTestId("discoverySection")).toBeNull();
+            expect(screen.queryByText(/^Identity server/)).toBeNull();
+        });
+
+        it("is hidden if 3pid features are disabled", () => {
+            SdkConfig.put({ setting_defaults: { [UIFeature.ThirdPartyID]: false } });
+
+            render(getComponent());
+
+            expect(screen.queryByTestId("discoverySection")).toBeNull();
+        });
     });
 
     it("does not render the discovery settings if 3pid features are disabled", async () => {

@@ -93,7 +93,6 @@ import { RoomContextDetails } from "../../rooms/RoomContextDetails";
 import { TooltipOption } from "./TooltipOption";
 import { isLocalRoom } from "../../../../utils/localRoom/isLocalRoom";
 import RoomAvatar from "../../avatars/RoomAvatar";
-import { useFeatureEnabled } from "../../../../hooks/useSettings";
 import { filterBoolean } from "../../../../utils/arrays";
 import { transformSearchTerm } from "../../../../utils/SearchInput";
 import { scrollSidewaysOnWheel } from "../../../../telement/search-dialog/scrollSidewaysOnWheel";
@@ -250,8 +249,8 @@ const toMemberResult = (member: Member | RoomMember, alreadyFiltered: boolean): 
     query: [member.userId.toLowerCase(), member.name.toLowerCase()].filter(Boolean),
 });
 
-const findVisibleRooms = (cli: MatrixClient, msc3946ProcessDynamicPredecessor: boolean): Room[] => {
-    return cli.getVisibleRooms(msc3946ProcessDynamicPredecessor).filter((room) => {
+const findVisibleRooms = (cli: MatrixClient): Room[] => {
+    return cli.getVisibleRooms().filter((room) => {
         // Do not show local rooms
         if (isLocalRoom(room)) return false;
 
@@ -319,7 +318,6 @@ const SpotlightDialog: React.FC<IProps> = ({ initialText = "", initialFilter = n
         const memberScores = buildMemberScores(cli);
         return compareMembers(activityScores, memberScores);
     }, [cli]);
-    const msc3946ProcessDynamicPredecessor = useFeatureEnabled("feature_dynamic_room_predecessors");
 
     const ownInviteLink = makeUserPermalink(cli.getUserId()!);
     const [inviteLinkCopied, setInviteLinkCopied] = useState<boolean>(false);
@@ -367,7 +365,7 @@ const SpotlightDialog: React.FC<IProps> = ({ initialText = "", initialFilter = n
     useDebouncedCallback(filter === Filter.People, searchProfileInfo, searchParams);
 
     const possibleResults = useMemo<Result[]>(() => {
-        const visibleRooms = findVisibleRooms(cli, msc3946ProcessDynamicPredecessor);
+        const visibleRooms = findVisibleRooms(cli);
         const roomResults = visibleRooms.map(toRoomResult);
         const userResults: IMemberResult[] = [];
 
@@ -417,7 +415,7 @@ const SpotlightDialog: React.FC<IProps> = ({ initialText = "", initialFilter = n
             ...userResults,
             ...publicRooms.map(toPublicRoomResult),
         ].filter((result) => filter === null || result.filter.includes(filter));
-    }, [cli, userDirectorySearchResults, profile, publicRooms, filter, msc3946ProcessDynamicPredecessor]);
+    }, [cli, userDirectorySearchResults, profile, publicRooms, filter]);
 
     const results = useMemo<Record<Section, Result[]>>(() => {
         const results: Record<Section, Result[]> = {

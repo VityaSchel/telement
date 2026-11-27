@@ -68,7 +68,7 @@ import { type IMatrixClientCreds } from "../../utils/createMatrixClient";
 import { useMatrixClientContext } from "../../contexts/MatrixClientContext";
 import ScrollPanel from "./ScrollPanel";
 import TimelinePanel from "./TimelinePanel";
-import { NewTimelinePanel } from "./NewTimelinePanel";
+import { NewTimelinePanel, type NewTimelinePanelHandle } from "./NewTimelinePanel";
 import ErrorBoundary from "../views/elements/ErrorBoundary";
 import RoomPreviewBar from "../views/rooms/RoomPreviewBar";
 import RoomPreviewCard from "../views/rooms/RoomPreviewCard";
@@ -288,7 +288,6 @@ export interface IRoomState {
     timelineRenderingType: TimelineRenderingType;
     liveTimeline?: EventTimeline;
     narrow: boolean;
-    msc3946ProcessDynamicPredecessor: boolean;
     /**
      * Whether the room is encrypted or not.
      * If null, we are still determining the encryption status.
@@ -445,6 +444,18 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
     private searchResultsPanel = createRef<ScrollPanel>();
     private messagePanel: TimelinePanel | null = null;
     private readonly timelineReturns = new TimelineReturns((canJumpBack) => this.setState({ canJumpBack }));
+
+    /** Set instead of `messagePanel` while the Labs new timeline is mounted. */
+    private newTimelinePanel = createRef<NewTimelinePanelHandle>();
+
+    /**
+     * Whichever timeline panel is mounted, for the requests both of them answer (page keys,
+     * escape, shift+page up, scrolling down after a send): the old TimelinePanel, or the new
+     * panel's handle.
+     */
+    private get activeTimelinePanel(): TimelinePanel | NewTimelinePanelHandle | null {
+        return this.messagePanel ?? this.newTimelinePanel.current;
+    }
     private roomViewBody = createRef<HTMLDivElement>();
 
     private roomViewStore: RoomViewStore;
@@ -509,7 +520,6 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
             timelineRenderingType: TimelineRenderingType.Room,
             liveTimeline: undefined,
             narrow: false,
-            msc3946ProcessDynamicPredecessor: SettingsStore.getValue("feature_dynamic_room_predecessors"),
             isRoomEncrypted: null,
             roomSummary: undefined,
             promptAskToJoin: false,
@@ -1029,9 +1039,6 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
             ),
             SettingsStore.watchSetting("urlPreviewsEnabled", null, this.onUrlPreviewsEnabledChange),
             SettingsStore.watchSetting("urlPreviewsEnabled_e2ee", null, this.onUrlPreviewsEnabledChange),
-            SettingsStore.watchSetting("feature_dynamic_room_predecessors", null, (...[, , , value]) =>
-                this.setState({ msc3946ProcessDynamicPredecessor: value! }),
-            ),
         ];
 
         void this.onRoomViewStoreUpdate(true);
@@ -1174,7 +1181,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
                 }
                 if (this.state.showRightPanel && !this.props.hideRightPanel && !this.hasTimelineToDismiss) break;
                 this.timelineReturns.clear();
-                void this.messagePanel?.forgetReadMarker();
+                void this.activeTimelinePanel?.forgetReadMarker();
                 this.jumpToLiveTimeline();
                 handled = true;
                 break;
@@ -1378,7 +1385,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
 
             case "scroll_to_bottom":
                 if (payload.timelineRenderingType === TimelineRenderingType.Room) {
-                    this.messagePanel?.jumpToLiveTimeline();
+                    this.activeTimelinePanel?.jumpToLiveTimeline();
                 }
                 break;
             case Action.ViewUser:
@@ -2090,7 +2097,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
             });
         } else {
             // Otherwise we have to jump manually
-            this.messagePanel?.jumpToLiveTimeline();
+            this.activeTimelinePanel?.jumpToLiveTimeline();
             defaultDispatcher.fire(Action.FocusSendMessageComposer);
         }
     };
@@ -2139,7 +2146,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
 
     // jump up to wherever our read marker is
     private jumpToReadMarker = (): void => {
-        this.messagePanel?.jumpToReadMarker();
+        this.activeTimelinePanel?.jumpToReadMarker();
     };
 
     // get the current scroll position of the room, so that it can be
@@ -2196,16 +2203,12 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
     /**
      * called by the parent component when PageUp/Down/etc is pressed.
      *
-     * We pass it down to the scroll panel.
+     * We pass it down to the scroll panel: the search results while they are showing,
+     * otherwise whichever timeline panel is mounted.
      */
     public handleScrollKey = (ev: React.KeyboardEvent | KeyboardEvent): void => {
-        let panel: ScrollPanel | TimelinePanel | undefined;
-        if (this.searchResultsPanel.current) {
-            panel = this.searchResultsPanel.current;
-        } else if (this.messagePanel) {
-            panel = this.messagePanel;
-        }
-
+        const panel: ScrollPanel | TimelinePanel | NewTimelinePanelHandle | null =
+            this.searchResultsPanel.current ?? this.activeTimelinePanel;
         panel?.handleScrollKey(ev);
     };
 
@@ -2226,7 +2229,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
     };
 
     private getOldRoom(): Room | null {
-        const { roomId } = this.state.room?.findPredecessor(this.state.msc3946ProcessDynamicPredecessor) || {};
+        const { roomId } = this.state.room?.findPredecessor() || {};
         return this.context.client?.getRoom(roomId) || null;
     }
 
@@ -2411,7 +2414,10 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
                                 joining={this.state.joining}
                                 inviterName={inviterName}
                                 invitedEmail={invitedEmail}
-                                oobData={this.props.oobData}
+                                oobData={{
+                                    ...this.props.oobData,
+                                    name: this.props.oobData?.name ?? this.state.roomSummary?.name,
+                                }}
                                 signUrl={this.props.threepidInvite?.signUrl}
                                 roomId={this.state.roomId}
                                 promptAskToJoin={this.canAskToJoin || this.state.promptAskToJoin}
@@ -2704,13 +2710,17 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
             // New MVVM timeline behind the Labs flag. It manages its own scrolling, read
             // receipts and read marker, so none of TimelinePanel's plumbing is mounted.
             // The `messagePanel` ref stays null; every RoomView use of it is null-guarded.
+            // Keyboard shortcuts reach this panel through `newTimelinePanel` instead.
             messagePanel = (
                 <EventPresentationContextProvider layout={this.state.layout}>
                     <NewTimelinePanel
                         key={this.state.room.roomId}
+                        ref={this.newTimelinePanel}
                         room={this.state.room}
                         hidden={hideMessagePanel}
                         highlightedEventId={highlightedEventId}
+                        eventScrollIntoView={this.state.initialEventScrollIntoView}
+                        onEventScrolledIntoView={this.resetJumpToEvent}
                         layout={this.state.layout}
                         permalinkCreator={this.permalinkCreator}
                         showUrlPreview={this.state.showUrlPreview}

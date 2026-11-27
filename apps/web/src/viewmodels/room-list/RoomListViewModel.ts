@@ -753,7 +753,7 @@ export class RoomListViewModel
         // Rebuild roomsMap with the reordered rooms
         this.updateRoomsMap(this.roomsResult);
 
-        this.updatePreviewItem();
+        const isPreviewItemChanged = this.updatePreviewItem();
 
         // Track the current active room index for future sticky calculations
         this.lastActiveRoomIndex = roomId ? this.findRoomIndex(this.roomsResult.rooms, roomId) : undefined;
@@ -785,7 +785,9 @@ export class RoomListViewModel
             isRoomListEmpty,
             activeFilterId,
             roomListState: keepIfSame(this.snapshot.current.roomListState, roomListState),
-            roomIds: keepIfSame(this.snapshot.current.roomIds, roomIds),
+            // When the preview item is replaced by the room's own item, the room ids stay the same.
+            // Send new room ids anyway so the view fetches the new item.
+            roomIds: isPreviewItemChanged ? roomIds : keepIfSame(this.snapshot.current.roomIds, roomIds),
         });
 
         // Room list changed: re-evaluate the unread-activity toast.

@@ -20,9 +20,11 @@ import {
     Room,
     RoomEvent,
     PendingEventOrdering,
+    PushRuleActionName,
     RoomMember,
     RoomMemberEvent,
 } from "matrix-js-sdk/src/matrix";
+import { RoomNotifState } from "@element-hq/web-shared-components";
 import { CallType } from "matrix-js-sdk/src/webrtc/call";
 import { createTestClient, flushPromises, mkMessage, tearDownAfterTest } from "test-utils";
 
@@ -40,8 +42,9 @@ import { CallEvent, type Call } from "../../models/Call";
 import { RoomListItemViewModel } from "./RoomListItemViewModel";
 import * as tagRoomModule from "../../utils/room/tagRoom";
 import { EchoChamber } from "../../stores/local-echo/EchoChamber";
-import { type RoomEchoChamber } from "../../stores/local-echo/RoomEchoChamber";
-import { RoomNotifState } from "../../RoomNotifs";
+import { RoomEchoChamber } from "../../stores/local-echo/RoomEchoChamber";
+import { RoomEchoContext } from "../../stores/local-echo/RoomEchoContext";
+import { RoomNotifState as ElementRoomNotifState } from "../../RoomNotifs";
 import { NotificationLevel } from "../../stores/notifications/NotificationLevel";
 import { countUnreadMessages } from "../../telement/room-list/countUnreadMessages";
 import { MARKED_UNREAD_TYPE_STABLE } from "../../utils/notifications";
@@ -195,12 +198,50 @@ describe("RoomListItemViewModel", () => {
 
             expect(viewModel.getSnapshot().notification.invited).toBe(true);
         });
+
+        describe("Notification setting", () => {
+            beforeEach(() => {
+                matrixClient.getRoomPushRule = vi.fn().mockReturnValue(undefined);
+                matrixClient.addPushRule = vi.fn().mockResolvedValue({});
+
+                const echoChamber = new RoomEchoChamber(new RoomEchoContext(room));
+                echoChamber.setClient(matrixClient);
+                vi.spyOn(EchoChamber, "forRoom").mockReturnValue(echoChamber);
+            });
+
+            it("should update when the setting is changed between non-mute options", () => {
+                viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+                expect(viewModel.getSnapshot().roomNotifState).toBe(RoomNotifState.AllMessages);
+
+                viewModel.onSetRoomNotifState(RoomNotifState.MentionsOnly);
+                expect(viewModel.getSnapshot().roomNotifState).toBe(RoomNotifState.MentionsOnly);
+
+                viewModel.onSetRoomNotifState(RoomNotifState.AllMessagesLoud);
+                expect(viewModel.getSnapshot().roomNotifState).toBe(RoomNotifState.AllMessagesLoud);
+            });
+
+            it("should update when the push rules change outside of this view model", () => {
+                viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+                expect(viewModel.getSnapshot().roomNotifState).toBe(RoomNotifState.AllMessages);
+
+                // e.g. another session sets "Mentions and keywords" and the rule arrives over sync
+                vi.mocked(matrixClient.getRoomPushRule).mockReturnValue({
+                    rule_id: room.roomId,
+                    enabled: true,
+                    default: false,
+                    actions: [PushRuleActionName.DontNotify],
+                });
+                matrixClient.emit(ClientEvent.AccountData, new MatrixEvent({ type: EventType.PushRules, content: {} }));
+
+                expect(viewModel.getSnapshot().roomNotifState).toBe(RoomNotifState.MentionsOnly);
+            });
+        });
     });
 
     describe("Muted rooms", () => {
         const mute = (): void => {
             vi.spyOn(EchoChamber, "forRoom").mockReturnValue({
-                notificationVolume: RoomNotifState.Mute,
+                notificationVolume: ElementRoomNotifState.Mute,
             } as unknown as RoomEchoChamber);
             // A muted room's push rule gives it no notification level
             vi.spyOn(notificationState, "level", "get").mockReturnValue(NotificationLevel.None);

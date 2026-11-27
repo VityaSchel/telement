@@ -26,8 +26,6 @@ export interface FileBodyViewModelProps {
     mxEvent: MatrixEvent;
     mediaEventHelper?: MediaEventHelper;
     forExport?: boolean;
-    /** Whether the document previews lab is on. Read by the view, so this model needs no settings access. */
-    documentPreviewsEnabled: boolean;
 }
 
 export class FileBodyViewModel
@@ -68,8 +66,7 @@ export class FileBodyViewModel
         }
 
         // Offer a viewer for the file. Needs the media helper, since opening has to fetch the bytes.
-        const viewer =
-            props.mediaEventHelper && props.documentPreviewsEnabled ? documentViewerForEvent(props.mxEvent) : undefined;
+        const viewer = props.mediaEventHelper ? documentViewerForEvent(props.mxEvent) : undefined;
         return {
             state: isEncrypted ? FileBodyViewState.ENCRYPTED : FileBodyViewState.UNENCRYPTED,
             ...info,

@@ -316,8 +316,12 @@ export default class RightPanel extends React.Component<Props, IState> {
                 break;
 
             case RightPanelPhases.DocumentViewer:
-                if (!!cardState?.documentViewerEvent) {
-                    card = <DocumentViewerCard mxEvent={cardState.documentViewerEvent} />;
+                if (!!cardState?.documentViewer) {
+                    if ("event" in cardState.documentViewer) {
+                        card = <DocumentViewerCard mxEvent={cardState.documentViewer.event} />;
+                    } else if ("file" in cardState.documentViewer) {
+                        card = <DocumentViewerCard file={cardState.documentViewer.file} />;
+                    }
                 }
                 break;
         }

@@ -16,6 +16,7 @@ import React, {
     type ChangeEventHandler,
 } from "react";
 import { type Room, RoomType, JoinRule, Preset, Visibility } from "matrix-js-sdk/src/matrix";
+import { removeHiddenChars } from "matrix-js-sdk/src/utils";
 import { Form, SettingsToggleInput } from "@vector-im/compound-web";
 import { ChevronDownIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
@@ -140,7 +141,8 @@ export default class CreateRoomDialog extends React.Component<IProps, IState> {
         const opts: IOpts = {};
         const createOpts: IOpts["createOpts"] = (opts.createOpts = {});
         opts.roomType = this.props.type;
-        opts.name = this.state.name;
+        // Leading and trailing whitespace is not part of the name.
+        opts.name = this.state.name.trim();
 
         if (this.state.joinRule === JoinRule.Public) {
             createOpts.visibility = Visibility.Public;
@@ -277,7 +279,8 @@ export default class CreateRoomDialog extends React.Component<IProps, IState> {
         rules: [
             {
                 key: "required",
-                test: async ({ value }) => !!value,
+                // A name made only of whitespace or zero-width characters would leave the room with no visible name.
+                test: ({ value }) => !!removeHiddenChars(value ?? ""),
                 invalid: () => _t("create_room|name_validation_required"),
             },
         ],
