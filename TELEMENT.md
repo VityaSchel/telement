@@ -336,6 +336,17 @@ What Telement changes in Element's behavior, apart from the features described f
   The controls float in a bar up to 640px wide at the bottom and hide, with the pointer, after 3 s of playback without
   input; they stay while paused, loading or hovered. Round video notes still play inline. The `autoplayVideo` setting
   only affects video notes.
+- **Documents** (2026-11-27): PDF and Markdown files open in a full-window viewer like pictures'
+  (`DocumentLightboxView`), not in the right pane, which has no document page anymore: from Open PDF or Open Markdown
+  on a file in the timeline, a thread, the Files card or search results, and from a module's document preview, whose
+  file the same PDF or Markdown viewer shows there. The picture viewer's top bar holds the sender and date, the file's
+  name and size, a PDF's page field, zoom out and in (without a percentage, as the picture viewer shows none),
+  Save as…, the message's "…" menu and close; a module's file has no sender and no menu. A PDF opens fitted to the
+  window, at the page it was last read at, and scrolls; Markdown reads in a column up to 720px wide, light text on the
+  viewer's dark backdrop. Escape closes the viewer, also from inside the PDF, whose frame passes the key on, and Ctrl+S
+  or Cmd+S saves, as in the picture viewer; focus stays inside and goes back to what opened it. The PDF's frame and its
+  page have the dark viewer's color scheme: browsers paint a frame whose scheme differs from its page's opaque, which
+  showed white around the pages in dark themes.
 - **Reply preview:** the composer shows "Reply to <name>" in the sender's colour with the quote's vertical line and a
   one-line excerpt, like the reply quote in messages; Element's "Replying" header is gone.
 - **Floating date** (2026-11-23): while the main timeline scrolls, the date of the first message in view floats in
@@ -369,8 +380,8 @@ What Telement changes in Element's behavior, apart from the features described f
   it, and an emptied field shows the timeline again and keeps the bar.
 - **Side panes** (2026-11-24): the right panel shows one pane at a time, Room info, Threads or People, and the pane's
   button in the room header opens and closes it. The button is in the accent and `aria-expanded` on all of its pane's
-  pages, and goes back from them to the pane (`telement/right-panel/panes.ts`): Files, Pinned messages, Extensions, a
-  widget and the document viewer are pages of Room info, a thread of Threads, and a profile and a verification of
+  pages, and goes back from them to the pane (`telement/right-panel/panes.ts`): Files, Pinned messages, Extensions and
+  a widget are pages of Room info, a thread of Threads, and a profile and a verification of
   People. In a DM, whose header has no people button, the people and profiles are pages of Room info. Notifications (a
   lab) and a video room's Chat keep their own buttons. No pane has a back or a close button. Escape in a pane closes it
   and gives the focus back to its button; elsewhere it closes the pane only once nothing else took the key (a menu, a
@@ -1651,6 +1662,7 @@ Deferred work:
 | 2026-11-26 | Space info, under Space home in the space's menu, opens the space's own room info (topic, settings, Report room) beside its home.               | [Behavior changes](#behavior-changes)                                                |
 | 2026-11-26 | Removing an email address or phone number asks in the 400px confirmation dialog, with what it unlinks, Cancel and a red Remove.                 | [Colors, type and components](#colors-type-and-components)                           |
 | 2026-11-26 | Space info is in the room list header's space menu too, under Space home; a space's info pane is titled "Space info".                           | [Behavior changes](#behavior-changes)                                                |
+| 2026-11-27 | PDF and Markdown files open in a full-window viewer like pictures', under its top bar; the right pane has no document page.                     | [Behavior changes](#behavior-changes)                                                |
 
 ## Upstream merge log
 
