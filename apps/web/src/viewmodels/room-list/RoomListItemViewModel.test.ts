@@ -240,9 +240,12 @@ describe("RoomListItemViewModel", () => {
 
     describe("Muted rooms", () => {
         const mute = (): void => {
-            vi.spyOn(EchoChamber, "forRoom").mockReturnValue({
-                notificationVolume: ElementRoomNotifState.Mute,
-            } as unknown as RoomEchoChamber);
+            // An emitter, as the view model listens for changes of the room's notification setting
+            vi.spyOn(EchoChamber, "forRoom").mockReturnValue(
+                Object.assign(new EventEmitter(), {
+                    notificationVolume: ElementRoomNotifState.Mute,
+                }) as unknown as RoomEchoChamber,
+            );
             // A muted room's push rule gives it no notification level
             vi.spyOn(notificationState, "level", "get").mockReturnValue(NotificationLevel.None);
         };
