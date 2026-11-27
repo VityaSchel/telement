@@ -68,3 +68,9 @@ export async function paintedMiddles(boxes: DOMRect[]): Promise<number[]> {
         return top + (y0 + (drawn.indexOf(true) + drawn.lastIndexOf(true) + 1) / 2) / scale;
     });
 }
+
+/** The color the screen shows at a point of the page, in CSS pixels, as `[red, green, blue]`. */
+export async function screenColor(x: number, y: number): Promise<[number, number, number]> {
+    const { data } = await screenPixels({ x: Math.round(x), y: Math.round(y), width: 1, height: 1 });
+    return [data[0], data[1], data[2]];
+}
