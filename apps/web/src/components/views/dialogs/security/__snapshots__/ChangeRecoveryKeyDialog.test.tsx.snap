@@ -123,20 +123,18 @@ exports[`<ChangeRecoveryKeyDialog /> > shows the confirmation screen when the ke
         </p>
       </div>
       <div
-        class="mx_EncryptionCard_buttons"
+        class="_footer mx_Dialog_buttons"
       >
         <button
           class="_button"
-          data-kind="primary"
-          data-size="lg"
-          role="button"
-          tabindex="0"
+          type="button"
         >
           Done
         </button>
       </div>
     </div>
     <div
+      aria-describedby="react-use-id-1"
       aria-label="Close dialog"
       class="mx_AccessibleButton mx_Dialog_cancelButton"
       role="button"

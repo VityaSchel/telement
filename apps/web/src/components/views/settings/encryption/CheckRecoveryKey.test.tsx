@@ -162,7 +162,7 @@ describe("<CheckRecoveryKey />", () => {
         expect(onFinish).not.toHaveBeenCalled();
         // The key is not marked as incorrect and can be submitted again
         expect(screen.queryByText("Incorrect recovery key")).not.toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Continue" })).not.toHaveAttribute("aria-disabled", "true");
+        expect(screen.getByRole("button", { name: "Continue" })).not.toBeDisabled();
     });
 
     it("should accept any key when the key description has no MAC", async () => {

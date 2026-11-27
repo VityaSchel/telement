@@ -230,10 +230,10 @@ describe("<ChangeRecoveryKeyBody />", () => {
 
             const finishButton = getByRole("button", { name: "Finish set up" });
             await userEvent.type(getByTitle("Enter recovery key"), "wrong recovery key{Enter}");
-            // The button is only `aria-disabled`, so clicking it still reaches the form
+            // Telement: the dialog footer's button is disabled, so neither Enter nor a click submits the form
             await user.click(finishButton);
 
-            expect(finishButton).toHaveAttribute("aria-disabled", "true");
+            expect(finishButton).toBeDisabled();
             expect(matrixClient.getCrypto()!.bootstrapSecretStorage).not.toHaveBeenCalled();
             expect(onFinish).not.toHaveBeenCalled();
         });
