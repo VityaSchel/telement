@@ -55,6 +55,8 @@ export type PdfUsercontentMessage =
     /** The zoom level changed. `scale` is a percentage. */
     | { type: "scale"; scale: number }
     | { type: "position"; position: PdfPosition }
+    /** Telement: the reader pressed Escape in the document, which closes the viewer. */
+    | { type: "escape" }
     /** For the log, not the reader. */
     | { type: "error"; message: string };
 
@@ -124,6 +126,8 @@ export function parsePdfUsercontentMessage(data: unknown): PdfUsercontentMessage
             const { page, scale, left, top } = data.position;
             return { type: "position", position: { page, scale, left, top } };
         }
+        case "escape":
+            return { type: "escape" };
         case "error":
             if (typeof data.message !== "string") return;
             return { type: "error", message: data.message.slice(0, MAX_ERROR_MESSAGE_LENGTH) };

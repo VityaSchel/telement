@@ -34,7 +34,7 @@ export interface DocumentPreviewFile {
 }
 
 /**
- * Opens a file in a document preview, in the right panel of the room currently being viewed.
+ * Opens a file in a document preview over the room currently being viewed.
  * The file is shown under the name given to {@link DocumentPreviewApi.getPreviewOpener}.
  * An error fetching the file is shown in the preview rather than thrown.
  * @param file - The file to show.

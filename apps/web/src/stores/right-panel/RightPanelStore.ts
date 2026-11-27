@@ -26,7 +26,6 @@ import {
 import { type ActionPayload } from "../../dispatcher/payloads";
 import { Action } from "../../dispatcher/actions";
 import { type ActiveRoomChangedPayload } from "../../dispatcher/payloads/ActiveRoomChangedPayload";
-import { type OpenDocumentViewerPayload } from "../../dispatcher/payloads/OpenDocumentViewerPayload";
 import { SDKContextClass } from "../../contexts/SDKContextClass";
 import { MatrixClientPeg } from "../../MatrixClientPeg";
 
@@ -90,25 +89,6 @@ export default class RightPanelStore extends ReadyWatchingStore {
             case Action.ActiveRoomChanged: {
                 const changePayload = <ActiveRoomChangedPayload>payload;
                 this.handleViewedRoomChange(changePayload.oldRoomId, changePayload.newRoomId);
-                break;
-            }
-
-            case Action.OpenDocumentViewer: {
-                const { event, file } = <OpenDocumentViewerPayload>payload;
-                // A file has no room of its own, so it opens in the room being viewed.
-                const roomId = event?.getRoomId() ?? this.viewedRoomId ?? "";
-                const card: IRightPanelCard = {
-                    phase: RightPanelPhases.DocumentViewer,
-                    state: { documentViewer: event ? { event } : { file } },
-                };
-                const currentPhase = this.currentCardForRoom(roomId).phase;
-
-                // Stack over open cards for back navigation; replace an existing viewer.
-                if (this.isOpenForRoom(roomId) && currentPhase && currentPhase !== RightPanelPhases.DocumentViewer) {
-                    this.pushCard(card, true, roomId);
-                } else {
-                    this.setCard(card, true, roomId);
-                }
                 break;
             }
         }
@@ -389,11 +369,6 @@ export default class RightPanelStore extends ReadyWatchingStore {
                     logger.warn("removed card from right panel because of missing widgetId in card state");
                 }
                 return !!card.state?.widgetId;
-            case RightPanelPhases.DocumentViewer:
-                if (!card.state?.documentViewer) {
-                    logger.warn("removed card from right panel because of missing documentViewer in card state");
-                }
-                return !!card.state?.documentViewer;
         }
         return true;
     }

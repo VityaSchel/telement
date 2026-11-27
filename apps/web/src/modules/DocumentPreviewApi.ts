@@ -35,7 +35,7 @@ export class DocumentPreviewApi implements IDocumentPreviewApi {
         if (!documentViewerForFile({ mimetype, name })) return null;
 
         return ({ blob }) => {
-            // The card opens in the viewed room, and the right panel drops it if there is none.
+            // Telement: the viewer opens over the whole window, but the contract still asks for a viewed room.
             // If the context has not loaded yet, no room can have been viewed.
             if (!this.sdkContext?.roomViewStore.getRoomId()) {
                 throw new Error("No room is being viewed");

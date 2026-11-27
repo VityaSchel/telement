@@ -1,0 +1,535 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`DocumentLightboxView > matches snapshot for the Markdown story 1`] = `
+<div>
+  <div
+    style="height: 560px; background-color: rgb(0, 0, 0);"
+  >
+    <div
+      aria-labelledby="react-use-id-1"
+      aria-modal="true"
+      class="cpd-theme-dark DocumentLightboxView-module_root"
+      role="dialog"
+    >
+      <div
+        class="DocumentLightboxView-module_topBar"
+      >
+        <div
+          class="DocumentLightboxView-module_sender"
+        >
+          <button
+            aria-label="View profile"
+            class="DocumentLightboxView-module_avatarButton"
+            type="button"
+          >
+            <span
+              aria-label="@alice:example.org"
+              class="_avatar_va14e_8 DocumentLightboxView-module_avatar"
+              data-color="3"
+              data-type="round"
+              role="img"
+              style="--cpd-avatar-size: 32px;"
+            >
+              <img
+                alt=""
+                class="_image_va14e_43"
+                data-type="round"
+                height="32px"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                src="/static/profile-pics/profile1.png"
+                width="32px"
+              />
+            </span>
+          </button>
+          <div
+            class="DocumentLightboxView-module_senderText"
+          >
+            <span
+              class="DocumentLightboxView-module_senderName"
+            >
+              Alice
+            </span>
+            <a
+              class="DocumentLightboxView-module_date"
+              data-kind="primary"
+              href="https://matrix.to/#/!room:example.org/$event"
+            >
+              Thu, Nov 26, 2026, 10:05 AM
+            </a>
+          </div>
+        </div>
+        <div
+          class="DocumentLightboxView-module_title"
+          id="react-use-id-1"
+        >
+          Release notes.md (2.1 KB)
+        </div>
+        <div
+          class="DocumentLightboxView-module_toolbar"
+        >
+          <button
+            aria-disabled="false"
+            aria-label="Save as…"
+            aria-labelledby="react-use-id-2"
+            class="_icon-button_1215g_8 DocumentLightboxView-module_iconButton"
+            data-kind="primary"
+            role="button"
+            style="--cpd-icon-button-size: 36px;"
+            tabindex="0"
+          >
+            <div
+              class="_indicator-icon_j097f_17"
+              style="--cpd-icon-button-size: 100%;"
+            >
+              <svg
+                fill="currentColor"
+                height="1em"
+                viewBox="0 0 24 24"
+                width="1em"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M12 15.575q-.2 0-.375-.062a.9.9 0 0 1-.325-.213l-3.6-3.6a.95.95 0 0 1-.275-.7q0-.425.275-.7.274-.275.712-.288t.713.263L11 12.15V5q0-.424.287-.713A.97.97 0 0 1 12 4q.424 0 .713.287Q13 4.576 13 5v7.15l1.875-1.875q.274-.274.713-.263.437.014.712.288a.95.95 0 0 1 .275.7.95.95 0 0 1-.275.7l-3.6 3.6q-.15.15-.325.212a1.1 1.1 0 0 1-.375.063M6 20q-.824 0-1.412-.587A1.93 1.93 0 0 1 4 18v-2q0-.424.287-.713A.97.97 0 0 1 5 15q.424 0 .713.287Q6 15.576 6 16v2h12v-2q0-.424.288-.713A.97.97 0 0 1 19 15q.424 0 .712.287.288.288.288.713v2q0 .824-.587 1.413A1.93 1.93 0 0 1 18 20z"
+                />
+              </svg>
+            </div>
+          </button>
+          <button
+            aria-expanded="false"
+            aria-haspopup="menu"
+            aria-label="Options"
+            aria-labelledby="react-use-id-3"
+            class="_icon-button_1215g_8 DocumentLightboxView-module_iconButton DocumentLightboxView-module_optionsButton"
+            data-kind="primary"
+            role="button"
+            style="--cpd-icon-button-size: 36px;"
+            tabindex="0"
+          >
+            <div
+              class="_indicator-icon_j097f_17"
+              style="--cpd-icon-button-size: 100%;"
+            >
+              <svg
+                fill="currentColor"
+                height="1em"
+                viewBox="0 0 24 24"
+                width="1em"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M6 14q-.824 0-1.412-.588A1.93 1.93 0 0 1 4 12q0-.825.588-1.412A1.93 1.93 0 0 1 6 10q.824 0 1.412.588Q8 11.175 8 12t-.588 1.412A1.93 1.93 0 0 1 6 14m6 0q-.825 0-1.412-.588A1.93 1.93 0 0 1 10 12q0-.825.588-1.412A1.93 1.93 0 0 1 12 10q.825 0 1.412.588Q14 11.175 14 12t-.588 1.412A1.93 1.93 0 0 1 12 14m6 0q-.824 0-1.413-.588A1.93 1.93 0 0 1 16 12q0-.825.587-1.412A1.93 1.93 0 0 1 18 10q.824 0 1.413.588Q20 11.175 20 12t-.587 1.412A1.93 1.93 0 0 1 18 14"
+                />
+              </svg>
+            </div>
+          </button>
+          <button
+            aria-label="Close"
+            aria-labelledby="react-use-id-4"
+            class="_icon-button_1215g_8 DocumentLightboxView-module_iconButton"
+            data-autofocus="true"
+            data-kind="primary"
+            role="button"
+            style="--cpd-icon-button-size: 36px;"
+            tabindex="0"
+          >
+            <div
+              class="_indicator-icon_j097f_17"
+              style="--cpd-icon-button-size: 100%;"
+            >
+              <svg
+                fill="currentColor"
+                height="1em"
+                viewBox="0 0 24 24"
+                width="1em"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M6.293 6.293a1 1 0 0 1 1.414 0L12 10.586l4.293-4.293a1 1 0 1 1 1.414 1.414L13.414 12l4.293 4.293a1 1 0 0 1-1.414 1.414L12 13.414l-4.293 4.293a1 1 0 0 1-1.414-1.414L10.586 12 6.293 7.707a1 1 0 0 1 0-1.414"
+                />
+              </svg>
+            </div>
+          </button>
+        </div>
+      </div>
+      <div
+        class="DocumentLightboxView-module_stage"
+      >
+        <div
+          style="overflow: auto; padding: 24px max(16px, 50% - 360px);"
+        >
+          <h1
+            style="font: var(--cpd-font-heading-lg-semibold); margin: 0px 0px 8px;"
+          >
+            Release notes
+          </h1>
+          <p
+            style="margin: 0px;"
+          >
+            The document's text, in a readable column on the viewer's dark backdrop.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`DocumentLightboxView > matches snapshot for the PDF story 1`] = `
+<div>
+  <div
+    style="height: 560px; background-color: rgb(0, 0, 0);"
+  >
+    <div
+      aria-labelledby="react-use-id-1"
+      aria-modal="true"
+      class="cpd-theme-dark DocumentLightboxView-module_root"
+      role="dialog"
+    >
+      <div
+        class="DocumentLightboxView-module_topBar"
+      >
+        <div
+          class="DocumentLightboxView-module_sender"
+        >
+          <button
+            aria-label="View profile"
+            class="DocumentLightboxView-module_avatarButton"
+            type="button"
+          >
+            <span
+              aria-label="@alice:example.org"
+              class="_avatar_va14e_8 DocumentLightboxView-module_avatar"
+              data-color="3"
+              data-type="round"
+              role="img"
+              style="--cpd-avatar-size: 32px;"
+            >
+              <img
+                alt=""
+                class="_image_va14e_43"
+                data-type="round"
+                height="32px"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                src="/static/profile-pics/profile1.png"
+                width="32px"
+              />
+            </span>
+          </button>
+          <div
+            class="DocumentLightboxView-module_senderText"
+          >
+            <span
+              class="DocumentLightboxView-module_senderName"
+            >
+              Alice
+            </span>
+            <a
+              class="DocumentLightboxView-module_date"
+              data-kind="primary"
+              href="https://matrix.to/#/!room:example.org/$event"
+            >
+              Thu, Nov 26, 2026, 10:05 AM
+            </a>
+          </div>
+        </div>
+        <div
+          class="DocumentLightboxView-module_title"
+          id="react-use-id-1"
+        >
+          Spring guide cover brief.pdf (64.8 KB)
+        </div>
+        <div
+          class="DocumentLightboxView-module_toolbar"
+        >
+          <form>
+            <fieldset
+              aria-label="Page 1 of 2"
+              class="DocumentLightboxView-module_pageField"
+            >
+              <input
+                aria-label="Page number"
+                class="DocumentLightboxView-module_pageInput"
+                data-testid="pdf-page-input"
+                inputmode="numeric"
+                value="1"
+              />
+              <span
+                aria-hidden="true"
+                class="DocumentLightboxView-module_pageSeparator"
+              >
+                |
+              </span>
+              <span
+                class="DocumentLightboxView-module_pageTotal"
+                data-testid="pdf-page-total"
+              >
+                2
+              </span>
+            </fieldset>
+          </form>
+          <button
+            aria-label="Zoom out"
+            aria-labelledby="react-use-id-2"
+            class="_icon-button_1215g_8 DocumentLightboxView-module_iconButton"
+            data-kind="primary"
+            role="button"
+            style="--cpd-icon-button-size: 36px;"
+            tabindex="0"
+          >
+            <div
+              class="_indicator-icon_j097f_17"
+              style="--cpd-icon-button-size: 100%;"
+            >
+              <svg
+                fill="currentColor"
+                height="1em"
+                viewBox="0 0 24 24"
+                width="1em"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M13.5 9.5q.425 0 .713.287.288.288.287.713a.97.97 0 0 1-.287.713.97.97 0 0 1-.713.287h-6a.97.97 0 0 1-.713-.287.97.97 0 0 1-.287-.713q0-.425.287-.713A.97.97 0 0 1 7.5 9.5z"
+                />
+                <path
+                  clip-rule="evenodd"
+                  d="M10.5 3a7.5 7.5 0 0 1 5.963 12.049l3.244 3.244a1 1 0 1 1-1.414 1.414l-3.244-3.244A7.5 7.5 0 1 1 10.5 3m0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11"
+                  fill-rule="evenodd"
+                />
+              </svg>
+            </div>
+          </button>
+          <button
+            aria-label="Zoom in"
+            aria-labelledby="react-use-id-3"
+            class="_icon-button_1215g_8 DocumentLightboxView-module_iconButton"
+            data-kind="primary"
+            role="button"
+            style="--cpd-icon-button-size: 36px;"
+            tabindex="0"
+          >
+            <div
+              class="_indicator-icon_j097f_17"
+              style="--cpd-icon-button-size: 100%;"
+            >
+              <svg
+                fill="currentColor"
+                height="1em"
+                viewBox="0 0 24 24"
+                width="1em"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M15.05 16.463a7.5 7.5 0 1 1 1.414-1.414l3.243 3.244a1 1 0 0 1-1.414 1.414zM16 10.5a5.5 5.5 0 1 0-11 0 5.5 5.5 0 0 0 11 0"
+                />
+                <path
+                  d="M7.875 11.375h1.75v1.75q0 .372.252.623A.85.85 0 0 0 10.5 14a.85.85 0 0 0 .623-.252.85.85 0 0 0 .252-.623v-1.75h1.75a.85.85 0 0 0 .623-.252A.85.85 0 0 0 14 10.5a.85.85 0 0 0-.252-.623.85.85 0 0 0-.623-.252h-1.75v-1.75a.85.85 0 0 0-.252-.623A.85.85 0 0 0 10.5 7a.85.85 0 0 0-.623.252.85.85 0 0 0-.252.623v1.75h-1.75a.85.85 0 0 0-.623.252A.85.85 0 0 0 7 10.5q0 .372.252.623a.85.85 0 0 0 .623.252"
+                />
+              </svg>
+            </div>
+          </button>
+          <button
+            aria-disabled="false"
+            aria-label="Save as…"
+            aria-labelledby="react-use-id-4"
+            class="_icon-button_1215g_8 DocumentLightboxView-module_iconButton"
+            data-kind="primary"
+            role="button"
+            style="--cpd-icon-button-size: 36px;"
+            tabindex="0"
+          >
+            <div
+              class="_indicator-icon_j097f_17"
+              style="--cpd-icon-button-size: 100%;"
+            >
+              <svg
+                fill="currentColor"
+                height="1em"
+                viewBox="0 0 24 24"
+                width="1em"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M12 15.575q-.2 0-.375-.062a.9.9 0 0 1-.325-.213l-3.6-3.6a.95.95 0 0 1-.275-.7q0-.425.275-.7.274-.275.712-.288t.713.263L11 12.15V5q0-.424.287-.713A.97.97 0 0 1 12 4q.424 0 .713.287Q13 4.576 13 5v7.15l1.875-1.875q.274-.274.713-.263.437.014.712.288a.95.95 0 0 1 .275.7.95.95 0 0 1-.275.7l-3.6 3.6q-.15.15-.325.212a1.1 1.1 0 0 1-.375.063M6 20q-.824 0-1.412-.587A1.93 1.93 0 0 1 4 18v-2q0-.424.287-.713A.97.97 0 0 1 5 15q.424 0 .713.287Q6 15.576 6 16v2h12v-2q0-.424.288-.713A.97.97 0 0 1 19 15q.424 0 .712.287.288.288.288.713v2q0 .824-.587 1.413A1.93 1.93 0 0 1 18 20z"
+                />
+              </svg>
+            </div>
+          </button>
+          <button
+            aria-expanded="false"
+            aria-haspopup="menu"
+            aria-label="Options"
+            aria-labelledby="react-use-id-5"
+            class="_icon-button_1215g_8 DocumentLightboxView-module_iconButton DocumentLightboxView-module_optionsButton"
+            data-kind="primary"
+            role="button"
+            style="--cpd-icon-button-size: 36px;"
+            tabindex="0"
+          >
+            <div
+              class="_indicator-icon_j097f_17"
+              style="--cpd-icon-button-size: 100%;"
+            >
+              <svg
+                fill="currentColor"
+                height="1em"
+                viewBox="0 0 24 24"
+                width="1em"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M6 14q-.824 0-1.412-.588A1.93 1.93 0 0 1 4 12q0-.825.588-1.412A1.93 1.93 0 0 1 6 10q.824 0 1.412.588Q8 11.175 8 12t-.588 1.412A1.93 1.93 0 0 1 6 14m6 0q-.825 0-1.412-.588A1.93 1.93 0 0 1 10 12q0-.825.588-1.412A1.93 1.93 0 0 1 12 10q.825 0 1.412.588Q14 11.175 14 12t-.588 1.412A1.93 1.93 0 0 1 12 14m6 0q-.824 0-1.413-.588A1.93 1.93 0 0 1 16 12q0-.825.587-1.412A1.93 1.93 0 0 1 18 10q.824 0 1.413.588Q20 11.175 20 12t-.587 1.412A1.93 1.93 0 0 1 18 14"
+                />
+              </svg>
+            </div>
+          </button>
+          <button
+            aria-label="Close"
+            aria-labelledby="react-use-id-6"
+            class="_icon-button_1215g_8 DocumentLightboxView-module_iconButton"
+            data-autofocus="true"
+            data-kind="primary"
+            role="button"
+            style="--cpd-icon-button-size: 36px;"
+            tabindex="0"
+          >
+            <div
+              class="_indicator-icon_j097f_17"
+              style="--cpd-icon-button-size: 100%;"
+            >
+              <svg
+                fill="currentColor"
+                height="1em"
+                viewBox="0 0 24 24"
+                width="1em"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M6.293 6.293a1 1 0 0 1 1.414 0L12 10.586l4.293-4.293a1 1 0 1 1 1.414 1.414L13.414 12l4.293 4.293a1 1 0 0 1-1.414 1.414L12 13.414l-4.293 4.293a1 1 0 0 1-1.414-1.414L10.586 12 6.293 7.707a1 1 0 0 1 0-1.414"
+                />
+              </svg>
+            </div>
+          </button>
+        </div>
+      </div>
+      <div
+        class="DocumentLightboxView-module_stage"
+      >
+        <div
+          style="display: flex; justify-content: center; padding: 16px; overflow: hidden;"
+        >
+          <div
+            style="aspect-ratio: 210 / 297; height: 100%; background-color: rgb(255, 255, 255);"
+          />
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`DocumentLightboxView > matches snapshot for the module's file story 1`] = `
+<div>
+  <div
+    style="height: 560px; background-color: rgb(0, 0, 0);"
+  >
+    <div
+      aria-labelledby="react-use-id-1"
+      aria-modal="true"
+      class="cpd-theme-dark DocumentLightboxView-module_root"
+      role="dialog"
+    >
+      <div
+        class="DocumentLightboxView-module_topBar"
+      >
+        <div
+          class="DocumentLightboxView-module_sender"
+        />
+        <div
+          class="DocumentLightboxView-module_title"
+          id="react-use-id-1"
+        >
+          notes.md
+        </div>
+        <div
+          class="DocumentLightboxView-module_toolbar"
+        >
+          <button
+            aria-disabled="false"
+            aria-label="Save as…"
+            aria-labelledby="react-use-id-2"
+            class="_icon-button_1215g_8 DocumentLightboxView-module_iconButton"
+            data-kind="primary"
+            role="button"
+            style="--cpd-icon-button-size: 36px;"
+            tabindex="0"
+          >
+            <div
+              class="_indicator-icon_j097f_17"
+              style="--cpd-icon-button-size: 100%;"
+            >
+              <svg
+                fill="currentColor"
+                height="1em"
+                viewBox="0 0 24 24"
+                width="1em"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M12 15.575q-.2 0-.375-.062a.9.9 0 0 1-.325-.213l-3.6-3.6a.95.95 0 0 1-.275-.7q0-.425.275-.7.274-.275.712-.288t.713.263L11 12.15V5q0-.424.287-.713A.97.97 0 0 1 12 4q.424 0 .713.287Q13 4.576 13 5v7.15l1.875-1.875q.274-.274.713-.263.437.014.712.288a.95.95 0 0 1 .275.7.95.95 0 0 1-.275.7l-3.6 3.6q-.15.15-.325.212a1.1 1.1 0 0 1-.375.063M6 20q-.824 0-1.412-.587A1.93 1.93 0 0 1 4 18v-2q0-.424.287-.713A.97.97 0 0 1 5 15q.424 0 .713.287Q6 15.576 6 16v2h12v-2q0-.424.288-.713A.97.97 0 0 1 19 15q.424 0 .712.287.288.288.288.713v2q0 .824-.587 1.413A1.93 1.93 0 0 1 18 20z"
+                />
+              </svg>
+            </div>
+          </button>
+          <button
+            aria-label="Close"
+            aria-labelledby="react-use-id-3"
+            class="_icon-button_1215g_8 DocumentLightboxView-module_iconButton"
+            data-autofocus="true"
+            data-kind="primary"
+            role="button"
+            style="--cpd-icon-button-size: 36px;"
+            tabindex="0"
+          >
+            <div
+              class="_indicator-icon_j097f_17"
+              style="--cpd-icon-button-size: 100%;"
+            >
+              <svg
+                fill="currentColor"
+                height="1em"
+                viewBox="0 0 24 24"
+                width="1em"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M6.293 6.293a1 1 0 0 1 1.414 0L12 10.586l4.293-4.293a1 1 0 1 1 1.414 1.414L13.414 12l4.293 4.293a1 1 0 0 1-1.414 1.414L12 13.414l-4.293 4.293a1 1 0 0 1-1.414-1.414L10.586 12 6.293 7.707a1 1 0 0 1 0-1.414"
+                />
+              </svg>
+            </div>
+          </button>
+        </div>
+      </div>
+      <div
+        class="DocumentLightboxView-module_stage"
+      >
+        <div
+          style="overflow: auto; padding: 24px max(16px, 50% - 360px);"
+        >
+          <h1
+            style="font: var(--cpd-font-heading-lg-semibold); margin: 0px 0px 8px;"
+          >
+            Release notes
+          </h1>
+          <p
+            style="margin: 0px;"
+          >
+            The document's text, in a readable column on the viewer's dark backdrop.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+`;

@@ -1,0 +1,188 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* The viewer sits over the lightbox's dark backdrop in every theme, so it uses the dark theme's tokens. Its top bar is
+   the picture viewer's (_ImageView.pcss): 68px tall on the viewer's dark canvas, the sender 16px from the start, the
+   file's name in the middle, and 36px buttons 12px apart, ending 16px from the end. */
+.root {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    pointer-events: auto;
+    color: var(--cpd-color-text-primary);
+    font: var(--cpd-font-body-md-regular);
+}
+
+.topBar {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    height: 68px;
+    /* Opaque, so that the app behind the backdrop doesn't show between the buttons */
+    background-color: var(--cpd-color-bg-canvas-default);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .topBar {
+        animation: top-bar-in 300ms;
+    }
+}
+
+@keyframes top-bar-in {
+    from {
+        opacity: 0;
+    }
+}
+
+/* The three parts share the bar equally, so the title stays in the middle whatever the sender's and the toolbar's
+   widths */
+.sender,
+.title,
+.toolbar {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.sender {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+    padding-inline-start: var(--cpd-space-4x);
+}
+
+.avatar {
+    flex-shrink: 0;
+}
+
+.avatarButton {
+    display: flex;
+    flex-shrink: 0;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+}
+
+.avatarButton:focus-visible {
+    outline: 2px solid var(--cpd-color-border-focused);
+    outline-offset: 2px;
+}
+
+.senderText {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.senderName {
+    overflow: hidden;
+    font: var(--cpd-font-body-md-semibold);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.date {
+    overflow: hidden;
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-regular);
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.date:hover,
+.date:focus-visible {
+    text-decoration: underline;
+}
+
+/* A long name takes two lines at most, which the bar has room for */
+.title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font: var(--cpd-font-body-xs-regular);
+    /* The picture viewer's 12px, which falls between Compound's sizes */
+    font-size: 0.75rem;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--cpd-space-3x);
+    padding-inline-end: var(--cpd-space-4x);
+}
+
+/* Compound draws icon buttons in the secondary icon color; the viewer draws every control in one bright color, and
+   keeps the picture viewer's 24px icons rather than Compound's 3/4 of the button. */
+.toolbar .iconButton {
+    --cpd-color-icon-secondary: var(--cpd-color-icon-primary);
+
+    flex-shrink: 0;
+    padding: calc((var(--tl-control-size) - var(--cpd-space-6x)) / 2);
+}
+
+/* The overflow glyph is thinner, so the picture viewer draws it 28px */
+.toolbar .optionsButton {
+    padding: calc((var(--tl-control-size) - 28px) / 2);
+}
+
+.pageField {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+
+    /* Strip the fieldset's own border, spacing and min-width. */
+    border: none;
+    margin: 0;
+    padding: 0;
+    min-inline-size: 0;
+}
+
+.pageInput {
+    box-sizing: border-box;
+    width: calc(4ch + 2 * var(--cpd-space-2x));
+    height: var(--tl-control-size);
+    padding: 0 var(--cpd-space-2x);
+    text-align: center;
+    color: var(--cpd-color-text-primary);
+    background: var(--cpd-color-bg-canvas-default);
+    border: var(--cpd-border-width-1) solid var(--cpd-color-border-interactive-primary);
+    border-radius: var(--cpd-radius-pill-effect);
+    font: var(--cpd-font-body-sm-medium);
+}
+
+.pageInput:focus-visible {
+    outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
+    outline-offset: 1px;
+}
+
+.pageSeparator,
+.pageTotal {
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-medium);
+}
+
+/* The document fills the rest of the window */
+.stage {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.stage > * {
+    flex: 1;
+    min-height: 0;
+}

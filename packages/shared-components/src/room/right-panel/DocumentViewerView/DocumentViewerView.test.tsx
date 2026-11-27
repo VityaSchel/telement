@@ -42,19 +42,6 @@ describe("DocumentViewerView", () => {
         expect(viewer).toHaveClass(styles.viewer);
     });
 
-    it("shows the toolbar only when the viewer provides one", () => {
-        const { rerender } = renderView();
-        expect(screen.queryByText("Controls")).not.toBeInTheDocument();
-
-        rerender(
-            <I18nContext.Provider value={new I18nApi()}>
-                <DocumentViewerView status="ready" toolbar={<span>Controls</span>} />
-            </I18nContext.Provider>,
-        );
-
-        expect(screen.getByText("Controls").parentElement).toHaveClass(styles.toolbar);
-    });
-
     it("announces that the document is loading, over the surface", () => {
         renderView({ status: "loading" });
 

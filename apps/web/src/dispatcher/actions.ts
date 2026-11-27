@@ -377,12 +377,6 @@ export enum Action {
     FocusMessageSearch = "focus_search",
 
     /**
-     * Opens the given event's attachment in its document viewer in the right panel. Use with an
-     * OpenDocumentViewerPayload.
-     */
-    OpenDocumentViewer = "open_document_viewer",
-
-    /**
      * Open the direct message dialog
      */
     CreateChat = "view_create_chat",

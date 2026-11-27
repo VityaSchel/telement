@@ -10,13 +10,13 @@ Please see LICENSE in the repository root for full details.
  * is styled by element under `.content`. The frame around it comes from DocumentViewerView.
  */
 
-/* Fills the shell's document surface, which is the positioning context. */
+/* Fills the shell's document surface, which is the positioning context. Telement: the full-window viewer shows the
+   text in a column up to 720px wide in the middle, on the viewer's dark backdrop, and scrolls at the window's edge. */
 .content {
     position: absolute;
     inset: 0;
     overflow: auto;
-    padding: var(--cpd-space-4x) var(--cpd-space-3x);
-    background: var(--cpd-color-bg-canvas-default);
+    padding: var(--cpd-space-6x) max(var(--cpd-space-4x), calc((100% - 720px) / 2));
     font: var(--cpd-font-body-md-regular);
     /* Long URLs and identifiers must not force the panel wider. */
     overflow-wrap: anywhere;

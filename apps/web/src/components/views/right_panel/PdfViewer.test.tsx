@@ -10,7 +10,6 @@ Please see LICENSE files in the repository root for full details.
 import React, { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "test-utils-rtl";
-import userEvent from "@testing-library/user-event";
 
 import { PdfViewer, PDF_IFRAME_PERMISSIONS, PDF_USERCONTENT_URL } from "./PdfViewer";
 import SettingsStore from "../../../settings/SettingsStore";
@@ -18,6 +17,7 @@ import { SettingLevel } from "../../../settings/SettingLevel";
 import { flushPdfViewerState } from "../../../utils/pdfViewerState";
 import { type DocumentMedia } from "../../../@types/document-viewer";
 import { type PdfHostMessage, type PdfUsercontentMessage } from "../../../usercontent/pdf/protocol";
+import { type DocumentViewerControls } from "../../../telement/media/DocumentViewerControls";
 
 function media(
     name = "spec.pdf",
@@ -99,13 +99,18 @@ async function loadIntoIframe(iframe: FakeIframe): Promise<PdfHostMessage & { ty
 /** Render, load and lay out. */
 async function renderLoaded(
     pdfMedia: DocumentMedia = media(),
-    { pageCount = 100, page = 1 } = {},
+    { pageCount = 100, page = 1, onControlsChange = vi.fn() } = {},
 ): Promise<{ iframe: FakeIframe; unmount: () => void }> {
-    const { unmount } = render(<PdfViewer media={pdfMedia} />);
+    const { unmount } = render(<PdfViewer media={pdfMedia} onControlsChange={onControlsChange} />);
     const iframe = attachIframe();
     await loadIntoIframe(iframe);
     fromIframe(iframe, { type: "loaded", pageCount, page } satisfies PdfUsercontentMessage);
     return { iframe, unmount };
+}
+
+/** The controls the viewer was last handed for its top bar. */
+function lastControls(onControlsChange: ReturnType<typeof vi.fn>): DocumentViewerControls | undefined {
+    return onControlsChange.mock.lastCall?.[0];
 }
 
 /** The setting write resolves a tick after unmount. */
@@ -193,7 +198,8 @@ describe("PdfViewer", () => {
         });
 
         it("ignores messages from its iframe that do not fit the protocol", async () => {
-            const { iframe } = await renderLoaded();
+            const onControlsChange = vi.fn();
+            const { iframe } = await renderLoaded(media(), { onControlsChange });
 
             fromIframe(iframe, { type: "page", page: "7" });
             fromIframe(iframe, { type: "page", page: -1 });
@@ -201,8 +207,7 @@ describe("PdfViewer", () => {
             fromIframe(iframe, "page 7");
             fromIframe(iframe, { type: "error" });
 
-            expect(screen.getByTestId("pdf-page-input")).toHaveValue("1");
-            expect(screen.getByTestId("pdf-page-total")).toHaveTextContent("100");
+            expect(lastControls(onControlsChange)).toMatchObject({ currentPage: 1, pageCount: 100 });
             expect(screen.queryByRole("alert")).not.toBeInTheDocument();
         });
 
@@ -300,154 +305,109 @@ describe("PdfViewer", () => {
         });
     });
 
-    describe("pages", () => {
-        it("shows the current page and total once the iframe has laid the document out", async () => {
-            render(<PdfViewer media={media()} />);
+    // Telement: the page field and the zoom buttons are in the full-window viewer's top bar.
+    describe("controls", () => {
+        it("hands the viewer the current page and total once the iframe has laid the document out", async () => {
+            const onControlsChange = vi.fn();
+            render(<PdfViewer media={media()} onControlsChange={onControlsChange} />);
             const iframe = attachIframe();
 
             expect(screen.getByRole("status")).toHaveTextContent("Loading document");
-            expect(screen.queryByTestId("pdf-page-input")).not.toBeInTheDocument();
+            expect(lastControls(onControlsChange)).toBeUndefined();
 
             await loadIntoIframe(iframe);
             fromIframe(iframe, { type: "loaded", pageCount: 100, page: 1 } satisfies PdfUsercontentMessage);
 
             expect(screen.queryByRole("status")).not.toBeInTheDocument();
-            expect(screen.getByTestId("pdf-page-input")).toHaveValue("1");
-            expect(screen.getByTestId("pdf-page-total")).toHaveTextContent("100");
+            expect(lastControls(onControlsChange)).toMatchObject({ currentPage: 1, pageCount: 100 });
         });
 
         it("follows the document as it is scrolled", async () => {
-            const { iframe } = await renderLoaded();
+            const onControlsChange = vi.fn();
+            const { iframe } = await renderLoaded(media(), { onControlsChange });
 
             fromIframe(iframe, { type: "page", page: 5 } satisfies PdfUsercontentMessage);
 
-            await waitFor(() => expect(screen.getByTestId("pdf-page-input")).toHaveValue("5"));
-            expect(screen.getByRole("group", { name: "Page 5 of 100" })).toBeInTheDocument();
+            expect(lastControls(onControlsChange)).toMatchObject({ currentPage: 5, pageCount: 100 });
         });
 
-        it("asks the iframe to jump to a page typed into the selector", async () => {
-            const user = userEvent.setup();
-            const { iframe } = await renderLoaded();
+        it("asks the iframe to go to the page the viewer asks for", async () => {
+            const onControlsChange = vi.fn();
+            const { iframe } = await renderLoaded(media(), { onControlsChange });
 
-            const input = screen.getByTestId("pdf-page-input");
-            await user.clear(input);
-            await user.type(input, "42{Enter}");
+            act(() => lastControls(onControlsChange)!.goToPage(42));
 
             expect(iframe.port.postMessage).toHaveBeenCalledWith({ type: "go_to_page", page: 42 });
         });
 
-        it("reverts an out-of-range or unparseable page instead of jumping", async () => {
-            const user = userEvent.setup();
-            const { iframe } = await renderLoaded();
+        it("asks the iframe to step the zoom when the viewer asks", async () => {
+            const onControlsChange = vi.fn();
+            const { iframe } = await renderLoaded(media(), { onControlsChange });
 
-            const input = screen.getByTestId("pdf-page-input");
-            fromIframe(iframe, { type: "page", page: 7 } satisfies PdfUsercontentMessage);
-            await waitFor(() => expect(input).toHaveValue("7"));
-
-            await user.clear(input);
-            await user.type(input, "500{Enter}");
-            await waitFor(() => expect(input).toHaveValue("7"));
-
-            await user.clear(input);
-            await user.type(input, "abc{Enter}");
-            await waitFor(() => expect(input).toHaveValue("7"));
-
-            expect(sent(iframe).filter((message) => message.type === "go_to_page")).toEqual([]);
-        });
-
-        it("does not overwrite the box while it is being edited", async () => {
-            const user = userEvent.setup();
-            const { iframe } = await renderLoaded();
-
-            const input = screen.getByTestId("pdf-page-input");
-            await user.clear(input);
-            await user.type(input, "12");
-
-            // Scrolling must not clobber a half-typed entry.
-            fromIframe(iframe, { type: "page", page: 3 } satisfies PdfUsercontentMessage);
-
-            expect(input).toHaveValue("12");
-        });
-
-        it("abandons an edit on Escape", async () => {
-            const user = userEvent.setup();
-            const { iframe } = await renderLoaded();
-
-            const input = screen.getByTestId("pdf-page-input");
-            fromIframe(iframe, { type: "page", page: 9 } satisfies PdfUsercontentMessage);
-            await waitFor(() => expect(input).toHaveValue("9"));
-
-            await user.clear(input);
-            await user.type(input, "40{Escape}");
-
-            await waitFor(() => expect(input).toHaveValue("9"));
-            expect(sent(iframe).filter((message) => message.type === "go_to_page")).toEqual([]);
-        });
-    });
-
-    describe("zoom", () => {
-        it("asks the iframe to step the zoom from the toolbar buttons", async () => {
-            const user = userEvent.setup();
-            const { iframe } = await renderLoaded();
-
-            await user.click(screen.getByRole("button", { name: "Zoom in" }));
+            act(() => lastControls(onControlsChange)!.zoomIn());
             expect(iframe.port.postMessage).toHaveBeenCalledWith({ type: "zoom", direction: "in" });
 
-            await user.click(screen.getByRole("button", { name: "Zoom out" }));
+            act(() => lastControls(onControlsChange)!.zoomOut());
             expect(iframe.port.postMessage).toHaveBeenCalledWith({ type: "zoom", direction: "out" });
         });
 
-        it("shows the zoom level the iframe reports", async () => {
-            const { iframe } = await renderLoaded();
-            expect(screen.queryByTestId("pdf-zoom-level")).not.toBeInTheDocument();
+        it("draws no toolbar of its own", async () => {
+            await renderLoaded();
 
-            fromIframe(iframe, { type: "scale", scale: 150 } satisfies PdfUsercontentMessage);
-            expect(screen.getByTestId("pdf-zoom-level")).toHaveTextContent("150%");
-
-            fromIframe(iframe, { type: "scale", scale: 66.7 } satisfies PdfUsercontentMessage);
-            expect(screen.getByTestId("pdf-zoom-level")).toHaveTextContent("67%");
+            expect(screen.queryByRole("button")).not.toBeInTheDocument();
+            expect(screen.queryByRole("group")).not.toBeInTheDocument();
         });
 
-        it("hides the zoom buttons until the document is laid out", () => {
-            render(<PdfViewer media={media()} />);
+        it("takes its controls back when it closes", async () => {
+            const onControlsChange = vi.fn();
+            const { unmount } = await renderLoaded(media(), { onControlsChange });
 
-            expect(screen.queryByRole("button", { name: "Zoom in" })).not.toBeInTheDocument();
+            unmount();
+
+            expect(onControlsChange).toHaveBeenLastCalledWith();
+        });
+    });
+
+    describe("Escape", () => {
+        it("passes on Escape pressed in the document as if pressed on the iframe, which closes the viewer", async () => {
+            const { iframe } = await renderLoaded();
+            const onKeyDown = vi.fn();
+            const frame = screen.getByTestId("pdf-iframe");
+            document.addEventListener("keydown", onKeyDown);
+
+            fromIframe(iframe, { type: "escape" } satisfies PdfUsercontentMessage);
+
+            document.removeEventListener("keydown", onKeyDown);
+            expect(onKeyDown).toHaveBeenCalledTimes(1);
+            const event: KeyboardEvent = onKeyDown.mock.calls[0][0];
+            expect([event.key, event.target, event.bubbles]).toEqual(["Escape", frame, true]);
         });
     });
 
     describe("reading position", () => {
-        it("restores the reading position when the same PDF is reopened", async () => {
-            const { iframe, unmount } = await renderLoaded();
+        // Telement: the viewer opens every document fitted to the window, as it does a picture.
+        it.each([
+            ["a zoom it chose", 150],
+            ["a fit by name", "page-width"],
+        ])(
+            "goes back to the reading position when the same PDF is reopened, fitted to the window rather than at %s",
+            async (_name, scale) => {
+                const { iframe, unmount } = await renderLoaded();
 
-            fromIframe(iframe, {
-                type: "position",
-                position: { page: 12, scale: 150, left: 40, top: 260 },
-            } satisfies PdfUsercontentMessage);
-            unmount();
-            await waitForStateWritten();
+                fromIframe(iframe, {
+                    type: "position",
+                    position: { page: 12, scale, left: 40, top: 260 },
+                } satisfies PdfUsercontentMessage);
+                unmount();
+                await waitForStateWritten();
 
-            // Switching rooms rebuilds the media handle, so the position is keyed on the MXC URI.
-            render(<PdfViewer media={media()} />);
-            const load = await loadIntoIframe(attachIframe());
+                // Switching rooms rebuilds the media handle, so the position is keyed on the MXC URI.
+                render(<PdfViewer media={media()} />);
+                const load = await loadIntoIframe(attachIframe());
 
-            expect(load.position).toEqual({ page: 12, scale: 150, left: 40, top: 260 });
-        });
-
-        it("keeps a fit-to-panel zoom by name, so the iframe recomputes it", async () => {
-            const { iframe, unmount } = await renderLoaded();
-
-            fromIframe(iframe, {
-                type: "position",
-                position: { page: 3, scale: "page-width", left: 0, top: 80 },
-            } satisfies PdfUsercontentMessage);
-            unmount();
-            await waitForStateWritten();
-
-            render(<PdfViewer media={media()} />);
-            const load = await loadIntoIframe(attachIframe());
-
-            expect(load.position).toEqual({ page: 3, scale: "page-width", left: 0, top: 80 });
-        });
+                expect(load.position).toEqual({ page: 12, scale: "page-fit", left: 40, top: 260 });
+            },
+        );
 
         it("keeps reading positions separate for different attachments", async () => {
             const { iframe, unmount } = await renderLoaded(media("first.pdf"));

@@ -31,7 +31,6 @@ import TimelineCard from "../views/right_panel/TimelineCard";
 import { UPDATE_EVENT } from "../../stores/AsyncStore";
 import { type IRightPanelCard, type IRightPanelCardState } from "../../stores/right-panel/RightPanelStoreIPanelState";
 import { Action } from "../../dispatcher/actions";
-import { DocumentViewerCard } from "../views/right_panel/DocumentViewerCard";
 import { type XOR } from "../../@types/common";
 import { Key } from "../../Keyboard";
 import Modal from "../../Modal";
@@ -312,16 +311,6 @@ export default class RightPanel extends React.Component<Props, IState> {
             case RightPanelPhases.Widget:
                 if (!!this.props.room && !!cardState?.widgetId) {
                     card = <WidgetCard room={this.props.room} widgetId={cardState.widgetId} />;
-                }
-                break;
-
-            case RightPanelPhases.DocumentViewer:
-                if (!!cardState?.documentViewer) {
-                    if ("event" in cardState.documentViewer) {
-                        card = <DocumentViewerCard mxEvent={cardState.documentViewer.event} />;
-                    } else if ("file" in cardState.documentViewer) {
-                        card = <DocumentViewerCard file={cardState.documentViewer.file} />;
-                    }
                 }
                 break;
         }

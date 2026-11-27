@@ -18,8 +18,6 @@ export type DocumentViewerStatus = "loading" | "ready" | "error";
 export interface DocumentViewerViewProps {
     /** The lifecycle state presented over the document surface. */
     status: DocumentViewerStatus;
-    /** Controls shown in a bar above the document, if the viewer has any. */
-    toolbar?: ReactNode;
     /**
      * The document surface. Rendered whatever the status, so a viewer that renders imperatively can
      * keep its mount point stable while the loading overlay is up.
@@ -30,20 +28,15 @@ export interface DocumentViewerViewProps {
 }
 
 /**
- * The frame shared by the right panel document viewers: an optional toolbar, the document surface,
- * and the loading and error overlays. What goes on the surface is up to the viewer built on it.
+ * The frame shared by the document viewers: the document surface and the loading and error overlays.
+ * What goes on the surface is up to the viewer built on it. Telement shows it in the full-window
+ * document viewer, whose top bar holds the controls.
  */
-export function DocumentViewerView({
-    status,
-    toolbar,
-    children,
-    className,
-}: Readonly<DocumentViewerViewProps>): JSX.Element {
+export function DocumentViewerView({ status, children, className }: Readonly<DocumentViewerViewProps>): JSX.Element {
     const { translate: _t } = useI18n();
 
     return (
         <div className={classNames(styles.viewer, className)} data-testid="document-viewer">
-            {toolbar ? <div className={styles.toolbar}>{toolbar}</div> : null}
             <div className={styles.body}>
                 {children}
                 {status === "loading" ? (

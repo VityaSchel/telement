@@ -7,9 +7,9 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { logger } from "matrix-js-sdk/src/logger";
-import { PdfViewerView, type PdfViewerStatus } from "@element-hq/web-shared-components";
+import { DocumentViewerView, type DocumentViewerStatus } from "@element-hq/web-shared-components";
 
-import { type DocumentMedia } from "../../../@types/document-viewer";
+import { type DocumentViewerProps } from "../../../utils/documentViewer";
 import { flushPdfViewerState, getPdfViewerState, setPdfViewerState } from "../../../utils/pdfViewerState";
 import {
     type PdfHostMessage,
@@ -49,32 +49,20 @@ function hasPdfHeader(data: Uint8Array): boolean {
 }
 
 /**
- * Shows a PDF attachment in the right panel. pdf.js runs in a usercontent iframe with an opaque origin
- * (see `src/usercontent/pdf/` and `docs/usercontent.md`); this side fetches and checks the attachment,
- * owns the toolbar, and remembers the reading position per MXC URI. Messages from the iframe are
- * validated before use.
+ * Shows a PDF attachment. pdf.js runs in a usercontent iframe with an opaque origin (see
+ * `src/usercontent/pdf/` and `docs/usercontent.md`); this side fetches and checks the attachment,
+ * hands the page and zoom controls to the full-window viewer's top bar (Telement), and remembers the
+ * reading position per MXC URI. Messages from the iframe are validated before use.
  */
-export function PdfViewer({ media }: { media: DocumentMedia }): JSX.Element {
+export function PdfViewer({ media, onControlsChange }: DocumentViewerProps): JSX.Element {
     const iframeRef = useRef<HTMLIFrameElement>(null);
     // A file from a module has no URI, so it gets a key of its own rather than sharing `undefined`.
     const iframeKey = useMemo(() => media.uri ?? `file-${++fileKeyCounter}`, [media]);
     /** The app's end of the channel the iframe hands over with `ready`. */
     const portRef = useRef<MessagePort | null>(null);
-    const [status, setStatus] = useState<PdfViewerStatus>("loading");
+    const [status, setStatus] = useState<DocumentViewerStatus>("loading");
     const [currentPage, setCurrentPage] = useState(1);
     const [pageCount, setPageCount] = useState(0);
-    const [pageInput, setPageInput] = useState("1");
-    const [zoomPercent, setZoomPercent] = useState<number>();
-    // Don't overwrite the page box while it is being typed in.
-    const isEditingPageRef = useRef(false);
-    // Escape blurs the box, and blur commits, so the cancellation must survive into the blur.
-    const isPageEditCancelledRef = useRef(false);
-
-    useEffect(() => {
-        if (isEditingPageRef.current) return;
-
-        setPageInput(String(currentPage));
-    }, [currentPage]);
 
     useEffect(() => {
         const iframe = iframeRef.current;
@@ -83,7 +71,6 @@ export function PdfViewer({ media }: { media: DocumentMedia }): JSX.Element {
         setStatus("loading");
         setCurrentPage(1);
         setPageCount(0);
-        setZoomPercent(undefined);
 
         let disposed = false;
         let isLoaded = false;
@@ -122,7 +109,8 @@ export function PdfViewer({ media }: { media: DocumentMedia }): JSX.Element {
             if (disposed) return;
 
             const saved = media.uri ? getPdfViewerState(media.uri) : undefined;
-            const position = saved && { page: saved.page, scale: saved.scale, left: saved.left, top: saved.top };
+            // Telement: back where the reader was, but fitted to the window, as the viewer opens every document
+            const position = saved && { page: saved.page, scale: "page-fit", left: saved.left, top: saved.top };
 
             // Transferred, not copied.
             send({ type: "load", data: data.buffer, position }, [data.buffer]);
@@ -146,8 +134,12 @@ export function PdfViewer({ media }: { media: DocumentMedia }): JSX.Element {
                 case "page":
                     setCurrentPage(message.page);
                     break;
-                case "scale":
-                    setZoomPercent(message.scale);
+                case "escape":
+                    // Telement: keys pressed in the document stay in the iframe, so Escape is passed on as if
+                    // pressed on the iframe, for the viewer to close
+                    iframe.dispatchEvent(
+                        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+                    );
                     break;
                 case "position":
                     // Positions before `loaded` predate the restore.
@@ -191,17 +183,11 @@ export function PdfViewer({ media }: { media: DocumentMedia }): JSX.Element {
         };
     }, [media]);
 
-    const commitPageInput = useCallback((): void => {
-        const requestedPage = Number.parseInt(pageInput, 10);
-
-        if (Number.isInteger(requestedPage) && requestedPage >= 1 && requestedPage <= pageCount) {
-            // The iframe reports the new page back via `page`.
-            const message: PdfHostMessage = { type: "go_to_page", page: requestedPage };
-            portRef.current?.postMessage(message);
-        } else {
-            setPageInput(String(currentPage));
-        }
-    }, [currentPage, pageCount, pageInput]);
+    const goToPage = useCallback((page: number): void => {
+        // The iframe reports the new page back via `page`.
+        const message: PdfHostMessage = { type: "go_to_page", page };
+        portRef.current?.postMessage(message);
+    }, []);
 
     const zoom = useCallback((direction: PdfZoomDirection): void => {
         const message: PdfHostMessage = { type: "zoom", direction };
@@ -211,48 +197,15 @@ export function PdfViewer({ media }: { media: DocumentMedia }): JSX.Element {
     const zoomIn = useCallback((): void => zoom("in"), [zoom]);
     const zoomOut = useCallback((): void => zoom("out"), [zoom]);
 
-    const onPageInputChange = useCallback((value: string): void => {
-        setPageInput(value);
-    }, []);
+    // Telement: the page field and the zoom buttons are in the viewer's top bar, once the document is laid out.
+    useEffect(() => {
+        onControlsChange?.(pageCount > 0 ? { currentPage, pageCount, goToPage, zoomIn, zoomOut } : undefined);
+    }, [onControlsChange, currentPage, pageCount, goToPage, zoomIn, zoomOut]);
 
-    const onPageInputFocus = useCallback((): void => {
-        isEditingPageRef.current = true;
-        isPageEditCancelledRef.current = false;
-    }, []);
-
-    const onPageInputBlur = useCallback((): void => {
-        isEditingPageRef.current = false;
-
-        if (isPageEditCancelledRef.current) {
-            isPageEditCancelledRef.current = false;
-            setPageInput(String(currentPage));
-            return;
-        }
-
-        commitPageInput();
-    }, [commitPageInput, currentPage]);
-
-    const onPageInputCancel = useCallback((): void => {
-        // The View blurs the input next, which runs the guarded blur handler above.
-        isPageEditCancelledRef.current = true;
-        setPageInput(String(currentPage));
-    }, [currentPage]);
+    useEffect(() => () => onControlsChange?.(), [onControlsChange]);
 
     return (
-        <PdfViewerView
-            status={status}
-            currentPage={currentPage}
-            pageCount={pageCount}
-            pageInput={pageInput}
-            onPageInputChange={onPageInputChange}
-            onPageInputFocus={onPageInputFocus}
-            onPageInputBlur={onPageInputBlur}
-            onPageInputCancel={onPageInputCancel}
-            onPageSubmit={commitPageInput}
-            onZoomIn={zoomIn}
-            onZoomOut={zoomOut}
-            zoomPercent={zoomPercent}
-        >
+        <DocumentViewerView status={status}>
             {/* Keyed on the file so a new document gets a fresh iframe, even when neither file has a URI.
                 `src` is set by the effect above. */}
             <iframe
@@ -263,6 +216,6 @@ export function PdfViewer({ media }: { media: DocumentMedia }): JSX.Element {
                 sandbox={PDF_IFRAME_PERMISSIONS}
                 title={media.name ?? _t("pdf_viewer|title")}
             />
-        </PdfViewerView>
+        </DocumentViewerView>
     );
 }

@@ -374,6 +374,20 @@ describe("PDF usercontent", () => {
             expect(pdfjsMock.MockWorker.instances).toHaveLength(0);
             expect(viewerMock.MockPDFViewer.instances).toHaveLength(0);
         });
+
+        // Telement: keys pressed in the iframe never reach the app, whose full-window viewer closes on Escape.
+        it("tells the app when Escape is pressed in the document, and no other key", () => {
+            const iframe = fakeIframe();
+            startPdfUsercontent({ workerSource: WORKER_SOURCE, win: iframe.win });
+
+            for (const init of [{ key: "a" }, { key: "Escape", shiftKey: true }, { key: "Escape", ctrlKey: true }]) {
+                document.body.dispatchEvent(new KeyboardEvent("keydown", { ...init, bubbles: true }));
+            }
+            expect(iframe.posted()).toEqual([]);
+
+            document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+            expect(iframe.posted()).toEqual([{ type: "escape" }]);
+        });
     });
 
     describe("worker", () => {
@@ -510,11 +524,11 @@ describe("PDF usercontent", () => {
     });
 
     describe("layout", () => {
-        it("fits the document to the iframe and tells the app it is ready", async () => {
+        it("fits the page to the iframe, as the viewer fits a picture, and tells the app it is ready", async () => {
             const iframe = fakeIframe();
             await openDocument(iframe);
 
-            expect(activeViewer().currentScaleValue).toBe("page-width");
+            expect(activeViewer().currentScaleValue).toBe("page-fit");
             expect(iframe.posted()).toContainEqual({ type: "loaded", pageCount: 100, page: 1 });
         });
 
@@ -654,15 +668,15 @@ describe("PDF usercontent", () => {
             expect(getWheelZoomFactor(-1, 1)).toBeGreaterThan(getWheelZoomFactor(-1, 0));
         });
 
-        it("re-fits to width when the iframe is resized, but leaves a chosen zoom alone", async () => {
+        it("re-fits the page when the iframe is resized, but leaves a chosen zoom alone", async () => {
             const resize = mockResizeObserver();
             const iframe = fakeIframe();
             await openDocument(iframe);
             const container = document.getElementById("container")!;
 
-            activeViewer().currentScaleValue = "page-width";
+            activeViewer().currentScaleValue = "page-fit";
             resize.trigger(container);
-            expect(activeViewer().currentScaleValue).toBe("page-width");
+            expect(activeViewer().currentScaleValue).toBe("page-fit");
             expect(activeViewer().update).toHaveBeenCalledTimes(1);
 
             activeViewer().currentScaleValue = "1.75";

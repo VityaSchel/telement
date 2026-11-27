@@ -23,7 +23,6 @@ export const ROOM_INFO_PANE: RightPanelPane = [
     RightPanelPhases.PinnedMessages,
     RightPanelPhases.Extensions,
     RightPanelPhases.Widget,
-    RightPanelPhases.DocumentViewer,
 ];
 
 export const THREADS_PANE: RightPanelPane = [RightPanelPhases.ThreadPanel, RightPanelPhases.ThreadView];

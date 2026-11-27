@@ -14,16 +14,19 @@ import { _t } from "../languageHandler";
 import { MediaEventHelper } from "./MediaEventHelper";
 import { isPdfMimetype } from "./pdfViewer";
 import { isMarkdownFile } from "./markdownViewer";
-import defaultDispatcher from "../dispatcher/dispatcher";
-import { Action } from "../dispatcher/actions";
-import { type OpenDocumentViewerPayload } from "../dispatcher/payloads/OpenDocumentViewerPayload";
+import { type DocumentViewerControls } from "../telement/media/DocumentViewerControls";
 
 /** The props every document viewer component takes. */
 export interface DocumentViewerProps {
     media: DocumentMedia;
+    /**
+     * Telement: called with the controls the full-window viewer's top bar shows for the document, such as a PDF's
+     * page field and zoom, whenever they change, and with nothing while there are none.
+     */
+    onControlsChange?: (controls?: DocumentViewerControls) => void;
 }
 
-/** A viewer for one kind of attachment, shown in the right panel. */
+/** A viewer for one kind of attachment, shown in the full-window document viewer. */
 export interface DocumentViewer {
     /** Whether this viewer can open a file with the given mimetype and name. */
     matches: (file: { mimetype?: string; name?: string }) => boolean;
@@ -105,26 +108,24 @@ export function documentMediaForFile(file: DocumentFile): DocumentMedia | undefi
 }
 
 /**
- * Open the given event's attachment in the right panel of the room it belongs to. The card picks the
- * viewer with {@link documentViewerForEvent}.
+ * Telement: open the given event's attachment in the full-window document viewer, like a picture. The viewer picks
+ * the document viewer with {@link documentViewerForEvent}.
  *
- * Dispatched rather than calling RightPanelStore directly: this module is reached from the message
- * body view models, and the store leads back round to the message bodies via SDKContextClass.
+ * Loaded on first use, which also keeps the viewer, with the message menu it offers, out of an import cycle with the
+ * message bodies that reach this module.
  */
 export function openDocumentViewer(mxEvent: MatrixEvent): void {
-    defaultDispatcher.dispatch<OpenDocumentViewerPayload>({
-        action: Action.OpenDocumentViewer,
-        event: mxEvent,
-    });
+    void import("../telement/media/DocumentLightboxDialog").then(({ openDocumentLightbox }) =>
+        openDocumentLightbox({ mxEvent }),
+    );
 }
 
 /**
- * Open the given file in the right panel of the room currently being viewed. The card picks the viewer
- * with {@link documentViewerForFile}.
+ * Telement: open the given file in the full-window document viewer. The viewer picks the document viewer with
+ * {@link documentViewerForFile}.
  */
 export function openDocumentViewerForFile(file: DocumentFile): void {
-    defaultDispatcher.dispatch<OpenDocumentViewerPayload>({
-        action: Action.OpenDocumentViewer,
-        file,
-    });
+    void import("../telement/media/DocumentLightboxDialog").then(({ openDocumentLightbox }) =>
+        openDocumentLightbox({ file }),
+    );
 }

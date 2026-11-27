@@ -12,19 +12,8 @@ Please see LICENSE in the repository root for full details.
     height: 100%;
     overflow: hidden;
     color: var(--cpd-color-text-primary);
-    background: var(--cpd-color-bg-subtle-secondary);
-}
-
-/* Control groups sit at either end of the bar; a lone group sits at the start. */
-.toolbar {
-    flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--cpd-space-4x);
-    padding: var(--cpd-space-2x) var(--cpd-space-3x);
-    border-bottom: var(--cpd-border-width-1) solid var(--cpd-color-border-interactive-secondary);
-    background: var(--cpd-color-bg-canvas-default);
+    /* Telement: the document sits on the backdrop of the full-window viewer */
+    background: transparent;
 }
 
 /* Positioning context for the document surface and the loading/error overlays. */
@@ -43,7 +32,6 @@ Please see LICENSE in the repository root for full details.
     padding: var(--cpd-space-6x) var(--cpd-space-3x);
     text-align: center;
     color: var(--cpd-color-text-secondary);
-    background: var(--cpd-color-bg-subtle-secondary);
     font: var(--cpd-font-body-md-regular);
 }
 

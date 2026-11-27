@@ -46,7 +46,6 @@ export * from "./room/ElementCallAppTile";
 export * from "./room/ElementCallMockView";
 export * from "./room/HistoryVisibilityBadge";
 export * from "./room/right-panel/DocumentViewerView";
-export * from "./room/right-panel/PdfViewerView";
 export * from "./room/right-panel/MarkdownViewerView";
 export * from "./room/right-panel/WidgetContextMenuView";
 export * from "./room/timeline/DateSeparatorView";

@@ -38,32 +38,35 @@ test.describe("Document Preview API", () => {
         },
     });
 
-    test("should open a file from a module in the right panel", async ({ page, room, app }) => {
+    // Telement: documents open in a full-window viewer like pictures', and the right panel has no document page.
+    test("should open a file from a module in the document viewer", async ({ page, room, app }) => {
         await app.viewRoomById(room.roomId);
         await selectModuleOption(page, app, "Preview Markdown");
 
-        const rightPanel = page.locator(".mx_RightPanel");
-        await expect(rightPanel.getByRole("heading", { name: "notes.md" })).toBeVisible();
-        await expect(rightPanel.getByRole("heading", { name: "Module heading" })).toBeVisible();
-        await expect(rightPanel.getByText("Module body text")).toBeVisible();
-        await expect(page.locator(".mx_Dialog")).not.toBeVisible();
+        const viewer = page.getByRole("dialog", { name: "notes.md" });
+        await expect(viewer).toBeVisible();
+        await expect(viewer.getByRole("heading", { name: "Module heading" })).toBeVisible();
+        await expect(viewer.getByText("Module body text")).toBeVisible();
+
+        await page.keyboard.press("Escape");
+        await expect(viewer).not.toBeVisible();
     });
 
     test("should title the preview generically when the file has no name", async ({ page, room, app }) => {
         await app.viewRoomById(room.roomId);
         await selectModuleOption(page, app, "Preview unnamed Markdown");
 
-        const rightPanel = page.locator(".mx_RightPanel");
-        await expect(rightPanel.getByRole("heading", { name: "Document" })).toBeVisible();
-        await expect(rightPanel.getByRole("heading", { name: "Module heading" })).toBeVisible();
+        const viewer = page.getByRole("dialog", { name: "Document" });
+        await expect(viewer).toBeVisible();
+        await expect(viewer.getByRole("heading", { name: "Module heading" })).toBeVisible();
     });
 
     test("should show an error when the file cannot be loaded", async ({ page, room, app }) => {
         await app.viewRoomById(room.roomId);
         await selectModuleOption(page, app, "Preview broken Markdown");
 
-        const rightPanel = page.locator(".mx_RightPanel");
-        await expect(rightPanel.getByRole("heading", { name: "broken.md" })).toBeVisible();
-        await expect(rightPanel.getByRole("alert")).toHaveText("Unable to load this file.");
+        const viewer = page.getByRole("dialog", { name: "broken.md" });
+        await expect(viewer).toBeVisible();
+        await expect(viewer.getByRole("alert")).toHaveText("Unable to load this file.");
     });
 });

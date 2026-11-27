@@ -259,7 +259,6 @@ describe("RoomHeader", () => {
             [RightPanelPhases.PinnedMessages, "Room info"],
             [RightPanelPhases.Extensions, "Room info"],
             [RightPanelPhases.Widget, "Room info"],
-            [RightPanelPhases.DocumentViewer, "Room info"],
             [RightPanelPhases.ThreadPanel, "Threads"],
             [RightPanelPhases.ThreadView, "Threads"],
             [RightPanelPhases.MemberList, "0 members"],

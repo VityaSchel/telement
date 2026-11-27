@@ -5,10 +5,14 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-/* The usercontent iframe the document is rendered in. */
+/* The usercontent iframe the document is rendered in. Telement: it fills the full-window viewer under its top bar. */
 .mx_PdfViewer_iframe {
+    position: absolute;
+    inset: 0;
     display: block;
+    width: 100%;
+    height: 100%;
     border: 0;
-    /* Lets the panel's background show through around the pages. */
+    /* Lets the viewer's backdrop show through around the pages. */
     background: transparent;
 }

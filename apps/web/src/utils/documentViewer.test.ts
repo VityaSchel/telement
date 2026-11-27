@@ -20,7 +20,9 @@ import {
 } from "./documentViewer";
 import { type MediaEventHelper } from "./MediaEventHelper";
 import defaultDispatcher from "../dispatcher/dispatcher";
-import { Action } from "../dispatcher/actions";
+import { openDocumentLightbox } from "../telement/media/DocumentLightboxDialog";
+
+vi.mock("../telement/media/DocumentLightboxDialog", () => ({ openDocumentLightbox: vi.fn() }));
 
 function mkFileEvent(body: string, info?: Record<string, unknown>): MatrixEvent {
     return new MatrixEvent({
@@ -133,23 +135,29 @@ describe("documentMediaForFile", () => {
 describe("openDocumentViewer", () => {
     afterEach(() => {
         vi.restoreAllMocks();
+        vi.mocked(openDocumentLightbox).mockClear();
     });
 
-    it("dispatches the open action for the event", () => {
-        const dispatch = vi.spyOn(defaultDispatcher, "dispatch").mockImplementation(() => {});
+    // Telement: documents open in the full-window viewer, like pictures, and the right panel has no document page.
+    it("opens the event's file in the full-window viewer rather than the right panel", async () => {
+        const dispatch = vi.spyOn(defaultDispatcher, "dispatch");
         const mxEvent = mkFileEvent("README.md", { mimetype: "text/markdown" });
 
         openDocumentViewer(mxEvent);
 
-        expect(dispatch).toHaveBeenCalledWith({ action: Action.OpenDocumentViewer, event: mxEvent });
+        await vi.waitFor(() => expect(openDocumentLightbox).toHaveBeenCalledWith({ mxEvent }));
+        expect(dispatch).not.toHaveBeenCalled();
     });
 
-    it("dispatches the open action for a file", () => {
-        const dispatch = vi.spyOn(defaultDispatcher, "dispatch").mockImplementation(() => {});
+    it("opens a file in the full-window viewer rather than the right panel", async () => {
+        const dispatch = vi.spyOn(defaultDispatcher, "dispatch");
         const file = { mimetype: "application/pdf", name: "spec.pdf", blob: vi.fn() };
 
         openDocumentViewerForFile(file);
 
-        expect(dispatch).toHaveBeenCalledWith({ action: Action.OpenDocumentViewer, file });
+        await vi.waitFor(() => expect(openDocumentLightbox).toHaveBeenCalledWith({ file }));
+        expect(dispatch).not.toHaveBeenCalled();
+        // Not fetched until the viewer asks for it.
+        expect(file.blob).not.toHaveBeenCalled();
     });
 });

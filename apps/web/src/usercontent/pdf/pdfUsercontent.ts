@@ -30,7 +30,8 @@ const MAX_IMAGE_PIXELS = 8192 * 8192;
 const MAX_CANVAS_PIXELS = 2 ** 25;
 const MAX_CANVAS_DIM = 32767;
 
-const FIT_TO_WIDTH = "page-width";
+/** Telement: a document opens fitted to the full-window viewer, as a picture does. */
+const FIT_TO_PAGE = "page-fit";
 /** Scales pdf.js derives from the container size, so they must be re-applied on resize. */
 const RESPONSIVE_SCALE_VALUES = new Set(["auto", "page-fit", "page-width"]);
 
@@ -197,7 +198,7 @@ function openDocument({ container, viewer, workerSource, post, data, position }:
     let isRestored = false;
 
     eventBus.on("pagesinit", () => {
-        pdfViewer.currentScaleValue = FIT_TO_WIDTH;
+        pdfViewer.currentScaleValue = FIT_TO_PAGE;
 
         // pdf.js takes the saved position back as an `XYZ` destination, named scales included.
         if (position && position.page <= pdfViewer.pagesCount) {
@@ -397,6 +398,12 @@ export function startPdfUsercontent({ workerSource, win = window }: PdfUserconte
                 break;
         }
     };
+
+    // Telement: keys pressed here never reach the app, which closes the viewer on Escape.
+    win.document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        post({ type: "escape" });
+    });
 
     // The app tears the iframe down when it is done; release everything as the page goes.
     win.addEventListener("pagehide", () => {

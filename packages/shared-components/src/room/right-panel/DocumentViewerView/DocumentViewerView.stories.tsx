@@ -43,12 +43,6 @@ type Story = StoryObj<typeof meta>;
 
 export const Ready: Story = {};
 
-export const WithToolbar: Story = {
-    args: {
-        toolbar: <span>Toolbar controls</span>,
-    },
-};
-
 export const Loading: Story = {
     args: {
         status: "loading",

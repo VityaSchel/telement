@@ -81,9 +81,12 @@ describe("MarkdownViewerView", () => {
         expect(onContentClick).toHaveBeenCalledOnce();
     });
 
-    it("puts the document on the card's 12px content edge, 16px under the card header", () => {
+    it.each([
+        ["in a column up to 720px wide in the middle of a wide window", 960, 120],
+        ["16px from the edges of a narrow window", 351, 16],
+    ])("lays the document out %s, 24px under the viewer's top bar", (_name, width, edge) => {
         render(
-            <div style={{ position: "relative", width: 351, height: 320 }}>
+            <div style={{ position: "relative", width, height: 320 }}>
                 <MarkdownViewerView {...defaultProps} status="ready" html="<h1>Notes</h1><p>Read me first.</p>" />
             </div>,
             {
@@ -96,7 +99,9 @@ describe("MarkdownViewerView", () => {
         const heading = screen.getByRole("heading", { name: "Notes" }).getBoundingClientRect();
 
         expect([heading.left - content.left, content.right - heading.right, heading.top - content.top]).toEqual([
-            12, 12, 16,
+            edge,
+            edge,
+            24,
         ]);
     });
 

@@ -10,13 +10,15 @@ Please see LICENSE files in the repository root for full details.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DocumentPreviewApi } from "./DocumentPreviewApi";
-import defaultDispatcher from "../dispatcher/dispatcher";
-import { Action } from "../dispatcher/actions";
 import { SDKContextClass } from "../contexts/SDKContextClass";
+import { openDocumentLightbox } from "../telement/media/DocumentLightboxDialog";
+
+vi.mock("../telement/media/DocumentLightboxDialog", () => ({ openDocumentLightbox: vi.fn() }));
 
 describe("DocumentPreviewApi", () => {
     afterEach(() => {
         vi.restoreAllMocks();
+        vi.mocked(openDocumentLightbox).mockClear();
     });
 
     it.each(["application/pdf", "text/markdown"])("offers an opener for %s", (mimetype) => {
@@ -33,9 +35,8 @@ describe("DocumentPreviewApi", () => {
         expect(new DocumentPreviewApi().getPreviewOpener({ mimetype: "image/png" })).toBeNull();
     });
 
-    it("opens the file in the document viewer with the mimetype and name it was got for", async () => {
+    it("opens the file in the full-window document viewer with the mimetype and name it was got for", async () => {
         vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue("!room:example.org");
-        const dispatch = vi.spyOn(defaultDispatcher, "dispatch").mockImplementation(() => {});
         const blob = vi.fn(() => Promise.resolve(new Blob()));
 
         const api = new DocumentPreviewApi();
@@ -43,31 +44,32 @@ describe("DocumentPreviewApi", () => {
 
         api.getPreviewOpener({ mimetype: "application/pdf", name: "spec.pdf" })!({ blob });
 
-        expect(dispatch).toHaveBeenCalledWith({
-            action: Action.OpenDocumentViewer,
-            file: { mimetype: "application/pdf", name: "spec.pdf", blob },
-        });
+        await vi.waitFor(() =>
+            expect(openDocumentLightbox).toHaveBeenCalledWith({
+                file: { mimetype: "application/pdf", name: "spec.pdf", blob },
+            }),
+        );
         // Not fetched until the viewer asks for it.
         expect(blob).not.toHaveBeenCalled();
     });
 
     it("throws if no room is being viewed", async () => {
         vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue(null);
-        const dispatch = vi.spyOn(defaultDispatcher, "dispatch").mockImplementation(() => {});
         const api = new DocumentPreviewApi();
         await api.moduleLoadPromise;
         const openPreview = api.getPreviewOpener({ mimetype: "application/pdf" })!;
 
         expect(() => openPreview({ blob: vi.fn() })).toThrow("No room is being viewed");
-        expect(dispatch).not.toHaveBeenCalled();
+        await Promise.resolve();
+        expect(openDocumentLightbox).not.toHaveBeenCalled();
     });
 
-    it("throws as if no room is being viewed when the SDK context has not loaded yet", () => {
+    it("throws as if no room is being viewed when the SDK context has not loaded yet", async () => {
         vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue("!room:example.org");
-        const dispatch = vi.spyOn(defaultDispatcher, "dispatch").mockImplementation(() => {});
         const openPreview = new DocumentPreviewApi().getPreviewOpener({ mimetype: "application/pdf" })!;
 
         expect(() => openPreview({ blob: vi.fn() })).toThrow("No room is being viewed");
-        expect(dispatch).not.toHaveBeenCalled();
+        await Promise.resolve();
+        expect(openDocumentLightbox).not.toHaveBeenCalled();
     });
 });
