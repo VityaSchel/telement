@@ -55,6 +55,7 @@ import unpinAllDialogStyles from "../../res/css/views/dialogs/_UnpinAllDialog.pc
 import userSettingsDialogStyles from "../../res/css/views/dialogs/_UserSettingsDialog.pcss?raw";
 import widgetCapabilitiesPromptDialogStyles from "../../res/css/views/dialogs/_WidgetCapabilitiesPromptDialog.pcss?raw";
 import accessSecretStorageDialogStyles from "../../res/css/views/dialogs/security/_AccessSecretStorageDialog.pcss?raw";
+import changeRecoveryKeyDialogStyles from "../../res/css/views/dialogs/security/_ChangeRecoveryKeyDialog.pcss?raw";
 import keyBackupFailedDialogStyles from "../../res/css/views/dialogs/security/_KeyBackupFailedDialog.pcss?raw";
 import accessibleButtonStyles from "../../res/css/views/elements/_AccessibleButton.pcss?raw";
 import copyableTextStyles from "../../res/css/views/elements/_CopyableText.pcss?raw";
@@ -110,6 +111,7 @@ const APP_STYLES = [
     userSettingsDialogStyles,
     widgetCapabilitiesPromptDialogStyles,
     accessSecretStorageDialogStyles,
+    changeRecoveryKeyDialogStyles,
     keyBackupFailedDialogStyles,
     accessibleButtonStyles,
     copyableTextStyles,
@@ -436,6 +438,13 @@ describe("Dialogs", () => {
                 width: 400,
             },
             {
+                kind: "the recovery key dialog, which shows the sign out dialog's cards",
+                className: "mx_ChangeRecoveryKeyDialog",
+                wrapper: "",
+                fixedWidth: true,
+                width: 400,
+            },
+            {
                 kind: "a dialog nobody sized",
                 className: "mx_ReportEventDialog",
                 wrapper: "",
@@ -721,7 +730,7 @@ describe("Dialogs", () => {
             renderDialog(
                 "mx_LogoutDialog",
                 "",
-                `<div class="mx_EncryptionCard mx_EncryptionCard_noBorder">
+                `<div class="mx_EncryptionCard mx_EncryptionCard_noBorder mx_EncryptionCard_dialog">
                     <div class="mx_EncryptionCard_header"><h2>Set up recovery</h2></div>
                     <div class="mx_EncryptionCard_emphasisedContent" data-testid="text"><p>Without recovery you lose your messages.</p></div>
                     ${footer([
