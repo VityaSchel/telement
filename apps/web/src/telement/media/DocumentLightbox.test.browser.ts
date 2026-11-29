@@ -10,6 +10,7 @@ import { createElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
+import FocusLock from "react-focus-lock";
 import { Avatar, TooltipProvider } from "@vector-im/compound-web";
 import {
     CloseIcon,
@@ -262,5 +263,24 @@ describe("document viewer's top bar", () => {
         );
         expect(getComputedStyle(documentTitle).fontSize).toBe(getComputedStyle(imageTitle).fontSize);
         expect(getComputedStyle(documentTitle).textAlign).toBe("center");
+    });
+
+    it("opens with the focus on its first control, the sender's avatar, as the picture viewer does", async () => {
+        const container = window.document.createElement("div");
+        window.document.body.append(container);
+        const vm = Object.assign(
+            new MockViewModel<DocumentLightboxViewSnapshot>({ ...snapshot, canViewSender: true }),
+            actions,
+        );
+        root = createRoot(container);
+        // In the focus lock that DocumentLightboxDialog puts it in. Its unit tests run in happy-dom, which doesn't match
+        // the `button:enabled` the lock looks for, so only a browser shows the avatar, a plain button, taking the focus.
+        flushSync(() =>
+            root!.render(
+                h(TooltipProvider, null, h(FocusLock, { returnFocus: true }, h(DocumentLightboxView, { vm }))),
+            ),
+        );
+
+        await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("View profile");
     });
 });

@@ -344,9 +344,10 @@ What Telement changes in Element's behavior, apart from the features described f
   Save as…, the message's "…" menu and close; a module's file has no sender and no menu. A PDF opens fitted to the
   window, at the page it was last read at, and scrolls; Markdown reads in a column up to 720px wide, light text on the
   viewer's dark backdrop. Escape closes the viewer, also from inside the PDF, whose frame passes the key on, and Ctrl+S
-  or Cmd+S saves, as in the picture viewer; focus stays inside and goes back to what opened it. The PDF's frame and its
-  page have the dark viewer's color scheme: browsers paint a frame whose scheme differs from its page's opaque, which
-  showed white around the pages in dark themes.
+  or Cmd+S saves, as in the picture viewer; focus stays inside and goes back to what opened it. It opens with the focus
+  on its first control, as the picture viewer does. The PDF's frame and its page have the dark viewer's color scheme:
+  browsers paint a frame whose scheme differs from its page's opaque, which showed white around the pages in dark
+  themes.
 - **Reply preview:** the composer shows "Reply to <name>" in the sender's colour with the quote's vertical line and a
   one-line excerpt, like the reply quote in messages; Element's "Replying" header is gone.
 - **Floating date** (2026-11-23): while the main timeline scrolls, the date of the first message in view floats in
@@ -1663,6 +1664,7 @@ Deferred work:
 | 2026-11-26 | Removing an email address or phone number asks in the 400px confirmation dialog, with what it unlinks, Cancel and a red Remove.                 | [Colors, type and components](#colors-type-and-components)                           |
 | 2026-11-26 | Space info is in the room list header's space menu too, under Space home; a space's info pane is titled "Space info".                           | [Behavior changes](#behavior-changes)                                                |
 | 2026-11-27 | PDF and Markdown files open in a full-window viewer like pictures', under its top bar; the right pane has no document page.                     | [Behavior changes](#behavior-changes)                                                |
+| 2026-11-29 | The document viewer opens with the focus on its first control, as the picture viewer does, rather than on close.                                | [Behavior changes](#behavior-changes)                                                |
 
 ## Upstream merge log
 

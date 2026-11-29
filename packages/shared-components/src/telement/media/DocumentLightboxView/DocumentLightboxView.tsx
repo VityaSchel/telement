@@ -327,8 +327,6 @@ export function DocumentLightboxView({
                         aria-label={_t("action|close")}
                         tooltip={_t("action|close")}
                         tooltipPlacement="bottom"
-                        // The host's focus lock moves focus here when the viewer opens.
-                        data-autofocus
                         onClick={vm.onClose}
                     >
                         <CloseIcon />

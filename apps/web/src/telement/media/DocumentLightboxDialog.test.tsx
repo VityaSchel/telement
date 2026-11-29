@@ -50,13 +50,18 @@ describe("DocumentLightboxDialog", () => {
         vi.mocked(saveAs).mockReset();
     });
 
-    it("names the viewer after the file, moves focus to close and mounts the document's viewer", async () => {
+    it("names the viewer after the file and mounts the document's viewer", async () => {
         render(<DocumentLightboxDialog mxEvent={mkFileEvent()} onFinished={vi.fn()} />);
 
         expect(screen.getByRole("dialog", { name: "README.md" })).toBeInTheDocument();
-        await waitFor(() => expect(screen.getByRole("button", { name: "Close" })).toHaveFocus());
         // The viewer is code split, so it shows up once its chunk has loaded.
         expect(await screen.findByRole("status")).toHaveTextContent("Loading document");
+    });
+
+    it("moves focus to its first control, the date when the sender's profile can't be shown", async () => {
+        render(<DocumentLightboxDialog mxEvent={mkFileEvent()} onFinished={vi.fn()} />);
+
+        await waitFor(() => expect(screen.getByRole("link", { name: /2026/ })).toHaveFocus());
     });
 
     it("hands the PDF viewer's page field and zoom to the top bar", async () => {
@@ -104,7 +109,7 @@ describe("DocumentLightboxDialog", () => {
                 <DocumentLightboxDialog mxEvent={mkFileEvent()} onFinished={vi.fn()} />
             </>,
         );
-        await waitFor(() => expect(screen.getByRole("button", { name: "Close" })).toHaveFocus());
+        await waitFor(() => expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true));
 
         act(() => screen.getByRole("button", { name: "Outside" }).focus());
 
@@ -171,6 +176,19 @@ describe("DocumentLightboxDialog", () => {
             expect(blob).toHaveBeenCalledOnce();
             expect(screen.queryByRole("button", { name: "Options" })).toBeNull();
             expect(screen.queryByRole("button", { name: "View profile" })).toBeNull();
+        });
+
+        it("moves focus to its first control, Save as…", async () => {
+            const blob = vi.fn(async () => new Blob(["# Hello"], { type: "text/markdown" }));
+
+            render(
+                <DocumentLightboxDialog
+                    file={{ mimetype: "text/markdown", name: "notes.md", blob }}
+                    onFinished={vi.fn()}
+                />,
+            );
+
+            await waitFor(() => expect(screen.getByRole("button", { name: "Save as…" })).toHaveFocus());
         });
 
         it("saves it under its name", async () => {

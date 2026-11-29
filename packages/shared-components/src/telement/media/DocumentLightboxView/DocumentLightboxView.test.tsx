@@ -123,10 +123,10 @@ describe("DocumentLightboxView", () => {
         expect(screen.getByRole("dialog")).toHaveClass("cpd-theme-dark-hc");
     });
 
-    it("marks close to receive focus when the viewer opens", () => {
+    it("marks no control to receive focus, so that the host's focus lock moves it to the first one", () => {
         renderView();
 
-        expect(screen.getByRole("button", { name: "Close" })).toHaveAttribute("data-autofocus");
+        expect(screen.getByRole("dialog").querySelector("[data-autofocus]")).toBeNull();
     });
 
     it("wires the top bar's buttons", () => {

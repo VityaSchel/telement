@@ -39,8 +39,8 @@ interface DocumentLightboxDialogProps {
 /**
  * The document viewer as a lightbox dialog, over the whole window like the picture viewer, with the document viewer
  * that can open the file under its top bar: a PDF or a Markdown file, from a message or from a module. Focus moves to
- * its close button, stays inside it while it is open, the PDF's frame included, and returns to what had it before. Its
- * "…" button opens the message's options menu, as the picture viewer's does.
+ * its first control, as in the picture viewer, stays inside it while it is open, the PDF's frame included, and returns
+ * to what had it before. Its "…" button opens the message's options menu, as the picture viewer's does.
  */
 export function DocumentLightboxDialog({
     mxEvent,
