@@ -1038,13 +1038,25 @@ exports[`<Notifications /> > correctly handles the loading/disabled state 1`] = 
             class="mx_SettingsSubsection_content"
           >
             <div
-              aria-disabled="true"
-              class="mx_AccessibleButton mx_AccessibleButton_hasKind mx_AccessibleButton_kind_danger_outline mx_AccessibleButton_disabled"
-              disabled=""
-              role="button"
-              tabindex="0"
+              class="_list"
+              data-settings-row=""
             >
-              Reset to default settings
+              <button
+                class="_row _interactive _critical"
+                data-settings-row=""
+                disabled=""
+                type="button"
+              >
+                <span
+                  class="_text"
+                >
+                  <span
+                    class="_label _label"
+                  >
+                    Reset to default settings
+                  </span>
+                </span>
+              </button>
             </div>
           </div>
         </div>
@@ -2397,11 +2409,24 @@ exports[`<Notifications /> > matches the snapshot 1`] = `
             class="mx_SettingsSubsection_content"
           >
             <div
-              class="mx_AccessibleButton mx_AccessibleButton_hasKind mx_AccessibleButton_kind_danger_outline"
-              role="button"
-              tabindex="0"
+              class="_list"
+              data-settings-row=""
             >
-              Reset to default settings
+              <button
+                class="_row _interactive _critical"
+                data-settings-row=""
+                type="button"
+              >
+                <span
+                  class="_text"
+                >
+                  <span
+                    class="_label _label"
+                  >
+                    Reset to default settings
+                  </span>
+                </span>
+              </button>
             </div>
           </div>
         </div>

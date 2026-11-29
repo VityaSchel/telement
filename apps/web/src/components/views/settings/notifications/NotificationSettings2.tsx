@@ -8,6 +8,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { type JSX, useState } from "react";
 import { Alert, Form, SettingsToggleInput } from "@vector-im/compound-web";
+import { ActionRowView, ValueRowList } from "@element-hq/web-shared-components";
 
 import NewAndImprovedIcon from "../../../../../res/img/element-icons/new-and-improved.svg";
 import { useMatrixClientContext } from "../../../../contexts/MatrixClientContext";
@@ -372,28 +373,31 @@ export default function NotificationSettings2(): JSX.Element {
                 </SettingsSubsection>
                 <NotificationPusherSettings />
                 <SettingsSubsection heading={_t("settings|notifications|quick_actions_section")}>
-                    {hasUnreadNotifications && (
-                        <AccessibleButton
-                            kind="primary_outline"
-                            disabled={updatingUnread}
-                            onClick={async () => {
-                                setUpdatingUnread(true);
-                                await clearAllNotifications(cli);
-                                setUpdatingUnread(false);
+                    {/* Telement: text rows one under the other, as on the Notifications tab, the reset in red */}
+                    <ValueRowList>
+                        {hasUnreadNotifications && (
+                            <ActionRowView
+                                kind="accent"
+                                disabled={updatingUnread}
+                                onClick={async () => {
+                                    setUpdatingUnread(true);
+                                    await clearAllNotifications(cli);
+                                    setUpdatingUnread(false);
+                                }}
+                            >
+                                {_t("settings|notifications|quick_actions_mark_all_read")}
+                            </ActionRowView>
+                        )}
+                        <ActionRowView
+                            kind="critical"
+                            disabled={model === null}
+                            onClick={() => {
+                                reconcile(DefaultNotificationSettings);
                             }}
                         >
-                            {_t("settings|notifications|quick_actions_mark_all_read")}
-                        </AccessibleButton>
-                    )}
-                    <AccessibleButton
-                        kind="danger_outline"
-                        disabled={model === null}
-                        onClick={() => {
-                            reconcile(DefaultNotificationSettings);
-                        }}
-                    >
-                        {_t("settings|notifications|quick_actions_reset")}
-                    </AccessibleButton>
+                            {_t("settings|notifications|quick_actions_reset")}
+                        </ActionRowView>
+                    </ValueRowList>
                 </SettingsSubsection>
             </SettingsSection>
         </div>

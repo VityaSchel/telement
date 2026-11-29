@@ -742,6 +742,34 @@ describe("<Notifications />", () => {
         });
     });
 
+    describe("quick actions", () => {
+        it("are text rows one under the other on their card, Mark all as read in the accent and the reset in red", async () => {
+            const room = new Room("room123", cli, "@alice:example.org");
+            cli.getRooms = vi.fn(cli.getRooms).mockReturnValue([room]);
+            room.setUnreadNotificationCount(NotificationCountType.Total, 1);
+            await room.addLiveEvents([mkMessage({ event: true, room: "room123", user: "@alice:example.org", ts: 1 })], {
+                addToState: true,
+            });
+
+            const { container } = render(
+                <MatrixClientContext.Provider value={cli}>
+                    <NotificationSettings2 />
+                </MatrixClientContext.Provider>,
+            );
+            await act(waitForUpdate);
+            const markAllRead = await findByRole(container, "button", { name: "Mark all messages as read" });
+            const reset = getByRole(container, "button", { name: labelResetDefault });
+            const list = reset.parentElement!;
+
+            expect([...list.children]).toEqual([markAllRead, reset]);
+            // A list of rows, which the card puts 4px from its edges (ValueRowList)
+            expect(list).toHaveAttribute("data-settings-row");
+            expect(list.parentElement).toHaveClass("mx_SettingsSubsection_content");
+            expect(markAllRead.className).toMatch(/(^|\s)_accent_/);
+            expect(reset.className).toMatch(/(^|\s)_critical_/);
+        });
+    });
+
     describe("clear all notifications", () => {
         it("is hidden when no notifications exist", async () => {
             const room = new Room("room123", cli, "@alice:example.org");
