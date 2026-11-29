@@ -130,7 +130,6 @@
         "view_list": "View list",
         "view_message": "View message",
         "view_source": "View source",
-        "yes": "Yes",
         "yes_dismiss": "Yes, dismiss",
         "zoom_in": "Zoom in",
         "zoom_out": "Zoom out"
@@ -3193,6 +3192,10 @@
             "failed_unpin": "Failed to unpin room",
             "you": "You"
         },
+        "room_settings": {
+            "remove_local_address_description": "This address will be deleted from %(server)s, and people won't be able to join with it anymore.",
+            "remove_published_address_description": "This address won't be published anymore. It isn't deleted from its server."
+        },
         "search": {
             "close_search": "Close search",
             "newer_result": "Newer result",
@@ -3206,6 +3209,7 @@
             "notification_exceptions": "Rooms with their own setting",
             "notification_silent": "Silent",
             "remove_email_description": "This email address will no longer be linked to your account. You won't be able to use it to reset your password.",
+            "remove_item_prompt": "Remove %(item)s?",
             "remove_msisdn_description": "This phone number will no longer be linked to your account.",
             "speaker_description": "The speaker chosen here is used for legacy calls."
         },

@@ -379,6 +379,9 @@ export default class AliasSettings extends React.Component<IProps, IState> {
                     canEdit={this.props.canSetAliases}
                     onItemAdded={this.onLocalAliasAdded}
                     onItemRemoved={this.onLocalAliasDeleted}
+                    removeDescription={_t("telement|room_settings|remove_local_address_description", {
+                        server: localDomain,
+                    })}
                     noItemsLabel={
                         isSpaceRoom
                             ? _t("room_settings|general|no_aliases_space")
@@ -426,6 +429,7 @@ export default class AliasSettings extends React.Component<IProps, IState> {
                         canEdit={this.props.canSetCanonicalAlias}
                         onItemAdded={this.onAltAliasAdded}
                         onItemRemoved={this.onAltAliasDeleted}
+                        removeDescription={_t("telement|room_settings|remove_published_address_description")}
                         suggestionsListId="mx_AliasSettings_altRecommendations"
                         itemsLabel={_t("room_settings|general|aliases_items_label")}
                         noItemsLabel={_t("room_settings|general|aliases_no_items_label")}

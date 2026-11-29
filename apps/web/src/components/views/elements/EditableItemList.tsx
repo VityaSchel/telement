@@ -12,67 +12,35 @@ import { CloseIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 import { _t } from "../../../languageHandler";
 import Field from "./Field";
 import AccessibleButton, { type ButtonEvent } from "./AccessibleButton";
+import Modal from "../../../Modal";
+import QuestionDialog from "../dialogs/QuestionDialog";
 
 interface IItemProps {
     index: number;
     value?: string;
+    /** What removing the item does, the body of the dialog that asks before it is removed. */
+    removeDescription?: string;
     onRemove?(index: number): void;
 }
 
-interface IItemState {
-    verifyRemove: boolean;
-}
-
-export class EditableItem extends React.Component<IItemProps, IItemState> {
-    public state = {
-        verifyRemove: false,
-    };
-
+export class EditableItem extends React.Component<IItemProps> {
+    // Telement: asks in the app's confirmation dialog, as removing an email address does, rather than in the row
     private onRemove = (e: ButtonEvent): void => {
         e.stopPropagation();
         e.preventDefault();
 
-        this.setState({ verifyRemove: true });
-    };
-
-    private onDontRemove = (e: ButtonEvent): void => {
-        e.stopPropagation();
-        e.preventDefault();
-
-        this.setState({ verifyRemove: false });
-    };
-
-    private onActuallyRemove = (e: ButtonEvent): void => {
-        e.stopPropagation();
-        e.preventDefault();
-
-        if (this.props.onRemove) this.props.onRemove(this.props.index);
-        this.setState({ verifyRemove: false });
+        const { finished } = Modal.createDialog(QuestionDialog, {
+            title: _t("telement|settings|remove_item_prompt", { item: this.props.value }),
+            description: this.props.removeDescription,
+            button: _t("action|remove"),
+            danger: true,
+        });
+        void finished.then(([confirmed]) => {
+            if (confirmed) this.props.onRemove?.(this.props.index);
+        });
     };
 
     public render(): React.ReactNode {
-        if (this.state.verifyRemove) {
-            return (
-                <div className="mx_EditableItem">
-                    <span className="mx_EditableItem_promptText">{_t("common|are_you_sure")}</span>
-                    <AccessibleButton
-                        onClick={this.onActuallyRemove}
-                        kind="primary_sm"
-                        className="mx_EditableItem_confirmBtn"
-                    >
-                        {_t("action|yes")}
-                    </AccessibleButton>
-                    <AccessibleButton
-                        onClick={this.onDontRemove}
-                        kind="danger_sm"
-                        className="mx_EditableItem_confirmBtn"
-                    >
-                        {_t("action|no")}
-                    </AccessibleButton>
-                </div>
-            );
-        }
-
         return (
             <div className="mx_EditableItem">
                 <AccessibleButton
@@ -98,6 +66,8 @@ interface IProps {
     canEdit?: boolean;
     canRemove?: boolean;
     suggestionsListId?: string;
+    /** What removing an item does, the body of the dialog that asks before it is removed. */
+    removeDescription?: string;
     onItemAdded?(item?: string): void;
     onItemRemoved?(index: number): void;
     onNewItemChanged?(item: string): void;
@@ -148,7 +118,15 @@ export default class EditableItemList<P extends object> extends React.PureCompon
                 return <li key={item}>{item}</li>;
             }
 
-            return <EditableItem key={item} index={index} value={item} onRemove={this.onItemRemoved} />;
+            return (
+                <EditableItem
+                    key={item}
+                    index={index}
+                    value={item}
+                    removeDescription={this.props.removeDescription}
+                    onRemove={this.onItemRemoved}
+                />
+            );
         });
 
         const editableItemsSection = this.props.canRemove ? editableItems : <ul>{editableItems}</ul>;
