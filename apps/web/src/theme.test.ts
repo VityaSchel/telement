@@ -84,6 +84,39 @@ describe("theme", () => {
             expect(spyClassList).toHaveBeenCalledWith("cpd-theme-dark");
         });
 
+        it("keeps the old theme's Compound class while the new theme's stylesheet loads, then changes both at once", async () => {
+            document.body.className = "cpd-theme-light";
+            lightTheme.disabled = false;
+            try {
+                const switched = setTheme("dark");
+
+                // Compound's tokens keep the old theme's colors, as the old stylesheet, still on, keeps the others
+                expect([...document.body.classList]).toEqual(["cpd-theme-light"]);
+                expect(lightTheme.disabled).toBe(false);
+
+                darkTheme.onload!({} as Event);
+                await switched;
+                expect([...document.body.classList]).toEqual(["cpd-theme-dark"]);
+                expect(lightTheme.disabled).toBe(true);
+            } finally {
+                document.body.className = "";
+            }
+        });
+
+        it("keeps the old theme's Compound class when the new theme's stylesheet fails to load", async () => {
+            document.body.className = "cpd-theme-light";
+            try {
+                await new Promise((resolve) => {
+                    setTheme("dark").catch(resolve);
+                    darkTheme.onerror!("call onerror");
+                });
+
+                expect([...document.body.classList]).toEqual(["cpd-theme-light"]);
+            } finally {
+                document.body.className = "";
+            }
+        });
+
         it("should reject promise on onerror call", () => {
             return expect(
                 new Promise((resolve) => {

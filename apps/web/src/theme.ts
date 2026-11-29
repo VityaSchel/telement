@@ -362,20 +362,11 @@ async function switchToTheme(theme?: string): Promise<void> {
     const styleSheet = styleElements.get(stylesheetName)!;
     styleSheet.disabled = false;
 
-    /**
-     * Adds the Compound theme class to the top-most element in the document
-     * This will automatically refresh the colour scales based on the OS or user
-     * preferences
-     */
-    document.body.classList.remove("cpd-theme-light", "cpd-theme-dark", "cpd-theme-light-hc", "cpd-theme-dark-hc");
-
     let compoundThemeClassName = `cpd-theme-` + (stylesheetName.includes("light") ? "light" : "dark");
     // Always respect user OS preference!
     if (isHighContrastTheme(theme) || window.matchMedia("(prefers-contrast: more)").matches) {
         compoundThemeClassName += "-hc";
     }
-
-    document.body.classList.add(compoundThemeClassName);
 
     return new Promise((resolve, reject) => {
         const switchTheme = function (): void {
@@ -388,6 +379,20 @@ async function switchToTheme(theme?: string): Promise<void> {
                 if (a == styleSheet) return;
                 a.disabled = true;
             });
+            /**
+             * Adds the Compound theme class to the top-most element in the document
+             * This will automatically refresh the colour scales based on the OS or user
+             * preferences
+             */
+            // Telement: once the theme's stylesheet has loaded, with the old stylesheets turned off, so that the colors of
+            // Compound's tokens change in the same frame as the stylesheet's, rather than while it loads
+            document.body.classList.remove(
+                "cpd-theme-light",
+                "cpd-theme-dark",
+                "cpd-theme-light-hc",
+                "cpd-theme-dark-hc",
+            );
+            document.body.classList.add(compoundThemeClassName);
             const bodyStyles = global.getComputedStyle(document.body);
             if (bodyStyles.backgroundColor) {
                 const metaElement = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!;
