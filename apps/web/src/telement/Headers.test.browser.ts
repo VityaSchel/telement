@@ -50,6 +50,7 @@ import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
 import { cornerRadii, toBrowserCss } from "../test/telement/browserCss";
 import { tokenColor } from "../test/telement/computedStyle";
 import { loadInter } from "../test/telement/fonts";
+import { paintedMiddles } from "../test/telement/paintedPixels";
 
 let stylesheet: HTMLStyleElement;
 let removeInter: () => void;
@@ -361,15 +362,71 @@ describe("Telement's headers", () => {
         );
 
         it.each(["cpd-theme-light", "cpd-theme-dark"])(
-            "names the card in the primary text color at 15px semibold, like the room's name in the room header (%s)",
+            "names the card in the primary text color at 17px semibold, as the room's name in the room header is (%s)",
             (theme) => {
-                render(rightPanel(h("div", { className: "mx_BaseCard" }, cardHeader())), theme);
+                render(
+                    h(
+                        "div",
+                        null,
+                        rightPanel(h("div", { className: "mx_BaseCard" }, cardHeader())),
+                        h(Text, { size: "lg", weight: "semibold", className: "roomName" }, "Room"),
+                    ),
+                    theme,
+                );
                 const title = getComputedStyle(document.querySelector(".mx_BaseCard_header_title_heading")!);
+                const roomName = getComputedStyle(document.querySelector(".roomName")!);
 
                 expect(title.color).toBe(tokenColor("--cpd-color-text-primary", document.querySelector("aside")!));
-                expect([title.fontSize, title.fontWeight]).toEqual(["15px", "600"]);
+                expect([title.fontSize, title.fontWeight]).toEqual(["17px", "600"]);
+                const font = (style: CSSStyleDeclaration): string[] => [
+                    style.fontFamily,
+                    style.fontSize,
+                    style.fontWeight,
+                    style.lineHeight,
+                    style.letterSpacing,
+                ];
+                expect(font(title)).toEqual(font(roomName));
             },
         );
+
+        it("draws the card's name at the height of the room's name in the 64px header beside it", async () => {
+            const roomName = h(
+                "div",
+                { style: { width: "320px" } },
+                h(
+                    "header",
+                    { className: "mx_RoomHeader light-panel", style: { display: "flex", alignItems: "center" } },
+                    h(
+                        "button",
+                        { className: "mx_RoomHeader_infoWrapper", type: "button" },
+                        h(
+                            Text,
+                            { as: "div", size: "lg", weight: "semibold", className: "mx_RoomHeader_heading" },
+                            h("span", { className: "mx_RoomHeader_truncated" }, "People"),
+                        ),
+                    ),
+                ),
+            );
+            const title = h("p", { className: "mx_BaseCard_header_title_heading" }, "People");
+            render(
+                h(
+                    "div",
+                    { style: { display: "flex", alignItems: "flex-start", background: "#fff" } },
+                    roomName,
+                    rightPanel(h("div", { className: "mx_BaseCard" }, cardHeader(title))),
+                ),
+            );
+
+            const header = box(".mx_BaseCard_header");
+            const titleText = box(".mx_BaseCard_header_title_heading");
+            expect([header.height, box(".mx_RoomHeader").height]).toEqual([64, 64]);
+            expect(titleText.height).toBe(25.5);
+            const [nameMiddle, titleMiddle] = await paintedMiddles([
+                box(".mx_RoomHeader_truncated"),
+                document.querySelector(".mx_BaseCard_header_title_heading")!.getBoundingClientRect(),
+            ]);
+            expect(Math.abs(titleMiddle - nameMiddle)).toBeLessThanOrEqual(0.5);
+        });
 
         it("draws WidgetCard's options button like ThreadView's: its icon, and the disc on hover", async () => {
             render(
