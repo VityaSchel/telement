@@ -177,6 +177,13 @@ describe("registerEnglishOverrides", () => {
         expect(_t("room_settings|advanced|upgrade_warning_dialog_report_bug_prompt", { brand: "Telement" })).toBe(
             "This usually only affects how the room is processed on the server.",
         );
+        // The older room is an accent row, whose label ends without a period like the rows around it
+        expect(_t("room_settings|advanced|room_predecessor", { roomName: "Project 11" })).toBe(
+            "View older messages in Project 11",
+        );
+        expect(_t("room_settings|advanced|space_predecessor", { spaceName: "Studio" })).toBe(
+            "View older version of Studio",
+        );
         // A value row is named after what it sets, so its label doesn't say to set it
         expect(_t("settings|preferences|user_timezone")).toBe("Time zone");
         // Spelled as that row is

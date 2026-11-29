@@ -511,6 +511,14 @@
         "upstream": "More Options",
         "telement": "More options"
     },
+    "room_settings|advanced|room_predecessor": {
+        "upstream": "View older messages in %(roomName)s.",
+        "telement": "View older messages in %(roomName)s"
+    },
+    "room_settings|advanced|space_predecessor": {
+        "upstream": "View older version of %(spaceName)s.",
+        "telement": "View older version of %(spaceName)s"
+    },
     "room_settings|advanced|upgrade_dialog_title": {
         "upstream": "Upgrade Room Version",
         "telement": "Upgrade room version"
