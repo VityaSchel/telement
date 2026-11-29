@@ -88,6 +88,18 @@ describe("<EventIndexPanel />", () => {
             expect(screen.getByText("Test error message")).toBeInTheDocument();
         });
 
+        it("ends the Advanced disclosure with Reset as a red row, under the error", () => {
+            const { container } = getComponent();
+            const details = container.querySelector("details")!;
+            const reset = within(details).getByRole("button", { name: "Reset" });
+
+            expect(details.parentElement).toBe(container);
+            expect(details.lastElementChild).toBe(reset);
+            expect(reset.previousElementSibling).toHaveTextContent("Test error message");
+            expect(reset).toHaveAttribute("data-settings-row");
+            expect(reset.className).toMatch(/(^|\s)_critical_/);
+        });
+
         it("asks for confirmation when resetting seshat", async () => {
             getComponent();
 

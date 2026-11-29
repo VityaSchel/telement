@@ -453,6 +453,50 @@ describe.each(THEMES.map(([theme]) => theme))("Settings rows in %s", (theme) => 
         });
     });
 
+    describe("message search's error", () => {
+        /** The Message search card as EventIndexPanel renders a failure, its Advanced disclosure open or not. */
+        function renderFailure(open: boolean): void {
+            renderTab(
+                theme,
+                section(
+                    "",
+                    subsection(
+                        "Message search",
+                        `<div class="mx_SettingsSubsection_text">Message search initialisation failed</div>
+                        <details ${open ? "open" : ""} id="advanced">
+                            <summary id="summary">Advanced</summary>
+                            <div class="mx_SettingsSubsection_text" id="error"><code>Test error message</code></div>
+                            ${row("Reset", "critical")}
+                        </details>`,
+                    ),
+                ),
+            );
+        }
+
+        it("ends the open disclosure with Reset as a red row across the card, 4px from its sides and bottom", () => {
+            renderFailure(true);
+            const card = box("[data-card]");
+            const reset = get(".SettingsRow_row");
+            const resetBox = reset.getBoundingClientRect();
+
+            expect(resetBox.height).toBe(44);
+            expect([resetBox.left - card.left, card.right - resetBox.right, card.bottom - resetBox.bottom]).toEqual([
+                4, 4, 4,
+            ]);
+            expect(textBox(reset.querySelector(".SettingsRow_label")!).left - card.left).toBe(16);
+            expect(getComputedStyle(reset).color).toBe(
+                tokenColor("--cpd-color-text-critical-primary", get(`.${theme}`)),
+            );
+            expect(resetBox.top).toBe(box("#error").bottom);
+        });
+
+        it("keeps the card's 12px under the disclosure while it is closed", () => {
+            renderFailure(false);
+
+            expect(box("[data-card]").bottom - box("#summary").bottom).toBe(12);
+        });
+    });
+
     describe("the room information", () => {
         /** A row of what can't be changed (SettingsInfoRow), a copyable one ending with CopyTextButton's button. */
         const infoRow = (id: string, label: string, value: string, copyable = false): string => `

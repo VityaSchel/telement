@@ -8,6 +8,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { type JSX, lazy } from "react";
 import { type EmptyObject } from "matrix-js-sdk/src/matrix";
+import { ActionRowView } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../languageHandler";
 import SdkConfig from "../../../SdkConfig";
@@ -210,27 +211,21 @@ export default class EventIndexPanel extends React.Component<EmptyObject, IState
                     <SettingsSubsectionText>
                         {this.state.enabling ? <InlineSpinner /> : _t("settings|security|message_search_failed")}
                     </SettingsSubsectionText>
+                    {/* Telement: the reset is a red row that ends the disclosure, on the card, as Telegram's Clear Cache */}
                     {EventIndexPeg.error ? (
-                        <SettingsSubsectionText>
-                            <details>
-                                <summary>{_t("common|advanced")}</summary>
+                        <details>
+                            <summary>{_t("common|advanced")}</summary>
+                            <SettingsSubsectionText>
                                 <code>
                                     {EventIndexPeg.error instanceof Error
                                         ? EventIndexPeg.error.message
                                         : _t("error|unknown")}
                                 </code>
-                                <p>
-                                    <AccessibleButton
-                                        element="button"
-                                        key="delete"
-                                        kind="danger"
-                                        onClick={this.confirmEventStoreReset}
-                                    >
-                                        {_t("action|reset")}
-                                    </AccessibleButton>
-                                </p>
-                            </details>
-                        </SettingsSubsectionText>
+                            </SettingsSubsectionText>
+                            <ActionRowView kind="critical" onClick={this.confirmEventStoreReset}>
+                                {_t("action|reset")}
+                            </ActionRowView>
+                        </details>
                     ) : undefined}
                 </>
             );
