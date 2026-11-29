@@ -35,6 +35,7 @@ import interactiveAuthEntryStyles from "../../res/css/views/auth/_InteractiveAut
 import addExistingToSpaceDialogStyles from "../../res/css/views/dialogs/_AddExistingToSpaceDialog.pcss?raw";
 import compoundDialogStyles from "../../res/css/views/dialogs/_CompoundDialog.pcss?raw";
 import confirmKeyStorageOffDialogStyles from "../../res/css/views/dialogs/_ConfirmKeyStorageOffDialog.pcss?raw";
+import confirmSpaceUserActionDialogStyles from "../../res/css/views/dialogs/_ConfirmSpaceUserActionDialog.pcss?raw";
 import createRoomDialogStyles from "../../res/css/views/dialogs/_CreateRoomDialog.pcss?raw";
 import createSubspaceDialogStyles from "../../res/css/views/dialogs/_CreateSubspaceDialog.pcss?raw";
 import deactivateAccountDialogStyles from "../../res/css/views/dialogs/_DeactivateAccountDialog.pcss?raw";
@@ -58,6 +59,8 @@ import accessSecretStorageDialogStyles from "../../res/css/views/dialogs/securit
 import changeRecoveryKeyDialogStyles from "../../res/css/views/dialogs/security/_ChangeRecoveryKeyDialog.pcss?raw";
 import keyBackupFailedDialogStyles from "../../res/css/views/dialogs/security/_KeyBackupFailedDialog.pcss?raw";
 import accessibleButtonStyles from "../../res/css/views/elements/_AccessibleButton.pcss?raw";
+import styledRadioButtonStyles from "../../res/css/views/elements/_StyledRadioButton.pcss?raw";
+import spaceChildrenPickerStyles from "../../res/css/views/spaces/_SpaceChildrenPicker.pcss?raw";
 import copyableTextStyles from "../../res/css/views/elements/_CopyableText.pcss?raw";
 import fieldStyles from "../../res/css/views/elements/_Field.pcss?raw";
 import roomAliasFieldStyles from "../../res/css/views/elements/_RoomAliasField.pcss?raw";
@@ -70,6 +73,7 @@ import settingsTabStyles from "../../res/css/views/settings/tabs/_SettingsTab.pc
 import encryptionCardStyles from "../../res/css/views/settings/encryption/_EncryptionCard.pcss?raw";
 import encryptionCardEmphasisedContentStyles from "../../res/css/views/settings/encryption/_EncryptionCardEmphasisedContent.pcss?raw";
 import headingStyles from "../../res/css/views/typography/_Heading.pcss?raw";
+import focusRing from "../../res/css/telement/FocusRing.pcss?raw";
 import { toBrowserCss } from "../test/telement/browserCss";
 import { tokenColor } from "../test/telement/computedStyle";
 import { loadInter } from "../test/telement/fonts";
@@ -91,6 +95,7 @@ const APP_STYLES = [
     addExistingToSpaceDialogStyles,
     compoundDialogStyles,
     confirmKeyStorageOffDialogStyles,
+    confirmSpaceUserActionDialogStyles,
     createRoomDialogStyles,
     createSubspaceDialogStyles,
     deactivateAccountDialogStyles,
@@ -114,6 +119,7 @@ const APP_STYLES = [
     changeRecoveryKeyDialogStyles,
     keyBackupFailedDialogStyles,
     accessibleButtonStyles,
+    styledRadioButtonStyles,
     copyableTextStyles,
     fieldStyles,
     roomAliasFieldStyles,
@@ -125,6 +131,7 @@ const APP_STYLES = [
     settingsTabStyles,
     encryptionCardStyles,
     encryptionCardEmphasisedContentStyles,
+    spaceChildrenPickerStyles,
     headingStyles,
 ];
 
@@ -257,7 +264,9 @@ describe("Dialogs", () => {
         stylesheet = document.createElement("style");
         stylesheet.textContent = `
             @layer compound-tokens, compound-web, shared-components, app-web;
-            @layer compound-tokens { ${compoundBase} ${compoundSemantic} ${compoundLightTheme} ${compoundLightSemantic} }
+            @layer compound-tokens {
+                ${compoundBase} ${compoundSemantic} ${compoundLightTheme} ${compoundLightSemantic} ${focusRing}
+            }
             /* Compound's pill radius and its form (Root), a column of its fields 20px apart */
             @layer compound-web {
                 :root { --cpd-radius-pill-effect: 9999px; }
@@ -718,12 +727,13 @@ describe("Dialogs", () => {
             renderDialog(
                 "mx_QuestionDialog",
                 "Developer tools",
-                `<div class="mx_DevTools_content"><p style="margin: 0">Event type</p></div>
+                `<div class="mx_DevTools_content"><p style="margin: 0" data-testid="tool">Event type</p></div>
                 ${footer([{ label: "Back" }, { label: "Send", testId: "action" }])}`,
             );
             addWrapperClass("mx_DevtoolsDialog_wrapper");
 
-            expect(footerEdges("[data-testid=action]", ".mx_DevTools_content")).toEqual(ON_THE_EDGES);
+            expect(footerEdges("[data-testid=action]", "[data-testid=tool]")).toEqual(ON_THE_EDGES);
+            expect(box("[data-testid=tool]").left - box("[data-testid=body]").left).toBe(24);
         });
 
         it("ends Sign out's hero card on the edges, signing out last and in red", () => {
@@ -1023,7 +1033,7 @@ describe("Dialogs", () => {
                                             <h2 data-testid="first">Poll type</h2>
                                             <h2>Create options</h2>
                                             ${rows}
-                                            <div class="mx_AccessibleButton mx_AccessibleButton_hasKind mx_AccessibleButton_kind_link mx_PollCreateDialog_addOption" role="button" data-testid="last">Add option</div>
+                                            <div class="mx_AccessibleButton mx_AccessibleButton_hasKind mx_AccessibleButton_kind_secondary mx_PollCreateDialog_addOption" role="button" tabindex="0" data-testid="last">Add option</div>
                                         </div>
                                     </div>
                                     <div class="mx_CompoundDialog_footer">
@@ -1086,6 +1096,28 @@ describe("Dialogs", () => {
             expect(content.scrollHeight).toBeGreaterThan(content.clientHeight);
             expect(body.bottom - box("[data-testid=create]").bottom).toBe(12);
         });
+
+        it.each([2, 30])(
+            "ends the content 24px above the footer's line, Add option's focus ring whole there, with %i options scrolled to the end",
+            async (options) => {
+                renderCreatePoll(options);
+                const content = get(".mx_CompoundDialog_content");
+                content.scrollTop = content.scrollHeight;
+                const addOption = get("[data-testid=last]");
+                await userEvent.keyboard("{Shift}");
+                addOption.focus();
+                const style = getComputedStyle(addOption);
+                const ringWidth = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+                const button = addOption.getBoundingClientRect();
+                const scrollArea = content.getBoundingClientRect();
+
+                expect(addOption.matches(":focus-visible")).toBe(true);
+                expect(ringWidth).toBe(3);
+                expect(box(".mx_CompoundDialog_footer").top).toBe(scrollArea.bottom);
+                expect(scrollArea.bottom - button.bottom).toBe(24);
+                expect(button.left - ringWidth).toBeGreaterThanOrEqual(scrollArea.left);
+            },
+        );
     });
 
     describe("leave space", () => {
@@ -1146,6 +1178,69 @@ describe("Dialogs", () => {
             expect(lines[0].left).toBeGreaterThan(icon.right);
             expect(middle(icon)).toBe(firstLineMiddle);
         });
+    });
+
+    describe("content that scrolls above the footer", () => {
+        /** SpaceChildrenPicker's last radio, as StyledRadioButton draws it with its label inside the label element. */
+        const PICKER = `
+            <div class="mx_SpaceChildrenPicker">
+                <label class="mx_StyledRadioButton mx_StyledRadioButton_enabled">
+                    <input type="radio" name="rooms" data-testid="radio"><div data-testid="circle"><div></div></div>
+                    <div class="mx_StyledRadioButton_content">Leave all rooms</div>
+                    <div class="mx_StyledRadioButton_spacer"></div>
+                </label>
+            </div>
+        `;
+
+        it.each([
+            {
+                kind: "Leave space",
+                className: "mx_LeaveSpaceDialog",
+                wrapper: "mx_LeaveSpaceDialog_wrapper",
+                content: "mx_Dialog_content",
+                fixedWidth: false,
+            },
+            {
+                kind: "removing or banning from a space",
+                className: "mx_ConfirmUserActionDialog mx_ConfirmSpaceUserActionDialog",
+                wrapper: "mx_ConfirmSpaceUserActionDialog_wrapper",
+                content: "mx_Dialog_content",
+                fixedWidth: true,
+            },
+            {
+                kind: "developer tools",
+                className: "mx_QuestionDialog",
+                wrapper: "mx_DevtoolsDialog_wrapper",
+                content: "mx_DevTools_content",
+                fixedWidth: true,
+            },
+        ])(
+            "keeps the focus ring of a radio on the content edge whole, scrolled to the end, in $kind",
+            async ({ className, wrapper, content, fixedWidth }) => {
+                renderDialog(
+                    className,
+                    "Title",
+                    `<div class="${content}"><p style="margin: 0; height: 1200px">Text</p>${PICKER}</div>${FOOTER}`,
+                    "",
+                    fixedWidth,
+                );
+                addWrapperClass(wrapper);
+                const scrollArea = get(`.${content}`);
+                scrollArea.scrollTop = scrollArea.scrollHeight;
+                const radio = get("[data-testid=radio]");
+                await userEvent.keyboard("{Shift}");
+                radio.focus();
+                const style = getComputedStyle(get("[data-testid=circle]"));
+                const ringWidth = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+                const circle = box("[data-testid=circle]");
+                const clip = scrollArea.getBoundingClientRect();
+
+                expect(scrollArea.scrollHeight).toBeGreaterThan(scrollArea.clientHeight);
+                expect(ringWidth).toBe(3);
+                expect(circle.left - ringWidth).toBeGreaterThanOrEqual(clip.left);
+                expect(circle.bottom + ringWidth).toBeLessThanOrEqual(clip.bottom);
+            },
+        );
     });
 
     describe("add existing rooms", () => {

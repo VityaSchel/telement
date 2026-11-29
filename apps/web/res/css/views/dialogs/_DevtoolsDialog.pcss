@@ -31,9 +31,14 @@ Please see LICENSE files in the repository root for full details.
 
 .mx_DevTools_content {
     overflow-y: auto;
-    /* Give room for focus outlines */
-    padding-inline-start: var(--cpd-space-0-5x);
-    padding-block-end: var(--cpd-space-0-5x);
+    /* Telement: room for the focus ring, 3px outside what it rings (FocusRing.pcss): the box reaches 4px past the
+       content's edges and 12px of the 24px down to the footer's labels, and its padding brings the content back */
+    margin-inline: calc(-1 * var(--cpd-space-1x));
+    padding: 0 var(--cpd-space-1x) var(--cpd-space-3x);
+
+    + .mx_Dialog_buttons {
+        margin-top: var(--cpd-space-3x);
+    }
 }
 
 .mx_DevTools_RoomStateExplorer_query {

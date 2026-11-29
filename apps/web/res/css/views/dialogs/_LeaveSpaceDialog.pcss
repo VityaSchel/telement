@@ -24,9 +24,16 @@ Please see LICENSE files in the repository root for full details.
             .mx_Dialog_content {
                 flex-grow: 1;
                 /* 16px under the title together with the header's 8px margin, which this column doesn't collapse
-                   into its own, and the footer's own 24px above the buttons */
-                margin: var(--cpd-space-2x) 0 0;
+                   into its own. The box reaches 4px past the content's edges and 12px of the 24px down to the
+                   footer's labels, and its padding brings the content back, so that the focus ring of a radio on an
+                   edge or at the end of the scroll isn't cut off */
+                margin: var(--cpd-space-2x) calc(-1 * var(--cpd-space-1x)) 0;
+                padding: 0 var(--cpd-space-1x) var(--cpd-space-3x);
                 overflow-y: auto;
+
+                + .mx_Dialog_buttons {
+                    margin-top: var(--cpd-space-3x);
+                }
 
                 /* The content scrolls, so the margins of its first and last lines would add to the space around it */
                 > :first-child {
