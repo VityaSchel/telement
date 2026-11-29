@@ -13,6 +13,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import SettingsStore from "./settings/SettingsStore";
 import { FontWatcher } from "./settings/watchers/FontWatcher";
 import { enumerateThemes, getOrderedThemes, setTheme } from "./theme";
+import { THEME_SWITCHING_CLASS } from "./telement/theme/suspendTransitions";
 
 describe("theme", () => {
     afterEach(() => {
@@ -90,6 +91,46 @@ describe("theme", () => {
                     lightTheme.onerror!("call onerror");
                 }),
             ).resolves.toBe("call onerror");
+        });
+
+        describe("transitions", () => {
+            let frames: FrameRequestCallback[];
+
+            function drawFrames(count: number): void {
+                for (let i = 0; i < count; i++) frames.splice(0).forEach((callback) => callback(0));
+            }
+
+            beforeEach(() => {
+                frames = [];
+                vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => frames.push(callback));
+            });
+
+            afterEach(() => {
+                document.documentElement.classList.remove(THEME_SWITCHING_CLASS);
+            });
+
+            it("stops them from the moment the theme changes until two frames after the new one is in place", async () => {
+                await new Promise((resolve) => {
+                    void setTheme("dark").then(resolve);
+                    expect(document.documentElement.classList.contains(THEME_SWITCHING_CLASS)).toBe(true);
+                    darkTheme.onload!({} as Event);
+                });
+
+                drawFrames(1);
+                expect(document.documentElement.classList.contains(THEME_SWITCHING_CLASS)).toBe(true);
+                drawFrames(1);
+                expect(document.documentElement.classList.contains(THEME_SWITCHING_CLASS)).toBe(false);
+            });
+
+            it("lets them run again when the theme's stylesheet fails to load", async () => {
+                await new Promise((resolve) => {
+                    setTheme("light").catch(resolve);
+                    lightTheme.onerror!("call onerror");
+                });
+
+                drawFrames(2);
+                expect(document.documentElement.classList.contains(THEME_SWITCHING_CLASS)).toBe(false);
+            });
         });
 
         it("should switch theme if CSS are preloaded", async () => {

@@ -1,0 +1,24 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/*
+While the theme switches (light, dark, high contrast or the system's, from the settings or the system), nothing
+transitions, so that the whole app takes the new colors in the same frame. Buttons, fields, switches, tabs and
+Compound's components otherwise fade from the old theme's colors through the transitions that animate their hover and
+press. suspendTransitions.ts puts the class on the root element from just before the theme changes until a frame has
+been drawn in the new theme.
+
+This stylesheet sits in the app-web layer, so its important declaration overrides the normal transition rules of
+Element, Compound and the shared components whatever their specificity.
+*/
+.mx_TelementThemeSwitching,
+.mx_TelementThemeSwitching *,
+.mx_TelementThemeSwitching *::before,
+.mx_TelementThemeSwitching *::after,
+.mx_TelementThemeSwitching *::placeholder {
+    transition: none !important;
+}

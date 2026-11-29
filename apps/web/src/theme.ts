@@ -27,6 +27,7 @@ import { _t } from "./languageHandler";
 import SettingsStore from "./settings/SettingsStore";
 import ThemeWatcher from "./settings/watchers/ThemeWatcher";
 import { FontWatcher } from "./settings/watchers/FontWatcher";
+import { suspendTransitions } from "./telement/theme/suspendTransitions";
 
 export const DEFAULT_THEME = "light";
 const HIGH_CONTRAST_THEMES: Record<string, string> = {
@@ -313,6 +314,16 @@ export function getCustomTheme(themeName: string): CustomTheme {
  * @param {string} theme new theme
  */
 export async function setTheme(theme?: string): Promise<void> {
+    // Telement: the whole app takes the new theme's colors at once, with nothing transitioning from the old ones
+    const resumeTransitions = suspendTransitions();
+    try {
+        await switchToTheme(theme);
+    } finally {
+        resumeTransitions();
+    }
+}
+
+async function switchToTheme(theme?: string): Promise<void> {
     if (!theme) {
         const themeWatcher = new ThemeWatcher();
         theme = themeWatcher.getEffectiveTheme();
