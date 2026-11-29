@@ -209,10 +209,20 @@ describe("Telement desktop variant", () => {
             expect(packaging.deb.recommends).toEqual([]);
         });
 
-        // Package lists show only the synopsis. Debian's policy limits it to one line of under 80 characters.
-        it("has the variant's description as the deb's synopsis", () => {
-            expect(packaging.deb.synopsis).toBe(build.description);
+        // Package lists show only the synopsis. Debian's policy limits it to one line of under 80 characters, which
+        // shouldn't repeat the package's name.
+        it("has a synopsis of its own, not the variant's description, which names the app", () => {
             expect(packaging.deb.synopsis).toMatch(/^.{1,79}$/);
+            expect(packaging.deb.synopsis).not.toContain(build.productName);
+        });
+
+        it("has a longer description under the synopsis, in lines of under 80 characters", () => {
+            const { fpm } = packaging.deb;
+            const [synopsis, ...description] = fpm[fpm.lastIndexOf("--description") + 1].split("\n");
+            expect(synopsis).toBe(packaging.deb.synopsis);
+            expect(description.length).toBeGreaterThan(0);
+            for (const line of description) expect(line).toMatch(/^\S.{0,78}$/);
+            expect(description.join(" ")).toMatch(/^Telement is .*\.$/);
         });
 
         describe("license", () => {
@@ -403,6 +413,7 @@ describe("Telement desktop variant", () => {
 
                 const debDesktopFile = await generateDebDesktopFile(packaging);
                 expect(debDesktopFile).toContain("\nExec=/opt/Telement/telement-desktop %U\n");
+                expect(debDesktopFile).toContain(`\nComment=${build.description}\n`);
                 expect(content).toBe(debDesktopFile.replace("/opt/Telement/", ""));
             });
 
