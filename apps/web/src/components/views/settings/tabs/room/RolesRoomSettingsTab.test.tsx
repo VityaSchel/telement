@@ -218,7 +218,7 @@ describe("RolesRoomSettingsTab", () => {
             vi.spyOn(room, "getMember").mockReturnValue(senderMember);
             await renderTab(room);
 
-            expect(screen.getByTitle("Banned by Alice")).toBeInTheDocument();
+            expect(screen.getByText(/^Banned by Alice/)).toBeInTheDocument();
         });
 
         /** A room where `@bob:server.org` is banned, as Bob, for `reason`, and the user's own power level. */
@@ -238,7 +238,7 @@ describe("RolesRoomSettingsTab", () => {
             return room;
         };
 
-        it("draws a banned user as a person row: the avatar, then the name over the Matrix ID and the reason", async () => {
+        it("draws a banned user as a person row: the avatar, then the name over the Matrix ID and who banned them why", async () => {
             await renderTab(roomWithBannedBob("spam", 0));
             const row = screen.getByText("Bob").closest("li")!;
 
@@ -246,27 +246,34 @@ describe("RolesRoomSettingsTab", () => {
             expect(row.firstElementChild).toHaveClass("mx_RolesRoomSettingsTab_bannedUser_avatar");
             expect(row.firstElementChild).toHaveAttribute("aria-hidden", "true");
             expect(row.firstElementChild).toHaveTextContent("B");
-            const text = within(row).getByTitle("Banned by Alice");
+            const text = row.querySelector(".mx_RolesRoomSettingsTab_bannedUser_text")!;
             expect([...text.children].map((line) => [line.textContent, line.className])).toEqual([
                 ["Bob", ""],
                 [
                     "@bob:server.org",
                     "mx_RolesRoomSettingsTab_bannedUser_description mx_RolesRoomSettingsTab_bannedUser_id",
                 ],
-                ["Reason: spam", "mx_RolesRoomSettingsTab_bannedUser_description"],
+                ["Banned by Alice · Reason: spam", "mx_RolesRoomSettingsTab_bannedUser_description"],
             ]);
+            // Shown, so not in a tooltip as well
+            expect(row.querySelector("[title]")).toBeNull();
             expect(row.querySelector("strong")).toBeNull();
             // Without the power to ban, no Unban
             expect(within(row).queryByRole("button")).toBeNull();
             expect(row.parentElement).toHaveAttribute("data-settings-row");
         });
 
-        it("leaves out the reason's line when the ban has none", async () => {
+        it("says who banned them without a reason when the ban has none", async () => {
             await renderTab(roomWithBannedBob(undefined, 0));
+            const text = screen
+                .getByText("Bob")
+                .closest("li")!
+                .querySelector(".mx_RolesRoomSettingsTab_bannedUser_text")!;
 
-            expect([...screen.getByTitle("Banned by Alice").children].map((line) => line.textContent)).toEqual([
+            expect([...text.children].map((line) => line.textContent)).toEqual([
                 "Bob",
                 "@bob:server.org",
+                "Banned by Alice",
             ]);
             expect(screen.queryByText(/Reason/)).toBeNull();
         });

@@ -32,7 +32,6 @@ exports[`RolesRoomSettingsTab > Banned users > renders banned users 1`] = `
         </span>
         <span
           class="mx_RolesRoomSettingsTab_bannedUser_text"
-          title="Banned by @alice:server.org"
         >
           <span
             id="mx_RolesRoomSettingsTab_bannedUser_@bob:server.org"
@@ -42,7 +41,8 @@ exports[`RolesRoomSettingsTab > Banned users > renders banned users 1`] = `
           <span
             class="mx_RolesRoomSettingsTab_bannedUser_description"
           >
-            Reason: just testing
+            Banned by @alice:server.org
+             · Reason: just testing
           </span>
         </span>
       </li>

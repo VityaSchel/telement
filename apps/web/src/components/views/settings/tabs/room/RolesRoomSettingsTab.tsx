@@ -122,21 +122,19 @@ export class BannedUser extends React.Component<IBannedUserProps> {
                     size="36px"
                     aria-hidden
                 />
-                <span
-                    className="mx_RolesRoomSettingsTab_bannedUser_text"
-                    title={_t("room_settings|permissions|banned_by", { displayName: by })}
-                >
+                <span className="mx_RolesRoomSettingsTab_bannedUser_text">
                     <span id={nameId}>{member.name}</span>
                     {userId && (
                         <span className="mx_RolesRoomSettingsTab_bannedUser_description mx_RolesRoomSettingsTab_bannedUser_id">
                             {userId}
                         </span>
                     )}
-                    {reason && (
-                        <span className="mx_RolesRoomSettingsTab_bannedUser_description">
-                            {_t("room_settings|permissions|ban_reason") + ": " + reason}
-                        </span>
-                    )}
+                    {/* Who banned them, shown as Telegram shows who removed someone, then the reason on the same line,
+                        rather than in a tooltip */}
+                    <span className="mx_RolesRoomSettingsTab_bannedUser_description">
+                        {_t("room_settings|permissions|banned_by", { displayName: by })}
+                        {reason && ` · ${_t("room_settings|permissions|ban_reason")}: ${reason}`}
+                    </span>
                 </span>
                 {unbanButton}
             </li>
