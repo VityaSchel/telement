@@ -346,9 +346,10 @@ What Telement changes in Element's behavior, apart from the features described f
   viewer's dark backdrop. Escape closes the viewer, also from inside the PDF, whose frame passes the key on, and Ctrl+S
   or Cmd+S saves, as in the picture viewer; focus stays inside and goes back to what opened it. It opens with the focus
   on its first control, as the picture viewer does. A click on plain text, such as the title or the sender's name,
-  focuses the viewer itself rather than the page, in the picture viewer too, so Escape still closes either
-  (2026-11-29). The PDF's frame and its page have the dark viewer's color scheme: browsers paint a frame whose scheme
-  differs from its page's opaque, which showed white around the pages in dark themes.
+  focuses the viewer itself rather than the page, in the picture and video viewers too, so Escape still closes them
+  (2026-11-29). In the video viewer a click on the video does the same, so Space, ←/→, M and F keep working after it.
+  The PDF's frame and its page have the dark viewer's color scheme: browsers paint a frame whose scheme differs from
+  its page's opaque, which showed white around the pages in dark themes.
 - **Reply preview:** the composer shows "Reply to <name>" in the sender's colour with the quote's vertical line and a
   one-line excerpt, like the reply quote in messages; Element's "Replying" header is gone.
 - **Floating date** (2026-11-23): while the main timeline scrolls, the date of the first message in view floats in
@@ -1683,7 +1684,7 @@ Deferred work:
 | 2026-11-26 | Space info is in the room list header's space menu too, under Space home; a space's info pane is titled "Space info".                           | [Behavior changes](#behavior-changes)                                                |
 | 2026-11-27 | PDF and Markdown files open in a full-window viewer like pictures', under its top bar; the right pane has no document page.                     | [Behavior changes](#behavior-changes)                                                |
 | 2026-11-29 | The document viewer opens with the focus on its first control, as the picture viewer does, rather than on close.                                | [Behavior changes](#behavior-changes)                                                |
-| 2026-11-29 | Clicking plain text in the picture or document viewer focuses the viewer, not the page, so Escape still closes it.                              | [Behavior changes](#behavior-changes)                                                |
+| 2026-11-29 | Clicking plain text in the picture, video or document viewer, or the video, focuses the viewer, not the page, so its keys still work.           | [Behavior changes](#behavior-changes)                                                |
 | 2026-11-29 | Desktop ships only the current web build, without source maps; a Mac app keeps only its own architecture's seshat build; the DMG is LZFSE.      | [Building](#building)                                                                |
 
 ## Upstream merge log

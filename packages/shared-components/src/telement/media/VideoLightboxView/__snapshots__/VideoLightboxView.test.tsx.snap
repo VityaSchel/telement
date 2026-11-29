@@ -10,6 +10,7 @@ exports[`VideoLightboxView > matches snapshot for buffering story 1`] = `
       aria-modal="true"
       class="cpd-theme-dark VideoLightboxView-module_root"
       role="dialog"
+      tabindex="-1"
     >
       <div
         class="VideoLightboxView-module_topBar"
@@ -356,6 +357,7 @@ exports[`VideoLightboxView > matches snapshot for controls hidden story 1`] = `
       aria-modal="true"
       class="cpd-theme-dark VideoLightboxView-module_root VideoLightboxView-module_controlsHidden"
       role="dialog"
+      tabindex="-1"
     >
       <div
         class="VideoLightboxView-module_topBar"
@@ -677,6 +679,7 @@ exports[`VideoLightboxView > matches snapshot for error story 1`] = `
       aria-modal="true"
       class="cpd-theme-dark VideoLightboxView-module_root"
       role="dialog"
+      tabindex="-1"
     >
       <div
         class="VideoLightboxView-module_topBar"
@@ -863,6 +866,7 @@ exports[`VideoLightboxView > matches snapshot for loading story 1`] = `
       aria-modal="true"
       class="cpd-theme-dark VideoLightboxView-module_root"
       role="dialog"
+      tabindex="-1"
     >
       <div
         class="VideoLightboxView-module_topBar"
@@ -1213,6 +1217,7 @@ exports[`VideoLightboxView > matches snapshot for narrow story 1`] = `
         aria-modal="true"
         class="cpd-theme-dark VideoLightboxView-module_root"
         role="dialog"
+        tabindex="-1"
       >
         <div
           class="VideoLightboxView-module_topBar"
@@ -1535,6 +1540,7 @@ exports[`VideoLightboxView > matches snapshot for paused story 1`] = `
       aria-modal="true"
       class="cpd-theme-dark VideoLightboxView-module_root"
       role="dialog"
+      tabindex="-1"
     >
       <div
         class="VideoLightboxView-module_topBar"
@@ -1856,6 +1862,7 @@ exports[`VideoLightboxView > matches snapshot for playing story 1`] = `
       aria-modal="true"
       class="cpd-theme-dark VideoLightboxView-module_root"
       role="dialog"
+      tabindex="-1"
     >
       <div
         class="VideoLightboxView-module_topBar"
@@ -2177,6 +2184,7 @@ exports[`VideoLightboxView > matches snapshot for speed menu open story 1`] = `
       aria-modal="true"
       class="cpd-theme-dark VideoLightboxView-module_root"
       role="dialog"
+      tabindex="-1"
     >
       <div
         class="VideoLightboxView-module_topBar"

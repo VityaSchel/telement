@@ -457,6 +457,8 @@ export function VideoLightboxView({ vm, videoRef, className }: Readonly<VideoLig
             role="dialog"
             aria-modal="true"
             aria-label={_t("telement|video_lightbox|title")}
+            // Clicking where no control is, as on the video, focuses the viewer, not the page, so its keys still work
+            tabIndex={-1}
             onKeyDown={onKeyDown}
             onKeyUp={onKeyUp}
             onKeyDownCapture={onKeyDownCapture}

@@ -385,6 +385,39 @@ describe("VideoLightboxView", () => {
         expect(actions.togglePlay).not.toHaveBeenCalled();
     });
 
+    it.each([
+        ["the sender's name", (): Element => screen.getByText("Alice")],
+        ["the playback position", (): Element => screen.getByText("0:12")],
+        ["the video", (): Element => screen.getByRole("dialog").querySelector("video")!],
+    ])("keeps the focus in the viewer when %s is clicked, so its keys still work", async (_name, target) => {
+        const actions = renderInWindow(960, 540);
+
+        await userEvent.click(target());
+        expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement);
+        // Clicking the video plays it, so count only what the keys do
+        vi.clearAllMocks();
+        await userEvent.keyboard(" {ArrowLeft}{ArrowRight}mf{Escape}");
+
+        expect(actions.togglePlay).toHaveBeenCalledTimes(1);
+        expect(actions.seekBackward).toHaveBeenCalledTimes(1);
+        expect(actions.seekForward).toHaveBeenCalledTimes(1);
+        expect(actions.toggleMute).toHaveBeenCalledTimes(1);
+        expect(actions.toggleFullscreen).toHaveBeenCalledTimes(1);
+        expect(actions.onEscape).toHaveBeenCalledTimes(1);
+    });
+
+    it("draws no focus ring around the viewer when a key is pressed after a click on the video", async () => {
+        renderInWindow(960, 540);
+        const viewer = screen.getByRole("dialog");
+
+        await userEvent.click(viewer.querySelector("video")!);
+        await userEvent.keyboard("m");
+
+        expect(viewer).toHaveFocus();
+        expect(viewer.matches(":focus-visible")).toBe(true);
+        expect(getComputedStyle(viewer).outlineStyle).toBe("none");
+    });
+
     it("gives the seek bar a row of its own on a narrow screen", () => {
         render(
             <div style={{ width: "348px", height: "560px" }}>
