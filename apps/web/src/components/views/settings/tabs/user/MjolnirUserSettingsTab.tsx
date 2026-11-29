@@ -216,7 +216,7 @@ export default class MjolnirUserSettingsTab extends React.Component<EmptyObject,
                     {room.name} (<code>{list.roomId}</code>)
                 </span>
             ) : (
-                <code>list.roomId</code>
+                <code>{list.roomId}</code>
             );
             // Telement: rows like the rules', the list's name with View rules in the accent and Unsubscribe in red at
             // the row's end

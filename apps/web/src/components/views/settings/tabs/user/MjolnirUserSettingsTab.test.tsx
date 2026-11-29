@@ -111,5 +111,12 @@ describe("<MjolnirUserSettingsTab />", () => {
             expect(unsubscribeFromList).toHaveBeenCalledWith("!shared:server.org");
             expect(mockClient.leave).toHaveBeenCalledWith("!shared:server.org");
         });
+
+        it("names a list whose room the client doesn't know by its room ID", () => {
+            renderWithLists(null);
+
+            expect(screen.getByText("!shared:server.org", { selector: "code" })).toBeInTheDocument();
+            expect(screen.queryByText("list.roomId")).toBeNull();
+        });
     });
 });
