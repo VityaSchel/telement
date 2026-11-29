@@ -7,6 +7,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React, { type JSX, type ReactNode } from "react";
+import { DialogFooterButton, DialogFooterView } from "@element-hq/web-shared-components";
 import { sleep } from "matrix-js-sdk/src/utils";
 import { type Room, RoomEvent, type EmptyObject } from "matrix-js-sdk/src/matrix";
 import { KnownMembership, type Membership } from "matrix-js-sdk/src/types";
@@ -45,19 +46,23 @@ export class IgnoredUser extends React.Component<IIgnoredUserProps> {
         this.props.onUnignored(this.props.userId);
     };
 
+    // Telement: a row like an address's, the Matrix ID with Unignore as accent text at its end
     public render(): React.ReactNode {
         const id = `mx_SecurityUserSettingsTab_ignoredUser_${this.props.userId}`;
         return (
             <li className="mx_SecurityUserSettingsTab_ignoredUser" aria-label={this.props.userId}>
-                <AccessibleButton
-                    onClick={this.onUnignoreClicked}
-                    kind="primary_sm"
-                    aria-describedby={id}
-                    disabled={this.props.inProgress}
-                >
-                    {_t("action|unignore")}
-                </AccessibleButton>
-                <span id={id}>{this.props.userId}</span>
+                <span id={id} className="mx_SecurityUserSettingsTab_ignoredUser_id">
+                    {this.props.userId}
+                </span>
+                <DialogFooterView className="mx_SecurityUserSettingsTab_ignoredUser_actions">
+                    <DialogFooterButton
+                        onClick={this.onUnignoreClicked}
+                        aria-describedby={id}
+                        disabled={this.props.inProgress}
+                    >
+                        {_t("action|unignore")}
+                    </DialogFooterButton>
+                </DialogFooterView>
             </li>
         );
     }
@@ -223,21 +228,21 @@ export default class SecurityUserSettingsTab extends React.Component<EmptyObject
                 id="mx_SecurityUserSettingsTab_ignoredUsersHeading"
                 heading={_t("settings|security|ignore_users_section")}
             >
-                <SettingsSubsectionText>
-                    <ul
-                        aria-label={_t("settings|security|ignore_users_section")}
-                        className="mx_SecurityUserSettingsTab_ignoredUsers"
-                    >
-                        {ignoredUserIds.map((u) => (
-                            <IgnoredUser
-                                userId={u}
-                                onUnignored={this.onUserUnignored}
-                                key={u}
-                                inProgress={waitingUnignored.includes(u)}
-                            />
-                        ))}
-                    </ul>
-                </SettingsSubsectionText>
+                {/* Telement: rows one under another on the card, 4px from its top and bottom, as a list of rows is */}
+                <ul
+                    aria-label={_t("settings|security|ignore_users_section")}
+                    className="mx_SecurityUserSettingsTab_ignoredUsers"
+                    data-settings-row=""
+                >
+                    {ignoredUserIds.map((u) => (
+                        <IgnoredUser
+                            userId={u}
+                            onUnignored={this.onUserUnignored}
+                            key={u}
+                            inProgress={waitingUnignored.includes(u)}
+                        />
+                    ))}
+                </ul>
             </SettingsSubsection>
         );
     }

@@ -78,6 +78,7 @@ import rolesRoomSettingsTabStyles from "../../res/css/views/settings/tabs/room/_
 import appearanceTabStyles from "../../res/css/views/settings/tabs/user/_AppearanceUserSettingsTab.pcss?raw";
 import keyboardTabStyles from "../../res/css/views/settings/tabs/user/_KeyboardUserSettingsTab.pcss?raw";
 import mediaPreviewAccountSettingsStyles from "../../res/css/views/settings/tabs/user/_MediaPreviewAccountSettings.pcss?raw";
+import securityTabStyles from "../../res/css/views/settings/tabs/user/_SecurityUserSettingsTab.pcss?raw";
 import sidebarTabStyles from "../../res/css/views/settings/tabs/user/_SidebarUserSettingsTab.pcss?raw";
 import headingStyles from "../../res/css/views/typography/_Heading.pcss?raw";
 import compoundOverrides from "../../res/css/telement/_CompoundOverrides.pcss?raw";
@@ -130,6 +131,7 @@ const APP_STYLES = [
     appearanceTabStyles,
     keyboardTabStyles,
     mediaPreviewAccountSettingsStyles,
+    securityTabStyles,
     sidebarTabStyles,
     headingStyles,
     compoundOverrides,
@@ -1340,6 +1342,51 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
             renderList(address("first", "alice@example.org", ["Remove"]) + form);
 
             expect(box("#field").top - box("#first").bottom).toBe(12);
+        });
+    });
+
+    describe("ignored users", () => {
+        /** An ignored user's row, as IgnoredUser renders it. */
+        const ignoredUser = (id: string, userId: string): string => `
+            <li class="mx_SecurityUserSettingsTab_ignoredUser" id="${id}">
+                <span class="mx_SecurityUserSettingsTab_ignoredUser_id" id="${id}-id">${userId}</span>
+                <div class="DialogFooterView_footer mx_SecurityUserSettingsTab_ignoredUser_actions">
+                    <button class="DialogFooterView_button" id="${id}-unignore">Unignore</button>
+                </div>
+            </li>
+        `;
+
+        it("are 44px rows one after another on their card, the Matrix ID and Unignore on its edges", () => {
+            const container = renderTab(
+                theme,
+                section(
+                    "advanced",
+                    "",
+                    subsection(
+                        "ignored",
+                        "Ignored users",
+                        `<ul class="mx_SecurityUserSettingsTab_ignoredUsers" data-settings-row="">
+                            ${ignoredUser("bob", "@bob:example.org")}${ignoredUser("carol", "@carol:example.org")}
+                        </ul>`,
+                    ),
+                ),
+            );
+            const card = box("#ignored-card");
+            const unignore = box("#bob-unignore");
+
+            expect([box("#bob").height, box("#carol").height]).toEqual([44, 44]);
+            expect(box("#bob").top - card.top).toBe(4);
+            expect(box("#carol").top).toBe(box("#bob").bottom);
+            expect(card.bottom - box("#carol").bottom).toBe(4);
+            expect(textBox("#bob-id").left - card.left).toBe(16);
+            const id = getComputedStyle(get("#bob-id"));
+            expect([id.fontSize, id.color]).toEqual(["15px", tokenColor("--cpd-color-text-primary", container)]);
+            expect(id.fontFeatureSettings).toContain('"calt" 0');
+            expect(card.right - textBox("#bob-unignore").right).toBeCloseTo(16, 0);
+            expect([unignore.height, card.right - unignore.right, unignore.top - card.top]).toEqual([36, 8, 8]);
+            expect(getComputedStyle(get("#bob-unignore")).color).toBe(
+                tokenColor("--cpd-color-text-action-accent", container),
+            );
         });
     });
 

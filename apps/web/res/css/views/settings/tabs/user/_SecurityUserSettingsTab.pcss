@@ -11,18 +11,35 @@ Please see LICENSE files in the repository root for full details.
     column-gap: var(--cpd-space-2x);
 }
 
+/* Telement: the ignored users are rows one after another on their card, as the addresses are (_AddRemoveThreepids.pcss):
+   44px, the Matrix ID on the card's content edge, drawn as typed, and Unignore as accent text at the row's end */
 .mx_SecurityUserSettingsTab_ignoredUsers {
+    display: flex;
+    flex-direction: column;
+    inline-size: 100%;
     padding-left: 0;
     margin: 0;
     list-style: none;
 }
 
 .mx_SecurityUserSettingsTab_ignoredUser {
-    margin-bottom: var(--cpd-space-1x);
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+    box-sizing: border-box;
+    min-block-size: calc(var(--tl-control-size) + var(--cpd-space-2x));
+    padding-block: var(--cpd-space-1x);
 }
 
-.mx_SecurityUserSettingsTab_ignoredUser .mx_AccessibleButton {
-    margin-right: var(--cpd-space-2x);
+.mx_SecurityUserSettingsTab_ignoredUser_id {
+    flex: 1;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    font-feature-settings: var(--tl-font-feature-settings-identifier);
+}
+
+.mx_SecurityUserSettingsTab_ignoredUser_actions {
+    @mixin settingsRowActions;
 }
 
 .mx_SecurityUserSettingsTab_warning {

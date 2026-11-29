@@ -82,6 +82,23 @@ describe("<SecurityUserSettingsTab />", () => {
         expect(ignoredUsers).toMatchSnapshot();
     });
 
+    it("lists each ignored user as a row on the card, the Matrix ID then Unignore about it", () => {
+        getIgnoredUsers.mockReturnValue(["@bob:example.org", "@carol:example.org"]);
+        const { getByRole } = render(getComponent());
+        const ignoredUsers = getByRole("list", { name: "Ignored users" });
+
+        expect(ignoredUsers).toHaveAttribute("data-settings-row");
+        expect(ignoredUsers.parentElement).toHaveClass("mx_SettingsSubsection_content");
+        const rows = within(ignoredUsers).getAllByRole("listitem");
+        expect(rows.map((row) => row.firstElementChild!.textContent)).toEqual([
+            "@bob:example.org",
+            "@carol:example.org",
+        ]);
+        const unignore = within(rows[0]).getByRole("button", { name: "Unignore" });
+        expect(rows[0].lastElementChild).toContainElement(unignore);
+        expect(unignore).toHaveAccessibleDescription("@bob:example.org");
+    });
+
     it("allows unignoring a user", async () => {
         getIgnoredUsers.mockReturnValue(["@bob:example.org"]);
         const { getByText, getByRole } = render(getComponent());
