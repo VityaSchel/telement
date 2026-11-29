@@ -74,9 +74,13 @@ Please see LICENSE files in the repository root for full details.
 .mx_TagComposer {
     margin-top: 35px; /* lots of distance from the last line of the table */
 
-    /* Telement: on the Mentions and keywords card, the card's 16px gap alone separates the keyword field from the table */
+    /* Telement: on the Mentions and keywords card, the card's 16px gap alone separates the keyword field from the table.
+       Ending the card, the field, or the keywords' chips under it, sit 16px above its edge, as far as from its sides, as
+       a bordered box at a card's bottom does, rather than a row of text's 12px */
     .mx_UserNotifSettings_grid + & {
         margin-top: 0;
+
+        @mixin settingsGroupBox;
     }
 }
 

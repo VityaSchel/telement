@@ -1926,11 +1926,28 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
             expect([box("#grid").left, box("#grid").right]).toEqual([edges.left, edges.right]);
         });
 
-        it("puts the keyword field 16px under the table and ends the card 12px under it", () => {
+        it("puts the keyword field 16px under the table and ends the card 16px under it, as far as from its sides", () => {
             renderTab(theme, notifications);
+            const card = box("#mentions-card");
+            const field = box("#keyword-field");
 
             expect(box("#keywords").top - box("#grid").bottom).toBe(16);
-            expect(box("#mentions-card").bottom - box("#keyword-field").bottom).toBe(12);
+            expect(field.left - card.left).toBe(16);
+            expect(card.bottom - field.bottom).toBe(16);
+        });
+
+        it("ends the card 16px under the keywords' chips, once there are keywords", () => {
+            renderTab(
+                theme,
+                notifications.replace(
+                    '<div class="mx_TagComposer_tags" role="list"></div>',
+                    `<div class="mx_TagComposer_tags" role="list">
+                        <div class="mx_Tag" role="listitem" id="tag">lunch</div>
+                    </div>`,
+                ),
+            );
+
+            expect(box("#mentions-card").bottom - box("#tag").bottom).toBe(16);
         });
 
         it("puts Mark all as read on a card of its own", () => {
