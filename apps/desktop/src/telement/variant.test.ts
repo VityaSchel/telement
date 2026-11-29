@@ -182,6 +182,14 @@ describe("Telement desktop variant", () => {
         expect(config[key]).toBeUndefined();
     });
 
+    it("connects to matrix.org by its server config alone, as default_server_name is deprecated", () => {
+        expect(config.default_server_name).toBeUndefined();
+        expect(config.default_server_config).toEqual({
+            "m.homeserver": { base_url: "https://matrix-client.matrix.org", server_name: "matrix.org" },
+            "m.identity_server": { base_url: "https://vector.im" },
+        });
+    });
+
     describe("packaging", () => {
         let packaging: PackagingConfig;
 

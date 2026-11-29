@@ -621,7 +621,9 @@ third-party notices from it, packs it into `webapp.asar`, and runs electron-buil
   (`element.io/release/config.json`) it keeps the matrix.org homeserver, Element's identity server (`vector.im`) and
   integration manager (Scalar), and drops the update feed, crash report upload (`bug_report_endpoint_url`), PostHog
   analytics, the map tile key and Element's terms and privacy links. Without them there are no automatic updates, no
-  "submit debug logs", and location sharing maps only work on homeservers that advertise a tile server.
+  "submit debug logs", and location sharing maps only work on homeservers that advertise a tile server. The homeserver
+  is named by `default_server_config` alone, with matrix.org as its `server_name`: Element's also sets the deprecated
+  `default_server_name`, which looks matrix.org up on every start and logs a warning (2026-11-29).
 - `web_base_url` and `help_url` keep Element's defaults (`app.element.io`, Element's help centre) until Telement hosts
   its own. `web_base_url` is used for Jitsi widget links and for links copied from inside the app.
 - `apps/desktop/package.json` sets the product name, so `pnpm start` in `apps/desktop` uses the Telement profile and
@@ -638,9 +640,10 @@ third-party notices from it, packs it into `webapp.asar`, and runs electron-buil
   Apache-2.0 where they offer it, the fonts, SQLCipher, OpenSSL and data) and `THIRD-PARTY-LICENSES` with the LGPL-3.0
   and GPL-3.0 that diff-dom needs, which the credits in Help & about name (LGPL-3.0 section 4c).
 - `apps/desktop/src/telement/variant.test.ts` checks the variant, the config and the packaging: no Element URL schemes
-  or services, the OAuth rules below, the deb's dependencies, the license files and the tar.gz files. The upstream merge
-  must keep `electron-builder.ts`'s `libasound2` line and the call to `configureTelementPackaging`, and the desktop file
-  in `telement/release` must follow the one electron-builder makes for the deb.
+  or services, the homeserver config, the OAuth rules below, the deb's dependencies, the license files and the tar.gz
+  files. The upstream merge must keep `electron-builder.ts`'s `libasound2` line and the call to
+  `configureTelementPackaging`, and the desktop file in `telement/release` must follow the one electron-builder makes
+  for the deb.
 
 ### Keychain on macOS
 
