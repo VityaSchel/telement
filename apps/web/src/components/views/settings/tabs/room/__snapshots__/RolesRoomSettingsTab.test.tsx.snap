@@ -14,16 +14,36 @@ exports[`RolesRoomSettingsTab > Banned users > renders banned users 1`] = `
   >
     <ul
       class="mx_RolesRoomSettingsTab_bannedList"
+      data-settings-row=""
     >
-      <li>
+      <li
+        class="mx_RolesRoomSettingsTab_bannedUser"
+      >
         <span
+          aria-hidden="true"
+          aria-label="@bob:server.org"
+          class="_avatar mx_RolesRoomSettingsTab_bannedUser_avatar _avatar-imageless"
+          data-color="3"
+          data-type="round"
+          role="img"
+          style="--cpd-avatar-size: 36px;"
+        >
+          b
+        </span>
+        <span
+          class="mx_RolesRoomSettingsTab_bannedUser_text"
           title="Banned by @alice:server.org"
         >
-          <strong>
+          <span
+            id="mx_RolesRoomSettingsTab_bannedUser_@bob:server.org"
+          >
             @bob:server.org
-          </strong>
-           
-           Reason: just testing
+          </span>
+          <span
+            class="mx_RolesRoomSettingsTab_bannedUser_description"
+          >
+            Reason: just testing
+          </span>
         </span>
       </li>
     </ul>

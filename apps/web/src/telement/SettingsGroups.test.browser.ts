@@ -10,6 +10,7 @@ import { userEvent } from "vitest/browser";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+    Avatar,
     EditInPlace,
     Field,
     Form,
@@ -73,6 +74,7 @@ import userProfileSettingsStyles from "../../res/css/views/settings/_UserProfile
 import settingsSectionStyles from "../../res/css/views/settings/tabs/_SettingsSection.pcss?raw";
 import settingsTabStyles from "../../res/css/views/settings/tabs/_SettingsTab.pcss?raw";
 import notificationSettingsTabStyles from "../../res/css/views/settings/tabs/room/_NotificationSettingsTab.pcss?raw";
+import rolesRoomSettingsTabStyles from "../../res/css/views/settings/tabs/room/_RolesRoomSettingsTab.pcss?raw";
 import appearanceTabStyles from "../../res/css/views/settings/tabs/user/_AppearanceUserSettingsTab.pcss?raw";
 import keyboardTabStyles from "../../res/css/views/settings/tabs/user/_KeyboardUserSettingsTab.pcss?raw";
 import mediaPreviewAccountSettingsStyles from "../../res/css/views/settings/tabs/user/_MediaPreviewAccountSettings.pcss?raw";
@@ -124,6 +126,7 @@ const APP_STYLES = [
     settingsSectionStyles,
     settingsTabStyles,
     notificationSettingsTabStyles,
+    rolesRoomSettingsTabStyles,
     appearanceTabStyles,
     keyboardTabStyles,
     mediaPreviewAccountSettingsStyles,
@@ -1366,6 +1369,111 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
             renderList(address("first", "alice@example.org", ["Remove"]) + form);
 
             expect(box("#field").top - box("#first").bottom).toBe(12);
+        });
+    });
+
+    describe("banned users", () => {
+        /** A banned user's row, as BannedUser renders it, with Unban when the user may unban. */
+        const bannedUser = (id: string, name: string, userId: string, reason = ""): string => `
+            <li class="mx_RolesRoomSettingsTab_bannedUser" id="${id}">
+                ${renderToStaticMarkup(
+                    createElement(Avatar, {
+                        "id": userId,
+                        name,
+                        "size": "36px",
+                        "className": "mx_RolesRoomSettingsTab_bannedUser_avatar",
+                        "aria-hidden": true,
+                    }),
+                )}
+                <span class="mx_RolesRoomSettingsTab_bannedUser_text">
+                    <span id="${id}-name">${name}</span>
+                    <span class="mx_RolesRoomSettingsTab_bannedUser_description mx_RolesRoomSettingsTab_bannedUser_id" id="${id}-id">${userId}</span>
+                    ${reason && `<span class="mx_RolesRoomSettingsTab_bannedUser_description" id="${id}-reason">Reason: ${reason}</span>`}
+                </span>
+                <div class="DialogFooterView_footer mx_RolesRoomSettingsTab_bannedUser_actions">
+                    <button class="DialogFooterView_button DialogFooterView_destructive" id="${id}-unban">Unban</button>
+                </div>
+            </li>
+        `;
+
+        /** The Banned users group, a fieldset of the Roles & permissions tab, around the rows. */
+        function renderBanned(rows: string): HTMLElement {
+            return renderTab(
+                theme,
+                section(
+                    "roles",
+                    "",
+                    `<fieldset class="mx_SettingsFieldset">
+                        <legend class="mx_SettingsFieldset_legend" id="banned-label">Banned users</legend>
+                        <div class="mx_SettingsFieldset_content" id="card">
+                            <ul class="mx_RolesRoomSettingsTab_bannedList" data-settings-row="" id="list">${rows}</ul>
+                        </div>
+                    </fieldset>`,
+                ),
+            );
+        }
+
+        it("are 52px person rows one after another on their card, without bullets, the avatar on its content edge", () => {
+            renderBanned(
+                bannedUser("bob", "Bob", "@bob:example.org") + bannedUser("carol", "Carol", "@carol:example.org"),
+            );
+            const card = box("#card");
+            const avatar = box("#bob .mx_RolesRoomSettingsTab_bannedUser_avatar");
+
+            expect([box("#bob").height, box("#carol").height]).toEqual([52, 52]);
+            expect(box("#bob").top - card.top).toBe(4);
+            expect(box("#carol").top).toBe(box("#bob").bottom);
+            expect(card.bottom - box("#carol").bottom).toBe(4);
+            expect(getComputedStyle(get("#list")).listStyleType).toBe("none");
+            expect([box("#list").left, box("#list").right]).toEqual([card.left + 16, card.right - 16]);
+            expect([avatar.width, avatar.height]).toEqual([36, 36]);
+            expect([avatar.left - card.left, avatar.top - box("#bob").top]).toEqual([16, 8]);
+        });
+
+        it("write the name over the Matrix ID in 13px secondary text, 12px after the avatar and centered beside it", () => {
+            const container = renderBanned(bannedUser("bob", "Bob", "@bob:example.org"));
+            const avatar = box("#bob .mx_RolesRoomSettingsTab_bannedUser_avatar");
+            const name = getComputedStyle(get("#bob-name"));
+            const id = getComputedStyle(get("#bob-id"));
+
+            expect(box("#bob-name").left - avatar.right).toBe(12);
+            expect(box("#bob-id").left).toBe(box("#bob-name").left);
+            expect(box("#bob-id").top).toBe(box("#bob-name").bottom);
+            expect((box("#bob-name").top + box("#bob-id").bottom) / 2).toBe((avatar.top + avatar.bottom) / 2);
+            expect([name.fontSize, name.fontWeight, name.color]).toEqual([
+                "15px",
+                "400",
+                tokenColor("--cpd-color-text-primary", container),
+            ]);
+            expect([id.fontSize, id.color]).toEqual(["13px", tokenColor("--cpd-color-text-secondary", container)]);
+        });
+
+        it("put the reason under the Matrix ID in the same secondary text, the avatar staying in the row's middle", () => {
+            const container = renderBanned(bannedUser("bob", "Bob", "@bob:example.org", "spam"));
+            const avatar = box("#bob .mx_RolesRoomSettingsTab_bannedUser_avatar");
+            const reason = getComputedStyle(get("#bob-reason"));
+
+            expect(box("#bob-reason").top).toBe(box("#bob-id").bottom);
+            expect([reason.fontSize, reason.color]).toEqual([
+                "13px",
+                tokenColor("--cpd-color-text-secondary", container),
+            ]);
+            expect(box("#bob").height).toBe(box("#bob-reason").bottom - box("#bob-name").top + 8);
+            expect(avatar.top - box("#bob").top).toBe(box("#bob").bottom - avatar.bottom);
+        });
+
+        it("end each row with Unban in red, its label on the card's edge and its pill 8px from the card's side", () => {
+            const container = renderBanned(bannedUser("bob", "Bob", "@bob:example.org"));
+            const card = box("#card");
+            const unban = box("#bob-unban");
+
+            expect(card.right - textBox("#bob-unban").right).toBeCloseTo(16, 0);
+            expect(unban.height).toBe(36);
+            expect(card.right - unban.right).toBe(8);
+            expect((unban.top + unban.bottom) / 2).toBe((box("#bob").top + box("#bob").bottom) / 2);
+            expect(getComputedStyle(get("#bob-unban")).color).toBe(
+                tokenColor("--cpd-color-text-critical-primary", container),
+            );
         });
     });
 

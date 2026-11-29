@@ -5,11 +5,54 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
+/* Telement: the banned users are person rows one after another on their card, as the privileged users are
+   (SettingsRow.module.css): a 36px avatar on the card's content edge, 8px from the top and bottom of a 52px row, the
+   name over the Matrix ID and the ban's reason in 13px secondary text, and Unban as red text at the row's end */
 .mx_RolesRoomSettingsTab_bannedList {
-    margin-bottom: 0;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
-.mx_RolesRoomSettingsTab_unbanBtn {
-    margin-right: 10px;
-    margin-bottom: 5px;
+.mx_RolesRoomSettingsTab_bannedUser {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+    box-sizing: border-box;
+    min-block-size: calc(36px + 2 * var(--cpd-space-2x));
+    padding-block: var(--cpd-space-1x);
+    font: var(--cpd-font-body-md-regular);
+    letter-spacing: var(--cpd-font-letter-spacing-body-md);
+}
+
+.mx_RolesRoomSettingsTab_bannedUser_avatar {
+    flex: none;
+}
+
+.mx_RolesRoomSettingsTab_bannedUser_text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+
+.mx_RolesRoomSettingsTab_bannedUser_description {
+    font: var(--cpd-font-body-sm-regular);
+    letter-spacing: var(--cpd-font-letter-spacing-body-sm);
+    color: var(--cpd-color-text-secondary);
+}
+
+/* Drawn as typed, on one line like the privileged users' */
+.mx_RolesRoomSettingsTab_bannedUser_id {
+    overflow: hidden;
+    font-feature-settings: var(--tl-font-feature-settings-identifier);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.mx_RolesRoomSettingsTab_bannedUser_actions {
+    @mixin settingsRowActions;
 }

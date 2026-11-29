@@ -220,6 +220,68 @@ describe("RolesRoomSettingsTab", () => {
 
             expect(screen.getByTitle("Banned by Alice")).toBeInTheDocument();
         });
+
+        /** A room where `@bob:server.org` is banned, as Bob, for `reason`, and the user's own power level. */
+        const roomWithBannedBob = (reason: string | undefined, ownPowerLevel: number): Room => {
+            const bannedMember = new RoomMember(roomId, "@bob:server.org");
+            bannedMember.setMembershipEvent(
+                new MatrixEvent({
+                    type: EventType.RoomMember,
+                    content: { membership: KnownMembership.Ban, reason },
+                    sender: userId,
+                }),
+            );
+            bannedMember.name = "Bob";
+            const room = new Room(roomId, cli, userId);
+            vi.spyOn(room, "getMembersWithMembership").mockReturnValue([bannedMember]);
+            vi.spyOn(room, "getMember").mockReturnValue(member(ownPowerLevel));
+            return room;
+        };
+
+        it("draws a banned user as a person row: the avatar, then the name over the Matrix ID and the reason", async () => {
+            await renderTab(roomWithBannedBob("spam", 0));
+            const row = screen.getByText("Bob").closest("li")!;
+
+            expect(row).toHaveClass("mx_RolesRoomSettingsTab_bannedUser");
+            expect(row.firstElementChild).toHaveClass("mx_RolesRoomSettingsTab_bannedUser_avatar");
+            expect(row.firstElementChild).toHaveAttribute("aria-hidden", "true");
+            expect(row.firstElementChild).toHaveTextContent("B");
+            const text = within(row).getByTitle("Banned by Alice");
+            expect([...text.children].map((line) => [line.textContent, line.className])).toEqual([
+                ["Bob", ""],
+                [
+                    "@bob:server.org",
+                    "mx_RolesRoomSettingsTab_bannedUser_description mx_RolesRoomSettingsTab_bannedUser_id",
+                ],
+                ["Reason: spam", "mx_RolesRoomSettingsTab_bannedUser_description"],
+            ]);
+            expect(row.querySelector("strong")).toBeNull();
+            // Without the power to ban, no Unban
+            expect(within(row).queryByRole("button")).toBeNull();
+            expect(row.parentElement).toHaveAttribute("data-settings-row");
+        });
+
+        it("leaves out the reason's line when the ban has none", async () => {
+            await renderTab(roomWithBannedBob(undefined, 0));
+
+            expect([...screen.getByTitle("Banned by Alice").children].map((line) => line.textContent)).toEqual([
+                "Bob",
+                "@bob:server.org",
+            ]);
+            expect(screen.queryByText(/Reason/)).toBeNull();
+        });
+
+        it("ends the row with Unban, about the user it names, which unbans them", async () => {
+            vi.mocked(cli).unban = vi.fn().mockResolvedValue({});
+            await renderTab(roomWithBannedBob("spam", 100));
+            const row = screen.getByText("Bob").closest("li")!;
+            const unban = within(row).getByRole("button", { name: "Unban" });
+
+            expect(row.lastElementChild).toContainElement(unban);
+            expect(unban).toHaveAccessibleDescription("Bob");
+            await userEvent.click(unban);
+            expect(cli.unban).toHaveBeenCalledWith(roomId, "@bob:server.org");
+        });
     });
 
     it("should roll back a permission's power level change on error", async () => {

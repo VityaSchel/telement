@@ -7,14 +7,13 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React, { type JSX } from "react";
-import { ValueRowList } from "@element-hq/web-shared-components";
+import { Avatar, DialogFooterButton, DialogFooterView, ValueRowList } from "@element-hq/web-shared-components";
 import { EventType, type RoomMember, type RoomState, RoomStateEvent, type Room } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
 import { throttle, get, set } from "lodash";
 import { KnownMembership, type RoomPowerLevelsEventContent } from "matrix-js-sdk/src/types";
 
 import { _t, _td } from "../../../../../languageHandler";
-import AccessibleButton from "../../../elements/AccessibleButton";
 import Modal from "../../../../../Modal";
 import ErrorDialog from "../../../dialogs/ErrorDialog";
 import SettingsFieldset from "../../SettingsFieldset";
@@ -27,6 +26,7 @@ import { PowerLevelSelector } from "../../PowerLevelSelector";
 import { ElementCallEventType, ElementCallMemberEventType } from "../../../../../call-types";
 import { objectClone } from "../../../../../utils/objects.ts";
 import { PowerLevelRow } from "../../../../../telement/settings/PowerLevelRow";
+import { mediaFromMxc } from "../../../../../customisations/Media";
 
 interface IEventShowOpts {
     isState?: boolean;
@@ -92,31 +92,53 @@ export class BannedUser extends React.Component<IBannedUserProps> {
         });
     };
 
+    // Telement: a person row like the privileged users', with Unban as red text at its end
     public render(): React.ReactNode {
+        const { member, reason, by, canUnban } = this.props;
+        const nameId = `mx_RolesRoomSettingsTab_bannedUser_${member.userId}`;
+
         let unbanButton;
 
-        if (this.props.canUnban) {
+        if (canUnban) {
             unbanButton = (
-                <AccessibleButton
-                    className="mx_RolesRoomSettingsTab_unbanBtn"
-                    kind="danger_sm"
-                    onClick={this.onUnbanClick}
-                >
-                    {_t("action|unban")}
-                </AccessibleButton>
+                <DialogFooterView className="mx_RolesRoomSettingsTab_bannedUser_actions">
+                    <DialogFooterButton destructive onClick={this.onUnbanClick} aria-describedby={nameId}>
+                        {_t("action|unban")}
+                    </DialogFooterButton>
+                </DialogFooterView>
             );
         }
 
-        const userId = this.props.member.name === this.props.member.userId ? null : this.props.member.userId;
+        const userId = member.name === member.userId ? null : member.userId;
+        const avatarMxc = member.getMxcAvatarUrl();
         return (
-            <li>
-                {unbanButton}
-                <span title={_t("room_settings|permissions|banned_by", { displayName: this.props.by })}>
-                    <strong>{this.props.member.name}</strong> {userId}
-                    {this.props.reason
-                        ? " " + _t("room_settings|permissions|ban_reason") + ": " + this.props.reason
-                        : ""}
+            <li className="mx_RolesRoomSettingsTab_bannedUser">
+                {/* The name names the row, so the avatar is only decoration */}
+                <Avatar
+                    className="mx_RolesRoomSettingsTab_bannedUser_avatar"
+                    id={member.userId}
+                    name={member.name}
+                    src={avatarMxc ? (mediaFromMxc(avatarMxc).getSquareThumbnailHttp(36) ?? undefined) : undefined}
+                    size="36px"
+                    aria-hidden
+                />
+                <span
+                    className="mx_RolesRoomSettingsTab_bannedUser_text"
+                    title={_t("room_settings|permissions|banned_by", { displayName: by })}
+                >
+                    <span id={nameId}>{member.name}</span>
+                    {userId && (
+                        <span className="mx_RolesRoomSettingsTab_bannedUser_description mx_RolesRoomSettingsTab_bannedUser_id">
+                            {userId}
+                        </span>
+                    )}
+                    {reason && (
+                        <span className="mx_RolesRoomSettingsTab_bannedUser_description">
+                            {_t("room_settings|permissions|ban_reason") + ": " + reason}
+                        </span>
+                    )}
                 </span>
+                {unbanButton}
             </li>
         );
     }
@@ -379,7 +401,8 @@ export default class RolesRoomSettingsTab extends React.Component<IProps, RolesR
             const canBanUsers = currentUserLevel >= banLevel;
             bannedUsersSection = (
                 <SettingsFieldset legend={_t("room_settings|permissions|banned_users_section")}>
-                    <ul className="mx_RolesRoomSettingsTab_bannedList">
+                    {/* Telement: rows one under another on the card, 4px from its top and bottom, as a list of rows is */}
+                    <ul className="mx_RolesRoomSettingsTab_bannedList" data-settings-row="">
                         {banned.map((member) => {
                             const banEvent = member.events.member?.getContent();
                             const bannedById = member.events.member?.getSender();
