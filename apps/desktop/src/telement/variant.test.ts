@@ -65,6 +65,55 @@ function loadPackagingConfig(): PackagingConfig {
     return JSON.parse(output.slice(output.lastIndexOf("\n")));
 }
 
+/** An app that electron-builder has packed, as it describes it to `afterPack`. */
+interface PackedApp {
+    platform: "darwin" | "linux" | "win32";
+    arch: "x64" | "arm64" | "universal";
+    /** The architectures of the whole build, as given to electron-builder. */
+    builtArchs: string[];
+}
+
+const SEARCH_MODULES = ["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-arm64", "win32-x64"].map(
+    (platform) => `seshat-${platform}`,
+);
+
+/**
+ * Runs the variant's afterPack on apps that hold every platform's search module, as electron-builder runs it on each app
+ * it has packed, and lists the search modules left in each. It runs a process for the reason `loadPackagingConfig` does.
+ */
+function listSearchModulesAfterPacking(apps: PackedApp[]): string[][] {
+    const script = `
+        import fs from "node:fs";
+        import os from "node:os";
+        import path from "node:path";
+        import { Arch } from "electron-builder";
+        import { getConfig } from "app-builder-lib/out/util/config/config.js";
+        const config = await getConfig(process.cwd(), null, null);
+        const results = [];
+        for (const { platform, arch, builtArchs } of ${JSON.stringify(apps)}) {
+            const appOutDir = fs.mkdtempSync(path.join(os.tmpdir(), "packed-"));
+            const modulesDir = path.join(appOutDir, "resources", "app.asar.unpacked", "node_modules", "@matrix-org");
+            for (const name of ${JSON.stringify(SEARCH_MODULES)}) fs.mkdirSync(path.join(modulesDir, name), { recursive: true });
+            const target = { nodeName: platform };
+            const packager = {
+                platform: target,
+                packagerOptions: { targets: new Map([[target, new Map(builtArchs.map((name) => [Arch[name], []]))]]) },
+                getResourcesDir: (dir) => path.join(dir, "resources"),
+            };
+            await config.afterPack({ electronPlatformName: platform, arch: Arch[arch], appOutDir, packager, targets: [] });
+            results.push(fs.readdirSync(modulesDir).sort());
+            fs.rmSync(appOutDir, { recursive: true });
+        }
+        process.stdout.write("\\n" + JSON.stringify(results));
+    `;
+    const output = execFileSync(process.execPath, ["--input-type=module", "--eval", script], {
+        cwd: desktopDir,
+        env: { ...process.env, VARIANT_PATH: path.join(variantDir, "build.json") },
+        encoding: "utf8",
+    });
+    return JSON.parse(output.slice(output.lastIndexOf("\n")));
+}
+
 /** Generates the desktop file the deb installs, as electron-builder does when building it. */
 function generateDebDesktopFile(packaging: PackagingConfig): Promise<string> {
     const { extraMetadata, linux, deb } = packaging;
@@ -291,6 +340,28 @@ describe("Telement desktop variant", () => {
                     expect(diffDomNotice).toMatch(/\bTHIRD-PARTY-LICENSES\b/);
                 });
             });
+        });
+
+        // Seshat loads the build for the architecture that the app runs on, which is the app's own, also under Rosetta
+        it("leaves in each app only the search module of its platform and architecture, or both Mac ones if universal", () => {
+            const apps: PackedApp[] = [
+                { platform: "darwin", arch: "arm64", builtArchs: ["arm64"] },
+                { platform: "darwin", arch: "x64", builtArchs: ["x64"] },
+                { platform: "darwin", arch: "arm64", builtArchs: ["x64", "arm64"] },
+                { platform: "darwin", arch: "x64", builtArchs: ["universal"] },
+                { platform: "darwin", arch: "universal", builtArchs: ["universal"] },
+                { platform: "linux", arch: "x64", builtArchs: ["x64"] },
+                { platform: "win32", arch: "arm64", builtArchs: ["arm64"] },
+            ];
+            expect(listSearchModulesAfterPacking(apps)).toEqual([
+                ["seshat-darwin-arm64"],
+                ["seshat-darwin-x64"],
+                ["seshat-darwin-arm64"],
+                ["seshat-darwin-arm64", "seshat-darwin-x64"],
+                ["seshat-darwin-arm64", "seshat-darwin-x64"],
+                ["seshat-linux-x64"],
+                ["seshat-win32-arm64"],
+            ]);
         });
 
         describe("tar.gz", () => {
