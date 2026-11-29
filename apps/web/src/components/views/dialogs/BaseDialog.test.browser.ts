@@ -6,6 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { page } from "vitest/browser";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Glass } from "@vector-im/compound-web";
@@ -22,6 +23,9 @@ import commonStyles from "../../../../res/css/_common.pcss?raw";
 import fontSizes from "../../../../res/css/_font-sizes.pcss?raw";
 import accessibleButtonStyles from "../../../../res/css/views/elements/_AccessibleButton.pcss?raw";
 import beaconViewDialogStyles from "../../../../res/css/components/views/beacon/_BeaconViewDialog.pcss?raw";
+import completeSecurityStyles from "../../../../res/css/structures/auth/_CompleteSecurity.pcss?raw";
+import authFooterStyles from "../../../../res/css/views/auth/_AuthFooter.pcss?raw";
+import authPageStyles from "../../../../res/css/views/auth/_AuthPage.pcss?raw";
 import completeSecurityBodyStyles from "../../../../res/css/views/auth/_CompleteSecurityBody.pcss?raw";
 import spotlightStyles from "../../../../res/css/views/dialogs/_SpotlightDialog.pcss?raw";
 import verifyEmailStyles from "../../../../res/css/views/dialogs/_VerifyEMailDialog.pcss?raw";
@@ -96,6 +100,40 @@ const BEACON_VIEW = `
     </div>
 `;
 
+/** The browser project's own viewport (vitest.config.ts), restored for the files after this one. */
+const TEST_VIEWPORT = { width: 960, height: 720 };
+
+/**
+ * CompleteSecurity on AuthPage: the page with its card and the auth footer, AuthPage's inline styles, and Compound's
+ * Glass frame around the card's body, which holds a step that ends in the shared dialog footer.
+ */
+function authPage(): string {
+    const step = `
+        <h1 class="mx_CompleteSecurity_header">Confirm your digital identity</h1>
+        <div class="mx_CompleteSecurity_body">
+            <div style="width: 600px; height: 240px"></div>
+            <div class="mx_EncryptionCard_buttons" style="display: flex; height: 36px">
+                <button type="button">Use another device</button>
+            </div>
+        </div>
+    `;
+    const body = createElement("div", {
+        className: "mx_CompleteSecurityBody",
+        dangerouslySetInnerHTML: { __html: step },
+    });
+    return `
+        <div class="mx_AuthPage" style="background: center/cover fixed">
+            <div class="mx_AuthPage_modal" style="position: relative; background: initial">
+                <main class="mx_AuthPage_modalContent" style="display: flex; z-index: 1; border-radius: inherit"
+                    tabindex="-1" aria-live="polite">
+                    ${renderToStaticMarkup(createElement(Glass, { className: "mx_Dialog_border", children: body }))}
+                </main>
+            </div>
+            <footer class="mx_AuthFooter" role="contentinfo"><a href="https://matrix.org">Powered by Matrix</a></footer>
+        </div>
+    `;
+}
+
 function render(html: string): void {
     document.body.innerHTML = `<div class="cpd-theme-light">${html}</div>`;
 }
@@ -125,6 +163,9 @@ describe("Dialog frame", () => {
                 ${toBrowserCss(commonStyles, commonStyles, fontSizes, lightTheme)}
                 ${toBrowserCss(accessibleButtonStyles, fontSizes, lightTheme)}
                 ${toBrowserCss(beaconViewDialogStyles, fontSizes, lightTheme)}
+                ${toBrowserCss(completeSecurityStyles, commonStyles, fontSizes, lightTheme)}
+                ${toBrowserCss(authFooterStyles, fontSizes, lightTheme)}
+                ${toBrowserCss(authPageStyles, fontSizes, lightTheme)}
                 ${toBrowserCss(completeSecurityBodyStyles, fontSizes, lightTheme)}
                 ${toBrowserCss(spotlightStyles, fontSizes, lightTheme)}
                 ${toBrowserCss(verifyEmailStyles, fontSizes, lightTheme)}
@@ -276,5 +317,43 @@ describe("Dialog frame", () => {
 
         expect(radius(".mx_Dialog_border")).toBe(36);
         expect(radius(".mx_CompleteSecurityBody")).toBe(24);
+    });
+
+    describe.each([
+        { width: 1280, height: 800, low: false },
+        { width: 1024, height: 768, low: false },
+        { width: 1024, height: 480, low: true },
+        { width: 800, height: 360, low: true },
+    ])("in a $width×$height window", ({ width, height, low }) => {
+        beforeAll(async () => {
+            await page.viewport(width, height);
+        });
+
+        afterAll(async () => {
+            await page.viewport(TEST_VIEWPORT.width, TEST_VIEWPORT.height);
+        });
+
+        it("keeps a dialog taller than the window 12px from its top and bottom, its body scrolling", () => {
+            render(modal(baseDialog(TALL_CONTENT)));
+            const frame = element(".mx_Dialog_border").getBoundingClientRect();
+            const body = element(".mx_Dialog");
+
+            expect([frame.top, height - frame.bottom]).toEqual([12, 12]);
+            expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+        });
+
+        it("fits CompleteSecurity's card to its step on the auth page, which scrolls when the window is too low", () => {
+            render(authPage());
+            const authPageElement = element(".mx_AuthPage");
+            authPageElement.scrollTop = authPageElement.scrollHeight;
+            const frame = element(".mx_Dialog_border").getBoundingClientRect();
+            const body = element(".mx_CompleteSecurityBody").getBoundingClientRect();
+            const footer = element(".mx_EncryptionCard_buttons").getBoundingClientRect();
+
+            // The step's footer ends the card on its 24px edge, inside Glass's 12px frame
+            expect([body.bottom - footer.bottom, frame.bottom - body.bottom]).toEqual([24, 12]);
+            expect(authPageElement.scrollTop > 0).toBe(low);
+            expect(footer.bottom).toBeLessThanOrEqual(height);
+        });
     });
 });

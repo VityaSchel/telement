@@ -543,6 +543,12 @@ summary {
         don't want the glass border. */
         display: contents;
     }
+
+    /* Telement: CompleteSecurity's frame on the auth page. The box around it is only as tall as the frame, so 100% is
+       the frame's own height and would cut its card 24px short; the auth page scrolls instead */
+    .mx_AuthPage_modalContent > & {
+        max-height: none;
+    }
 }
 
 /*
