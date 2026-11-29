@@ -1,8 +1,58 @@
 # Telement
 
-A fork of [Element Web](https://github.com/element-hq/element-web) for Matrix with Telegram UX and features.
+Telement is a Matrix client that looks and works like Telegram for macOS. It is a fork of
+[Element Web and Element Desktop](https://github.com/element-hq/element-web) 1.12.36 that keeps every Element feature
+and works with any Matrix homeserver.
 
-## Copyright & License
+![A group chat in the light theme, next to the chat list](telement/readme/conversation-light.webp)
+
+![The same chat in the dark theme](telement/readme/conversation-dark.webp)
+
+## What's different
+
+- **Chats:** Telegram-style bubbles with read checks and the time inside, quick reactions, double-click to reply, code
+  blocks with a copy button, and a floating date while you scroll.
+- **Chat list:** one flat list with message previews, pinned chats on top, drafts, muted counters and mention badges.
+- **Media and files:** download progress on pictures, voice and video messages, "Save as…" everywhere, and PDF and
+  Markdown files that open full-window, like pictures.
+- **Panes:** Room info, Threads and People are separate panes that the room header's buttons open and close.
+- **Search:** search a room from its header and step through the results in the timeline.
+- **Settings:** grouped cards with search, value rows in place of dropdowns, and a font size slider.
+- **Keyboard:** arrow keys in menus, room info and filters, and one focus ring everywhere.
+- **Privacy:** no analytics, no crash reports, no bug-report uploads. Telement talks to the Matrix homeserver you
+  choose, plus the identity server and integration manager defaults.
+
+![The emoji menu over a message being written](telement/readme/emoji-menu.webp)
+
+![A thread open in the pane next to the chat](telement/readme/thread.webp)
+
+![A PDF open in the full-window document viewer](telement/readme/document-viewer.webp)
+
+![Appearance settings](telement/readme/settings-appearance.webp)
+
+## Download
+
+Get the latest release from the [releases page](https://git.hloth.dev/hloth/telement/releases).
+
+| Platform             | File                                                             | Notes                                                                                     |
+| -------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| macOS, Apple silicon | `Telement-1.12.36-arm64.dmg` or `Telement-1.12.36-arm64-mac.zip` | Signed and notarized                                                                      |
+| macOS, Intel         | `Telement-1.12.36-x64-mac.zip`                                   | Signed and notarized                                                                      |
+| Debian, Ubuntu       | `telement-desktop_1.12.36_amd64.deb`                             | Debian 12, Ubuntu 22.04 or newer: `sudo apt install ./telement-desktop_1.12.36_amd64.deb` |
+| Other Linux          | `telement-desktop-1.12.36.tar.gz`                                | Unpack and run `telement-desktop`; `install.txt` inside adds the desktop entry            |
+
+Check a download with `sha256sum -c SHA256SUMS --ignore-missing`, and the checksums with
+`gpg --verify SHA256SUMS.asc SHA256SUMS` (key `299E9A450132A28C`).
+
+Telement doesn't update itself yet: new versions appear on the releases page. It installs next to Element Desktop and
+keeps its own data.
+
+## Building
+
+[TELEMENT.md](./TELEMENT.md) covers what is specific to the fork: workflow, decisions and upstream merge notes. The
+desktop app is built with `apps/desktop/telement/build.sh` (`--dir` for an unpacked app, no arguments for installers).
+
+## Licensing
 
 Copyright (c) 2026 Viktor Shchelochkov
 Copyright (c) 2014-2017 OpenMarket Ltd
@@ -10,3 +60,7 @@ Copyright (c) 2017 Vector Creations Ltd
 Copyright (c) 2017-2025 New Vector Ltd
 
 Telement as a whole is licensed under the GNU Affero General Public License v3.0 only (AGPL-3.0-only): see [LICENSE-AGPL-3.0](LICENSE-AGPL-3.0). Each source file's SPDX header states its own license; some files, most of them from Element Web, also allow other licenses. Telement comes with no warranty; see the license for details.
+
+Third-party notices ship with the app in `THIRD-PARTY-NOTICES.txt`.
+
+Telement is not affiliated with Telegram, Element or the Matrix.org Foundation.
