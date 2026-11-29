@@ -22,6 +22,7 @@ import {
 } from "test-utils";
 import React, { act } from "react";
 import userEvent from "@testing-library/user-event";
+import { type Room } from "matrix-js-sdk/src/matrix";
 
 import SecurityUserSettingsTab from "./SecurityUserSettingsTab";
 import MatrixClientContext from "../../../../../contexts/MatrixClientContext";
@@ -50,6 +51,8 @@ describe("<SecurityUserSettingsTab />", () => {
         getPushers: vi.fn().mockReturnValue([]),
         getIgnoredUsers,
         setIgnoredUsers,
+        joinRoom: vi.fn(),
+        leave: vi.fn(),
     });
 
     const sdkContext = new TestSDKContext();
@@ -114,6 +117,54 @@ describe("<SecurityUserSettingsTab />", () => {
             );
         });
         expect(getByText("You have no ignored users.")).toBeVisible();
+    });
+
+    describe("bulk options", () => {
+        /** A room the user is invited to. */
+        const invitedRoom = (roomId: string): Room =>
+            ({ roomId, hasMembershipState: () => true, isSpaceRoom: () => false }) as unknown as Room;
+
+        beforeEach(() => {
+            mockClient.getRooms.mockReturnValue([invitedRoom("!a:server.org"), invitedRoom("!b:server.org")]);
+        });
+
+        afterEach(() => {
+            mockClient.getRooms.mockReturnValue([]);
+        });
+
+        it("lists Accept all and Reject all as text rows one under the other on their card, Reject all in red", () => {
+            render(getComponent());
+            const accept = screen.getByRole("button", { name: "Accept all 2 invites" });
+            const reject = screen.getByRole("button", { name: "Reject all 2 invites" });
+            const list = accept.parentElement!;
+
+            expect([...list.children]).toEqual([accept, reject]);
+            // A list of rows, which the card puts 4px from its edges (ValueRowList)
+            expect(list).toHaveAttribute("data-settings-row");
+            expect(list.parentElement).toHaveClass("mx_SettingsSubsection_content");
+            expect(list.parentElement!.children).toHaveLength(1);
+            expect(accept.className).toMatch(/(^|\s)_accent_/);
+            expect(reject.className).toMatch(/(^|\s)_critical_/);
+        });
+
+        it("rejects every invite, both rows disabled and a spinner at the end of Reject all's until it is done", async () => {
+            const leaving = Promise.withResolvers<{}>();
+            mockClient.leave.mockReturnValueOnce(leaving.promise).mockResolvedValue({});
+            render(getComponent());
+            const accept = screen.getByRole("button", { name: "Accept all 2 invites" });
+            const reject = screen.getByRole("button", { name: "Reject all 2 invites" });
+
+            await userEvent.click(reject);
+
+            expect(mockClient.leave).toHaveBeenCalledWith("!a:server.org");
+            expect([accept, reject].map((row) => row.hasAttribute("disabled"))).toEqual([true, true]);
+            expect(reject.querySelector(".mx_InlineSpinner")).not.toBeNull();
+            expect(accept.querySelector(".mx_InlineSpinner")).toBeNull();
+            await act(async () => leaving.resolve({}));
+            await waitFor(() => expect(screen.queryByRole("heading", { name: "Bulk options" })).toBeNull());
+            expect(mockClient.leave).toHaveBeenLastCalledWith("!b:server.org");
+            expect(mockClient.joinRoom).not.toHaveBeenCalled();
+        });
     });
 
     describe("discovery section", () => {

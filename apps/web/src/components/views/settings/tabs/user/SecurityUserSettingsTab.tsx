@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React, { type JSX, type ReactNode } from "react";
-import { DialogFooterButton, DialogFooterView } from "@element-hq/web-shared-components";
+import { ActionRowView, DialogFooterButton, DialogFooterView, ValueRowList } from "@element-hq/web-shared-components";
 import { sleep } from "matrix-js-sdk/src/utils";
 import { type Room, RoomEvent, type EmptyObject } from "matrix-js-sdk/src/matrix";
 import { KnownMembership, type Membership } from "matrix-js-sdk/src/types";
@@ -16,7 +16,6 @@ import { WarningIcon } from "@vector-im/compound-design-tokens/assets/web/icons"
 
 import { _t } from "../../../../../languageHandler";
 import { MatrixClientPeg } from "../../../../../MatrixClientPeg";
-import AccessibleButton from "../../../elements/AccessibleButton";
 import dis from "../../../../../dispatcher/dispatcher";
 import { SettingLevel } from "../../../../../settings/SettingLevel";
 import SettingsStore from "../../../../../settings/SettingsStore";
@@ -71,7 +70,8 @@ export class IgnoredUser extends React.Component<IIgnoredUserProps> {
 interface IState {
     ignoredUserIds: string[];
     waitingUnignored: string[];
-    managingInvites: boolean;
+    /** Which of the invites are being answered, all of them: accepted or rejected. */
+    managingInvites?: "accept" | "reject";
     invitedRoomIds: Set<string>;
 }
 
@@ -90,7 +90,6 @@ export default class SecurityUserSettingsTab extends React.Component<EmptyObject
         this.state = {
             ignoredUserIds: MatrixClientPeg.safeGet().getIgnoredUsers(),
             waitingUnignored: [],
-            managingInvites: false,
             invitedRoomIds,
         };
     }
@@ -165,7 +164,7 @@ export default class SecurityUserSettingsTab extends React.Component<EmptyObject
 
     private manageInvites = async (accept: boolean): Promise<void> => {
         this.setState({
-            managingInvites: true,
+            managingInvites: accept ? "accept" : "reject",
         });
 
         // iterate with a normal for loop in order to retry on action failure
@@ -201,7 +200,7 @@ export default class SecurityUserSettingsTab extends React.Component<EmptyObject
         }
 
         this.setState({
-            managingInvites: false,
+            managingInvites: undefined,
         });
     };
 
@@ -248,7 +247,7 @@ export default class SecurityUserSettingsTab extends React.Component<EmptyObject
     }
 
     private renderManageInvites(): ReactNode {
-        const { invitedRoomIds } = this.state;
+        const { invitedRoomIds, managingInvites } = this.state;
 
         if (invitedRoomIds.size === 0) {
             return null;
@@ -256,23 +255,26 @@ export default class SecurityUserSettingsTab extends React.Component<EmptyObject
 
         return (
             <SettingsSubsection heading={_t("settings|security|bulk_options_section")}>
-                <div className="mx_SecurityUserSettingsTab_bulkOptions">
-                    <AccessibleButton
+                {/* Telement: text rows one under the other, as Telegram's one-off actions, Reject all in red; the one
+                    under way shows a spinner at its end */}
+                <ValueRowList>
+                    <ActionRowView
+                        kind="accent"
                         onClick={this.onAcceptAllInvitesClicked}
-                        kind="primary_outline"
-                        disabled={this.state.managingInvites}
+                        disabled={!!managingInvites}
+                        value={managingInvites === "accept" ? <InlineSpinner /> : undefined}
                     >
                         {_t("settings|security|bulk_options_accept_all_invites", { invitedRooms: invitedRoomIds.size })}
-                    </AccessibleButton>
-                    <AccessibleButton
+                    </ActionRowView>
+                    <ActionRowView
+                        kind="critical"
                         onClick={this.onRejectAllInvitesClicked}
-                        kind="danger_outline"
-                        disabled={this.state.managingInvites}
+                        disabled={!!managingInvites}
+                        value={managingInvites === "reject" ? <InlineSpinner /> : undefined}
                     >
                         {_t("settings|security|bulk_options_reject_all_invites", { invitedRooms: invitedRoomIds.size })}
-                    </AccessibleButton>
-                    {this.state.managingInvites ? <InlineSpinner /> : <div />}
-                </div>
+                    </ActionRowView>
+                </ValueRowList>
             </SettingsSubsection>
         );
     }
