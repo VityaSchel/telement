@@ -173,6 +173,18 @@ describe("The layout switcher's bubble preview", () => {
         expect([marginInlineEnd, marginBlockEnd]).toEqual(["0px", "0px"]);
     });
 
+    it("ends the message as far inside the bubble as it starts, keeping no room for a time it doesn't show", () => {
+        renderBubbleOption();
+        const bubble = document.querySelector(".line")!.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(document.querySelector(".mx_EventTile_body")!);
+        const text = range.getBoundingClientRect();
+
+        // The bubble's 12px padding and the body's 1px
+        expect(text.left - bubble.left).toBe(13);
+        expect(bubble.right - text.right).toBeCloseTo(13, 1);
+    });
+
     it("puts your own bubble as far below the separator and above the card's bottom as its tail is from the card's end", () => {
         renderBubbleOption();
         const card = document.querySelector(".mxLayoutSwitcher_LayoutSelector_LayoutRadio")!;

@@ -1015,22 +1015,23 @@
     }
 
     /* A caption has the same room: it sits in the same bubble as its media or file, with the bubble's padding. Under
-       reactions the time ends their row instead (below). */
-    .line:not(.lineEmote, :has(> .slotFooter:not(:empty)))
+       reactions the time ends their row instead (below). A bubble without a time, as the settings' previews draw your
+       message, keeps none, so that its text ends on its padding as at its start. */
+    .line:has(> .slotTimestamp):not(.lineEmote, :has(> .slotFooter:not(:empty)))
         > .slotBody
         > :global(.mx_EventTile_content)
         > :is(:global(.mx_EventTile_body), [data-textual-body-annotation-wrapper]):last-child::after,
-    .line:not(.lineEmote, :has(> .slotFooter:not(:empty)))
+    .line:has(> .slotTimestamp):not(.lineEmote, :has(> .slotFooter:not(:empty)))
         > .slotBody
         > :global(.mx_EventTile_content)
         > :global(.mx_EventTile_body):last-child
         > p:last-child::after,
-    .line:not(:has(> .slotFooter:not(:empty)))
+    .line:has(> .slotTimestamp):not(:has(> .slotFooter:not(:empty)))
         > .slotBody
         > :global(.mx_EventTile_content)
         > :global(.mx_EventTile_caption)
         > :is(:global(.mx_EventTile_body), [data-textual-body-annotation-wrapper]):last-child::after,
-    .line:not(:has(> .slotFooter:not(:empty)))
+    .line:has(> .slotTimestamp):not(:has(> .slotFooter:not(:empty)))
         > .slotBody
         > :global(.mx_EventTile_content)
         > :global(.mx_EventTile_caption)
@@ -1047,15 +1048,16 @@
 
     /* Formatted text that ends in a paragraph makes the room at the end of that paragraph's last line instead, as a
        float after the paragraph would take a line of its own. A text bubble that ends in a code block needs none:
-       the time sits in the block's bottom margin and the bubble's padding. */
-    .line:not(.lineEmote)
+       the time sits in the block's bottom margin and the bubble's padding. At least as specific as the rule above,
+       which it overrides. */
+    .line:has(> .slotTimestamp):not(.lineEmote)
         > .slotBody
         > :global(.mx_EventTile_content)
         > :global(.mx_EventTile_body):last-child:has(
             > p:last-child,
             > :global(.mx_EventTile_pre_container):last-child
         )::after,
-    .line
+    .line:has(> .slotTimestamp)
         > .slotBody
         > :global(.mx_EventTile_content)
         > :global(.mx_EventTile_caption)
