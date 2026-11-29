@@ -34,6 +34,7 @@ interface PackagingConfig {
     extraMetadata: { name: string; productName: string; description: string; desktopName: string };
     extraResources: { from?: string; to?: string; filter?: string[] }[];
     protocols: { name: string; schemes: string[] };
+    dmg: { format: string };
     linux: { executableName: string; extraFiles: { from: string; to: string }[] };
     deb: { depends: string[]; recommends: string[]; synopsis: string; fpm: string[] };
 }
@@ -348,6 +349,10 @@ describe("Telement desktop variant", () => {
                     expect(diffDomNotice).toMatch(/\bTHIRD-PARTY-LICENSES\b/);
                 });
             });
+        });
+
+        it("compresses the disk image with LZFSE", () => {
+            expect(packaging.dmg.format).toBe("ULFO");
         });
 
         // Seshat loads the build for the architecture that the app runs on, which is the app's own, also under Rosetta

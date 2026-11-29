@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { type AfterPackContext, Arch, type Configuration } from "electron-builder";
+import { type AfterPackContext, Arch, type Configuration, type DmgOptions } from "electron-builder";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
@@ -16,6 +16,7 @@ interface PackagingConfiguration {
     extraResources?: Configuration["extraResources"];
     beforePack?: Configuration["beforePack"];
     afterPack?: Configuration["afterPack"];
+    dmg?: { format?: DmgOptions["format"] };
     linux: { extraFiles?: Configuration["extraFiles"] };
     deb: { recommends?: string[]; synopsis?: string; fpm: string[] };
 }
@@ -77,6 +78,9 @@ export function configureTelementPackaging(config: PackagingConfiguration): void
         await removeOtherMacSearchModules(context);
         if (typeof upstreamAfterPack === "function") await upstreamAfterPack(context);
     };
+
+    // LZFSE, a little smaller than the default zlib and quicker to open. It needs macOS 10.11; Electron needs macOS 12.
+    config.dmg = { ...config.dmg, format: "ULFO" };
 
     // These are for the tar.gz. The deb packs the same directory, but installs a desktop file and an icon itself.
     config.linux.extraFiles = [
