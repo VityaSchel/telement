@@ -914,7 +914,10 @@ Do not repeat:
     - The composer asks "Write a message…" in every state (the encryption state is in the room header). While the
       field is empty, the send slot holds a microphone that starts Element's voice message recorder (not in narrow
       composers, where its controls don't fit); once there is something to send it becomes Send, a bare paper plane in
-      the accent, mirrored in RTL (2026-11-18). The video note record button still lands with the redesign.
+      the accent, mirrored in RTL (2026-11-18). The recorder's and player's box is never taller than the field's one
+      line (46px, 36px in the rich text composer) and has no margin above or below, so the composer keeps its height
+      while a voice message is recorded, played back and sent (2026-11-29). The video note record button still lands
+      with the redesign.
     - Next: the record button with the video note overlay, then Telement's own sticker packs and the GIFs tab.
 
 ### Radius and spacing
@@ -1280,8 +1283,12 @@ findings: https://claude.ai/artifact/BVZ6pyrzyasmRRAVMFxxB7.
       of a confirmation has the dialog footer, Cancel before the action at the bottom end, which is how Deactivate
       account's button moved to the footer's end. Disabled legacy dialog buttons use Compound's disabled look.
     - Dialog text is in the primary color and help and subtitles in the secondary one. Create poll and Leave space
-      follow the anatomy; Create a space titles on its back button's line and Add existing rooms on the close button's,
-      20px semibold, with the space's avatar on the dialog's edge. The text input dialog's field is the shared 36px
+      follow the anatomy. Content that scrolls above the footer keeps whole focus rings: Create poll's ends 24px above
+      the footer's line, as its labels are 24px under it; Leave space, removing or banning from a space and developer
+      tools let their scroll area reach 4px past the content edge and 12px toward the footer's labels, which stay 24px
+      under the last line (2026-11-29). Developer tools' content is on the 24px edge. Create a space titles on its back
+      button's line and Add existing rooms on the close button's, 20px semibold, with the space's avatar on the
+      dialog's edge. The text input dialog's field is the shared 36px
       field, Create room's
       address spans the dialog, Add existing rooms lists in the Forward dialog's 52px rows, View source labels its
       event like a settings group with its copy button at the top, the Polls dialog is titled like every dialog with
@@ -1317,7 +1324,8 @@ findings: https://claude.ai/artifact/BVZ6pyrzyasmRRAVMFxxB7.
       subsections labeled above their cards, with Mark all as read on a card of its own. Disclosures are accent
       semibold text buttons without an underline. Legacy radios have their label 12px after them, rows 12px apart,
       like Compound's, in settings and, since 2026-11-23, everywhere. The phone number's country code sits inside the
-      field without a divider. The keyboard tab draws arrow keys with Compound's arrows in 24px keys.
+      field without a divider. The keyboard tab draws arrow keys with Compound's arrows in 24px keys, their hidden text
+      kept inside the key, so the tab scrolls alone and its pane runs to the dialog's bottom (2026-11-29).
     - The encryption details are drawn as menu rows on the card; unselected theme chips, layout cards and image size
       drawings take Compound's darker outline gray, 3:1 or more against the card. In dark high contrast, whose deeper
       accent fill is under 3:1 on the cards, a checked radio is ringed in the accent's border color
@@ -1334,6 +1342,13 @@ findings: https://claude.ai/artifact/BVZ6pyrzyasmRRAVMFxxB7.
       verified, with Remove as red text at the end, which asks in the 400px confirmation dialog ("Remove <address>?", what removing
       unlinks, Cancel and a red Remove; 2026-11-26). An accent row under them opens
       the form that adds one, which was always there.
+    - A row's text buttons (Remove, Share, Revoke, Unban, Unignore, View rules, Unsubscribe) put their 36px hover pill
+      8px from the card's side, as far as from the card's top in a 44px row at the top, their labels on the 16px edge
+      (`settingsRowActions` in `_common.pcss`, 2026-11-29). The spell check languages (Windows and Linux) and the ban
+      list lab's rules and lists are 44px rows with such buttons, Remove and Unsubscribe in red, View rules in the
+      accent. A room address's × asks in the same 400px dialog ("Remove <address>?": a published address stops being
+      published, a local one is deleted from the server; Cancel and a red Remove) rather than "Are you sure?" in its
+      row (2026-11-29).
     - Since 2026-11-23 each group has one label: a section's heading is hidden when its first group has a label of
       its own, and names the group for assistive technologies instead; "Account management" over Deactivate account
       is gone. Show media in timeline is a group of its own, labelled above its card with its help under it, and the
@@ -1360,12 +1375,25 @@ findings: https://claude.ai/artifact/BVZ6pyrzyasmRRAVMFxxB7.
     - One-off and destructive buttons are text rows on the card's edge (2026-11-23, `ActionRowView`), as Telegram's
       Log Out and Clear Cache: Leave room, Leave space, Deactivate account, Sign out and Clear cache and reload in red
       with the menus' red hover; Mark all as read, Check for update and Show advanced in the accent with the gray hover;
-      all semibold since 2026-11-24. A row that opens a list or shows more under it is regular, in the text color, with
-      a chevron, as Help & about's Access token is, which opens its warning and its copy field. No filled red button
-      stands alone in a card anymore.
+      all semibold since 2026-11-24. Since 2026-11-29 also Disconnect from the identity server, with what disconnecting
+      means as help under it, Reject all invites, message search's Reset, which ends its open Advanced disclosure 4px
+      from the card's bottom, and the notifications lab's Reset to default settings in red, Accept all invites and the
+      lab's Mark all as read in the accent; a row whose action is under way shows a spinner at its end. A row that
+      opens a list or shows more under it is regular, in the text color, with a chevron, as Help & about's Access token
+      is, which opens its warning and its copy field. No settings card has a filled or outlined red button anymore
+      (2026-11-29).
     - Privileged and muted users are 52px person rows (2026-11-23): a 36px avatar on the content edge, the name over
       the Matrix ID in 13px secondary text, and the role as a value menu at the end, applied as soon as it is chosen,
-      after the member info's warnings for demoting yourself or promoting someone to your own level.
+      after the member info's warnings for demoting yourself or promoting someone to your own level. Banned users are
+      such rows too, without a menu (2026-11-29): under the Matrix ID, who banned them and why on one line of 13px
+      secondary text ("Banned by Alice · Reason: spam", rather than a tooltip), which keeps a row 70px tall where a
+      line of its own for the reason would make it 89px, and Unban as red text at the end. Ignored users are 44px
+      rows: the Matrix ID drawn as typed and Unignore as accent text at the end.
+    - Room and space settings' Advanced tab is one Room (Space) information card (2026-11-29, `SettingsInfoRow`):
+      Internal room ID as a 44px row, the ID in secondary text drawn as typed, cut short with the whole ID in a
+      tooltip, and a copy button whose glyph ends on the content edge; Room version with its value; the older room
+      ("View older messages in <room>", without upstream's period) and the upgrade as accent rows; the unfederated note
+      and the upgrade warning as help under the card. Copy fields no longer float a label.
 - **Menus:** one menu spec for every floating menu and dropdown (the geometry in Radius and spacing), one dense list
   spec for autocomplete, receipts and search results, and the right panel lists keep their larger 24px icons and
   medium labels. The selected option has a 16px check at the row's end in the text color, as Telegram's menus do, and
@@ -1415,7 +1443,12 @@ findings: https://claude.ai/artifact/BVZ6pyrzyasmRRAVMFxxB7.
   color, as its hover gray is under 3:1.
 - **The rest:** four shadows (floating, raised, edge, on media), Compound's tooltip only, two toasts on tokens,
   eleven avatar sizes (14, 16, 20, 24, 32, 36, 40, 48, 64, 80, 120), three durations (100ms, 200ms ease-out, 300ms).
-  The jump highlight's 1.5s fade is the one exception (2026-11-23).
+  The jump highlight's 1.5s fade is the one exception (2026-11-23). A theme switch is instant (2026-11-29):
+  `setTheme` turns every transition off (`mx_TelementThemeSwitching` on the root,
+  `telement/theme/suspendTransitions.ts`, `_ThemeSwitch.pcss`) until two frames after the new theme is in place, so
+  hover and press transitions don't fade controls from the old theme's colors, and changes Compound's theme class on
+  the body only once the new theme's stylesheet has loaded, as it turns the old ones off, so Compound's colors and the
+  stylesheet's change in one frame.
 
 ### Floating toolbar
 
@@ -1687,6 +1720,15 @@ Deferred work:
 | 2026-11-29 | The document viewer opens with the focus on its first control, as the picture viewer does, rather than on close.                                | [Behavior changes](#behavior-changes)                                                |
 | 2026-11-29 | Clicking plain text in the picture, video or document viewer, or the video, focuses the viewer, not the page, so its keys still work.           | [Behavior changes](#behavior-changes)                                                |
 | 2026-11-29 | Desktop ships only the current web build, without source maps; a Mac app keeps only its own architecture's seshat build; the DMG is LZFSE.      | [Building](#building)                                                                |
+| 2026-11-29 | Content that scrolls above a dialog's footer keeps whole focus rings: it ends 24px above the footer's line or leaves its scroll area room.      | [Colors, type and components](#colors-type-and-components)                           |
+| 2026-11-29 | The composer keeps its height while a voice message is recorded, played back and sent: the recorder is never taller than the field's line.      | [Composer](#one-emoji--stickers--gif-drawer-and-the-composer)                        |
+| 2026-11-29 | A theme switch is instant: nothing transitions, and Compound's theme class changes once the new stylesheet has loaded, in the same frame.       | [Colors, type and components](#colors-type-and-components)                           |
+| 2026-11-29 | The Keyboard tab scrolls alone, its gray pane running to the dialog's bottom.                                                                   | [Colors, type and components](#colors-type-and-components)                           |
+| 2026-11-29 | A settings row's text buttons hover as a 36px pill 8px from the card's side, their labels on its 16px edge.                                     | [Colors, type and components](#colors-type-and-components)                           |
+| 2026-11-29 | Banned users are person rows, who banned them and why on one line under the Matrix ID, Unban as red text; ignored users are 44px rows.          | [Colors, type and components](#colors-type-and-components)                           |
+| 2026-11-29 | Room and space settings' Advanced tab is one information card: the ID with a copy button and the version as value rows, accent action rows.     | [Colors, type and components](#colors-type-and-components)                           |
+| 2026-11-29 | No settings card has a filled or outlined red button: Disconnect, Reject all invites and the Resets are red rows, others red text.              | [Colors, type and components](#colors-type-and-components)                           |
+| 2026-11-29 | Removing a room's address asks in the 400px confirmation dialog, with what removing it does, rather than "Are you sure?" in its row.            | [Colors, type and components](#colors-type-and-components)                           |
 
 ## Upstream merge log
 
