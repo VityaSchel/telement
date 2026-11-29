@@ -133,6 +133,32 @@ describe("revealSetting", () => {
         expect(row.style.getPropertyValue("--mx-settings-found-start")).toBe("");
     });
 
+    it("focuses the control after the label it found, such as the account's pencil after its hidden label", () => {
+        document.body.innerHTML = `
+            <div id="mx_tabpanel_USER_ACCOUNT_TAB">
+                <div class="mx_SettingsSection">
+                    <h2>Profile</h2>
+                    <div class="mx_SettingsSection_subSections">
+                        <div class="mx_UserProfileSettings" id="profile">
+                            <div>
+                                <div role="button" tabindex="0" id="photo"></div>
+                                <p>Alice</p>
+                                <div><span>@alice:example.org</span><button id="copy">Copy</button></div>
+                                <span>Display name</span><button id="edit"></button>
+                            </div>
+                            <button data-settings-row="">Sign out</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        revealSetting("USER_ACCOUNT_TAB", "Profile", "Display name");
+
+        expect(document.getElementById("profile")!.classList.contains(FOUND_CLASS)).toBe(true);
+        expect(document.activeElement).toBe(document.getElementById("edit"));
+    });
+
     it("gives up after a few seconds, and stops when asked", () => {
         const stop = revealSetting("USER_PREFERENCES_TAB", "Composer", "Enable Markdown");
         stop();

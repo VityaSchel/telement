@@ -107,6 +107,11 @@ interface IProps {
      * The avatar's shape: round for people and rooms, square for spaces, as the space bar draws them
      */
     type?: React.ComponentProps<typeof BaseAvatar>["type"];
+
+    /**
+     * Telement: the avatar's size, 120px by default, 64px in the account's settings header
+     */
+    size?: "120px" | "64px";
 }
 
 export function getFileChanged(e: React.ChangeEvent<HTMLInputElement>): File | null {
@@ -133,6 +138,7 @@ const AvatarSetting: React.FC<IProps> = ({
     placeholderId,
     placeholderName,
     type,
+    size = "120px",
 }) => {
     const fileInputRef = createRef<HTMLInputElement>();
 
@@ -192,7 +198,7 @@ const AvatarSetting: React.FC<IProps> = ({
             <BaseAvatar
                 idName={placeholderId}
                 name={placeholderName}
-                size="120px"
+                size={size}
                 url={avatarURL}
                 altText={avatarAccessibleName}
                 type={type}

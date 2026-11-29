@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 
 // @vitest-environment happy-dom
 
-import React, { type ChangeEvent } from "react";
+import React from "react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { act, render, screen, within } from "test-utils-rtl";
 import { mkStubRoom, stubClient } from "test-utils";
@@ -22,6 +22,7 @@ import { OwnProfileStore } from "../../../stores/OwnProfileStore";
 import MatrixClientContext from "../../../contexts/MatrixClientContext";
 import Modal from "../../../Modal";
 import SettingsStore from "../../../settings/SettingsStore";
+import { revealSetting } from "../../../telement/settings/revealSetting";
 
 interface MockedAvatarSettingProps {
     removeAvatar: () => void;
@@ -46,35 +47,10 @@ vi.mock("../../../dispatcher/dispatcher", () => ({
     },
 }));
 
-let editInPlaceOnChange: (e: ChangeEvent<HTMLInputElement>) => void;
-let editInPlaceOnSave: () => void;
-let editInPlaceOnCancel: () => void;
-
-interface MockedEditInPlaceProps {
-    onChange: (e: ChangeEvent<HTMLInputElement>) => void;
-    onSave: () => void;
-    onCancel: () => void;
-    value: string;
-}
-
-vi.mock("@vector-im/compound-web", async () => {
-    const compound = await vi.importActual("@vector-im/compound-web");
-    return {
-        __esModule: true,
-        ...compound,
-        EditInPlace: (({ onChange, onSave, onCancel, value }) => {
-            editInPlaceOnChange = onChange;
-            editInPlaceOnSave = onSave;
-            editInPlaceOnCancel = onCancel;
-            return <div>Mocked EditInPlace: {value}</div>;
-        }) as React.FC<MockedEditInPlaceProps>,
-    };
-});
-
 const renderProfileSettings = (
     toastRack: Partial<ToastRack>,
     client: MatrixClient,
-    { startCustomStatus }: { startCustomStatus?: boolean } = {},
+    { startCustomStatus, canSetDisplayName = true }: { startCustomStatus?: boolean; canSetDisplayName?: boolean } = {},
 ) => {
     return render(
         <TooltipProvider>
@@ -82,7 +58,7 @@ const renderProfileSettings = (
                 <ToastContext.Provider value={toastRack as ToastRack}>
                     <UserProfileSettings
                         canSetAvatar={true}
-                        canSetDisplayName={true}
+                        canSetDisplayName={canSetDisplayName}
                         startCustomStatus={startCustomStatus}
                     />
                 </ToastContext.Provider>
@@ -116,17 +92,39 @@ describe("ProfileSettings", () => {
         expect(screen.getByText("This is how you appear to others on the app.")).toHaveClass("mx_SettingsSection_help");
     });
 
-    it("puts the username and its copy button under the display name, named as the username", () => {
+    it("heads the card with the photo, the name as text and the username under it with its copy button", () => {
+        vi.spyOn(OwnProfileStore.instance, "displayName", "get").mockReturnValue("Alice");
         renderProfileSettings(toastRack, client);
 
         const username = screen.getByRole("group", { name: "Username" });
         expect(username).toHaveTextContent(client.getSafeUserId());
         expect(within(username).getByRole("button", { name: "Copy" })).toBeInTheDocument();
-        // Text without a field's border, and no label drawn
-        expect(username).not.toHaveClass("mx_CopyableText_border");
+        // No label drawn, and the name is no field until the pencil is pressed
         expect(screen.queryByText("Username")).toBeNull();
-        expect(username.previousElementSibling).toBe(screen.getByText(/^Mocked EditInPlace/));
-        expect(username.closest(".mx_UserProfileSettings_profile_nameAndStatus")).not.toBeNull();
+        expect(screen.queryByRole("textbox")).toBeNull();
+        expect(username.previousElementSibling).toBe(screen.getByText("Alice"));
+        expect(screen.getByText("Mocked AvatarSetting").closest(".mx_UserProfileSettings_profile")).toBe(
+            username.closest(".mx_UserProfileSettings_profile"),
+        );
+        expect(screen.getByRole("button", { name: "Edit name" })).toBeInTheDocument();
+    });
+
+    it('is found by the settings search\'s "Display name", whose control is the pencil', () => {
+        const { container } = renderProfileSettings(toastRack, client);
+        container.id = "mx_tabpanel_USER_ACCOUNT_TAB";
+
+        const stop = revealSetting("USER_ACCOUNT_TAB", "Profile", "Display Name");
+        stop();
+
+        expect(screen.getByRole("button", { name: "Edit name" })).toHaveFocus();
+    });
+
+    it("has no pencil when the homeserver doesn't let the name be changed", () => {
+        vi.spyOn(OwnProfileStore.instance, "displayName", "get").mockReturnValue("Alice");
+        renderProfileSettings(toastRack, client, { canSetDisplayName: false });
+
+        expect(screen.getByText("Alice")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Edit name" })).toBeNull();
     });
 
     it("removes avatar", async () => {
@@ -193,66 +191,42 @@ describe("ProfileSettings", () => {
 
     it("changes display name", async () => {
         vi.spyOn(OwnProfileStore.instance, "displayName", "get").mockReturnValue("Alice");
-
         renderProfileSettings(toastRack, client);
 
-        expect(await screen.findByText("Mocked EditInPlace: Alice")).toBeInTheDocument();
-        expect(editInPlaceOnSave).toBeDefined();
-
-        act(() => {
-            editInPlaceOnChange({
-                target: { value: "The Value" } as HTMLInputElement,
-            } as ChangeEvent<HTMLInputElement>);
-        });
-
-        await act(async () => {
-            await editInPlaceOnSave();
-        });
+        await userEvent.click(screen.getByRole("button", { name: "Edit name" }));
+        const field = screen.getByRole("textbox", { name: "Display Name" });
+        expect(field).toHaveValue("Alice");
+        await userEvent.clear(field);
+        await userEvent.type(field, "The Value{Enter}");
 
         expect(client.setDisplayName).toHaveBeenCalledWith("The Value");
+        expect(await screen.findByText("The Value")).toBeInTheDocument();
+        expect(screen.queryByRole("textbox", { name: "Display Name" })).toBeNull();
     });
 
     it("displays error if changing display name fails", async () => {
         vi.spyOn(OwnProfileStore.instance, "displayName", "get").mockReturnValue("Alice");
         vi.mocked(client).setDisplayName.mockRejectedValue(new Error("Failed to set display name"));
-
         renderProfileSettings(toastRack, client);
 
-        expect(editInPlaceOnSave).toBeDefined();
+        await userEvent.click(screen.getByRole("button", { name: "Edit name" }));
+        await userEvent.type(screen.getByRole("textbox", { name: "Display Name" }), " Zattic{Enter}");
 
-        act(() => {
-            editInPlaceOnChange({
-                target: { value: "Not Alice any more" } as HTMLInputElement,
-            } as ChangeEvent<HTMLInputElement>);
-        });
-
-        await act(async () => {
-            await expect(editInPlaceOnSave()).rejects.toEqual(expect.any(Error));
-        });
+        expect(await screen.findByText("Unable to set display name")).toBeInTheDocument();
+        expect(screen.getByRole("textbox", { name: "Display Name" })).toHaveValue("Alice Zattic");
     });
 
     it("resets on cancel", async () => {
         vi.spyOn(OwnProfileStore.instance, "displayName", "get").mockReturnValue("Alice");
-
         renderProfileSettings(toastRack, client);
 
-        expect(await screen.findByText("Mocked EditInPlace: Alice")).toBeInTheDocument();
-        expect(editInPlaceOnChange).toBeDefined();
-        expect(editInPlaceOnCancel).toBeDefined();
+        await userEvent.click(screen.getByRole("button", { name: "Edit name" }));
+        await userEvent.type(screen.getByRole("textbox", { name: "Display Name" }), " Zattic");
+        await userEvent.keyboard("{Escape}");
 
-        act(() => {
-            editInPlaceOnChange({
-                target: { value: "Alicia Zattic" } as HTMLInputElement,
-            } as ChangeEvent<HTMLInputElement>);
-        });
-
-        expect(await screen.findByText("Mocked EditInPlace: Alicia Zattic")).toBeInTheDocument();
-
-        act(() => {
-            editInPlaceOnCancel();
-        });
-
-        expect(await screen.findByText("Mocked EditInPlace: Alice")).toBeInTheDocument();
+        expect(screen.queryByRole("textbox", { name: "Display Name" })).toBeNull();
+        expect(screen.getByText("Alice")).toBeInTheDocument();
+        expect(client.setDisplayName).not.toHaveBeenCalled();
     });
 
     it("displays confirmation dialog if no rooms are encrypted", async () => {

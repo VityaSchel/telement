@@ -12,8 +12,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
     Avatar,
     EditInPlace,
+    ErrorMessage,
     Field,
     Form,
+    Heading,
+    IconButton,
     InlineField,
     Label,
     RadioControl,
@@ -32,11 +35,14 @@ import compoundDarkSemantic from "@vector-im/compound-design-tokens/assets/web/c
 import compoundDarkHcTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-base.css?raw";
 import compoundDarkHcSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-semantic.css?raw";
 import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
+import EditIcon from "@vector-im/compound-design-tokens/assets/web/icons/edit";
 // The package doesn't export its stylesheets on their own
 // eslint-disable-next-line no-restricted-imports
 import dialogFooterStyles from "../../../../packages/shared-components/src/telement/core/DialogFooterView/DialogFooterView.module.css?raw";
 // eslint-disable-next-line no-restricted-imports
 import settingsRowStyles from "../../../../packages/shared-components/src/telement/settings/SettingsRow.module.css?raw";
+// eslint-disable-next-line no-restricted-imports
+import profileHeaderViewStyles from "../../../../packages/shared-components/src/telement/settings/ProfileHeaderView/ProfileHeaderView.module.css?raw";
 // eslint-disable-next-line no-restricted-imports
 import telementTokens from "../../../../packages/shared-components/src/telement/tokens.css?raw";
 import commonStyles from "../../res/css/_common.pcss?raw";
@@ -179,6 +185,7 @@ beforeAll(async () => {
         @layer shared-components {
             ${telementTokens} ${moduleCss(settingsRowStyles, "SettingsRow")}
             ${moduleCss(dialogFooterStyles, "DialogFooterView")}
+            ${moduleCss(profileHeaderViewStyles, "ProfileHeaderView")}
         }
         @layer app-web {
             body { margin: 0; }
@@ -664,47 +671,96 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
             <div class="mx_AvatarSetting_avatar" id="avatar" role="group"></div>
             <input type="file" style="display: none">
         `;
-        const displayName = renderToStaticMarkup(
-            createElement(EditInPlace, {
-                className: "mx_UserProfileSettings_profile_displayName",
-                label: "Display name",
-                saveButtonLabel: "Save",
-                cancelButtonLabel: "Cancel",
-                savingLabel: "Updating",
-                defaultValue: "Alice",
-                onSave: async () => {},
-            }),
-        );
         const field = (id: string): string => `
             <div class="mx_Field mx_RoomProfileSettings_profile_controls_${id}" id="${id}">
                 <input type="text" placeholder="${id}"><label>${id}</label>
             </div>
         `;
 
-        /** The account's profile, as UserProfileSettings lays it out in its section. */
-        const account = section(
-            "account",
-            "Profile",
-            `<div class="mx_UserProfileSettings">
-                <div class="mx_UserProfileSettings_profile" id="profile">
-                    ${avatar}
-                    <div class="mx_UserProfileSettings_profile_nameAndStatus" id="fields"
-                        style="display: flex; flex-direction: column">
-                        ${displayName}
-                        <span class="mx_CopyableText mx_UserProfileSettings_username" id="username" role="group">
-                            @alice:example.org
-                            <button class="mx_CopyableText_copyButton" id="copy"
-                                style="box-sizing: border-box; width: 28px; height: 28px; padding: 4px"></button>
-                        </span>
-                        <div id="status" style="height: 28px">What's your status?</div>
+        /** The account's photo in its header, as AvatarSetting renders it with its camera badge. */
+        const accountAvatar = `
+            <div class="mx_AvatarSetting_avatar" id="avatar" role="group">
+                <div class="mx_AccessibleButton mx_AvatarSetting_avatarDisplay"></div>
+                <div class="mx_AvatarSetting_uploadButton" id="badge" role="button"></div>
+            </div>
+            <input type="file" style="display: none">
+        `;
+        /** The name's field, as ProfileHeaderView renders Compound's EditInPlace while the name is edited. */
+        const nameField = (error: boolean): string => `
+            <div>
+                ${renderToStaticMarkup(
+                    createElement(
+                        EditInPlace,
+                        {
+                            label: "Display name",
+                            saveButtonLabel: "Save",
+                            cancelButtonLabel: "Cancel",
+                            savingLabel: "Updating",
+                            defaultValue: "Alice",
+                            onSave: async () => {},
+                        },
+                        error ? createElement(ErrorMessage, {}, "Unable to set display name") : undefined,
+                    ),
+                )}
+            </div>
+        `;
+        /** The account's profile, as UserProfileSettings lays it out in its section: ProfileHeaderView, then Sign out. */
+        const account = ({ editing = false, error = false, username = "@alice:example.org" } = {}): string =>
+            section(
+                "account",
+                "Profile",
+                `<div class="mx_UserProfileSettings">
+                    <div class="ProfileHeaderView_header${editing ? " ProfileHeaderView_editing" : ""} mx_UserProfileSettings_profile"
+                        id="profile">
+                        <div class="ProfileHeaderView_photo">${accountAvatar}</div>
+                        <div class="ProfileHeaderView_details" id="fields">
+                            ${
+                                editing
+                                    ? nameField(error)
+                                    : renderToStaticMarkup(
+                                          createElement(
+                                              Heading,
+                                              {
+                                                  as: "p",
+                                                  size: "sm",
+                                                  weight: "semibold",
+                                                  className: "ProfileHeaderView_name",
+                                                  id: "name",
+                                              },
+                                              "Alice",
+                                          ),
+                                      )
+                            }
+                            <div class="ProfileHeaderView_userId" id="username" role="group" aria-label="Username">
+                                <span class="ProfileHeaderView_userIdText" id="username-text">${username}</span>
+                                <span class="ProfileHeaderView_userIdButton">
+                                    <button id="copy" style="box-sizing: border-box; width: 28px; height: 28px; padding: 4px"></button>
+                                </span>
+                            </div>
+                        </div>
+                        ${
+                            editing
+                                ? ""
+                                : renderToStaticMarkup(
+                                      createElement(
+                                          IconButton,
+                                          {
+                                              "size": "36px",
+                                              "className": "ProfileHeaderView_editButton",
+                                              "id": "edit",
+                                              "aria-label": "Edit name",
+                                          },
+                                          createElement(EditIcon),
+                                      ),
+                                  )
+                        }
                     </div>
-                </div>
-                <button data-settings-row="" class="mx_UserProfileSettings_signOut" id="sign-out"
-                    style="display: block; box-sizing: border-box; height: 44px; width: calc(100% + 24px); margin-inline: -12px">
-                    Sign out
-                </button>
-            </div>`,
-        );
+                    <button data-settings-row="" class="mx_UserProfileSettings_signOut" id="sign-out"
+                        style="display: block; box-sizing: border-box; height: 44px; width: calc(100% + 24px); margin-inline: -12px">
+                        Sign out
+                    </button>
+                </div>`,
+            );
         /** A room's profile, as RoomProfileSettings lays it out, on its section's card. */
         const roomForm = `
             <form class="mx_RoomProfileSettings">
@@ -718,26 +774,23 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
         const room = section("room", "", roomForm);
         /** A space's, whose form is a card of its own beside the Leave space card. */
         const space = section("space", "", roomForm + subsection("leave", "", "<div>Leave space</div>"));
+        const middle = (rect: DOMRect): number => (rect.top + rect.bottom) / 2;
 
         it.each([
-            ["the account's", account, "#account-content", "form"],
-            ["a room's", room, "#room-content", "#name"],
-            ["a space's", space, "#space-content > form", "#name"],
-        ])(
-            "lays out %s: the photo 16px from its card's start and top, the fields 16px after it",
-            (_, tab, card, first) => {
-                renderTab(theme, tab);
-                const cardBox = box(card);
+            ["a room's", room, "#room-content"],
+            ["a space's", space, "#space-content > form"],
+        ])("lays out %s: the photo 16px from its card's start and top, the fields 16px after it", (_, tab, card) => {
+            renderTab(theme, tab);
+            const cardBox = box(card);
 
-                expect([box("#avatar").width, box("#avatar").height]).toEqual([120, 120]);
-                expect([box("#avatar").left - cardBox.left, box("#avatar").top - cardBox.top]).toEqual([16, 16]);
-                // The first field, 36px tall, starts where the photo does and spans the rest of the card
-                const firstField = box(`#fields ${first === "form" ? "input" : first}`);
-                expect([firstField.left - box("#avatar").right, firstField.top - cardBox.top]).toEqual([16, 16]);
-                expect(firstField.height).toBe(36);
-                expect(cardBox.right - firstField.right).toBe(16);
-            },
-        );
+            expect([box("#avatar").width, box("#avatar").height]).toEqual([120, 120]);
+            expect([box("#avatar").left - cardBox.left, box("#avatar").top - cardBox.top]).toEqual([16, 16]);
+            // The first field, 36px tall, starts where the photo does and spans the rest of the card
+            const firstField = box("#name");
+            expect([firstField.left - box("#avatar").right, firstField.top - cardBox.top]).toEqual([16, 16]);
+            expect(firstField.height).toBe(36);
+            expect(cardBox.right - firstField.right).toBe(16);
+        });
 
         it("mirrors right to left", () => {
             renderTab(theme, room, "rtl");
@@ -747,44 +800,121 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
             expect(box("#avatar").left - box("#name").right).toBe(16);
         });
 
-        it.each([
-            ["the account's", account, "#account-content"],
-            ["a room's", room, "#room-content"],
-        ])("wraps %s fields under the photo in a narrow dialog", (_, tab, card) => {
-            renderTab(theme, tab);
+        it("wraps a room's fields under the photo in a narrow dialog", () => {
+            renderTab(theme, room);
             get("#profile").style.width = "260px";
 
-            expect(box("#avatar").left - box(card).left).toBe(16);
+            expect(box("#avatar").left - box("#room-content").left).toBe(16);
             expect(box("#fields").left).toBe(box("#avatar").left);
             expect(box("#fields").top - box("#avatar").bottom).toBe(16);
             expect(box("#fields").width).toBe(260);
         });
 
-        it("writes the username under the display name, in 13px secondary text on the field's edge", () => {
-            const container = renderTab(theme, account);
-            const style = getComputedStyle(get("#username"));
-            const input = box("#fields input");
+        it("heads the account's card with its 64px photo 16px from the card's start and top, its badge 24px", () => {
+            renderTab(theme, account());
+            const cardBox = box("#account-content");
+            const photo = box("#avatar");
+            const badge = box("#badge");
 
-            expect([style.fontSize, style.fontWeight, style.color]).toEqual([
+            expect([photo.width, photo.height]).toEqual([64, 64]);
+            expect([photo.left - cardBox.left, photo.top - cardBox.top]).toEqual([16, 16]);
+            expect([badge.width, badge.height, photo.right - badge.right, photo.bottom - badge.bottom]).toEqual([
+                24, 24, 0, 0,
+            ]);
+        });
+
+        it("writes the name in 20px semibold, 16px after the photo, with the username 2px under it, both centered on it", () => {
+            const container = renderTab(theme, account());
+            const name = getComputedStyle(get("#name"));
+            const username = getComputedStyle(get("#username-text"));
+
+            expect([name.fontSize, name.fontWeight, name.color]).toEqual([
+                "20px",
+                "600",
+                tokenColor("--cpd-color-text-primary", container),
+            ]);
+            expect([username.fontSize, username.fontWeight, username.color]).toEqual([
                 "13px",
                 "400",
                 tokenColor("--cpd-color-text-secondary", container),
             ]);
-            expect(style.borderStyle).toBe("none");
-            expect(box("#username").top - input.bottom).toBe(4);
-            expect(textBox("#username").left).toBe(input.left);
-            // The copy button is centered on the line and makes it no taller
-            const line = parseFloat(style.lineHeight);
-            expect(box("#username").height).toBeCloseTo(line, 1);
-            expect((box("#copy").top + box("#copy").bottom) / 2).toBeCloseTo(
-                (box("#username").top + box("#username").bottom) / 2,
-                1,
+            expect(textBox("#name").left - box("#avatar").right).toBe(16);
+            expect(textBox("#username-text").left).toBe(textBox("#name").left);
+            expect(box("#username").top - box("#name").bottom).toBe(2);
+            expect(Math.abs((box("#name").top + box("#username").bottom) / 2 - middle(box("#avatar")))).toBeLessThan(
+                0.5,
             );
-            expect(box("#status").top - box("#username").bottom).toBe(16);
+        });
+
+        it("ends the header with a 36px pencil holding a 20px icon, its box on the card's content edge", () => {
+            renderTab(theme, account());
+            const pencil = box("#edit");
+            const icon = get("#edit").querySelector("svg")!.getBoundingClientRect();
+
+            expect([pencil.width, pencil.height, icon.width, icon.height]).toEqual([36, 36, 20, 20]);
+            expect(box("#account-content").right - pencil.right).toBe(16);
+            expect(middle(pencil)).toBe(middle(box("#avatar")));
+        });
+
+        it("keeps the copy button centered on the username's line, which it makes no taller", () => {
+            renderTab(theme, account());
+            const line = parseFloat(getComputedStyle(get("#username")).lineHeight);
+
+            expect(box("#username").height).toBeCloseTo(line, 1);
+            expect(middle(box("#copy"))).toBeCloseTo(middle(box("#username")), 1);
+            expect(box("#copy").left - textBox("#username-text").right).toBe(4);
+        });
+
+        it("turns the name into a 36px field, its label on its border, centered with the username on the photo", () => {
+            renderTab(theme, account({ editing: true }));
+            const input = box("#fields input");
+            const label = box("#fields label");
+
+            expect(input.height).toBe(36);
+            expect(input.left - box("#avatar").right).toBe(16);
+            expect(middle(label)).toBeCloseTo(input.top + 0.5, 0);
+            expect(box("#username").top - input.bottom).toBe(4);
+            expect(textBox("#username-text").left).toBe(input.left);
+            expect(Math.abs((input.top + box("#username").bottom) / 2 - middle(box("#avatar")))).toBeLessThan(0.5);
+            // The label floating on the field's border stays well inside the card
+            expect(label.top - box("#account-content").top).toBeGreaterThanOrEqual(8);
+        });
+
+        it("grows the card for an error under the field, which stays where it was in it, beside the photo", () => {
+            renderTab(theme, account({ editing: true }));
+            const fieldTop = box("#fields input").top - box("#account-content").top;
+            const photoTop = box("#avatar").top - box("#account-content").top;
+            const cardHeight = box("#account-content").height;
+
+            renderTab(theme, account({ editing: true, error: true }));
+
+            expect(box("#fields input").top - box("#account-content").top).toBe(fieldTop);
+            expect(box("#avatar").top - box("#account-content").top).toBe(photoTop);
+            expect(box("#username").top).toBeGreaterThan(box("#fields input").bottom + 4);
+            expect(box("#account-content").height).toBeGreaterThan(cardHeight);
+        });
+
+        it("mirrors the account's header right to left", () => {
+            renderTab(theme, account(), "rtl");
+            const cardBox = box("#account-content");
+
+            expect(cardBox.right - box("#avatar").right).toBe(16);
+            expect(box("#avatar").left - textBox("#name").right).toBe(16);
+            expect(box("#edit").left - cardBox.left).toBe(16);
+        });
+
+        it("keeps the account's name beside the photo in a narrow dialog, cut short on its line", () => {
+            renderTab(theme, account().replace(">Alice<", `>${"Alice ".repeat(12)}<`));
+            get("#profile").style.width = "300px";
+
+            expect(box("#fields").left - box("#avatar").right).toBe(16);
+            expect(box("#name").height).toBe(25);
+            expect(get("#name").scrollWidth).toBeGreaterThan(get("#name").clientWidth);
+            expect(box("#name").right).toBeLessThanOrEqual(box("#edit").left - 16);
         });
 
         it("breaks a long username rather than running past the card", () => {
-            renderTab(theme, account.replace("@alice:example.org", `@${"alice".repeat(40)}:example.org`));
+            renderTab(theme, account({ username: `@${"alice".repeat(40)}:example.org` }));
 
             expect(box("#username").right).toBeLessThanOrEqual(box("#fields").right);
             expect(box("#copy").right).toBeLessThanOrEqual(box("#fields").right);
@@ -792,7 +922,7 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
         });
 
         it("ends the account's card with the Sign out row, 16px under the photo and 4px over the card's edge", () => {
-            renderTab(theme, account);
+            renderTab(theme, account());
 
             expect(box("#sign-out").top - box("#avatar").bottom).toBe(16);
             expect(box("#account-content").bottom - box("#sign-out").bottom).toBe(4);

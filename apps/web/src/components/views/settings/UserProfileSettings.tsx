@@ -6,14 +6,16 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type ChangeEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import React, { type ReactNode, useCallback, useEffect, useState } from "react";
 import { logger } from "matrix-js-sdk/src/logger";
-import { EditInPlace, Alert, ErrorMessage } from "@vector-im/compound-web";
+import { Alert } from "@vector-im/compound-web";
 import PopOutIcon from "@vector-im/compound-design-tokens/assets/web/icons/pop-out";
 import SignOutIcon from "@vector-im/compound-design-tokens/assets/web/icons/sign-out";
+import { CopyIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 import {
     ActionRowView,
     Flex,
+    ProfileHeaderView,
     SetStatusView,
     useCreateAutoDisposedViewModel,
     useToastContext,
@@ -24,7 +26,7 @@ import { OwnProfileStore } from "../../../stores/OwnProfileStore";
 import AvatarSetting from "./AvatarSetting";
 import { formatBytes } from "../../../utils/FormattingUtils";
 import InlineSpinner from "../elements/InlineSpinner";
-import CopyableText from "../elements/CopyableText";
+import { CopyTextButton } from "../elements/CopyableText";
 import { useMatrixClientContext } from "../../../contexts/MatrixClientContext";
 import AccessibleButton from "../elements/AccessibleButton";
 import LogoutDialog, { shouldShowLogoutDialog } from "../dialogs/LogoutDialog";
@@ -34,29 +36,13 @@ import { SettingsSection } from "./shared/SettingsSection.tsx";
 import { SetStatusViewModel } from "../../../viewmodels/status/SetStatusViewModel.ts";
 import SettingsStore from "../../../settings/SettingsStore.ts";
 import { useOwnProfile } from "../../../telement/settings/useOwnProfile";
+import { ProfileHeaderViewModel } from "../../../viewmodels/telement/settings/ProfileHeaderViewModel";
 
 const SpinnerToast: React.FC<{ children?: ReactNode }> = ({ children }) => (
     <>
         <InlineSpinner />
         {children}
     </>
-);
-
-interface UsernameProps {
-    username: string;
-}
-
-/** Telement: the Matrix ID as the display name's second line, with its copy button, rather than in a field of its own. */
-const Username: React.FC<UsernameProps> = ({ username }) => (
-    <CopyableText
-        className="mx_UserProfileSettings_username"
-        border={false}
-        getTextToCopy={() => username}
-        role="group"
-        aria-label={_t("settings|general|username")}
-    >
-        {username}
-    </CopyableText>
 );
 
 interface ManageAccountButtonProps {
@@ -119,26 +105,23 @@ const UserProfileSettings: React.FC<UserProfileSettingsProps> = ({
     canSetAvatar,
     startCustomStatus,
 }) => {
-    // Telement: the profile the app already has, from the start, then the latest. A name being edited stays as it is
+    // Telement: the profile the app already has, from the start, then the latest
     const profile = useOwnProfile();
     const [avatarURL, setAvatarURL] = useState(profile.avatarMxc);
-    const [displayName, setDisplayName] = useState(profile.displayName);
-    const shownProfileName = useRef(profile.displayName);
     const [avatarError, setAvatarError] = useState<boolean>(false);
     const [maxUploadSize, setMaxUploadSize] = useState<number | undefined>();
-    const [displayNameError, setDisplayNameError] = useState<boolean>(false);
 
     const toastRack = useToastContext();
 
     const client = useMatrixClientContext();
 
-    useEffect(() => setAvatarURL(profile.avatarMxc), [profile.avatarMxc]);
+    // Telement: a header like Telegram's settings, whose pencil turns the name into a field
+    const profileHeaderVM = useCreateAutoDisposedViewModel(
+        () => new ProfileHeaderViewModel({ client, ownProfileStore: OwnProfileStore.instance, canSetDisplayName }),
+    );
+    useEffect(() => profileHeaderVM.setCanSetDisplayName(canSetDisplayName), [profileHeaderVM, canSetDisplayName]);
 
-    useEffect(() => {
-        const previousName = shownProfileName.current;
-        shownProfileName.current = profile.displayName;
-        setDisplayName((name) => (name === previousName ? profile.displayName : name));
-    }, [profile.displayName]);
+    useEffect(() => setAvatarURL(profile.avatarMxc), [profile.avatarMxc]);
 
     useEffect(() => {
         (async () => {
@@ -190,24 +173,6 @@ const UserProfileSettings: React.FC<UserProfileSettingsProps> = ({
         [toastRack, client],
     );
 
-    const onDisplayNameChanged = useCallback((e: ChangeEvent<HTMLInputElement>) => {
-        setDisplayName(e.target.value);
-    }, []);
-
-    const onDisplayNameCancel = useCallback(() => {
-        setDisplayName(OwnProfileStore.instance.displayName ?? "");
-    }, []);
-
-    const onDisplayNameSave = useCallback(async (): Promise<void> => {
-        try {
-            setDisplayNameError(false);
-            await client.setDisplayName(displayName);
-        } catch (e) {
-            setDisplayNameError(true);
-            throw e;
-        }
-    }, [displayName, client]);
-
     const someFieldsDisabled = !canSetDisplayName || !canSetAvatar;
 
     return (
@@ -220,39 +185,29 @@ const UserProfileSettings: React.FC<UserProfileSettingsProps> = ({
             }
         >
             <div className="mx_UserProfileSettings">
-                <div className="mx_UserProfileSettings_profile">
-                    <AvatarSetting
-                        avatar={avatarURL}
-                        avatarAccessibleName={_t("common|user_avatar")}
-                        onChange={onAvatarChange}
-                        removeAvatar={avatarURL ? onAvatarRemove : undefined}
-                        placeholderName={displayName}
-                        placeholderId={client.getUserId() ?? ""}
-                        disabled={!canSetAvatar}
-                    />
-
-                    <Flex direction="column" className="mx_UserProfileSettings_profile_nameAndStatus">
-                        <EditInPlace
-                            className="mx_UserProfileSettings_profile_displayName"
-                            label={_t("settings|general|display_name")}
-                            value={displayName}
-                            saveButtonLabel={_t("common|save")}
-                            cancelButtonLabel={_t("common|cancel")}
-                            savedLabel={_t("common|saved")}
-                            savingLabel={_t("common|updating")}
-                            onChange={onDisplayNameChanged}
-                            onCancel={onDisplayNameCancel}
-                            onSave={onDisplayNameSave}
-                            disabled={!canSetDisplayName}
-                        >
-                            {displayNameError && (
-                                <ErrorMessage>{_t("settings|general|display_name_error")}</ErrorMessage>
-                            )}
-                        </EditInPlace>
-                        <Username username={client.getSafeUserId()} />
-                        {userStatusEnabled && <SetStatusView vm={setStatusVM} initialCustomMode={startCustomStatus} />}
-                    </Flex>
-                </div>
+                <ProfileHeaderView
+                    vm={profileHeaderVM}
+                    className="mx_UserProfileSettings_profile"
+                    avatar={
+                        <AvatarSetting
+                            avatar={avatarURL}
+                            avatarAccessibleName={_t("common|user_avatar")}
+                            onChange={onAvatarChange}
+                            removeAvatar={avatarURL ? onAvatarRemove : undefined}
+                            placeholderName={profile.displayName}
+                            placeholderId={client.getUserId() ?? ""}
+                            disabled={!canSetAvatar}
+                            size="64px"
+                        />
+                    }
+                    userIdButton={
+                        <CopyTextButton getTextToCopy={() => client.getSafeUserId()}>
+                            <CopyIcon />
+                        </CopyTextButton>
+                    }
+                >
+                    {userStatusEnabled && <SetStatusView vm={setStatusVM} initialCustomMode={startCustomStatus} />}
+                </ProfileHeaderView>
                 {avatarError && (
                     <Alert title={_t("settings|general|avatar_upload_error_title")} type="critical">
                         {maxUploadSize === undefined

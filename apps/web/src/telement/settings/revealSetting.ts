@@ -87,6 +87,20 @@ export function findSetting(panel: Element, group?: string, label?: string): HTM
 }
 
 /**
+ * The control of a setting found by its label: the row itself when it is one, or the first control after the label in
+ * the row, such as the pencil after the account's hidden "Display name", or else the row's first.
+ */
+function controlOf(row: HTMLElement, label?: string): HTMLElement | null {
+    if (row.matches(FOCUSABLE)) return row;
+    const controls = [...row.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    const text = label ? findByText(row, label) : undefined;
+    const following = text
+        ? controls.find((control) => text.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING)
+        : undefined;
+    return following ?? controls[0] ?? null;
+}
+
+/**
  * Fills the row with a tint of the accent for {@link FOUND_DURATION_MS}, flashing it unless the user prefers reduced
  * motion. The fill reaches 4px from the card's sides, as a settings row's hover fill does, and is at least a row tall.
  */
@@ -130,8 +144,7 @@ export function revealSetting(tabId: string, group?: string, label?: string): ()
         const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
         row.scrollIntoView?.({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
         flash(row);
-        const control = row.matches(FOCUSABLE) ? row : row.querySelector<HTMLElement>(FOCUSABLE);
-        control?.focus({ preventScroll: true });
+        controlOf(row, label)?.focus({ preventScroll: true });
     };
 
     attempt();

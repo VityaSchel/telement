@@ -35,7 +35,7 @@ test.describe("Account user settings tab", () => {
 
         const profile = uut.locator(".mx_UserProfileSettings_profile");
         await profile.scrollIntoViewIfNeeded();
-        await expect(profile.getByRole("textbox", { name: "Display name" })).toHaveValue(USER_NAME);
+        await expect(profile.getByText(USER_NAME, { exact: true })).toBeVisible();
 
         // Assert that a userId is rendered
         await expect(uut.getByLabel("Username")).toHaveText(user.userId);
@@ -172,10 +172,10 @@ test.describe("Account user settings tab", () => {
     });
 
     test("should support changing a display name", async ({ uut, page, app, user }) => {
-        // Change the diaplay name to USER_NAME_NEW
-        const displayNameInput = uut
-            .locator(".mx_SettingsTab .mx_UserProfileSettings")
-            .getByRole("textbox", { name: "Display name" });
+        // Change the diaplay name to USER_NAME_NEW, in the field the pencil turns the name into
+        const profile = uut.locator(".mx_SettingsTab .mx_UserProfileSettings");
+        await profile.getByRole("button", { name: "Edit name" }).click();
+        const displayNameInput = profile.getByRole("textbox", { name: "Display name" });
         await displayNameInput.fill(USER_NAME_NEW);
         await displayNameInput.press("Enter");
 

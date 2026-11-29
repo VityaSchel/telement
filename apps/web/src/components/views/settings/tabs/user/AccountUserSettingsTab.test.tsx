@@ -134,9 +134,8 @@ describe("<AccountUserSettingsTab />", () => {
         const displayName = vi.spyOn(OwnProfileStore.instance, "displayName", "get").mockReturnValue("Alice");
         vi.spyOn(OwnProfileStore.instance, "avatarMxc", "get").mockReturnValue("mxc://server.org/photo");
         render(getComponent());
-        const field = screen.getByRole("textbox", { name: "Display Name" });
 
-        expect(field).toHaveValue("Alice");
+        expect(screen.getByText("Alice")).toBeInTheDocument();
         expect(screen.getByRole("group", { name: "Profile picture" }).querySelector("img")).toHaveAttribute(
             "src",
             "mock-mxcUrlToHttp",
@@ -144,8 +143,11 @@ describe("<AccountUserSettingsTab />", () => {
 
         displayName.mockReturnValue("Alicia");
         act(() => void OwnProfileStore.instance.emit(UPDATE_EVENT));
-        expect(field).toHaveValue("Alicia");
+        expect(screen.getByText("Alicia")).toBeInTheDocument();
 
+        await userEvent.click(screen.getByRole("button", { name: "Edit name" }));
+        const field = screen.getByRole("textbox", { name: "Display Name" });
+        expect(field).toHaveValue("Alicia");
         fireEvent.change(field, { target: { value: "Alice in Wonderland" } });
         displayName.mockReturnValue("Ally");
         act(() => void OwnProfileStore.instance.emit(UPDATE_EVENT));
@@ -163,7 +165,7 @@ describe("<AccountUserSettingsTab />", () => {
 
             expect(screen.getByText("This is how you appear to others on the app.")).toBeInTheDocument();
             expect(screen.queryByText(/managed separately by an identity provider/)).not.toBeInTheDocument();
-            expect(screen.getByRole("textbox", { name: /display name/i })).toBeEnabled();
+            expect(screen.getByRole("button", { name: "Edit name" })).toBeInTheDocument();
             expect(screen.getByRole("button", { name: "Mock change password" })).toBeInTheDocument();
         });
 
@@ -184,7 +186,7 @@ describe("<AccountUserSettingsTab />", () => {
             render(getComponent());
 
             expect(screen.getByText(/managed separately by an identity provider/)).toBeInTheDocument();
-            expect(screen.getByRole("textbox", { name: /display name/i })).toBeDisabled();
+            expect(screen.queryByRole("button", { name: "Edit name" })).not.toBeInTheDocument();
         });
     });
 

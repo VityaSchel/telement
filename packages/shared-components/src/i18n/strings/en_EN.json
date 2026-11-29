@@ -256,6 +256,9 @@
             "sending": "Sending",
             "sent": "Sent"
         },
+        "profile_header": {
+            "edit_name": "Edit name"
+        },
         "room_list": {
             "a11y": {
                 "pinned": "Pinned"

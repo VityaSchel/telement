@@ -26,5 +26,6 @@ export * from "./media/DocumentLightboxView";
 export * from "./settings/ValueRowView";
 export * from "./settings/ActionRowView";
 export * from "./settings/SliderRowView";
+export * from "./settings/ProfileHeaderView";
 export * from "./media/MediaDownloadProgressView";
 export * from "./settings/SettingsSearchView";

@@ -1,0 +1,101 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* As Telegram's settings start: the 64px photo, the name and the username beside it, 16px after it and centered on it,
+   and the pencil at the end, its box on the content edge */
+.header {
+    --profile-header-photo-size: 64px;
+
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-4x);
+    min-inline-size: 0;
+}
+
+.photo {
+    flex: none;
+    inline-size: var(--profile-header-photo-size);
+    block-size: var(--profile-header-photo-size);
+}
+
+/* The username's 13px line is this block's own line, so that the field below can be placed from its height */
+.details {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-inline-size: 0;
+    font: var(--cpd-font-body-sm-regular);
+    letter-spacing: var(--cpd-font-letter-spacing-body-sm);
+    color: var(--cpd-color-text-secondary);
+}
+
+/* A long name is cut short on its one line */
+.name {
+    overflow: hidden;
+    margin: 0;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--cpd-color-text-primary);
+}
+
+/* 2px under the name, and 4px under the field, as under a field's label elsewhere. A long username breaks rather than
+   running past the card, and its button, 4px after it, makes the line no taller. */
+.userId {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-1x);
+    margin-block-start: var(--cpd-space-0-5x);
+
+    .editing & {
+        margin-block-start: var(--cpd-space-1x);
+    }
+}
+
+.userIdText {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+
+.userIdButton {
+    display: flex;
+    flex: none;
+    align-items: center;
+    block-size: 0;
+}
+
+/* What goes under the username, such as the status, 16px under it, as fields are apart */
+.userId ~ * {
+    margin-block-start: var(--cpd-space-4x);
+}
+
+/* While the name is a field, the field and the username are centered on the photo as the name and the username are, and
+   the help or error under the field grows the header downwards rather than moving the field up */
+.header.editing {
+    align-items: flex-start;
+
+    .details {
+        padding-block-start: max(
+            0px,
+            calc((var(--profile-header-photo-size) - var(--tl-control-size) - var(--cpd-space-1x) - 1lh) / 2)
+        );
+    }
+}
+
+/* A 36px pencil holding a 20px icon. More specific than Compound's own rule, which can load after this one. */
+.header .editButton {
+    flex: none;
+    padding: var(--cpd-space-2x);
+}
+
+.visuallyHidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

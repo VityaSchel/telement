@@ -48,6 +48,24 @@ describe("<AvatarSetting />", () => {
         expect(avatarButton).toBeInTheDocument();
     });
 
+    it("draws the avatar at 120px, or at the size it is given, such as the account header's 64px", () => {
+        const { container, rerender } = render(
+            <AvatarSetting placeholderId="blee" placeholderName="boo" avatarAccessibleName="Avatar of Peter Fox" />,
+        );
+        const avatar = (): HTMLElement => container.querySelector<HTMLElement>(".mx_BaseAvatar")!;
+        expect(avatar().style.getPropertyValue("--cpd-avatar-size")).toBe("120px");
+
+        rerender(
+            <AvatarSetting
+                placeholderId="blee"
+                placeholderName="boo"
+                avatarAccessibleName="Avatar of Peter Fox"
+                size="64px"
+            />,
+        );
+        expect(avatar().style.getPropertyValue("--cpd-avatar-size")).toBe("64px");
+    });
+
     it("shows an mxc avatar from the first render, rather than after the letter avatar", () => {
         const sources: (string | null | undefined)[] = [];
         render(
