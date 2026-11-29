@@ -25,15 +25,18 @@ Please see LICENSE files in the repository root for full details.
         font: var(--cpd-font-body-sm-medium);
         text-transform: capitalize;
 
-        /* An arrow key is a square 24px tile around Compound's 16px arrow, as a one-letter key is */
+        /* An arrow key is a square 24px tile around Compound's 16px arrow, as a one-letter key is. It holds the arrow
+           as hidden text, which it keeps inside itself: placed against the dialog instead, that text would hang below
+           the tab's content and let the dialog scroll as well as the tab */
         &:has(> svg) {
+            position: relative;
             padding: 0;
             inline-size: var(--cpd-space-6x);
         }
     }
 }
 
-/* The arrow as text, for screen readers and copying only (KeyboardShortcut.tsx) */
+/* The arrow as text, for screen readers and copying only (KeyboardShortcut.tsx), placed in its key */
 .mx_KeyboardKey_text {
     position: absolute;
     inline-size: 1px;

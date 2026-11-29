@@ -60,6 +60,7 @@ import avatarSettingStyles from "../../res/css/views/settings/_AvatarSetting.pcs
 import fontScalingPanelStyles from "../../res/css/views/settings/_FontScalingPanel.pcss?raw";
 import imageSizePanelStyles from "../../res/css/views/settings/_ImageSizePanel.pcss?raw";
 import joinRuleSettingsStyles from "../../res/css/views/settings/_JoinRuleSettings.pcss?raw";
+import keyboardShortcutStyles from "../../res/css/views/settings/_KeyboardShortcut.pcss?raw";
 import layoutSwitcherStyles from "../../res/css/views/settings/_LayoutSwitcher.pcss?raw";
 import notificationsStyles from "../../res/css/views/settings/_Notifications.pcss?raw";
 import phoneNumbersStyles from "../../res/css/views/settings/_PhoneNumbers.pcss?raw";
@@ -73,6 +74,7 @@ import settingsSectionStyles from "../../res/css/views/settings/tabs/_SettingsSe
 import settingsTabStyles from "../../res/css/views/settings/tabs/_SettingsTab.pcss?raw";
 import notificationSettingsTabStyles from "../../res/css/views/settings/tabs/room/_NotificationSettingsTab.pcss?raw";
 import appearanceTabStyles from "../../res/css/views/settings/tabs/user/_AppearanceUserSettingsTab.pcss?raw";
+import keyboardTabStyles from "../../res/css/views/settings/tabs/user/_KeyboardUserSettingsTab.pcss?raw";
 import mediaPreviewAccountSettingsStyles from "../../res/css/views/settings/tabs/user/_MediaPreviewAccountSettings.pcss?raw";
 import sidebarTabStyles from "../../res/css/views/settings/tabs/user/_SidebarUserSettingsTab.pcss?raw";
 import headingStyles from "../../res/css/views/typography/_Heading.pcss?raw";
@@ -109,6 +111,7 @@ const APP_STYLES = [
     fontScalingPanelStyles,
     imageSizePanelStyles,
     joinRuleSettingsStyles,
+    keyboardShortcutStyles,
     layoutSwitcherStyles,
     notificationsStyles,
     phoneNumbersStyles,
@@ -122,6 +125,7 @@ const APP_STYLES = [
     settingsTabStyles,
     notificationSettingsTabStyles,
     appearanceTabStyles,
+    keyboardTabStyles,
     mediaPreviewAccountSettingsStyles,
     sidebarTabStyles,
     headingStyles,
@@ -332,6 +336,39 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
 
         expect(box(".mx_SettingsTab").bottom - box("#sound-card").bottom).toBe(24);
         expect(scroller.scrollHeight).toBe(scroller.clientHeight);
+    });
+
+    it("scrolls the Keyboard tab in the tab alone, its gray pane running to the dialog's bottom wherever it is scrolled", () => {
+        // Rows with an arrow key, as KeyboardUserSettingsTab and KeyboardKey render the autocomplete's, more than fit
+        const rows = Array.from(
+            { length: 40 },
+            (_, index) => `
+                <li class="mx_KeyboardShortcut_shortcutRow">
+                    Next autocomplete suggestion ${index}
+                    <div class="mx_KeyboardShortcut">
+                        <kbd><svg aria-hidden="true" width="16px" height="16px"></svg><span class="mx_KeyboardKey_text">↓</span></kbd>
+                    </div>
+                </li>`,
+        ).join("");
+        renderTab(
+            theme,
+            section(
+                "keyboard",
+                "",
+                subsection("autocomplete", "Autocomplete", `<ul class="mx_KeyboardShortcut_shortcutList">${rows}</ul>`),
+            ),
+        );
+        const dialog = get(".mx_Dialog");
+        // The title's line as the dialog's frame sets it (_common.pcss), which places the tabs under it
+        dialog.style.setProperty("--dialog-title-line-height", "28px");
+        const scroller = get(".mx_TabbedView_tabPanelContent");
+
+        expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+        for (const scrollTop of [0, scroller.scrollHeight]) {
+            scroller.scrollTop = scrollTop;
+            expect(dialog.scrollHeight).toBe(dialog.clientHeight);
+            expect(box(".mx_TabbedView_tabPanel").bottom).toBe(dialog.getBoundingClientRect().bottom);
+        }
     });
 
     it("draws a subsection as a 13px secondary label 8px over its card, with its help 8px under the card", () => {
