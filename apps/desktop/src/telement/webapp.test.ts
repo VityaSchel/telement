@@ -56,16 +56,57 @@ describe("web app of Desktop", () => {
             write("web/webapp/.well-known/matrix/client");
             write("web/webapp/.DS_Store");
             write("web/webapp/fonts/Inter.2a6b0f1.woff2");
+            write("web/webapp/i18n/languages.json", { "en": "en_EN.8fd7681.json", "zh-hans": "zh_Hans.14cae28.json" });
+            write("web/webapp/i18n/en_EN.8fd7681.json");
+            write("web/webapp/i18n/en_EN.0176683.json");
+            write("web/webapp/i18n/zh_Hans.14cae28.json");
+
+            write("web/package.json", { name: "element-web" });
+            write("web/node_modules/@element-hq/element-call-embedded/package.json", {});
+            for (const file of ["index.html", "assets/index-CqnG6OLe.js", "assets/index-CqnG6OLe.js.map"]) {
+                write(`web/node_modules/@element-hq/element-call-embedded/dist/${file}`);
+                write(`web/webapp/widgets/element-call/${file}`);
+            }
+            write("web/webapp/widgets/element-call/assets/index-DG89ryiZ.js");
+            write("web/webapp/widgets/element-call/config.json");
         });
 
         it("takes only the bundle that index.html loads of the bundles of earlier builds", () => {
             copyWebapp(webDir, destination);
-            expect(list(destination)).toEqual([
+            expect(list(destination).filter((file) => !/^(i18n|widgets)\//.test(file))).toEqual([
                 ".well-known/matrix/client",
                 "bundles/0b3e/bundle.js",
                 "fonts/Inter.2a6b0f1.woff2",
                 "index.html",
             ]);
+        });
+
+        it("takes only the translations that languages.json names", () => {
+            copyWebapp(webDir, destination);
+            expect(list(path.join(destination, "i18n"))).toEqual([
+                "en_EN.8fd7681.json",
+                "languages.json",
+                "zh_Hans.14cae28.json",
+            ]);
+        });
+
+        it("takes only the files that the installed version of the Element Call widget has", () => {
+            copyWebapp(webDir, destination);
+            expect(list(path.join(destination, "widgets", "element-call"))).toEqual([
+                "assets/index-CqnG6OLe.js",
+                "assets/index-CqnG6OLe.js.map",
+                "index.html",
+            ]);
+        });
+
+        it("finds the Element Call widget where the web app's webpack configuration copies it from", () => {
+            const webpackConfig = fs.readFileSync(
+                path.join(telementDir, "..", "..", "web", "webpack.config.ts"),
+                "utf8",
+            );
+            expect(webpackConfig).toMatch(
+                /context: path\.join\(getPackageRoot\("@element-hq\/element-call-embedded"\), "dist"\),\s*to: path\.join\(__dirname, "webapp", "widgets", "element-call"\),/,
+            );
         });
 
         it("fails if index.html loads no bundle", () => {

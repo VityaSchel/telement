@@ -11,8 +11,12 @@ Please see LICENSE files in the repository root for full details.
  */
 
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { parseArgs } from "node:util";
+
+/** Where the web app's build has the Element Call widget, which its webpack configuration copies from a package. */
+const ELEMENT_CALL = path.join("widgets", "element-call");
 
 /** Finds the directory of the bundle that index.html loads. */
 function findBundle(build: string): string {
@@ -22,18 +26,41 @@ function findBundle(build: string): string {
     return bundle;
 }
 
+/** Lists the translation files that the app loads, which are the ones languages.json names, and languages.json. */
+function listTranslations(build: string): Set<string> {
+    const languagesFile = path.join(build, "i18n", "languages.json");
+    const languages: Record<string, string> = JSON.parse(fs.readFileSync(languagesFile, "utf8"));
+    return new Set([path.basename(languagesFile), ...Object.values(languages)]);
+}
+
+/** Finds the build of the Element Call widget that the web app's dependencies have, which the web app copies. */
+function findElementCall(webDir: string): string {
+    const packageFile = createRequire(path.resolve(webDir, "package.json")).resolve(
+        "@element-hq/element-call-embedded/package.json",
+    );
+    return path.join(path.dirname(packageFile), "dist");
+}
+
 /**
  * Copies the web app that `webDir` has built to `destination`. Webpack never clears the build's directory, so it keeps
- * every earlier build's bundles; this copies only the one index.html loads.
+ * what every earlier build has written there. This copies only the bundle that index.html loads, the translations that
+ * languages.json names, and the files of the Element Call widget that the installed version has.
  */
 export function copyWebapp(webDir: string, destination: string): void {
     const build = path.join(webDir, "webapp");
     const bundle = findBundle(build);
+    const translations = listTranslations(build);
+    const elementCall = findElementCall(webDir);
 
     function isCurrent(source: string): boolean {
-        const [entry, child] = path.relative(build, source).split(path.sep);
+        const file = path.relative(build, source);
+        const [entry, child] = file.split(path.sep);
         if (entry.startsWith(".")) return entry === ".well-known";
-        return entry !== "bundles" || child === undefined || child === bundle;
+        if (child === undefined) return true;
+        if (entry === "bundles") return child === bundle;
+        if (entry === "i18n") return translations.has(child);
+        const fileInElementCall = path.relative(ELEMENT_CALL, file);
+        return fileInElementCall.startsWith("..") || fs.existsSync(path.join(elementCall, fileInElementCall));
     }
 
     fs.cpSync(build, destination, { recursive: true, filter: isCurrent });
