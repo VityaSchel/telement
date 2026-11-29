@@ -233,7 +233,12 @@ describe("Telement desktop variant", () => {
                     expect(commands.findIndex((command) => command.includes("/webapp/config.json"))).toBeLessThan(
                         generation,
                     );
-                    expect(commands.indexOf("pnpm run asar-webapp")).toBe(generation + 1);
+                    // Only the source maps, which the notices are found through, are deleted before packing
+                    const packing = commands.indexOf("pnpm run asar-webapp");
+                    expect(packing).toBeGreaterThan(generation);
+                    expect(commands.slice(generation + 1, packing).filter((line) => !line.startsWith("#"))).toEqual([
+                        "node telement/webapp.ts remove-source-maps webapp",
+                    ]);
                     // In the container that builds Linux packages, it's there as part of the repository's directory
                     expect(readText("scripts", "in-docker.sh")).toContain(" -v ${PWD}/../../:/project ");
                 });
