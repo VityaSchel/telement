@@ -41,6 +41,7 @@ import telementTokens from "../../../../../packages/shared-components/src/teleme
 // eslint-disable-next-line no-restricted-imports
 import sharedStrings from "../../../../../packages/shared-components/src/i18n/strings/en_EN.json";
 import fontSizes from "../../../res/css/_font-sizes.pcss?raw";
+import focusRing from "../../../res/css/telement/FocusRing.pcss?raw";
 import imageViewStyles from "../../../res/css/views/elements/_ImageView.pcss?raw";
 import lightTheme from "../../../res/themes/light/css/_light.pcss?raw";
 import { toBrowserCss } from "../../test/telement/browserCss";
@@ -150,6 +151,25 @@ function renderViewers(): { image: HTMLElement; document: HTMLElement } {
     };
 }
 
+/** The document viewer in the focus lock that DocumentLightboxDialog puts it in, once the lock has moved the focus in. */
+async function renderInFocusLock(onClose = noop): Promise<HTMLElement> {
+    const container = window.document.createElement("div");
+    container.style.cssText = "width: 960px; height: 300px; display: flex";
+    window.document.body.append(container);
+    const vm = Object.assign(new MockViewModel<DocumentLightboxViewSnapshot>(snapshot), { ...actions, onClose });
+    root = createRoot(container);
+    flushSync(() =>
+        root!.render(h(TooltipProvider, null, h(FocusLock, { returnFocus: true }, h(DocumentLightboxView, { vm })))),
+    );
+    const viewer = document.querySelector<HTMLElement>("[role=dialog]")!;
+    await expect.poll(() => viewer.contains(document.activeElement)).toBe(true);
+    return viewer;
+}
+
+function textElement(viewer: HTMLElement, text: string): HTMLElement {
+    return [...viewer.querySelectorAll<HTMLElement>("span, div")].find((node) => node.textContent === text)!;
+}
+
 function box(element: Element): DOMRect {
     return element.getBoundingClientRect();
 }
@@ -192,7 +212,7 @@ describe("document viewer's top bar", () => {
         stylesheet.textContent = `
             @layer compound-tokens, compound-web, shared-components, app-web;
             @layer compound-tokens {
-                ${compoundBase} ${compoundSemantic}
+                ${focusRing} ${compoundBase} ${compoundSemantic}
                 ${compoundLightTheme} ${compoundLightSemantic} ${compoundDarkTheme} ${compoundDarkSemantic}
             }
             @layer compound-web { ${compoundStyles} }
@@ -289,24 +309,30 @@ describe("document viewer's top bar", () => {
         ["the file's name", "report.pdf (64.8 KB)"],
         ["the sender's name", "Alice"],
     ])("keeps the focus in its lock when %s is clicked, so Escape still closes it", async (_target, text) => {
-        const container = window.document.createElement("div");
-        container.style.cssText = "width: 960px; height: 300px; display: flex";
-        window.document.body.append(container);
         const onClose = vi.fn<() => void>();
-        const vm = Object.assign(new MockViewModel<DocumentLightboxViewSnapshot>(snapshot), { ...actions, onClose });
-        root = createRoot(container);
-        flushSync(() =>
-            root!.render(
-                h(TooltipProvider, null, h(FocusLock, { returnFocus: true }, h(DocumentLightboxView, { vm }))),
-            ),
-        );
-        const viewer = document.querySelector<HTMLElement>("[role=dialog]")!;
-        await expect.poll(() => viewer.contains(document.activeElement)).toBe(true);
+        const viewer = await renderInFocusLock(onClose);
 
-        await userEvent.click([...viewer.querySelectorAll("span, div")].find((node) => node.textContent === text)!);
+        await userEvent.click(textElement(viewer, text));
         expect(viewer.contains(document.activeElement)).toBe(true);
         await userEvent.keyboard("{Escape}");
 
         expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("draws no focus ring around itself in the app's styles when a key is pressed after a click on the sender's name", async () => {
+        const viewer = await renderInFocusLock();
+
+        await userEvent.click(textElement(viewer, "Alice"));
+        await userEvent.keyboard("{ArrowDown}");
+
+        expect(viewer).toHaveFocus();
+        expect(viewer.matches(":focus-visible")).toBe(true);
+        expect(getComputedStyle(viewer).outlineStyle).toBe("none");
+
+        // Its controls still show the app's ring
+        await userEvent.tab();
+        expect(viewer).toContainElement(document.activeElement as HTMLElement);
+        expect(document.activeElement).not.toBe(viewer);
+        expect(getComputedStyle(document.activeElement!).outlineStyle).toBe("solid");
     });
 });

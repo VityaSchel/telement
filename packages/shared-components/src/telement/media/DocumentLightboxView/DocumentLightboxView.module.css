@@ -21,6 +21,12 @@ Please see LICENSE files in the repository root for full details.
     font: var(--cpd-font-body-md-regular);
 }
 
+/* The viewer itself takes the focus only from a click where no control is, so it draws no focus ring, which browsers
+   would otherwise put around the whole window at the next key press. */
+.root:focus {
+    outline: none;
+}
+
 .topBar {
     display: flex;
     flex-shrink: 0;

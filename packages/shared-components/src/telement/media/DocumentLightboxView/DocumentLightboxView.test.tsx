@@ -255,6 +255,24 @@ describe("DocumentLightboxView", () => {
             expect(actions.onClose).toHaveBeenCalledTimes(1);
         });
 
+        it("draws no focus ring around the viewer when a key is pressed after a click on the sender's name", async () => {
+            renderView();
+            const viewer = screen.getByRole("dialog");
+
+            await userEvent.click(screen.getByText("Alice"));
+            await userEvent.keyboard("{ArrowDown}");
+
+            expect(viewer).toHaveFocus();
+            expect(viewer.matches(":focus-visible")).toBe(true);
+            expect(getComputedStyle(viewer).outlineStyle).toBe("none");
+
+            // Its controls still show their ring
+            await userEvent.tab();
+            expect(viewer).toContainElement(document.activeElement as HTMLElement);
+            expect(document.activeElement).not.toBe(viewer);
+            expect(getComputedStyle(document.activeElement!).outlineStyle).not.toBe("none");
+        });
+
         it.each([
             ["Ctrl+S", { ctrlKey: true }],
             ["Cmd+S", { metaKey: true }],

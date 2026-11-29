@@ -18,6 +18,12 @@ $button-gap: var(--cpd-space-3x);
     width: 100%;
     height: 100%;
     flex-direction: column;
+
+    /* The viewer itself takes the focus only from a click where no control is, so it draws no focus ring, which
+       browsers would otherwise put around the whole window at the next key press. */
+    &:focus {
+        outline: none;
+    }
 }
 
 .mx_ImageView_image_wrapper {
