@@ -586,13 +586,21 @@ apps/desktop/telement/build.sh --reuse-web   # skip rebuilding apps/web/webapp
 ```
 
 The script builds the web app, copies it to `apps/desktop/webapp` with Telement's `config.json`, generates the
-third-party notices from it, packs it into `webapp.asar`, and runs electron-builder with
+third-party notices from it, deletes its source maps, packs it into `webapp.asar`, and runs electron-builder with
 `VARIANT_PATH=telement/release/build.json`. Extra arguments go to electron-builder.
 
 - **Third-party notices** (2026-11-24): `apps/desktop/telement/notices/generate.ts` writes
   `telement/release/THIRD-PARTY-NOTICES.txt` (ignored by git) from what the web and desktop apps bundle, and ends the
   build if something would ship without a license text. Packing stops without the file (`beforePack` in
   `packaging.ts`), also in the Linux container, which takes the one generated on the host.
+- **Size** (2026-11-29): webpack never clears `apps/web/webapp`, so `apps/desktop/telement/webapp.ts` copies only the
+  current build: the bundle `index.html` loads, the translations `i18n/languages.json` names, and in
+  `widgets/element-call` the files the installed `@element-hq/element-call-embedded` has (`webapp.test.ts` fails if
+  webpack's copy of it moves). The notices are found through the source maps, which the script then deletes, with the
+  `sourceMappingURL` comments that point to them, so DevTools asks for no missing files. A Mac app of one architecture
+  keeps only that architecture's seshat build, and the DMG is LZFSE (`ULFO`). On 1.12.36 arm64 this took `webapp.asar`
+  from 243 to 106 MB, the installed app from 592 to 455 MB (564 to 434 MiB), and the DMG from 209 to 169 MB (UDZO
+  would be 171 MB). The zip stays at `normal` compression: `maximum` saved 0.3% and took eight times as long.
 - **ASCII** (2026-11-24): stylesheets and scripts are built in ASCII (the `asciiCss` PostCSS plugin and Terser's
   `ascii_only`), so that they read the same in any encoding. Nothing states the encoding of a file inside the `.asar`,
   and a zero-width space in the shared components' stylesheet showed as "â€‹" before a message's checks.
@@ -630,20 +638,24 @@ third-party notices from it, packs it into `webapp.asar`, and runs electron-buil
   never opens Element Desktop's data, and the publisher (`Viktor Shchelochkov <hi@hloth.dev>`), homepage and
   repository shown in installer metadata.
 - `apps/desktop/telement/packaging.ts`, called from `electron-builder.ts` for the `telement-desktop` variant, sets what
-  the variant JSON can't: the deb's recommendations (none), synopsis and copyright file, the license files in
-  `resources`, and what only the tar.gz holds (`install.txt` with a desktop file and icon, since the tarball has no
-  installer). The deb depends on `libasound2t64 | libasound2`: apt would otherwise take OSS's emulation on Ubuntu 24.04
-  and the app would not start.
+  the variant JSON can't: the deb's recommendations (none), synopsis, description and copyright file, the license files
+  in `resources`, what only the tar.gz holds (`install.txt` with a desktop file and icon, since the tarball has no
+  installer), the DMG's format, and an `afterPack` that removes the other Mac architecture's seshat build before
+  upstream's `afterPack` removes other platforms' (it keeps both Mac ones for universal apps). The deb depends on
+  `libasound2t64 | libasound2`: apt would otherwise take OSS's emulation on Ubuntu 24.04 and the app would not start.
+- The deb's synopsis is "Telegram-style Matrix client based on Element", with two sentences under it (2026-11-29).
+  electron-builder takes the deb's description from the variant's, which is also the desktop file's `Comment`, so the
+  longer one goes to fpm as a second `--description`, the one fpm keeps.
 - Telement as a whole is licensed under AGPL-3.0-only (2026-11-24): many upstream files are "AGPL-3.0-only OR
   LicenseRef-Element-Commercial", so the GPL-3.0 option of other files isn't available for the app. The packages ship
   `LICENSE-AGPL-3.0`, `COPYRIGHT`, `THIRD-PARTY-NOTICES.txt` (about 750 KB: the npm packages, 522 Rust crates, under
   Apache-2.0 where they offer it, the fonts, SQLCipher, OpenSSL and data) and `THIRD-PARTY-LICENSES` with the LGPL-3.0
   and GPL-3.0 that diff-dom needs, which the credits in Help & about name (LGPL-3.0 section 4c).
 - `apps/desktop/src/telement/variant.test.ts` checks the variant, the config and the packaging: no Element URL schemes
-  or services, the homeserver config, the OAuth rules below, the deb's dependencies, the license files and the tar.gz
-  files. The upstream merge must keep `electron-builder.ts`'s `libasound2` line and the call to
-  `configureTelementPackaging`, and the desktop file in `telement/release` must follow the one electron-builder makes
-  for the deb.
+  or services, the homeserver config, the OAuth rules below, the deb's dependencies and description, the license files,
+  the tar.gz files, the DMG's format and the seshat builds each app keeps. The upstream merge must keep
+  `electron-builder.ts`'s `libasound2` line, its `afterPack` and the call to `configureTelementPackaging`, and the
+  desktop file in `telement/release` must follow the one electron-builder makes for the deb.
 
 ### Keychain on macOS
 
@@ -1670,6 +1682,7 @@ Deferred work:
 | 2026-11-27 | PDF and Markdown files open in a full-window viewer like pictures', under its top bar; the right pane has no document page.                     | [Behavior changes](#behavior-changes)                                                |
 | 2026-11-29 | The document viewer opens with the focus on its first control, as the picture viewer does, rather than on close.                                | [Behavior changes](#behavior-changes)                                                |
 | 2026-11-29 | Clicking plain text in the picture or document viewer focuses the viewer, not the page, so Escape still closes it.                              | [Behavior changes](#behavior-changes)                                                |
+| 2026-11-29 | Desktop ships only the current web build, without source maps; a Mac app keeps only its own architecture's seshat build; the DMG is LZFSE.      | [Building](#building)                                                                |
 
 ## Upstream merge log
 
