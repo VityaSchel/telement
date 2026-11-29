@@ -252,8 +252,8 @@ describe("Telement desktop variant", () => {
             });
 
             it("names in the copyright notice every copyright holder the README names", () => {
-                const copyrightLines = readme.match(/^Copyright .*$/gm);
-                expect(copyrightLines).not.toBeNull();
+                const copyrightLines = readme.match(/^Copyright .*?(?=(<br>)?$)/gm);
+                expect(copyrightLines).toHaveLength(4);
                 for (const line of copyrightLines!) {
                     expect(copyrightNotice).toContain(`${line}\n`);
                 }
