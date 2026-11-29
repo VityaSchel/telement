@@ -7,6 +7,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React from "react";
+import { DialogFooterButton, DialogFooterView } from "@element-hq/web-shared-components";
 
 import SpellCheckLanguagesDropdown from "../../../components/views/elements/SpellCheckLanguagesDropdown";
 import AccessibleButton, { type ButtonEvent } from "../../../components/views/elements/AccessibleButton";
@@ -39,15 +40,19 @@ export class ExistingSpellCheckLanguage extends React.Component<ExistingSpellChe
         return this.props.onRemoved(this.props.language);
     };
 
+    // Telement: a row like an address's, the language with Remove as red text at its end
     public render(): React.ReactNode {
+        const id = `mx_ExistingSpellCheckLanguage_${this.props.language}`;
         return (
             <div className="mx_ExistingSpellCheckLanguage">
-                <span className="mx_ExistingSpellCheckLanguage_language">
+                <span id={id} className="mx_ExistingSpellCheckLanguage_language">
                     {this.props.label ?? this.props.language}
                 </span>
-                <AccessibleButton onClick={this.onRemove} kind="danger_sm">
-                    {_t("action|remove")}
-                </AccessibleButton>
+                <DialogFooterView className="mx_ExistingSpellCheckLanguage_actions">
+                    <DialogFooterButton destructive onClick={this.onRemove} aria-describedby={id}>
+                        {_t("action|remove")}
+                    </DialogFooterButton>
+                </DialogFooterView>
             </div>
         );
     }
@@ -97,9 +102,12 @@ export default class SpellCheckLanguages extends React.Component<SpellCheckLangu
             </AccessibleButton>
         );
 
+        // Telement: the languages are rows one under another, across the card
         return (
             <>
-                {existingSpellCheckLanguages}
+                {existingSpellCheckLanguages.length > 0 && (
+                    <div className="mx_ExistingSpellCheckLanguages">{existingSpellCheckLanguages}</div>
+                )}
                 <form onSubmit={this.onAddClick} noValidate={true}>
                     <SpellCheckLanguagesDropdown
                         className="mx_GeneralUserSettingsTab_spellCheckLanguageInput"

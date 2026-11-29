@@ -69,6 +69,7 @@ import roomProfileSettingsStyles from "../../res/css/views/settings/_RoomProfile
 import setIntegrationManagerStyles from "../../res/css/views/settings/_SetIntegrationManager.pcss?raw";
 import settingsFieldsetStyles from "../../res/css/views/settings/_SettingsFieldset.pcss?raw";
 import settingsHeaderStyles from "../../res/css/views/settings/_SettingsHeader.pcss?raw";
+import spellCheckLanguagesStyles from "../../res/css/views/settings/_SpellCheckLanguages.pcss?raw";
 import themeChoicePanelStyles from "../../res/css/views/settings/_ThemeChoicePanel.pcss?raw";
 import userProfileSettingsStyles from "../../res/css/views/settings/_UserProfileSettings.pcss?raw";
 import settingsSectionStyles from "../../res/css/views/settings/tabs/_SettingsSection.pcss?raw";
@@ -123,6 +124,7 @@ const APP_STYLES = [
     setIntegrationManagerStyles,
     settingsFieldsetStyles,
     settingsHeaderStyles,
+    spellCheckLanguagesStyles,
     themeChoicePanelStyles,
     userProfileSettingsStyles,
     settingsSectionStyles,
@@ -1344,6 +1346,51 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
             renderList(address("first", "alice@example.org", ["Remove"]) + form);
 
             expect(box("#field").top - box("#first").bottom).toBe(12);
+        });
+    });
+
+    describe("spell check languages", () => {
+        /** A language's row, as ExistingSpellCheckLanguage renders it. */
+        const language = (id: string, label: string): string => `
+            <div class="mx_ExistingSpellCheckLanguage" id="${id}">
+                <span class="mx_ExistingSpellCheckLanguage_language" id="${id}-label">${label}</span>
+                <div class="DialogFooterView_footer mx_ExistingSpellCheckLanguage_actions">
+                    <button class="DialogFooterView_button DialogFooterView_destructive" id="${id}-remove">Remove</button>
+                </div>
+            </div>
+        `;
+
+        it("are 44px rows one after another across the Language card, the language and Remove on its edges", () => {
+            const container = renderTab(
+                theme,
+                section(
+                    "preferences",
+                    "",
+                    subsection(
+                        "language",
+                        "Language",
+                        `<div id="toggle">Allow spell check</div>
+                        <div class="mx_ExistingSpellCheckLanguages" id="languages">
+                            ${language("en", "English")}${language("de", "German")}
+                        </div>
+                        <form id="add"><div>Choose a language</div></form>`,
+                    ),
+                ),
+            );
+            const card = box("#language-card");
+            const remove = box("#en-remove");
+
+            expect([box("#languages").left, box("#languages").right]).toEqual([card.left + 16, card.right - 16]);
+            expect([box("#en").height, box("#de").height]).toEqual([44, 44]);
+            expect(box("#de").top).toBe(box("#en").bottom);
+            expect(textBox("#en-label").left - card.left).toBe(16);
+            expect(getComputedStyle(get("#en-label")).fontSize).toBe("15px");
+            expect(card.right - textBox("#en-remove").right).toBeCloseTo(16, 0);
+            expect([remove.height, card.right - remove.right]).toEqual([36, 8]);
+            expect((remove.top + remove.bottom) / 2).toBe((box("#en").top + box("#en").bottom) / 2);
+            expect(getComputedStyle(get("#en-remove")).color).toBe(
+                tokenColor("--cpd-color-text-critical-primary", container),
+            );
         });
     });
 

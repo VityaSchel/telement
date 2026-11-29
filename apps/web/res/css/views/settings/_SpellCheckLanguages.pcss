@@ -6,14 +6,31 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
+/* Telement: the languages are rows one after another across their card, as the addresses are
+   (_AddRemoveThreepids.pcss): 44px, the language on the card's content edge and Remove as red text at the row's end */
+.mx_ExistingSpellCheckLanguages {
+    display: flex;
+    flex-direction: column;
+    justify-self: stretch;
+}
+
 .mx_ExistingSpellCheckLanguage {
     display: flex;
     align-items: center;
+    gap: var(--cpd-space-3x);
+    box-sizing: border-box;
+    min-block-size: calc(var(--tl-control-size) + var(--cpd-space-2x));
+    padding-block: var(--cpd-space-1x);
 }
 
 .mx_ExistingSpellCheckLanguage_language {
     flex: 1;
-    margin-right: 10px;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+
+.mx_ExistingSpellCheckLanguage_actions {
+    @mixin settingsRowActions;
 }
 
 .mx_GeneralUserSettingsTab_spellCheckLanguageInput {
