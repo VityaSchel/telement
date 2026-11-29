@@ -10,6 +10,7 @@ import React, { type ReactNode } from "react";
 import { logger } from "matrix-js-sdk/src/logger";
 import { type IThreepid } from "matrix-js-sdk/src/matrix";
 import { EditInPlace, ErrorMessage } from "@vector-im/compound-web";
+import { ActionRowView } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../languageHandler";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
@@ -22,10 +23,8 @@ import { getDefaultIdentityServerUrl, doesIdentityServerHaveTerms } from "../../
 import { timeout } from "../../../utils/promise";
 import { type ActionPayload } from "../../../dispatcher/payloads";
 import InlineSpinner from "../elements/InlineSpinner";
-import AccessibleButton from "../elements/AccessibleButton";
 import QuestionDialog from "../dialogs/QuestionDialog";
 import SettingsFieldset from "./SettingsFieldset";
-import { SettingsSubsectionText } from "./shared/SettingsSubsection";
 
 // We'll wait up to this long when checking for 3PID bindings on the IS.
 const REACHABILITY_TIMEOUT = 10000; // ms
@@ -357,29 +356,37 @@ export default class SetIdServer extends React.Component<IProps, IState> {
             bodyText = _t("telement|identity_server|description_disconnected");
         }
 
+        // Telement: disconnecting is a red row under the field, as Telegram's Log Out, and what it means is help under
+        // it, after the server's
         let discoSection;
+        let description: ReactNode = bodyText;
         if (idServerUrl) {
-            let discoButtonContent: React.ReactNode = _t("action|disconnect");
+            let discoButtonContent = _t("action|disconnect");
             let discoBodyText = _t("identity_server|disconnect_warning");
             if (this.props.missingTerms) {
                 discoBodyText = _t("identity_server|description_optional");
                 discoButtonContent = _t("identity_server|do_not_use");
             }
-            if (this.state.disconnectBusy) {
-                discoButtonContent = <InlineSpinner />;
-            }
             discoSection = (
+                <ActionRowView
+                    kind="critical"
+                    onClick={this.onDisconnectClicked}
+                    disabled={this.state.disconnectBusy}
+                    value={this.state.disconnectBusy ? <InlineSpinner /> : undefined}
+                >
+                    {discoButtonContent}
+                </ActionRowView>
+            );
+            description = (
                 <>
-                    <SettingsSubsectionText>{discoBodyText}</SettingsSubsectionText>
-                    <AccessibleButton onClick={this.onDisconnectClicked} kind="danger_sm">
-                        {discoButtonContent}
-                    </AccessibleButton>
+                    <p>{bodyText}</p>
+                    <p>{discoBodyText}</p>
                 </>
             );
         }
 
         return (
-            <SettingsFieldset legend={sectionTitle} description={bodyText}>
+            <SettingsFieldset legend={sectionTitle} description={description}>
                 <EditInPlace
                     className="mx_IdentityServerPicker"
                     cancelButtonLabel={_t("action|reset")}

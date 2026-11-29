@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import React from "react";
-import { describe, it, expect, afterAll, vi } from "vitest";
+import { describe, it, expect, afterAll, afterEach, beforeEach, vi } from "vitest";
 import { render, waitFor } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 import fetchMock from "@fetch-mock/vitest";
@@ -49,6 +49,31 @@ describe("<SetIdServer />", () => {
 
         expect(help).toHaveTextContent(/above\.$/);
         expect(help).not.toHaveTextContent("below");
+    });
+
+    describe("with an identity server", () => {
+        beforeEach(() => {
+            mockClient.getIdentityServerUrl.mockReturnValue("https://identity.example.org");
+        });
+
+        afterEach(() => {
+            mockClient.getIdentityServerUrl.mockReturnValue(undefined);
+        });
+
+        it("offers to disconnect as a red row under the field, what that means in the help under it", () => {
+            const { container, getByRole } = render(getComponent());
+            const disconnect = getByRole("button", { name: "Disconnect" });
+
+            expect(disconnect.className).toMatch(/(^|\s)_critical_/);
+            expect(disconnect).toHaveAttribute("data-settings-row");
+            expect(disconnect.previousElementSibling).toHaveClass("mx_IdentityServerPicker");
+            expect(disconnect.nextElementSibling).toBeNull();
+            const help = container.querySelector(".mx_SettingsFieldset_description")!;
+            expect([...help.querySelectorAll("p")].map((paragraph) => paragraph.textContent)).toEqual([
+                "You are currently using identity.example.org to discover and be discoverable by existing contacts you know. You can change your identity server above.",
+                "Disconnecting from your identity server will mean you won't be discoverable by other users and you won't be able to invite others by email or phone.",
+            ]);
+        });
     });
 
     it("should allow setting an identity server", async () => {
