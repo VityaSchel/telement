@@ -10,6 +10,7 @@ exports[`DocumentLightboxView > matches snapshot for the Markdown story 1`] = `
       aria-modal="true"
       class="cpd-theme-dark DocumentLightboxView-module_root"
       role="dialog"
+      tabindex="-1"
     >
       <div
         class="DocumentLightboxView-module_topBar"
@@ -184,6 +185,7 @@ exports[`DocumentLightboxView > matches snapshot for the PDF story 1`] = `
       aria-modal="true"
       class="cpd-theme-dark DocumentLightboxView-module_root"
       role="dialog"
+      tabindex="-1"
     >
       <div
         class="DocumentLightboxView-module_topBar"
@@ -437,6 +439,7 @@ exports[`DocumentLightboxView > matches snapshot for the module's file story 1`]
       aria-modal="true"
       class="cpd-theme-dark DocumentLightboxView-module_root"
       role="dialog"
+      tabindex="-1"
     >
       <div
         class="DocumentLightboxView-module_topBar"

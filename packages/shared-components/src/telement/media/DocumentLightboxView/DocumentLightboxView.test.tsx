@@ -242,6 +242,20 @@ describe("DocumentLightboxView", () => {
         });
 
         it.each([
+            ["the file's name", "report.pdf (64.8 KB)"],
+            ["the sender's name", "Alice"],
+            ["the document", "The document"],
+        ])("keeps the focus in the viewer when %s is clicked, so Escape still closes it", async (_name, text) => {
+            const actions = renderView();
+
+            await userEvent.click(screen.getByText(text));
+            expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement);
+            await userEvent.keyboard("{Escape}");
+
+            expect(actions.onClose).toHaveBeenCalledTimes(1);
+        });
+
+        it.each([
             ["Ctrl+S", { ctrlKey: true }],
             ["Cmd+S", { metaKey: true }],
         ])("saves the file on %s, instead of the browser saving the page", (_name, modifier) => {

@@ -203,6 +203,8 @@ export function DocumentLightboxView({
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
+            // Clicking where no control is focuses the viewer, not the page, so Escape still reaches it
+            tabIndex={-1}
             onKeyDownCapture={onKeyDownCapture}
             onKeyDown={onKeyDown}
         >

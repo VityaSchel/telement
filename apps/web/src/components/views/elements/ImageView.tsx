@@ -536,6 +536,8 @@ export default class ImageView extends React.Component<IProps, IState> {
                     "onKeyDown": this.onKeyDown,
                     "role": "dialog",
                     "aria-label": _t("lightbox|title"),
+                    // Telement: clicking where no control is focuses the viewer, not the page, so Escape still reaches it
+                    "tabIndex": -1,
                 }}
                 // Telement: over the black backdrop in every theme, with the dark theme's tokens like the video viewer.
                 // The theme's class comes first, which the app's font stack and emoji font need (_common.pcss).

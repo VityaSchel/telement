@@ -5,7 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { createElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -282,5 +283,30 @@ describe("document viewer's top bar", () => {
         );
 
         await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("View profile");
+    });
+
+    it.each([
+        ["the file's name", "report.pdf (64.8 KB)"],
+        ["the sender's name", "Alice"],
+    ])("keeps the focus in its lock when %s is clicked, so Escape still closes it", async (_target, text) => {
+        const container = window.document.createElement("div");
+        container.style.cssText = "width: 960px; height: 300px; display: flex";
+        window.document.body.append(container);
+        const onClose = vi.fn<() => void>();
+        const vm = Object.assign(new MockViewModel<DocumentLightboxViewSnapshot>(snapshot), { ...actions, onClose });
+        root = createRoot(container);
+        flushSync(() =>
+            root!.render(
+                h(TooltipProvider, null, h(FocusLock, { returnFocus: true }, h(DocumentLightboxView, { vm }))),
+            ),
+        );
+        const viewer = document.querySelector<HTMLElement>("[role=dialog]")!;
+        await expect.poll(() => viewer.contains(document.activeElement)).toBe(true);
+
+        await userEvent.click([...viewer.querySelectorAll("span, div")].find((node) => node.textContent === text)!);
+        expect(viewer.contains(document.activeElement)).toBe(true);
+        await userEvent.keyboard("{Escape}");
+
+        expect(onClose).toHaveBeenCalledTimes(1);
     });
 });
