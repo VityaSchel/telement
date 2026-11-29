@@ -231,4 +231,27 @@ describe("MessageEvent", () => {
             expect(result.getByTestId("textual-body")).toBeVisible();
         });
     });
+
+    describe("when a sticker is sent", () => {
+        const createSticker = (mimetype: string): MatrixEvent =>
+            mkEvent({
+                event: true,
+                type: EventType.Sticker,
+                user: client.getUserId()!,
+                room: room.roomId,
+                content: { body: "😀", url: "mxc://server/sticker", info: { w: 256, h: 256, mimetype } },
+            });
+
+        it("should render a StickerBody for a picture", () => {
+            event = createSticker("image/webp");
+            expect(renderMessageEvent().getByTestId("sticker-body")).toBeInTheDocument();
+        });
+
+        it("should render a FileBody when the mimetype is not a picture's", () => {
+            event = createSticker("application/octet-stream");
+            const result = renderMessageEvent();
+            expect(result.getByTestId("file-body")).toBeInTheDocument();
+            expect(result.queryByTestId("sticker-body")).toBeNull();
+        });
+    });
 });

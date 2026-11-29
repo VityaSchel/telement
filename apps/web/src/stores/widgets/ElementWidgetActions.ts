@@ -20,7 +20,6 @@ export enum ElementWidgetActions {
     TileLayout = "io.element.tile_layout",
     SpotlightLayout = "io.element.spotlight_layout",
 
-    OpenIntegrationManager = "integration_manager_open",
     /**
      * @deprecated Use MSC2931 instead
      */

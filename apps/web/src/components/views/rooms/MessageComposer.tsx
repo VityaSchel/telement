@@ -25,7 +25,6 @@ import { _t } from "../../../languageHandler";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import dis from "../../../dispatcher/dispatcher";
 import { type ActionPayload } from "../../../dispatcher/payloads";
-import Stickerpicker from "./Stickerpicker";
 import { makeRoomPermalink, type RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks";
 import SettingsStore from "../../../settings/SettingsStore";
 import { aboveLeftOf, ChevronFace, type MenuProps } from "../../structures/ContextMenu";
@@ -40,12 +39,10 @@ import SendMessageComposer, { type SendMessageComposer as SendMessageComposerCla
 import { type ComposerInsertPayload } from "../../../dispatcher/payloads/ComposerInsertPayload";
 import { Action } from "../../../dispatcher/actions";
 import type EditorModel from "../../../editor/model";
-import UIStore, { UI_EVENTS } from "../../../stores/UIStore";
 import RoomContext from "../../../contexts/RoomContext";
 import { type SettingUpdatedPayload } from "../../../dispatcher/payloads/SettingUpdatedPayload";
 import AccessibleButton, { type ButtonEvent } from "../elements/AccessibleButton";
 import { type ViewRoomPayload } from "../../../dispatcher/payloads/ViewRoomPayload";
-import { isLocalRoom } from "../../../utils/localRoom/isLocalRoom";
 import { type VoiceMessageRecording } from "../../../audio/VoiceMessageRecording";
 import { SendWysiwygComposer, sendMessage, getConversionFunctions } from "./wysiwyg_composer/";
 import {
@@ -68,8 +65,6 @@ import { notifyDraftChanged } from "../../../telement/room-list/roomDrafts";
 
 // The prefix used when persisting editor drafts to localstorage.
 export const WYSIWYG_EDITOR_STATE_STORAGE_PREFIX = "mx_wysiwyg_state_";
-
-let instanceCount = 0;
 
 interface ISendButtonProps {
     onClick: (ev: ButtonEvent) => void;
@@ -105,8 +100,6 @@ interface IState {
     haveRecording: boolean;
     recordingTimeLeftSeconds?: number;
     me?: RoomMember;
-    isStickerPickerOpen: boolean;
-    showStickersButton: boolean;
     showPollsButton: boolean;
     isWysiwygLabEnabled: boolean;
     isRichTextEnabled: boolean;
@@ -124,7 +117,6 @@ export class MessageComposer extends React.Component<IProps, IState> {
     private messageComposerInput = createRef<SendMessageComposerClass>();
     private voiceRecordingButton = createRef<VoiceRecordComposerTile>();
     private ref = createRef<HTMLDivElement>();
-    private instanceId: number;
 
     private _voiceRecording?: VoiceMessageRecording;
 
@@ -154,15 +146,11 @@ export class MessageComposer extends React.Component<IProps, IState> {
             composerContent: initialComposerContent,
             haveRecording: false,
             recordingTimeLeftSeconds: undefined, // when set to a number, shows a toast
-            isStickerPickerOpen: false,
-            showStickersButton: SettingsStore.getValue(UIFeature.Widgets),
             showPollsButton: SettingsStore.getValue("MessageComposerInput.showPollsButton"),
             isWysiwygLabEnabled: isWysiwygLabEnabled,
             isRichTextEnabled: isRichTextEnabled,
             initialComposerContent: initialComposerContent,
         };
-
-        this.instanceId = instanceCount++;
     }
 
     private get editorStateKey(): string {
@@ -256,16 +244,8 @@ export class MessageComposer extends React.Component<IProps, IState> {
 
         this.dispatcherRef = dis.register(this.onAction);
         this.waitForOwnMember();
-        UIStore.instance.trackElementDimensions(`MessageComposer${this.instanceId}`, this.ref.current!);
-        UIStore.instance.on(`MessageComposer${this.instanceId}`, this.onResize);
         this.updateRecordingState(); // grab any cached recordings
     }
-
-    private onResize = (type: UI_EVENTS, entry: ResizeObserverEntry): void => {
-        if (type === UI_EVENTS.Resize) {
-            this.setState({ isStickerPickerOpen: false });
-        }
-    };
 
     private onAction = (payload: ActionPayload): void => {
         switch (payload.action) {
@@ -321,8 +301,6 @@ export class MessageComposer extends React.Component<IProps, IState> {
     public componentWillUnmount(): void {
         VoiceRecordingStore.instance.off(UPDATE_EVENT, this.onVoiceStoreUpdate);
         dis.unregister(this.dispatcherRef);
-        UIStore.instance.stopTrackingElementDimensions(`MessageComposer${this.instanceId}`);
-        UIStore.instance.removeListener(`MessageComposer${this.instanceId}`, this.onResize);
 
         window.removeEventListener("beforeunload", this.saveWysiwygEditorState);
         this.saveWysiwygEditorState();
@@ -464,21 +442,9 @@ export class MessageComposer extends React.Component<IProps, IState> {
         window.setTimeout(() => this.setState({ recordingTimeLeftSeconds: undefined }), 3000);
     };
 
-    private setStickerPickerOpen = (isStickerPickerOpen: boolean): void => {
-        this.setState({ isStickerPickerOpen });
-    };
-
-    private toggleStickerPickerOpen = (): void => {
-        this.setStickerPickerOpen(!this.state.isStickerPickerOpen);
-    };
-
     private onRecordStartEndClick = (): void => {
         void this.voiceRecordingButton.current?.onRecordStartEndClick();
     };
-
-    private get showStickersButton(): boolean {
-        return this.state.showStickersButton && !isLocalRoom(this.props.room);
-    }
 
     private getMenuPosition(): MenuProps | undefined {
         if (this.ref.current) {
@@ -534,7 +500,6 @@ export class MessageComposer extends React.Component<IProps, IState> {
                         replyToEvent={this.props.replyToEvent}
                         onChange={this.onChange}
                         disabled={this.state.haveRecording}
-                        toggleStickerPickerOpen={this.toggleStickerPickerOpen}
                         urlPreviewVm={this.props.urlPreviewVm}
                     />
                 );
@@ -595,20 +560,6 @@ export class MessageComposer extends React.Component<IProps, IState> {
             );
         }
 
-        const threadId =
-            this.props.relation?.rel_type === THREAD_RELATION_TYPE.name ? this.props.relation.event_id : null;
-
-        controls.push(
-            <Stickerpicker
-                room={this.props.room}
-                threadId={threadId}
-                isStickerPickerOpen={this.state.isStickerPickerOpen}
-                setStickerPickerOpen={this.setStickerPickerOpen}
-                menuPosition={menuPosition}
-                key="stickers"
-            />,
-        );
-
         const hasSomethingToSend = !this.state.isComposerEmpty || this.state.haveRecording;
         let sendSlot: ReactNode;
         if (canSendMessages && hasSomethingToSend) {
@@ -657,8 +608,6 @@ export class MessageComposer extends React.Component<IProps, IState> {
                                 <TelegramComposerActions
                                     addEmoji={this.addEmoji}
                                     menuPosition={menuPosition}
-                                    showStickers={this.showStickersButton}
-                                    onOpenStickerPicker={() => this.setStickerPickerOpen(true)}
                                     isWysiwygLabEnabled={this.state.isWysiwygLabEnabled}
                                     isRichTextEnabled={this.state.isRichTextEnabled}
                                     onRichTextToggle={this.onRichTextToggle}

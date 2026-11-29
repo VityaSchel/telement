@@ -25,7 +25,6 @@ import {
     type IStickyActionRequest,
     type ITemplateParams,
     type IWidget,
-    type IWidgetApiRequest,
     type IWidgetData,
     MatrixCapabilities,
     runTemplate,
@@ -412,34 +411,6 @@ export class WidgetMessaging extends TypedEventEmitter<WidgetMessagingEvent, Wid
                 }
             },
         );
-
-        if (WidgetType.STICKERPICKER.matches(this.widget.type)) {
-            this.widgetApi.on(
-                `action:${ElementWidgetActions.OpenIntegrationManager}`,
-                (ev: CustomEvent<IWidgetApiRequest>) => {
-                    // Acknowledge first
-                    ev.preventDefault();
-                    this.widgetApi?.transport.reply(ev.detail, {});
-
-                    // First close the stickerpicker
-                    defaultDispatcher.dispatch({ action: "stickerpicker_close" });
-
-                    // Now open the integration manager
-                    // TODO: Spec this interaction.
-                    const data = ev.detail.data;
-                    const integType = data?.integType as string;
-                    const integId = <string>data?.integId;
-
-                    const roomId = SDKContextClass.instance.roomViewStore.getRoomId();
-                    const room = roomId ? this.client.getRoom(roomId) : undefined;
-                    if (!room) return;
-
-                    void IntegrationManagers.sharedInstance()
-                        ?.getPrimaryManager()
-                        ?.open(room, `type_${integType}`, integId);
-                },
-            );
-        }
 
         if (WidgetType.JITSI.matches(this.widget.type)) {
             this.widgetApi.on(`action:${ElementWidgetActions.HangupCall}`, (ev: CustomEvent<IHangupCallApiRequest>) => {

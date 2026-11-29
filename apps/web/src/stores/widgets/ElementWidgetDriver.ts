@@ -109,14 +109,6 @@ export class ElementWidgetDriver extends WidgetDriver {
         // Grant the permissions that are specific to given widget types
         if (WidgetType.JITSI.matches(this.forWidget.type) && forWidgetKind === WidgetKind.Room) {
             this.allowedCapabilities.add(MatrixCapabilities.AlwaysOnScreen);
-        } else if (WidgetType.STICKERPICKER.matches(this.forWidget.type) && forWidgetKind === WidgetKind.Account) {
-            const stickerSendingCap = WidgetEventCapability.forRoomEvent(EventDirection.Send, EventType.Sticker).raw;
-            this.allowedCapabilities.add(MatrixCapabilities.StickerSending); // legacy as far as MSC2762 is concerned
-            this.allowedCapabilities.add(stickerSendingCap);
-
-            // Auto-approve the legacy visibility capability. We send it regardless of capability.
-            // Widgets don't technically need to request this capability, but Scalar still does.
-            this.allowedCapabilities.add("visibility");
         } else if (virtual && WidgetType.CALL.matches(this.forWidget.type) && forWidgetKind === WidgetKind.Room) {
             // This is a trusted Element Call widget that we control
             this.allowedCapabilities.add(MatrixCapabilities.AlwaysOnScreen);

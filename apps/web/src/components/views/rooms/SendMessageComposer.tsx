@@ -49,7 +49,6 @@ import { CHAT_EFFECTS } from "../../../effects";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import { getKeyBindingsManager } from "../../../KeyBindingsManager";
 import SettingsStore from "../../../settings/SettingsStore";
-import { UIFeature } from "../../../settings/UIFeature";
 import { type ActionPayload } from "../../../dispatcher/payloads";
 import RoomContext, { TimelineRenderingType } from "../../../contexts/RoomContext";
 import DocumentPosition from "../../../editor/position";
@@ -139,7 +138,6 @@ interface ISendMessageComposerProps extends MatrixClientProps {
     replyToEvent?: MatrixEvent;
     disabled?: boolean;
     onChange?(model: EditorModel): void;
-    toggleStickerPickerOpen: () => void;
     urlPreviewVm: MessageComposerUrlPreviewViewModel;
 }
 
@@ -225,14 +223,6 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
                     // We're selecting history, so prevent the key event from doing anything else
                     event.preventDefault();
                 }
-                break;
-            }
-            case KeyBindingAction.ShowStickerPicker: {
-                if (!SettingsStore.getValue(UIFeature.Widgets)) {
-                    return; // Do nothing if there is no Stickers button
-                }
-                this.props.toggleStickerPickerOpen();
-                event.preventDefault();
                 break;
             }
             case KeyBindingAction.EditPrevMessage:

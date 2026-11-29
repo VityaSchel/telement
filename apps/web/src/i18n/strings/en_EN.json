@@ -517,7 +517,6 @@
         "space": "Space",
         "spaces": "Spaces",
         "state_encryption_enabled": "Experimental state encryption enabled",
-        "stickerpack": "Stickerpack",
         "success": "Success",
         "suggestions": "Suggestions",
         "support": "Support",
@@ -1412,7 +1411,6 @@
         "scroll_down_timeline": "Scroll down in the timeline",
         "scroll_up_timeline": "Scroll up in the timeline",
         "search": "Search (must be enabled)",
-        "send_sticker": "Send a sticker",
         "shift": "Shift",
         "space": "Space",
         "switch_to_space": "Switch to space by number",
@@ -3116,10 +3114,6 @@
         "spaces_title": "Spaces you're in",
         "start_group_chat_button": "Start a group chat"
     },
-    "stickers": {
-        "empty": "You don't currently have any stickerpacks enabled",
-        "empty_add_prompt": "Add some now"
-    },
     "telement": {
         "auth_footer": {
             "source_code": "Source code"
@@ -3127,12 +3121,9 @@
         "composer": {
             "cancel_reply": "Cancel reply",
             "file": "File",
-            "integration_stickers_description": "Sticker packs from your integration manager.",
-            "open_integration_stickers": "Open sticker packs",
             "photo_or_video": "Photo or video",
             "placeholder": "Write a message…",
-            "reply_to": "Reply to %(name)s",
-            "stickers": "Stickers"
+            "reply_to": "Reply to %(name)s"
         },
         "console_dev_note": "If you know what you're doing, Telement is open-source, be sure to check out its source code (https://git.hloth.dev/hloth/telement) and contribute!",
         "credits": {

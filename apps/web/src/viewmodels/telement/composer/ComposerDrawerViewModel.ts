@@ -9,58 +9,13 @@ import { BaseViewModel, type ComposerDrawerViewSnapshot } from "@element-hq/web-
 
 import { _t } from "../../../languageHandler";
 
-export const ComposerDrawerTab = {
-    Emoji: "emoji",
-    Stickers: "stickers",
-} as const;
-
-export type ComposerDrawerTab = (typeof ComposerDrawerTab)[keyof typeof ComposerDrawerTab];
-
-export interface ComposerDrawerViewModelProps {
-    /**
-     * Whether the Stickers tab is available: sticker settings on and an integration manager reachable.
-     */
-    showStickers: boolean;
-}
+const EMOJI_TAB = "emoji";
 
 /**
- * View model of the composer's emoji and stickers drawer. Like Telegram, it reopens on the tab the user last used
- * during the session.
+ * View model of the composer's drawer. Its only tab so far is Emoji; Telement's own Stickers tab comes next.
  */
-export class ComposerDrawerViewModel extends BaseViewModel<ComposerDrawerViewSnapshot, ComposerDrawerViewModelProps> {
-    private static lastActiveTab: ComposerDrawerTab = ComposerDrawerTab.Emoji;
-
-    public constructor(props: ComposerDrawerViewModelProps) {
-        super(props, ComposerDrawerViewModel.computeSnapshot(props));
+export class ComposerDrawerViewModel extends BaseViewModel<ComposerDrawerViewSnapshot, Record<string, never>> {
+    public constructor() {
+        super({}, { tabs: [{ id: EMOJI_TAB, label: _t("common|emoji") }], activeTab: EMOJI_TAB });
     }
-
-    private static availableTabs(props: ComposerDrawerViewModelProps): ComposerDrawerTab[] {
-        return props.showStickers ? [ComposerDrawerTab.Emoji, ComposerDrawerTab.Stickers] : [ComposerDrawerTab.Emoji];
-    }
-
-    private static computeSnapshot(props: ComposerDrawerViewModelProps): ComposerDrawerViewSnapshot {
-        const tabs = ComposerDrawerViewModel.availableTabs(props);
-        const labels: Record<ComposerDrawerTab, string> = {
-            [ComposerDrawerTab.Emoji]: _t("common|emoji"),
-            [ComposerDrawerTab.Stickers]: _t("telement|composer|stickers"),
-        };
-        const lastActiveTab = ComposerDrawerViewModel.lastActiveTab;
-        return {
-            tabs: tabs.map((id) => ({ id, label: labels[id] })),
-            activeTab: tabs.includes(lastActiveTab) ? lastActiveTab : ComposerDrawerTab.Emoji,
-        };
-    }
-
-    public setShowStickers(showStickers: boolean): void {
-        if (this.props.showStickers === showStickers) return;
-        this.props = { ...this.props, showStickers };
-        this.snapshot.set(ComposerDrawerViewModel.computeSnapshot(this.props));
-    }
-
-    public onTabSelected = (id: string): void => {
-        const tab = ComposerDrawerViewModel.availableTabs(this.props).find((available) => available === id);
-        if (!tab) return;
-        ComposerDrawerViewModel.lastActiveTab = tab;
-        this.snapshot.set(ComposerDrawerViewModel.computeSnapshot(this.props));
-    };
 }

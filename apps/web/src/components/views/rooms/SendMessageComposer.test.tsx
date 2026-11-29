@@ -207,7 +207,6 @@ describe("<SendMessageComposer/>", () => {
         afterAll(() => urlPreviewVm.dispose());
         const defaultProps = {
             room: mockRoom,
-            toggleStickerPickerOpen: vi.fn(),
         };
         const getRawComponent = (props = {}, roomContext = defaultRoomContext, client = mockClient) => (
             <MatrixClientContext.Provider value={client}>
@@ -642,11 +641,7 @@ describe("<SendMessageComposer/>", () => {
             <MatrixClientContext.Provider value={cli}>
                 <ScopedRoomContextProvider {...({ room } as unknown as RoomContextType)}>
                     <RoomUploadContextProvider>
-                        <SendMessageComposer
-                            room={room}
-                            toggleStickerPickerOpen={vi.fn()}
-                            urlPreviewVm={urlPreviewVm}
-                        />
+                        <SendMessageComposer room={room} urlPreviewVm={urlPreviewVm} />
                     </RoomUploadContextProvider>
                 </ScopedRoomContextProvider>
             </MatrixClientContext.Provider>,

@@ -9,7 +9,7 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import React from "react";
-import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, onTestFinished } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "test-utils-rtl";
 import { type MatrixEvent, RoomMember } from "matrix-js-sdk/src/matrix";
 import userEvent from "@testing-library/user-event";
@@ -30,25 +30,17 @@ import MatrixClientContext from "../../../contexts/MatrixClientContext";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import ResizeNotifier from "../../../utils/ResizeNotifier";
 import { RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks";
-import { LocalRoom } from "../../../models/LocalRoom";
 import SettingsStore from "../../../settings/SettingsStore";
 import { SettingLevel } from "../../../settings/SettingLevel";
 import dis from "../../../dispatcher/dispatcher";
-import UIStore, { UI_EVENTS } from "../../../stores/UIStore";
+import UIStore from "../../../stores/UIStore";
 import { Action } from "../../../dispatcher/actions";
-import { UIFeature } from "../../../settings/UIFeature";
 import { ScopedRoomContextProvider } from "../../../contexts/ScopedRoomContext.tsx";
 import { TimelineRenderingType, type RoomContextType } from "../../../contexts/RoomContext.ts";
 import { RoomUploadContextProvider } from "../../../viewmodels/room/RoomUploadViewModel.tsx";
 import { SDKContext } from "../../../contexts/SDKContext.ts";
 import { SDKContextClass } from "../../../contexts/SDKContextClass.ts";
 import { onDraftChanged } from "../../../telement/room-list/roomDrafts";
-
-const openStickerPicker = async (): Promise<void> => {
-    await userEvent.click(screen.getByRole("button", { name: "Emoji" }));
-    await userEvent.click(screen.getByRole("tab", { name: "Stickers" }));
-    await userEvent.click(screen.getByRole("button", { name: "Open sticker packs" }));
-};
 
 const openAttachmentMenu = async (): Promise<void> => {
     await userEvent.click(screen.getByRole("button", { name: "Attachment" }));
@@ -245,10 +237,11 @@ describe("MessageComposer", () => {
             });
         });
 
-        it("should offer stickers in the emoji drawer", async () => {
+        it("should offer only the Emoji tab in the emoji drawer", async () => {
             wrapAndRender({ room });
             await userEvent.click(screen.getByRole("button", { name: "Emoji" }));
-            expect(screen.getByRole("tab", { name: "Stickers" })).toBeInTheDocument();
+            expect(screen.getByRole("tab", { name: "Emoji" })).toBeInTheDocument();
+            expect(screen.queryByRole("tab", { name: "Stickers" })).not.toBeInTheDocument();
         });
 
         it("should open the emoji drawer 8px above the composer, as the autocomplete floats", async () => {
@@ -261,23 +254,9 @@ describe("MessageComposer", () => {
             await userEvent.click(screen.getByRole("button", { name: "Emoji" }));
 
             const drawer = screen
-                .getByRole("tab", { name: "Stickers" })
+                .getByRole("tab", { name: "Emoji" })
                 .closest<HTMLElement>(".mx_ContextualMenu_wrapper")!;
             expect(drawer.style.bottom).toBe(`${UIStore.instance.windowHeight - 600 + 8}px`);
-        });
-
-        it("should not offer stickers when widgets are disabled", async () => {
-            const getValue = SettingsStore.getValue.bind(SettingsStore);
-            const getValueSpy = vi
-                .spyOn(SettingsStore, "getValue")
-                .mockImplementation((setting, ...args) =>
-                    setting === UIFeature.Widgets ? false : getValue(setting, ...args),
-                );
-            onTestFinished(() => getValueSpy.mockRestore());
-            wrapAndRender({ room });
-            await userEvent.click(screen.getByRole("button", { name: "Emoji" }));
-            expect(screen.getByRole("tab", { name: "Emoji" })).toBeInTheDocument();
-            expect(screen.queryByRole("tab", { name: "Stickers" })).not.toBeInTheDocument();
         });
 
         it("should not render the send button", () => {
@@ -294,59 +273,6 @@ describe("MessageComposer", () => {
             it("should render the send button", () => {
                 expect(screen.getByLabelText("Send message")).toBeInTheDocument();
             });
-        });
-
-        describe("UIStore interactions", () => {
-            let resizeCallback: (key: string, data: object) => void;
-
-            beforeEach(() => {
-                vi.spyOn(UIStore.instance, "on").mockImplementation(
-                    (_event: string | symbol, listener: (key: string, data: object) => void): any => {
-                        resizeCallback = listener;
-                    },
-                );
-            });
-
-            describe("when a non-resize event occurred in UIStore", () => {
-                beforeEach(async () => {
-                    wrapAndRender({ room });
-                    await openStickerPicker();
-                    resizeCallback("test", {});
-                });
-
-                it("should still display the sticker picker", () => {
-                    expect(screen.getByText("You don't currently have any stickerpacks enabled")).toBeInTheDocument();
-                });
-            });
-
-            describe.each([true, false])("when a resize event occurred in UIStore with narrow = %s", (narrow) => {
-                beforeEach(async () => {
-                    wrapAndRender({ room }, true, narrow);
-                    await openStickerPicker();
-                    act(() => resizeCallback(UI_EVENTS.Resize, {}));
-                });
-
-                it("should show the attachment button", () => {
-                    expect(screen.getByRole("button", { name: "Attachment" })).toBeInTheDocument();
-                });
-
-                it("should close the sticker picker", () => {
-                    expect(
-                        screen.queryByText("You don't currently have any stickerpacks enabled"),
-                    ).not.toBeInTheDocument();
-                });
-            });
-        });
-    });
-
-    describe("for a LocalRoom", () => {
-        const localRoom = new LocalRoom("!room:example.com", cli, cli.getUserId()!);
-
-        it("should not offer stickers", async () => {
-            wrapAndRender({ room: localRoom });
-            await userEvent.click(screen.getByRole("button", { name: "Emoji" }));
-            expect(screen.getByRole("tab", { name: "Emoji" })).toBeInTheDocument();
-            expect(screen.queryByRole("tab", { name: "Stickers" })).not.toBeInTheDocument();
         });
     });
 });

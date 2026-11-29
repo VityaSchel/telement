@@ -23,14 +23,6 @@ interface TelegramComposerActionsProps {
      */
     menuPosition?: MenuProps;
     /**
-     * Whether stickers are enabled and available in this room.
-     */
-    showStickers: boolean;
-    /**
-     * Opens Element's integration-manager sticker picker.
-     */
-    onOpenStickerPicker: () => void;
-    /**
      * Whether Element's rich-text composer lab is on, which adds its "Show formatting" button.
      */
     isWysiwygLabEnabled: boolean;

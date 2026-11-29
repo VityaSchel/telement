@@ -442,8 +442,10 @@ What Telement changes in Element's behavior, apart from the features described f
   title). Since 2026-11-24 signing out of this device is "Sign out" in the settings, the menus and the dialogs that
   said "Remove this device" (other devices keep "Remove this session"), and media devices are the microphone, the
   speaker and the camera where upstream says input and output devices and webcam.
-- **Stickers:** the "Show stickers button" setting is gone; stickers are available whenever widgets are
-  (`UIFeature.Widgets`).
+- **Stickers:** Element's integration-manager sticker picker is gone (2026-11-29): the sticker widget's popover, its
+  Ctrl/Cmd+; shortcut and the "Show stickers button" setting. Telement's own sticker packs replace it (see
+  [Stickers pane](#stickers-pane)); until their Stickers tab lands, the composer's drawer has only its Emoji tab. Room
+  widgets allowed to send stickers still send them through the widget API.
 - **Defaults:** GIFs autoplay, and the message layout is bubbles.
 - **Settings tabs** (2026-11-23): the user settings keep Element's tab names in a new order: Account, Notifications,
   Appearance (with a theme icon), Sidebar, Preferences, Voice & video, Security & privacy, Encryption, Devices,
@@ -825,8 +827,8 @@ Do not repeat:
 
 ### Stickers pane
 
-- Today stickers come only from the integration manager's sticker widget (`Stickerpicker.tsx`). Neither Element Web
-  nor matrix-js-sdk 45 supports image packs.
+- Element's only stickers came from the integration manager's sticker widget (`Stickerpicker.tsx`), which Telement
+  deleted (2026-11-29) for its own packs. Neither Element Web nor matrix-js-sdk 45 supports image packs.
 - [Spec v1.19](https://spec.matrix.org/v1.19/client-server-api/#image-packs) (2026-07) standardized MSC2545 image
   packs:
     - An `m.room.image_pack` state event holds one pack: the `state_key` is the pack ID, `images` maps shortcodes to an
@@ -841,7 +843,7 @@ Do not repeat:
   `im.ponies.emote_rooms`, `im.ponies.user_emotes`), so Telement has to write both the stable and the unstable names.
 - One state event holds up to 64 KiB, about 430 stickers with size info: more than a Telegram pack.
 - Pack images, pack events and account data are not end-to-end encrypted, and `m.sticker` has no encrypted-file field.
-  Stickers sent in encrypted rooms are unencrypted media, as with Element's sticker widget today.
+  Stickers sent in encrypted rooms are unencrypted media, as they were with Element's sticker widget.
 - Telegram's animated stickers (TGS/Lottie and WebM) render in no Matrix client. Importing them means converting to
   animated WebP or GIF, which Element already plays.
 - Options, with estimates that include tests and assume the emoji/stickers/GIF drawer exists:
@@ -853,6 +855,13 @@ Do not repeat:
     | Custom account data                                                            | 30–40 h  | Telement only                                                                                        | Against the spec's direction; the whole library is rewritten on every change and races between devices                                                       |
 
 - Decided (2026-11-11): native, with zip export and import added later as a backup format on top of it (about 6 h).
+- Decided (2026-11-29): the integration-manager sticker picker is removed from the composer and its code deleted.
+- Progress:
+    - Element's sticker picker is deleted: `Stickerpicker.tsx` with its styles and placeholder, the composer's state
+      for it, the Ctrl/Cmd+; shortcut, `WidgetUtils`' sticker picker helpers, the `m.stickerpicker` account widget's
+      capabilities, its "open integration manager" action and `WidgetType.STICKERPICKER`. The widget API's
+      `SendSticker` action stays, as room widgets granted sticker sending use it (`AppTile` → `RoomView` →
+      `ContentMessages.sendStickerContentToRoom`).
 
 ### GIFs
 
@@ -892,7 +901,8 @@ Do not repeat:
       the field on its right edge, and the far right shows the mic/camera record button while the field is empty and
       Send while typing. Element's "+" overflow menu goes away.
     - The paperclip menu holds Photo or video, File, Poll and Location, and Element's integration-manager sticker
-      widget stays reachable from the Stickers tab.
+      widget stays reachable from the Stickers tab (deleted 2026-11-29 for Telement's own packs, see
+      [Stickers pane](#stickers-pane)).
     - The drawer opens on click as a popover above the composer, with Emoji, Stickers and GIFs tabs.
     - The composer shows no encryption indicators: the "room is not encrypted" lock and the verification shields
       move to the room header (corrected 2026-11-11 after the first version kept the shields in the composer).
@@ -923,8 +933,9 @@ Do not repeat:
 - Progress:
     - Done: the paperclip menu (`AttachButton`, `AttachMenuViewModel`, reusing the shared `UploadButton` view),
       encryption state in the room header, and the drawer (`ComposerDrawerView`, `ComposerDrawerViewModel`,
-      `ComposerDrawerButton`). The drawer has an Emoji tab with Element's picker (without its quick reactions bar)
-      and a Stickers tab that opens Element's integration-manager sticker picker; it reopens on the last tab used.
+      `ComposerDrawerButton`). The drawer has an Emoji tab with Element's picker (without its quick reactions bar).
+      Its Stickers tab opened Element's integration-manager sticker picker and went with it (2026-11-29); Telement's
+      own Stickers tab takes its place.
     - The composer asks "Write a message…" in every state (the encryption state is in the room header). While the
       field is empty, the send slot holds a microphone that starts Element's voice message recorder (not in narrow
       composers, where its controls don't fit); once there is something to send it becomes Send, a bare paper plane in
@@ -1756,6 +1767,7 @@ Deferred work:
 | 2026-11-29 | The keyword field and its chips end their card 16px above its edge; the layout previews' bubble keeps no room for a time it doesn't show.       | [Radius and spacing](#radius-and-spacing)                                            |
 | 2026-11-29 | Windows packages are built on a Mac, unsigned; an app for another platform than the building system's has no pkcs11js.                          | [Building](#building)                                                                |
 | 2026-11-29 | Windows installers are made with electron-builder's NSIS 3.12 toolset (1.2.1), whose makensis runs natively on Apple silicon.                   | [Building](#building)                                                                |
+| 2026-11-29 | Element's integration-manager sticker picker is deleted; the drawer has only its Emoji tab until Telement's own Stickers tab lands.             | [Stickers pane](#stickers-pane)                                                      |
 
 ## Upstream merge log
 

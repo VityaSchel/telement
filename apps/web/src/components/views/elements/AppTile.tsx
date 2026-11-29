@@ -582,7 +582,6 @@ export default class AppTile extends React.Component<IProps, IState> {
                             threadId: this.props.threadId,
                         },
                     });
-                    dis.dispatch({ action: "stickerpicker_close" });
                 } else {
                     logger.warn("Ignoring sticker message. Invalid capability");
                 }

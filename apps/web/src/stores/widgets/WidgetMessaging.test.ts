@@ -29,7 +29,6 @@ import {
     MatrixEventEvent,
     RoomStateEvent,
     type RoomState,
-    type Room,
     type Thread,
 } from "matrix-js-sdk/src/matrix";
 import {
@@ -58,9 +57,6 @@ import { type IApp } from "../../utils/WidgetUtils-types";
 import { ModalWidgetStore } from "../ModalWidgetStore";
 import { ElementWidgetActions, type IViewRoomApiRequest } from "./ElementWidgetActions";
 import { ElementWidgetCapabilities } from "./ElementWidgetCapabilities";
-import { WidgetType } from "../../widgets/WidgetType";
-import { IntegrationManagers } from "../../integrations/IntegrationManagers";
-import { type IntegrationManagerInstance } from "../../integrations/IntegrationManagerInstance";
 
 vi.mock("matrix-widget-api", async () => {
     const actual = await vi.importActual<typeof MatrixWidgetApi>("matrix-widget-api");
@@ -686,74 +682,6 @@ describe("WidgetMessaging action handling", () => {
                 data: { content: { url: "bar" }, name: "foo" },
                 widgetId: "test",
             });
-        });
-    });
-});
-
-describe("WidgetMessaging action handling for stickerpicker", () => {
-    let widget: WidgetMessaging;
-    let messaging: MockedObject<ClientWidgetApi>;
-    let actionFns: Record<string, (ev: any) => void>;
-    let room: Room;
-
-    beforeEach(() => {
-        const client = vi.mocked(stubClient());
-        room = mkRoom(client, "!1:example.org");
-        client.getRoom.mockImplementation((roomId) => (roomId === room.roomId ? room : null));
-        const getRoomId = vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId") as unknown as MockedFunction<
-            () => string | null
-        >;
-        getRoomId.mockReturnValue(room.roomId);
-        const app: IApp = {
-            id: "test",
-            creatorUserId: "@alice:example.org",
-            type: WidgetType.STICKERPICKER.preferred,
-            url: "https://example.org?user-id=$matrix_user_id&device-id=$org.matrix.msc3819.matrix_device_id&base-url=$org.matrix.msc4039.matrix_base_url&theme=$org.matrix.msc2873.client_theme",
-            roomId: room.roomId,
-        };
-        widget = new WidgetMessaging(new ElementWidget(app), {
-            app,
-            room,
-            userId: "@alice:example.org",
-            creatorUserId: "@alice:example.org",
-            waitForIframeLoad: true,
-            userWidget: false,
-        });
-        // Start messaging without an iframe, since ClientWidgetApi is mocked
-        widget.start(null as unknown as HTMLIFrameElement);
-        messaging = vi.mocked(last(vi.mocked(ClientWidgetApi).mock.instances)!);
-        Object.defineProperty(messaging, "transport", { value: { reply: vi.fn() } });
-        actionFns = Object.fromEntries(messaging.on.mock.calls as any);
-    });
-
-    afterEach(() => {
-        widget.stop();
-        vi.resetAllMocks();
-    });
-
-    describe("open integrations manager", () => {
-        let openIntegrationManager: Mock<IntegrationManagerInstance["open"]>;
-        beforeEach(() => {
-            // Trivial mock of ModalWidgetStore
-            openIntegrationManager = vi.fn();
-            const inst = IntegrationManagers.sharedInstance();
-            vi.spyOn(inst, "getPrimaryManager").mockImplementation(
-                () =>
-                    ({
-                        open: openIntegrationManager,
-                    }) as any,
-            );
-        });
-
-        it("open the integration manager", () => {
-            const ev = createTransportEvent<IWidgetApiRequest>({ integType: "my_integ_type", integId: "my_integ_id" });
-            const dispatch = (defaultDispatcher.dispatch = vi.fn());
-            actionFns[`action:${ElementWidgetActions.OpenIntegrationManager}`](ev);
-            expect(dispatch).toHaveBeenCalledWith({
-                action: "stickerpicker_close",
-            });
-            expect(messaging.transport.reply).toHaveBeenCalledWith(ev.detail, {});
-            expect(openIntegrationManager).toHaveBeenCalledWith(room, `type_my_integ_type`, "my_integ_id");
         });
     });
 });

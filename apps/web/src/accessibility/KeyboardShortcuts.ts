@@ -32,8 +32,6 @@ export enum KeyBindingAction {
     ReplyToPrevMessage = "KeyBinding.telementReplyToPreviousMessage",
     /** Telement: reply to the message after the one being replied to, or stop replying after the last message */
     ReplyToNextMessage = "KeyBinding.telementReplyToNextMessage",
-    /** Show the sticker picker */
-    ShowStickerPicker = "KeyBinding.showStickerPicker",
 
     /** Set bold format the current selection */
     FormatBold = "KeyBinding.toggleBoldInComposer",
@@ -248,7 +246,6 @@ export const CATEGORIES: Record<CategoryName, ICategory> = {
             KeyBindingAction.EditPrevMessage,
             KeyBindingAction.SelectNextSendHistory,
             KeyBindingAction.SelectPrevSendHistory,
-            KeyBindingAction.ShowStickerPicker,
         ],
     },
     [CategoryName.CALLS]: {
@@ -455,13 +452,6 @@ export const KEYBOARD_SHORTCUTS: IKeyboardShortcuts = {
             key: Key.ARROW_UP,
         },
         displayName: _td("keyboard|composer_navigate_prev_history"),
-    },
-    [KeyBindingAction.ShowStickerPicker]: {
-        default: {
-            ctrlOrCmdKey: true,
-            key: Key.SEMICOLON,
-        },
-        displayName: _td("keyboard|send_sticker"),
     },
     [KeyBindingAction.ToggleMicInCall]: {
         default: {

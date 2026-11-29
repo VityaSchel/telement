@@ -30,7 +30,7 @@ import WidgetStore, { type IApp, isAppWidget } from "../stores/WidgetStore";
 import { parseUrl } from "./UrlUtils";
 import { useEventEmitter } from "../hooks/useEventEmitter";
 import { WidgetLayoutStore } from "../stores/widgets/WidgetLayoutStore";
-import { type IWidgetEvent, type UserWidget } from "./WidgetUtils-types";
+import { type UserWidget } from "./WidgetUtils-types";
 
 // How long we wait for the state event echo to come back from the server
 // before waitFor[Room/User]Widget rejects its promise
@@ -380,16 +380,6 @@ export default class WidgetUtils {
     }
 
     /**
-     * Get active stickerpicker widgets (stickerpickers are user widgets by nature)
-     * @param client The matrix client of the logged-in user
-     * @returns {[object]} Array containing current / active stickerpicker widgets
-     */
-    public static getStickerpickerWidgets(client: MatrixClient | undefined): UserWidget[] {
-        const widgets = WidgetUtils.getUserWidgetsArray(client);
-        return widgets.filter((widget) => widget.content?.type === "m.stickerpicker");
-    }
-
-    /**
      * Get all integration manager widgets for this user.
      * @param client The matrix client of the logged-in user
      * @returns {Object[]} An array of integration manager user widgets.
@@ -397,26 +387,6 @@ export default class WidgetUtils {
     public static getIntegrationManagerWidgets(client: MatrixClient | undefined): UserWidget[] {
         const widgets = WidgetUtils.getUserWidgetsArray(client);
         return widgets.filter((w) => w.content?.type === "m.integration_manager");
-    }
-
-    /**
-     * Remove all stickerpicker widgets (stickerpickers are user widgets by nature)
-     * @param client The matrix client of the logged-in user
-     * @returns {Promise} Resolves on account data updated
-     */
-    public static async removeStickerpickerWidgets(client: MatrixClient | undefined): Promise<void> {
-        if (!client) {
-            throw new Error("User not logged in");
-        }
-        const widgets = client.getAccountData("m.widgets");
-        if (!widgets) return;
-        const userWidgets: Record<string, IWidgetEvent> = widgets.getContent() || {};
-        Object.entries(userWidgets).forEach(([key, widget]) => {
-            if (widget.content && widget.content.type === "m.stickerpicker") {
-                delete userWidgets[key];
-            }
-        });
-        await client.setAccountData("m.widgets", userWidgets);
     }
 
     public static async addJitsiWidget(
