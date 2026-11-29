@@ -34,15 +34,15 @@ and works with any Matrix homeserver.
 
 Get the latest release from the [releases page](https://git.hloth.dev/hloth/telement/releases).
 
-| Platform             | File                                                             | Notes                                                                                     |
-| -------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| macOS, Apple silicon | `Telement-1.12.36-arm64.dmg` or `Telement-1.12.36-arm64-mac.zip` | Signed and notarized                                                                      |
-| macOS, Intel         | `Telement-1.12.36-x64-mac.zip`                                   | Signed and notarized                                                                      |
-| Debian, Ubuntu       | `telement-desktop_1.12.36_amd64.deb`                             | Debian 12, Ubuntu 22.04 or newer: `sudo apt install ./telement-desktop_1.12.36_amd64.deb` |
-| Other Linux          | `telement-desktop-1.12.36.tar.gz`                                | Unpack and run `telement-desktop`; `install.txt` inside adds the desktop entry            |
+| Platform             | File                                                                       | Notes                                                                                     |
+| -------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| macOS, Apple silicon | `telement-v1.12.36-macos-arm64.dmg` or `telement-v1.12.36-macos-arm64.zip` | Signed and notarized                                                                      |
+| macOS, Intel         | `telement-v1.12.36-macos-x86_64.zip`                                       | Signed and notarized                                                                      |
+| Debian, Ubuntu       | `telement-v1.12.36-linux-x86_64.deb`                                       | Debian 12, Ubuntu 22.04 or newer: `sudo apt install ./telement-v1.12.36-linux-x86_64.deb` |
+| Other Linux          | `telement-v1.12.36-linux-x86_64.tar.gz`                                    | Unpack and run `telement-desktop`; `install.txt` inside adds the desktop entry            |
 
-Check a download with `sha256sum -c SHA256SUMS --ignore-missing`, and the checksums with
-`gpg --verify SHA256SUMS.asc SHA256SUMS` (key `299E9A450132A28C`).
+Each release's notes hold the files' SHA-256 checksums, signed with key `299E9A450132A28C`: save the signed block to a
+file, check it with `gpg --verify`, then compare `shasum -a 256 <file>` with its line.
 
 Telement doesn't update itself yet: new versions appear on the releases page. It installs next to Element Desktop and
 keeps its own data.
