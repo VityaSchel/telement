@@ -7,9 +7,11 @@ Please see LICENSE files in the repository root for full details.
 
 import { type LinuxPackager } from "app-builder-lib";
 import { LinuxTargetHelper } from "app-builder-lib/out/targets/LinuxTargetHelper.js";
+import { type AfterPackContext, Arch } from "electron-builder";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -37,6 +39,15 @@ interface PackagingConfig {
     dmg: { format: string };
     linux: { executableName: string; extraFiles: { from: string; to: string }[] };
     deb: { depends: string[]; recommends: string[]; synopsis: string; fpm: string[] };
+}
+
+/** The least configuration that Telement's packaging changes, shaped like upstream's. */
+function minimalPackagingConfig(): Parameters<typeof configureTelementPackaging>[0] {
+    return {
+        extraMetadata: { name: "name", productName: "Name", description: "Description" },
+        linux: {},
+        deb: { fpm: [] },
+    };
 }
 
 function readText(...pathInDesktop: string[]): string {
@@ -317,11 +328,7 @@ describe("Telement desktop variant", () => {
                 });
 
                 it.each([true, false])("are needed for packing: %s", async (areGenerated) => {
-                    const config = {
-                        extraMetadata: { name: "name", productName: "Name", description: "Description" },
-                        linux: {},
-                        deb: { fpm: [] },
-                    } as Parameters<typeof configureTelementPackaging>[0];
+                    const config = minimalPackagingConfig();
                     configureTelementPackaging(config);
                     const exists = vi.spyOn(fs, "existsSync").mockReturnValue(areGenerated);
 
@@ -385,6 +392,45 @@ describe("Telement desktop variant", () => {
                 ["seshat-linux-x64"],
                 ["seshat-win32-arm64"],
             ]);
+        });
+
+        // pkcs11js loads a binary that is compiled on install for the system that installs it. The app runs without it.
+        describe("pkcs11js", () => {
+            const platforms = ["darwin", "linux", "win32"] as const;
+
+            afterEach(() => {
+                vi.restoreAllMocks();
+            });
+
+            it.each(platforms)(
+                "keeps its binary only in apps for the platform of the system packing them: %s",
+                async (host) => {
+                    vi.spyOn(os, "platform").mockReturnValue(host);
+                    const config = minimalPackagingConfig();
+                    configureTelementPackaging(config);
+                    const afterPack = config.afterPack as (context: AfterPackContext) => Promise<void>;
+
+                    const appsWithPkcs11: string[] = [];
+                    for (const platform of platforms) {
+                        const appOutDir = fs.mkdtempSync(path.join(os.tmpdir(), "packed-"));
+                        const unpackedDir = path.join(appOutDir, "app.asar.unpacked", "node_modules");
+                        const binary = path.join(unpackedDir, "pkcs11js", "build", "Release", "pkcs11.node");
+                        fs.mkdirSync(path.dirname(binary), { recursive: true });
+                        fs.writeFileSync(binary, "");
+                        const packager = { platform: {}, packagerOptions: {}, getResourcesDir: (dir: string) => dir };
+                        await afterPack({
+                            electronPlatformName: platform,
+                            arch: Arch.x64,
+                            appOutDir,
+                            packager,
+                        } as unknown as AfterPackContext);
+
+                        if (fs.readdirSync(unpackedDir).includes("pkcs11js")) appsWithPkcs11.push(platform);
+                        fs.rmSync(appOutDir, { recursive: true });
+                    }
+                    expect(appsWithPkcs11).toEqual([host]);
+                },
+            );
         });
 
         describe("tar.gz", () => {

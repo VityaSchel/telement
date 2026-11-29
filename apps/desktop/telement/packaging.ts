@@ -8,6 +8,7 @@ Please see LICENSE files in the repository root for full details.
 import { type AfterPackContext, Arch, type Configuration, type DmgOptions } from "electron-builder";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
 /** The parts of electron-builder's configuration that Telement changes. */
@@ -56,6 +57,20 @@ async function removeOtherMacSearchModules(context: AfterPackContext): Promise<v
     }
 }
 
+/**
+ * Leaves the binary of pkcs11js out of an app for another platform than the building system's, such as a Windows zip
+ * built on a Mac: pkcs11js is compiled on install, for the system that installs it. Only signing the user's identity with
+ * a smart card (X.509) loads it, and the app runs without it.
+ */
+async function removePkcs11OfOtherPlatform(context: AfterPackContext): Promise<void> {
+    const { electronPlatformName, appOutDir, packager } = context;
+    if (electronPlatformName === os.platform()) return;
+
+    // Native modules are unpacked from the asar
+    const unpackedDir = path.join(packager.getResourcesDir(appOutDir), "app.asar.unpacked", "node_modules", "pkcs11js");
+    await fsp.rm(unpackedDir, { recursive: true, force: true });
+}
+
 /** Changes upstream's electron-builder configuration where Telement's packages differ from Element's. */
 export function configureTelementPackaging(config: PackagingConfiguration): void {
     const { name, productName } = config.extraMetadata;
@@ -88,6 +103,7 @@ export function configureTelementPackaging(config: PackagingConfiguration): void
     const upstreamAfterPack = config.afterPack;
     config.afterPack = async (context: AfterPackContext) => {
         await removeOtherMacSearchModules(context);
+        await removePkcs11OfOtherPlatform(context);
         if (typeof upstreamAfterPack === "function") await upstreamAfterPack(context);
     };
 
