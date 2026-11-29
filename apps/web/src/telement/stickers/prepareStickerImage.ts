@@ -1,0 +1,175 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+import { blobIsAnimated } from "../../utils/Image";
+import { fitWithin, STICKER_FILE_SIDE, stickerFileSize } from "./stickerSize";
+
+/** The longest side an animated sticker may have, as browsers can't re-encode one to shrink it. */
+export const MAX_ANIMATED_SIDE = 1024;
+
+/** The most an animated sticker's file may take. */
+export const MAX_ANIMATED_BYTES = 1024 * 1024;
+
+/** Above this an animated sticker is worth a warning: Telegram's video stickers take 256 KB at most. */
+export const LARGE_ANIMATED_BYTES = 512 * 1024;
+
+/** The longest side of the still image kept of an animated sticker. */
+export const STILL_SIDE = 256;
+
+const WEBP = "image/webp";
+const WEBP_QUALITY = 0.9;
+
+/**
+ * Why an image can't become a sticker.
+ */
+export enum StickerImageError {
+    /** Not a PNG, WebP or GIF image. */
+    UnsupportedType = "unsupported_type",
+    /** The browser couldn't read it. */
+    Undecodable = "undecodable",
+    /** An animated image above {@link MAX_ANIMATED_BYTES}, or a file above the server's upload limit. */
+    TooLarge = "too_large",
+    /** An animated image above {@link MAX_ANIMATED_SIDE} on its longest side. */
+    TooBig = "too_big",
+}
+
+/**
+ * An image that can't become a sticker, and why.
+ */
+export class StickerImageProblem extends Error {
+    public constructor(public readonly reason: StickerImageError) {
+        super(`The image can't become a sticker: ${reason}`);
+        this.name = "StickerImageProblem";
+    }
+}
+
+/**
+ * An image made ready to upload as a sticker.
+ */
+export interface PreparedStickerImage {
+    /** What to upload: a still image re-encoded to 512px on its longest side, or an animated one as it was. */
+    file: Blob;
+    width: number;
+    height: number;
+    animated: boolean;
+    /** An animated sticker's first frame, for reduced motion and clients that don't animate. */
+    still?: { file: Blob; width: number; height: number };
+    /** Whether an animated sticker is above {@link LARGE_ANIMATED_BYTES}: fine to send, slow to load for others. */
+    large: boolean;
+}
+
+/**
+ * The image's type from its first bytes, whatever its file claims: PNG (APNG too), GIF or WebP.
+ */
+export async function sniffStickerType(file: Blob): Promise<string | undefined> {
+    const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    const text = (start: number, end: number): string => String.fromCharCode(...head.slice(start, end));
+    if (head[0] === 0x89 && text(1, 4) === "PNG") return "image/png";
+    if (text(0, 6) === "GIF87a" || text(0, 6) === "GIF89a") return "image/gif";
+    if (text(0, 4) === "RIFF" && text(8, 12) === "WEBP") return WEBP;
+    return undefined;
+}
+
+/**
+ * Whether an image has more than one frame. Chromium's decoder calls some still GIFs animated, so its frames are
+ * counted; without a decoder (older Safari), Element's header checks decide.
+ */
+async function isAnimated(file: Blob): Promise<boolean> {
+    if (typeof ImageDecoder !== "undefined") {
+        try {
+            const decoder = new ImageDecoder({ data: await file.arrayBuffer(), type: file.type });
+            try {
+                await Promise.all([decoder.tracks.ready, decoder.completed]);
+                return (decoder.tracks.selectedTrack?.frameCount ?? 1) > 1;
+            } finally {
+                decoder.close();
+            }
+        } catch {
+            // Fall back to the header checks
+        }
+    }
+    try {
+        return (await blobIsAnimated(file)) === true;
+    } catch {
+        throw new StickerImageProblem(StickerImageError.Undecodable);
+    }
+}
+
+async function decode(file: Blob): Promise<ImageBitmap> {
+    try {
+        return await createImageBitmap(file);
+    } catch {
+        throw new StickerImageProblem(StickerImageError.Undecodable);
+    }
+}
+
+/**
+ * Draws an image at a size and encodes it as WebP where the browser can (Chromium, so the desktop app), else as the
+ * PNG the browser gives instead, as Safari does.
+ */
+async function encode(image: ImageBitmap, width: number, height: number): Promise<Blob> {
+    const canvas =
+        typeof OffscreenCanvas === "undefined"
+            ? Object.assign(document.createElement("canvas"), { width, height })
+            : new OffscreenCanvas(width, height);
+    const context = canvas.getContext("2d");
+    if (!context) throw new StickerImageProblem(StickerImageError.Undecodable);
+    context.imageSmoothingQuality = "high";
+    context.drawImage(image, 0, 0, width, height);
+
+    const blob =
+        "convertToBlob" in canvas
+            ? await canvas.convertToBlob({ type: WEBP, quality: WEBP_QUALITY })
+            : await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, WEBP, WEBP_QUALITY));
+    if (!blob) throw new StickerImageProblem(StickerImageError.Undecodable);
+    return blob;
+}
+
+/**
+ * Makes an image ready to become a sticker. A still image is scaled, up or down, to 512px on its longest side, as the
+ * spec wants stickers of at least 512×512, and re-encoded, unless it already is a 512px WebP. An animated one stays as
+ * it is, since browsers can't encode animations, within {@link MAX_ANIMATED_SIDE} and {@link MAX_ANIMATED_BYTES}, and
+ * its first frame is kept as a still.
+ *
+ * @throws StickerImageProblem when the image can't become a sticker
+ */
+export async function prepareStickerImage(input: Blob): Promise<PreparedStickerImage> {
+    const type = await sniffStickerType(input);
+    if (!type) throw new StickerImageProblem(StickerImageError.UnsupportedType);
+    const file = input.type === type ? input : new Blob([input], { type });
+
+    if (await isAnimated(file)) {
+        if (file.size > MAX_ANIMATED_BYTES) throw new StickerImageProblem(StickerImageError.TooLarge);
+        const frame = await decode(file);
+        try {
+            const { width, height } = frame;
+            if (Math.max(width, height) > MAX_ANIMATED_SIDE) throw new StickerImageProblem(StickerImageError.TooBig);
+            const still = fitWithin(width, height, STILL_SIDE);
+            return {
+                file,
+                width,
+                height,
+                animated: true,
+                still: { file: await encode(frame, still.width, still.height), ...still },
+                large: file.size > LARGE_ANIMATED_BYTES,
+            };
+        } finally {
+            frame.close();
+        }
+    }
+
+    const image = await decode(file);
+    try {
+        if (type === WEBP && Math.max(image.width, image.height) === STICKER_FILE_SIDE) {
+            return { file, width: image.width, height: image.height, animated: false, large: false };
+        }
+        const { width, height } = stickerFileSize(image.width, image.height);
+        return { file: await encode(image, width, height), width, height, animated: false, large: false };
+    } finally {
+        image.close();
+    }
+}

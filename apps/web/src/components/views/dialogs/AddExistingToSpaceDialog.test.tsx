@@ -44,6 +44,18 @@ describe("<AddExistingToSpaceDialog />", () => {
         expect(queryByText("No results")).not.toBeInTheDocument();
         expect(getByText("!room2:example.com")).toBeInTheDocument();
     });
+
+    it("should not offer rooms that hold sticker packs", () => {
+        const client = stubClient();
+        const stickers = mkRoom(client, "!stickers:example.com");
+        stickers.getType.mockReturnValue("com.beeper.image_pack");
+        vi.mocked(client.getVisibleRooms).mockReturnValue([mkRoom(client, "!room2:example.com"), stickers]);
+
+        const { queryByText, getByText } = renderAddExistingToSpaceDialog(client);
+
+        expect(getByText("!room2:example.com")).toBeInTheDocument();
+        expect(queryByText("!stickers:example.com")).not.toBeInTheDocument();
+    });
 });
 
 function renderAddExistingToSpaceDialog(client: MatrixClient) {

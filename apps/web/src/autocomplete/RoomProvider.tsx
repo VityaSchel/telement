@@ -21,6 +21,7 @@ import { makeRoomPermalink } from "../utils/permalinks/Permalinks";
 import { type ICompletion, type ISelectionRange } from "./Autocompleter";
 import RoomAvatar from "../components/views/avatars/RoomAvatar";
 import { type TimelineRenderingType } from "../contexts/RoomContext";
+import { isImagePackRoom } from "../telement/stickers/imagePackRoom";
 
 const ROOM_REGEX = /\B#\S*/g;
 
@@ -61,8 +62,8 @@ export default class RoomProvider extends AutocompleteProvider {
     protected getRooms(): Room[] {
         const cli = MatrixClientPeg.safeGet();
 
-        // filter out spaces here as they get their own autocomplete provider
-        return cli.getVisibleRooms().filter((r) => !r.isSpaceRoom());
+        // filter out spaces here as they get their own autocomplete provider, and (Telement) rooms of sticker packs
+        return cli.getVisibleRooms().filter((r) => !r.isSpaceRoom() && !isImagePackRoom(r));
     }
 
     public async getCompletions(

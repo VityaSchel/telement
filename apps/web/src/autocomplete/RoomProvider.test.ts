@@ -74,6 +74,19 @@ describe("RoomProvider", () => {
             },
         ]);
     });
+
+    it("suggests no rooms that hold sticker packs", async () => {
+        const client = stubClient();
+        const room = makeRoom(client, "room1:e.com");
+        const stickers = makeRoom(client, "room-stickers:e.com");
+        vi.mocked(stickers.getType).mockReturnValue("com.beeper.image_pack");
+        vi.mocked(client.getVisibleRooms).mockReturnValue([room, stickers]);
+
+        const roomProvider = new RoomProvider(room);
+        const completions = await roomProvider.getCompletions("#ro", { beginning: true, start: 0, end: 3 });
+
+        expect(completions.map((completion) => completion.completionId)).toEqual([room.roomId]);
+    });
 });
 
 function makeSpace(client: MatrixClient, name: string): Room {

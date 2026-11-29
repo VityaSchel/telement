@@ -64,6 +64,7 @@ import { CommandPartCreator } from "../../../editor/parts";
 import SettingsStore from "../../../settings/SettingsStore";
 import { parseEvent } from "../../../editor/deserialize";
 import EditorModel from "../../../editor/model";
+import { isImagePackRoom } from "../../../telement/stickers/imagePackRoom";
 
 const AVATAR_SIZE = 30;
 
@@ -309,7 +310,12 @@ const ForwardDialog: React.FC<IProps> = ({ matrixClient: cli, event, permalinkCr
             sortRoomsByRecency(
                 cli
                     .getVisibleRooms()
-                    .filter((room) => room.getMyMembership() === KnownMembership.Join && !room.isSpaceRoom()),
+                    .filter(
+                        (room) =>
+                            room.getMyMembership() === KnownMembership.Join &&
+                            !room.isSpaceRoom() &&
+                            !isImagePackRoom(room),
+                    ),
                 cli.getSafeUserId(),
             ),
         [cli],

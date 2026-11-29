@@ -431,6 +431,22 @@ describe("Spotlight Dialog", () => {
         });
     });
 
+    it("should not find rooms that hold sticker packs", async () => {
+        const packRoom = mkRoom(mockedClient, "!stickers:example.com");
+        packRoom.name = "test23 stickers";
+        vi.mocked(packRoom.getMyMembership).mockReturnValue(KnownMembership.Join);
+        vi.mocked(packRoom.getType).mockReturnValue("com.beeper.image_pack");
+        vi.mocked(mockedClient.getVisibleRooms).mockReturnValue([testRoom, packRoom]);
+
+        render(<SpotlightDialog initialText="test23" onFinished={() => null} />);
+        vi.advanceTimersByTime(200);
+        await flushPromisesWithFakeTimers();
+
+        const options = [...document.querySelectorAll("li.mx_SpotlightDialog_option")];
+        expect(options.some((option) => option.innerHTML.includes(testRoom.name))).toBe(true);
+        expect(options.some((option) => option.innerHTML.includes(packRoom.name))).toBe(false);
+    });
+
     it("should not filter out users sent by the server", async () => {
         vi.mocked(mockedClient.searchUserDirectory).mockResolvedValue({
             results: [

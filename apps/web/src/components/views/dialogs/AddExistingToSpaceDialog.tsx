@@ -34,6 +34,7 @@ import LazyRenderList from "../elements/LazyRenderList";
 import { filterBoolean } from "../../../utils/arrays";
 import { type NonEmptyArray } from "../../../@types/common";
 import { SDKContextClass } from "../../../contexts/SDKContextClass.ts";
+import { isImagePackRoom } from "../../../telement/stickers/imagePackRoom";
 
 // These values match CSS
 const ROW_HEIGHT = 36 + 2 * 8;
@@ -133,7 +134,9 @@ export const AddExistingToSpace: React.FC<IAddExistingToSpaceProps> = ({
 }) => {
     const cli = useContext(MatrixClientContext);
     const visibleRooms = useMemo(
-        () => cli?.getVisibleRooms().filter((r) => r.getMyMembership() === KnownMembership.Join) ?? [],
+        () =>
+            cli?.getVisibleRooms().filter((r) => r.getMyMembership() === KnownMembership.Join && !isImagePackRoom(r)) ??
+            [],
         [cli],
     );
 

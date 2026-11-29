@@ -285,6 +285,7 @@ export interface Settings {
     "language": IBaseSetting<string>;
     "breadcrumb_rooms": IBaseSetting<string[]>;
     "recent_emoji": IBaseSetting<RecentEmojiData>;
+    "Stickers.legacyPackMoved": IBaseSetting<boolean>;
     "showMediaEventIds": IBaseSetting<{ [eventId: string]: boolean }>;
     "pdfViewerState": IBaseSetting<{ [mxcUri: string]: PdfViewerState }>;
     "SpotlightSearch.recentSearches": IBaseSetting<string[]>;
@@ -989,6 +990,12 @@ export const SETTINGS: Settings = {
         // not really a setting
         supportedLevels: [SettingLevel.ACCOUNT],
         default: [],
+    },
+    "Stickers.legacyPackMoved": {
+        // not really a setting: whether the user moved the legacy personal pack of older apps into Telement's packs,
+        // which then no longer offers it
+        supportedLevels: [SettingLevel.ACCOUNT],
+        default: false,
     },
     "SpotlightSearch.recentSearches": {
         // not really a setting

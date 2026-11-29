@@ -9,7 +9,7 @@
 
 import { describe, it, expect, beforeEach } from "vitest";
 import { type MatrixClient } from "matrix-js-sdk/src/matrix";
-import { createTestClient, mkSpace } from "test-utils";
+import { createTestClient, mkRoom, mkSpace } from "test-utils";
 
 import { isRoomVisible } from "./isRoomVisible";
 import { LOCAL_ROOM_ID_PREFIX, LocalRoom } from "../../models/LocalRoom";
@@ -35,5 +35,16 @@ describe("isRoomVisible", () => {
         room.isSpaceRoom = () => false;
 
         expect(isRoomVisible(room)).toBe(false);
+    });
+
+    it.each(["m.image_pack", "com.beeper.image_pack"])("should return false for a room of type %s", (type) => {
+        const room = mkRoom(matrixClient, "!stickers:example.com");
+        room.getType.mockReturnValue(type);
+
+        expect(isRoomVisible(room)).toBe(false);
+    });
+
+    it("should return true for a chat", () => {
+        expect(isRoomVisible(mkRoom(matrixClient, "!chat:example.com"))).toBe(true);
     });
 });

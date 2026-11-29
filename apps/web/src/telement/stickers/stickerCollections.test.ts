@@ -1,0 +1,157 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { type MatrixClient, MatrixEvent } from "matrix-js-sdk/src/matrix";
+
+import {
+    addFavoriteSticker,
+    addRecentSticker,
+    clearRecentStickers,
+    FAVORITE_STICKERS_EVENT_TYPE,
+    getFavoriteStickers,
+    getRecentStickers,
+    isFavoriteSticker,
+    RECENT_STICKERS_EVENT_TYPE,
+    removeFavoriteSticker,
+    type StickerEntry,
+    stickerEntry,
+} from "./stickerCollections";
+import { parseImagePackContent } from "./parseImagePack";
+
+const entry = (name: string): StickerEntry => ({ url: `mxc://example.org/${name}`, body: name, info: {} });
+const urls = (entries: StickerEntry[]): string[] =>
+    entries.map((sticker) => sticker.url.slice("mxc://example.org/".length));
+
+describe("recent and favorite stickers", () => {
+    let accountData: Map<string, MatrixEvent>;
+    let client: MatrixClient;
+
+    const setList = (type: string, content: object): void => {
+        accountData.set(type, new MatrixEvent({ type, content }));
+    };
+
+    beforeEach(() => {
+        accountData = new Map();
+        client = {
+            getAccountData: (type: string) => accountData.get(type),
+            setAccountData: vi.fn(async (type: string, content: object) => {
+                setList(type, content);
+                return {};
+            }),
+        } as unknown as MatrixClient;
+    });
+
+    describe("recents", () => {
+        it("puts each sent sticker first, once", async () => {
+            await addRecentSticker(client, entry("a"));
+            await addRecentSticker(client, entry("b"));
+            await addRecentSticker(client, entry("a"));
+
+            expect(urls(getRecentStickers(client))).toEqual(["a", "b"]);
+        });
+
+        it("keeps the 20 newest", async () => {
+            for (let i = 0; i < 25; i++) await addRecentSticker(client, entry(`s${i}`));
+
+            const recents = getRecentStickers(client);
+            expect(recents).toHaveLength(20);
+            expect(urls(recents).slice(0, 2)).toEqual(["s24", "s23"]);
+            expect(urls(recents).at(-1)).toBe("s5");
+        });
+
+        it("keeps the account data's other keys and skips entries it can't use", async () => {
+            setList(RECENT_STICKERS_EVENT_TYPE, {
+                "stickers": [
+                    entry("a"),
+                    { url: "https://example.org/b" },
+                    "c",
+                    { url: "mxc://example.org/d", info: 1 },
+                ],
+                "org.example.kept": true,
+            });
+
+            expect(getRecentStickers(client)).toEqual([entry("a"), { url: "mxc://example.org/d", body: "", info: {} }]);
+
+            await addRecentSticker(client, entry("e"));
+            expect(accountData.get(RECENT_STICKERS_EVENT_TYPE)?.getContent()).toEqual({
+                "stickers": [entry("e"), entry("a"), { url: "mxc://example.org/d", body: "", info: {} }],
+                "org.example.kept": true,
+            });
+        });
+
+        it("clears them", async () => {
+            await addRecentSticker(client, entry("a"));
+
+            await clearRecentStickers(client);
+
+            expect(getRecentStickers(client)).toEqual([]);
+        });
+    });
+
+    describe("favorites", () => {
+        it("adds a favorite first, once", async () => {
+            await addFavoriteSticker(client, entry("a"));
+            await addFavoriteSticker(client, entry("b"));
+            vi.mocked(client.setAccountData).mockClear();
+
+            await expect(addFavoriteSticker(client, entry("a"))).resolves.toBeUndefined();
+
+            expect(client.setAccountData).not.toHaveBeenCalled();
+            expect(urls(getFavoriteStickers(client))).toEqual(["b", "a"]);
+            expect(isFavoriteSticker(client, entry("a").url)).toBe(true);
+            expect(isFavoriteSticker(client, entry("c").url)).toBe(false);
+        });
+
+        it("keeps 20, the oldest making room for a new one", async () => {
+            for (let i = 0; i < 20; i++) await addFavoriteSticker(client, entry(`f${i}`));
+
+            await expect(addFavoriteSticker(client, entry("new"))).resolves.toEqual(entry("f0"));
+
+            const favorites = getFavoriteStickers(client);
+            expect(favorites).toHaveLength(20);
+            expect(urls(favorites)[0]).toBe("new");
+            expect(urls(favorites)).not.toContain("f0");
+        });
+
+        it("removes a favorite", async () => {
+            await addFavoriteSticker(client, entry("a"));
+            await addFavoriteSticker(client, entry("b"));
+
+            await removeFavoriteSticker(client, entry("a").url);
+
+            expect(urls(getFavoriteStickers(client))).toEqual(["b"]);
+            expect(accountData.has(FAVORITE_STICKERS_EVENT_TYPE)).toBe(true);
+        });
+    });
+});
+
+describe("stickerEntry", () => {
+    const pack = parseImagePackContent({
+        images: {
+            cat: { url: "mxc://example.org/cat", body: "😺", info: { w: 256 } },
+            dog: { url: "mxc://example.org/dog" },
+        },
+    })!;
+
+    it("keeps the whole image and where it came from", () => {
+        expect(stickerEntry(pack.images[0], { roomId: "!packs:example.org", stateKey: "pets" })).toEqual({
+            url: "mxc://example.org/cat",
+            body: "😺",
+            info: { w: 256 },
+            source: { room_id: "!packs:example.org", state_key: "pets", shortcode: "cat" },
+        });
+    });
+
+    it("falls back to the shortcode as its text, and has no source outside a room", () => {
+        expect(stickerEntry(pack.images[1], { roomId: undefined, stateKey: undefined })).toEqual({
+            url: "mxc://example.org/dog",
+            body: "dog",
+            info: {},
+        });
+    });
+});

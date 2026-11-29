@@ -1,0 +1,252 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+// @vitest-environment happy-dom
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EventType, JoinRule, type MatrixEvent, type Room } from "matrix-js-sdk/src/matrix";
+import { mkEvent } from "test-utils";
+
+import dis from "../../dispatcher/dispatcher";
+import SettingsStore from "../../settings/SettingsStore";
+import { TimelineRenderingType } from "../../contexts/RoomContext";
+import { LOCAL_ROOM_ID_PREFIX, LocalRoom } from "../../models/LocalRoom";
+import { buildStickerContent, sendSticker } from "./sendSticker";
+import { RECENT_STICKERS_EVENT_TYPE, type StickerEntry } from "./stickerCollections";
+import {
+    makeRoom,
+    ME,
+    setAccountData,
+    setUpStickerTestClient,
+    stateEvent,
+    type StickerTestClient,
+} from "./__mocks__/stickerTestClient";
+
+const ROOM = "!chat:example.org";
+const ALICE = "@alice:example.org";
+
+const sticker: StickerEntry = {
+    url: "mxc://example.org/cat",
+    body: "😺",
+    info: { "w": 256, "h": 256, "mimetype": "image/webp", "size": 48400, "dev.hloth.telement.emoji": ["😺"] },
+};
+
+describe("sendSticker", () => {
+    let test: StickerTestClient;
+    let room: Room;
+
+    const message = (content: object = { msgtype: "m.text", body: "Hi" }): MatrixEvent =>
+        mkEvent({ event: true, type: EventType.RoomMessage, room: ROOM, user: ALICE, id: "$message", content });
+
+    beforeEach(() => {
+        test = setUpStickerTestClient();
+        room = makeRoom(test, ROOM);
+        vi.mocked(test.client.setAccountData).mockImplementation(async (type, content) => {
+            setAccountData(test, type, content);
+            return {};
+        });
+        vi.mocked(test.client.sendEvent).mockResolvedValue({ event_id: "$sent" });
+        vi.spyOn(dis, "dispatch");
+        vi.spyOn(SettingsStore, "getValue");
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it("sends the sticker's body and info, its own image as thumbnail, and no mentions", async () => {
+        await sendSticker(room, sticker);
+
+        expect(test.client.sendEvent).toHaveBeenCalledWith(ROOM, null, EventType.Sticker, {
+            "body": "😺",
+            "url": "mxc://example.org/cat",
+            "info": {
+                "w": 256,
+                "h": 256,
+                "mimetype": "image/webp",
+                "size": 48400,
+                "dev.hloth.telement.emoji": ["😺"],
+                "thumbnail_url": "mxc://example.org/cat",
+                "thumbnail_info": { w: 256, h: 256, mimetype: "image/webp", size: 48400 },
+            },
+            "m.mentions": {},
+        });
+        expect(dis.dispatch).toHaveBeenCalledWith({ action: "message_sent" });
+        expect(dis.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ action: "reply_to_event" }));
+    });
+
+    it("puts the sticker first among the recent ones", async () => {
+        await sendSticker(room, sticker);
+        await Promise.resolve();
+
+        expect(test.accountData.get(RECENT_STICKERS_EVENT_TYPE)?.getContent()).toEqual({ stickers: [sticker] });
+    });
+
+    it("sends the shortcode when the sticker has no text", () => {
+        const content = buildStickerContent(room, {
+            ...sticker,
+            body: "",
+            source: { room_id: "!gone:example.org", state_key: "cats", shortcode: "cat_wave" },
+        });
+
+        expect(content.body).toBe("cat_wave");
+    });
+
+    it("fills in a missing size from the image as loaded, so other clients don't guess", () => {
+        const content = buildStickerContent(
+            room,
+            { url: sticker.url, body: "", info: {} },
+            {
+                loadedSize: { width: 600, height: 400 },
+            },
+        );
+
+        expect(content.info).toMatchObject({ w: 256, h: 171, thumbnail_info: { w: 256, h: 171 } });
+    });
+
+    it("sends both animated flags, and keeps an animated sticker's own still or none", () => {
+        const animated = buildStickerContent(room, {
+            ...sticker,
+            info: { "mimetype": "image/gif", "org.matrix.msc4230.is_animated": true },
+        });
+        expect(animated.info).toEqual({
+            "mimetype": "image/gif",
+            "is_animated": true,
+            "org.matrix.msc4230.is_animated": true,
+        });
+
+        const withStill = buildStickerContent(room, {
+            ...sticker,
+            info: { is_animated: true, thumbnail_url: "mxc://example.org/still", thumbnail_info: { w: 128 } },
+        });
+        expect(withStill.info).toEqual({
+            "is_animated": true,
+            "org.matrix.msc4230.is_animated": true,
+            "thumbnail_url": "mxc://example.org/still",
+            "thumbnail_info": { w: 128 },
+        });
+    });
+
+    it("sends in a thread, scrolling the thread when the setting asks", async () => {
+        vi.mocked(SettingsStore.getValue).mockImplementation((name) => name === "scrollToBottomOnMessageSent");
+
+        await sendSticker(room, sticker, { threadId: "$root" });
+
+        expect(test.client.sendEvent).toHaveBeenCalledWith(ROOM, "$root", EventType.Sticker, expect.anything());
+        expect(dis.dispatch).toHaveBeenCalledWith({
+            action: "scroll_to_bottom",
+            timelineRenderingType: TimelineRenderingType.Thread,
+        });
+    });
+
+    it("replies to a message, mentioning its sender, and clears the reply being written", async () => {
+        await sendSticker(room, sticker, { replyTo: message(), context: TimelineRenderingType.Room });
+
+        expect(vi.mocked(test.client.sendEvent).mock.calls[0][3]).toMatchObject({
+            "m.relates_to": { "m.in_reply_to": { event_id: "$message" } },
+            "m.mentions": { user_ids: [ALICE] },
+        });
+        expect(dis.dispatch).toHaveBeenCalledWith({
+            action: "reply_to_event",
+            event: null,
+            context: TimelineRenderingType.Room,
+        });
+    });
+
+    it("replies within a thread as a real reply, not the thread's fallback", async () => {
+        const inThread = message({
+            "msgtype": "m.text",
+            "body": "Hi",
+            "m.relates_to": { rel_type: "m.thread", event_id: "$root" },
+        });
+        inThread.setThreadId("$root");
+
+        await sendSticker(room, sticker, { threadId: "$root", replyTo: inThread });
+
+        expect(vi.mocked(test.client.sendEvent).mock.calls[0][3]).toMatchObject({
+            "m.relates_to": { "m.in_reply_to": { event_id: "$message" }, "is_falling_back": false },
+        });
+        expect(dis.dispatch).toHaveBeenCalledWith(
+            expect.objectContaining({ action: "reply_to_event", context: TimelineRenderingType.Thread }),
+        );
+    });
+
+    it("sends to a local room once it exists", async () => {
+        const localRoom = new LocalRoom(`${LOCAL_ROOM_ID_PREFIX}chat`, test.client, ME);
+        test.rooms.set(localRoom.roomId, localRoom);
+
+        const sent = sendSticker(localRoom, sticker);
+        await Promise.resolve();
+
+        expect(test.client.sendEvent).not.toHaveBeenCalled();
+        expect(dis.dispatch).toHaveBeenCalledWith({ action: "local_room_event", roomId: localRoom.roomId });
+        localRoom.afterCreateCallbacks.forEach((callback) => callback("!created:example.org"));
+        await sent;
+        expect(test.client.sendEvent).toHaveBeenCalledWith(
+            "!created:example.org",
+            null,
+            EventType.Sticker,
+            expect.objectContaining({ url: sticker.url }),
+        );
+    });
+
+    describe("the pack reference (MSC4459)", () => {
+        const packRoom = (roomId: string, joinRule: JoinRule): Room =>
+            makeRoom(test, roomId, {
+                state: [
+                    stateEvent(roomId, EventType.RoomJoinRules, "", { join_rule: joinRule }),
+                    stateEvent(roomId, EventType.RoomMember, ME, { membership: "join" }),
+                    stateEvent(
+                        roomId,
+                        EventType.RoomMember,
+                        "@bob:other.org",
+                        { membership: "join" },
+                        {
+                            sender: "@bob:other.org",
+                        },
+                    ),
+                    stateEvent(roomId, EventType.RoomPowerLevels, "", { users: { [ME]: 100 } }),
+                ],
+            });
+        const fromPack = (roomId: string): StickerEntry => ({
+            ...sticker,
+            source: { room_id: roomId, state_key: "cats", shortcode: "cat" },
+        });
+
+        it.each([JoinRule.Public, JoinRule.Knock, JoinRule.KnockRestricted])(
+            "names a pack in a %s room, with servers to join it through",
+            (joinRule) => {
+                packRoom("!public:example.org", joinRule);
+
+                expect(buildStickerContent(room, fromPack("!public:example.org"))).toMatchObject({
+                    "com.beeper.msc4459.image_source_packs": {
+                        "mxc://example.org/cat": {
+                            room_id: "!public:example.org",
+                            via: ["example.org", "other.org"],
+                            state_key: "cats",
+                            shortcode: "cat",
+                        },
+                    },
+                });
+            },
+        );
+
+        it.each([JoinRule.Invite, JoinRule.Restricted])("never names a pack in an %s room", (joinRule) => {
+            packRoom("!private:example.org", joinRule);
+
+            expect(buildStickerContent(room, fromPack("!private:example.org"))).not.toHaveProperty(
+                "com.beeper.msc4459.image_source_packs",
+            );
+        });
+
+        it("names no pack in a room the user isn't in, whose rules it can't tell", () => {
+            expect(buildStickerContent(room, fromPack("!unknown:example.org"))).not.toHaveProperty(
+                "com.beeper.msc4459.image_source_packs",
+            );
+        });
+    });
+});

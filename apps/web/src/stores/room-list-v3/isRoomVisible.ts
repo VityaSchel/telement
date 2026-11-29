@@ -8,6 +8,7 @@
 import { type Room } from "matrix-js-sdk/src/matrix";
 
 import { isLocalRoom } from "../../utils/localRoom/isLocalRoom";
+import { isImagePackRoom } from "../../telement/stickers/imagePackRoom";
 
 /**
  * Determines whether a room should be visible in the room list
@@ -21,6 +22,9 @@ export function isRoomVisible(room?: Room): boolean {
 
     // local rooms shouldn't show up anywhere
     if (isLocalRoom(room)) return false;
+
+    // Telement: rooms that hold sticker packs, such as the user's own pack room, aren't chats
+    if (isImagePackRoom(room)) return false;
 
     return true; // default
 }

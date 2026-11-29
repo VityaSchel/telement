@@ -68,6 +68,9 @@ export default {
                 // count tests as entry points. NewTimelinePanel picks it up in a follow-up PR,
                 // at which point this line can go.
                 "src/viewmodels/room/timeline/RoomTimelineViewModel.ts!",
+                // Telement's sticker packs: the data layer lands before the views that use it. The Stickers tab's
+                // view model imports it, at which point this line can go.
+                "src/telement/stickers/index.ts!",
             ],
             project: [
                 "**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,pcss}!",

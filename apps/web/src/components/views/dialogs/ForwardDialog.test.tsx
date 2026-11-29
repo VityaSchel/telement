@@ -199,6 +199,15 @@ describe("ForwardDialog", () => {
         expect(container.querySelectorAll(".mx_ForwardList_entry")).toHaveLength(2);
     });
 
+    it("leaves out rooms that hold sticker packs", () => {
+        const stickers = mkStubRoom("stickers", "stickers", mockClient);
+        vi.mocked(stickers.getType).mockReturnValue("com.beeper.image_pack");
+
+        const { container } = mountForwardDialog(defaultMessage, [...defaultRooms, stickers]);
+
+        expect(container.querySelectorAll(".mx_ForwardList_entry")).toHaveLength(3);
+    });
+
     it("should be navigable using arrow keys", async () => {
         const { container } = mountForwardDialog();
 

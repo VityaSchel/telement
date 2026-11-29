@@ -96,6 +96,7 @@ import RoomAvatar from "../../avatars/RoomAvatar";
 import { filterBoolean } from "../../../../utils/arrays";
 import { transformSearchTerm } from "../../../../utils/SearchInput";
 import { scrollSidewaysOnWheel } from "../../../../telement/search-dialog/scrollSidewaysOnWheel";
+import { isImagePackRoom } from "../../../../telement/stickers/imagePackRoom";
 import { Filter } from "./Filter";
 
 const MAX_RECENT_SEARCHES = 10;
@@ -253,6 +254,8 @@ const findVisibleRooms = (cli: MatrixClient): Room[] => {
     return cli.getVisibleRooms().filter((room) => {
         // Do not show local rooms
         if (isLocalRoom(room)) return false;
+        // Telement: nor rooms that hold sticker packs
+        if (isImagePackRoom(room)) return false;
 
         // TODO we may want to put invites in their own list
         return room.getMyMembership() === KnownMembership.Join || room.getMyMembership() == KnownMembership.Invite;

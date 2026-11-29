@@ -445,7 +445,10 @@ What Telement changes in Element's behavior, apart from the features described f
 - **Stickers:** Element's integration-manager sticker picker is gone (2026-11-29): the sticker widget's popover, its
   Ctrl/Cmd+; shortcut and the "Show stickers button" setting. Telement's own sticker packs replace it (see
   [Stickers pane](#stickers-pane)); until their Stickers tab lands, the composer's drawer has only its Emoji tab. Room
-  widgets allowed to send stickers still send them through the widget API.
+  widgets allowed to send stickers still send them through the widget API. Rooms that hold sticker packs (MSC4476's
+  room types `m.image_pack` and `com.beeper.image_pack`), such as the user's own pack room, aren't chats: they show
+  in neither the chat list (nor its badges and the threads activity), Search, Forward, `#` autocomplete nor a space's
+  Add existing room.
 - **Defaults:** GIFs autoplay, and the message layout is bubbles.
 - **Settings tabs** (2026-11-23): the user settings keep Element's tab names in a new order: Account, Notifications,
   Appearance (with a theme icon), Sidebar, Preferences, Voice & video, Security & privacy, Encryption, Devices,
@@ -856,12 +859,107 @@ Do not repeat:
 
 - Decided (2026-11-11): native, with zip export and import added later as a backup format on top of it (about 6 h).
 - Decided (2026-11-29): the integration-manager sticker picker is removed from the composer and its code deleted.
+- Decided (2026-11-29, the user's picks among the options of the stickers design brief, by its decision numbers):
+    - The pack room (D1 c): always named "Telement stickers" in English, with its topic, no avatar, tagged
+      `m.lowpriority`; its encryption is left to the server.
+    - Adding a pack (D8 c) copies it into the user's pack room instead of following it, so the owner's later edits
+      don't arrive. Defaults set with the picks: a copy names its source in a namespaced `pack` field, so the source's
+      sheet shows it as added; removing a copy deletes it with a toast and no confirmation; packs the user made have
+      Delete pack with a confirmation; packs other clients enabled through `m.image_pack.rooms` still show, and Remove
+      disables them; a pack Telement can't read shows only the sticker, with Add to favorites and "This pack isn't
+      shared" (as D8 a).
+    - Removing packs (D9 a): others' packs are removed with a toast and no confirmation, your own deleted after a
+      confirmation; there is no archive.
+    - The legacy personal pack of `im.ponies.user_emotes`: offered once as "Move to Telement's packs", which copies it
+      into the pack room and then hides it, leaving its account data for other apps.
 - Progress:
     - Element's sticker picker is deleted: `Stickerpicker.tsx` with its styles and placeholder, the composer's state
       for it, the Ctrl/Cmd+; shortcut, `WidgetUtils`' sticker picker helpers, the `m.stickerpicker` account widget's
       capabilities, its "open integration manager" action and `WidgetType.STICKERPICKER`. The widget API's
       `SendSticker` action stays, as room widgets granted sticker sending use it (`AppTile` → `RoomView` →
       `ContentMessages.sendStickerContentToRoom`).
+    - Pack model (`apps/web/src/telement/stickers/`, its API in `index.ts`): a pack is read from
+      `m.room.image_pack` or `im.ponies.room_emotes`, whichever copy is newer, as a client that knows one name edits
+      only that copy; content without `images` is a deleted pack. It keeps what it doesn't know (other clients'
+      keys in the pack, its images and their `info`), keeps malformed shortcodes, skips images that aren't `mxc://`,
+      honours an unstable copy's per-image `usage` and orders images by MSC4389's `fi.mau.msc4389.order`, then by
+      shortcode.
+    - A sticker's emoji (no spec or MSC has them) are a list in its `info`, `dev.hloth.telement.emoji`, 1 to 20 as in
+      Telegram, with the first one as its `body`: `info` is copied into every `m.sticker` sent and Cinny's editor
+      keeps it whole, and other clients show the body as the sticker's text. Telement also reads the emoji of
+      stickers bridged by mautrix (`fi.mau.bridged_sticker`), of maunium's Telegram importer and of a body of emoji
+      alone, and compares emoji without skin tones and presentation selectors.
+    - `ImagePackStore.of(client)` keeps the packs to offer up to date and tells of every change. Its sources, in the
+      spec's order: packs enabled under either account data name (the union, so Cinny's list counts too; a room
+      listed without packs counts for none, as the spec dropped MSC2545's "all packs"), ordered by MSC4377's
+      `com.enovale.msc4377.order` and then by name; the room being looked at; its canonical space chain, three levels
+      up at most, each space once and only while the user is in it; and the legacy personal pack of
+      `im.ponies.user_emotes`, read-only. Each pack shows once, packs without stickers not at all, and a pack without
+      a name or icon takes its room's, else its first sticker as icon. Packs in rooms the user isn't in can't be read
+      (room state can't be read from outside) and are listed as unreadable. The user's own packs are those in image
+      pack rooms (MSC4476) they created and are in. `findPackForSticker` finds where a timeline sticker came from: the
+      pack it names (MSC4459), else the first readable pack with its image, else the Telegram link of a bridged
+      sticker.
+    - Image pack rooms are hidden from the chat list and the room pickers by one helper, `isImagePackRoom`, in
+      `isRoomVisible` (the list, its badges and the threads activity), Spotlight's `findVisibleRooms`, `ForwardDialog`,
+      `AddExistingToSpaceDialog` and `RoomProvider`. It hides every MSC4476 room, public pack rooms joined later too.
+    - `ImagePackWriter.of(client)` writes packs and the enabled list. The user's pack room is created with the first
+      pack they make or add (never at login): MSC4476's unstable type `com.beeper.image_pack` (a room's type can't
+      change later), private and invite-only, guests forbidden, history visible from joining, its encryption left to
+      the server (the packs are state events, which aren't encrypted either way, and pack images are uploaded
+      unencrypted so that they show in every room), and nobody but its creator may send anything (`events_default`,
+      `state_default` and `invite` 100; the creator's own level is left to the server, as room version 12 doesn't let
+      creators be listed). Other clients show the room as a chat, and once left it can't be joined again, so it is
+      named "Telement stickers" with the topic "Your sticker packs from Telement. Leaving this room deletes them.",
+      always in English (it is created once and shown on every device, where a translation would stay in the language
+      of the day), has no avatar, and is tagged `m.lowpriority`, which puts it in Element's Low priority. A new pack's
+      state key is its name made safe plus six random characters; a new sticker's shortcode is its first emoji's
+      emojibase shortcode, numbered when taken (`smiley_cat_2`), or random without emoji.
+    - Adding a pack Telement can read copies it into the pack room (`copyPack`, D8 c): its stickers (without the
+      per-image `usage` only unstable copies have), name, icon and attribution, with the pack it came from in the copy's
+      `pack` part as `dev.hloth.telement.source` (`{room_id, state_key}`), so that pack shows as added. The owner's
+      later edits don't reach the copy, and the copy survives the owner deleting theirs. The Stickers tab offers a copy
+      in place of the pack it came from. `ImagePackStore.getPackStatus` tells what a pack is to the user: a pack they
+      made, their copy, a pack they have a copy of, a pack another client enabled through `m.image_pack.rooms`, one
+      they can add, or the legacy personal pack. Removing (`removeStickerPack`) deletes a pack the user made or copied
+      (only a pack they made asks first), deletes the copy of an added pack, and disables a pack another client enabled.
+      The legacy personal pack of `im.ponies.user_emotes` is offered once as "Move to Telement's packs"
+      (`moveLegacyPack`): a copy in the pack room, after which Telement stops offering it (the account setting
+      `Stickers.legacyPackMoved`); its account data stays for the apps that read it.
+    - Every pack write goes under both names, the stable copy first and the unstable one retried once, and says which
+      copies it reached: in other rooms both need `state_default` (Moderator) unless the power levels name them, and a
+      copy the user may not change is skipped. Content above 60 000 bytes (an event may carry 64 KiB with its envelope)
+      is refused before sending; packs hold 120 stickers at most in Telement's editor, as in Telegram. Edits start from
+      the newest copy, read right before writing, so another device's change that already arrived is kept, and
+      number every image in order (MSC4389). Deleting a pack writes `{}` under both names and disables it. Enabling
+      and disabling write the merged list under both account data names, read right before writing, keeping what
+      each entry and each list holds besides; a room with no enabled pack left leaves the list.
+    - `sendSticker(room, sticker, { threadId, replyTo, context })` sends an `m.sticker` as the spec says (the image's
+      `body`, else its shortcode, and its `info`, so the emoji go along), filling in a missing size from the image as
+      loaded (Element would assume 500×500), both animated flags (`is_animated` and MSC4230's, which is all Element
+      reads), and the sticker itself as its thumbnail unless it is animated. It replies with `m.in_reply_to` and the
+      replied-to sender in `m.mentions` (`sendStickerMessage` can carry neither), lets matrix-js-sdk add a thread's
+      relation, waits for a local room to be created, and then clears the reply being written and scrolls to the
+      bottom as the composer does. It names the pack (MSC4459, `com.beeper.msc4459.image_source_packs`, with up to
+      three servers to join through) only for a pack in a public or knockable room, as the MSC asks, so never for the
+      private pack room.
+    - Recent and favorite stickers sync in account data, `dev.hloth.telement.recent_stickers` and
+      `dev.hloth.telement.favorite_stickers` (`{"stickers": [...]}`, newest first, one entry per image), 20 of each
+      (D10's recommendation; Telegram keeps 5 favorites without Premium). An entry keeps the whole image and its pack
+      (`{url, body, info, source: {room_id, state_key, shortcode}}`), so it stays usable after the pack goes. Not
+      `m.recent_emoji`, where other clients would show stickers among recent emoji. A sent sticker goes first among
+      the recent ones; a new favorite beyond 20 replaces the oldest, which is returned so the user can be told.
+    - `prepareStickerImage(file)` takes PNG (APNG too), WebP and GIF, by their first bytes rather than the file's
+      claimed type. A still image is scaled, up or down, to 512px on its longest side (the spec wants stickers of at
+      least 512×512; Telegram's have one side of 512) and re-encoded as WebP at 0.9 where the browser can (Chromium, so
+      the desktop app; Safari gives PNG), unless it already is a 512px WebP. Browsers can't encode animations, so an
+      animated image stays as it is, within 1024px on its longest side and 1 MB (with a warning above 512 KB), and its
+      first frame is kept as a still of 256px at most. Animation is told by counting frames, as Chromium's decoder
+      calls some still GIFs animated. `uploadStickerImage(client, prepared)` uploads with `uploadContent` directly,
+      never encrypted (pack images must be readable in every room) and without a file name, within the server's
+      upload limit, and returns the pack's `info`: the display size, half the file's and 256px at most (Element then
+      shows a 512px sticker at 256), the type and size, both animated flags, and as thumbnail the sticker itself when
+      still or its uploaded first frame when animated.
 
 ### GIFs
 
@@ -1768,6 +1866,10 @@ Deferred work:
 | 2026-11-29 | Windows packages are built on a Mac, unsigned; an app for another platform than the building system's has no pkcs11js.                          | [Building](#building)                                                                |
 | 2026-11-29 | Windows installers are made with electron-builder's NSIS 3.12 toolset (1.2.1), whose makensis runs natively on Apple silicon.                   | [Building](#building)                                                                |
 | 2026-11-29 | Element's integration-manager sticker picker is deleted; the drawer has only its Emoji tab until Telement's own Stickers tab lands.             | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-29 | The sticker pack room is always named in English, has no avatar, is low priority, and its encryption is left to the server.                     | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-29 | Adding a sticker pack copies it into the user's pack room, naming the pack it came from; its owner's later edits don't reach the copy.          | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-29 | Removing a copied pack or one another client enabled asks nothing; deleting a pack you made asks first; there is no archive.                    | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-29 | The legacy personal sticker pack is offered once as "Move to Telement's packs", a copy, after which it is hidden; its account data stays.       | [Stickers pane](#stickers-pane)                                                      |
 
 ## Upstream merge log
 
