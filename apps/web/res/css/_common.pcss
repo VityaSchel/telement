@@ -180,6 +180,18 @@ Please see LICENSE files in the repository root for full details.
     }
 }
 
+/* The text buttons at the end of a settings card's row, such as an address's Remove (DialogFooterView): their labels end
+   on the card's 16px content edge and, hovered or pressed, their 36px pill is 8px from the card's side, as far as from
+   the card's top in a 44px row at the top, rather than the 12px the dialogs' footers keep around their labels */
+@define-mixin settingsRowActions {
+    flex: none;
+    margin-inline-end: calc(-1 * var(--cpd-space-2x));
+
+    > button {
+        padding-inline: var(--cpd-space-2x);
+    }
+}
+
 /* A message shown in the settings, as the message layouts and the font size show one. It is drawn as in the timeline,
    without what can be done with it, and its sides are on the edges of what it is in, in every layout. */
 @define-mixin settingsMessagePreview {

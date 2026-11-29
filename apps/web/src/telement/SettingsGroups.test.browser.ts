@@ -1318,9 +1318,11 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
             expect(textBox("#first-text").left - card.left).toBe(16);
             expect(textBox("#add .SettingsRow_label").left - card.left).toBe(16);
             expect(card.right - textBox("#first-Remove").right).toBeCloseTo(16, 0);
-            // The button is the 36px text button of the dialogs' footers, in the menus' red
+            // The button is the 36px text button of the dialogs' footers, in the menus' red, its pill as far from the
+            // card's side as from its top
             expect(box("#first-Remove").height).toBe(36);
-            expect(card.right - box("#first-Remove").right).toBe(4);
+            expect(card.right - box("#first-Remove").right).toBe(8);
+            expect(box("#first-Remove").top - card.top).toBe(8);
             const style = getComputedStyle(get("#first-Remove"));
             expect(style.color).toBe(tokenColor("--cpd-color-text-critical-primary", get("#card")));
             expect(style.backgroundColor).toBe("rgba(0, 0, 0, 0)");
