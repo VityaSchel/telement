@@ -1084,7 +1084,8 @@ kinds, legacy dialog buttons) giving about 17 button specs in 8 visible families
       other people, bottom end for your own, mirrored in RTL). The room and thread timelines are inset 12px, so
       avatars start 12px in and other people's bubbles 52px in. The selected or highlighted band reaches one avatar gap (8px) past the row's start, so the
       avatar beside the bubble stays clear of its edge. In the settings previews your own bubble sits at the end, its
-      tail ending at the card's inset. Informational rows are 20px with a 14px avatar 3px from their edges, so the read
+      tail ending at the card's inset; the previews show no time, so their bubble keeps no room for one, its text ending
+      on its 12px padding as it starts (a text bubble keeps room for its time only where it shows one; 2026-11-29). Informational rows are 20px with a 14px avatar 3px from their edges, so the read
       marker clears every avatar by at least 2px. In bubbles they start on the bubble column, the avatar on their first
       line, and their time follows the text 8px after it, at the end of the last line, in the bubble time style; a
       summary's Expand takes that place, 8px after its text in 13px accent semibold, and its Collapse starts the
@@ -1137,7 +1138,8 @@ kinds, legacy dialog buttons) giving about 17 button specs in 8 visible families
       The jump-to-bottom count is a 20px circle for one digit and a pill for more, centered on the button's bottom
       edge; it is the room list's accent counter, gray only in a muted room without mentions (2026-11-23).
     - **Controls and fields:** buttons are 36px pills with Compound's hover and pressed colors, including the older 40
-      to 52px ones; tooltips have no arrow. Notification keywords are 36px chips. The sessions filter is a 36px chip,
+      to 52px ones; tooltips have no arrow. Notification keywords are 36px chips; the keyword field, or its chips once there are keywords, end the Mentions
+      and keywords card 16px above its edge, as a bordered box at a card's bottom does (2026-11-29). The sessions filter is a 36px chip,
       transparent until hovered, with a 264px menu. The invite dialog's address bar is a 36px pill field that grows by
       32px per row of 24px pills, with the Invite button beside its first row. A labelled SSO button's logo sits 6px
       from its start, top and bottom, and several providers form a row of 36px circles 16px apart. Beta cards and the
@@ -1190,8 +1192,8 @@ kinds, legacy dialog buttons) giving about 17 button specs in 8 visible families
       media viewers are 36px circles around 24px icons; the legacy call header's hold 20px icons, as does the thread
       list's mark-all-read button. Every right panel card header button (the options of a thread and of a widget, since
       2026-11-24 without back and close) is filled at rest with the fill of Compound's secondary icon buttons
-      (`bg-subtle-secondary`), `bg-subtle-primary` when hovered or pressed, and the card's title is 15px semibold in the
-      primary text color, the room name's weight and color a size smaller. The room header and card headers inset their content 12px, and the room's name runs up to the
+      (`bg-subtle-secondary`), `bg-subtle-primary` when hovered or pressed, and the card's title is 17px semibold in the
+      primary text color, the size, weight and color of the room's name in the room header (2026-11-29). The room header and card headers inset their content 12px, and the room's name runs up to the
       header's 12px gap before its buttons. The face pile is a 36px pill, marked open on every page of the People
       pane, as each pane's button is. The image and
       video viewers share a 68px top bar, filled, in the dark theme's colors, with the sender and the buttons 16px from
@@ -1335,9 +1337,15 @@ findings: https://claude.ai/artifact/BVZ6pyrzyasmRRAVMFxxB7.
       page are loaded as the client starts (`OwnAccount`), Appearance's previews and the Account tab show the name and
       photo the client has (`useOwnProfile`), and Preferences shows the spell checker as the desktop app last had it
       (local storage `mx_spell_check`) and the app's language from the first render.
-    - Since 2026-11-24 the account's, rooms' and spaces' profiles share one layout (`settingsProfile`): the photo at the
-      start, 16px from the card's edges, the fields 16px after it, wrapping under it where they would be narrower than
-      240px, and the username as the display name's second line, 13px secondary text with a copy button.
+    - Rooms' and spaces' profiles share one layout (`settingsProfile`, 2026-11-24): the photo at the start, 16px from the
+      card's edges, the fields 16px after it, wrapping under it where they would be narrower than 240px. Since 2026-11-29
+      the account's is a header like Telegram's settings (`ProfileHeaderView`): a 64px photo 16px from the card's top and
+      start with a 24px camera badge, the name 16px after it in 20px semibold cut short on one line, the username 2px
+      under it in 13px secondary text with its copy button 4px after it, both centered on the photo, and a 36px pencil
+      (Compound's edit icon at 20px) with its box on the content edge. The pencil turns the name into the field, with Save
+      and Cancel: Enter saves; Escape, Cancel or leaving it unchanged closes it; the focus goes into the field, after the
+      name, and back to the pencil. An error under the field grows the card downwards. Settings search's Display name
+      finds the pencil.
     - Email addresses and phone numbers are 44px rows (2026-11-24), 52px with a second line such as one yet to be
       verified, with Remove as red text at the end, which asks in the 400px confirmation dialog ("Remove <address>?", what removing
       unlinks, Cancel and a red Remove; 2026-11-26). An accent row under them opens
@@ -1729,6 +1737,9 @@ Deferred work:
 | 2026-11-29 | Room and space settings' Advanced tab is one information card: the ID with a copy button and the version as value rows, accent action rows.     | [Colors, type and components](#colors-type-and-components)                           |
 | 2026-11-29 | No settings card has a filled or outlined red button: Disconnect, Reject all invites and the Resets are red rows, others red text.              | [Colors, type and components](#colors-type-and-components)                           |
 | 2026-11-29 | Removing a room's address asks in the 400px confirmation dialog, with what removing it does, rather than "Are you sure?" in its row.            | [Colors, type and components](#colors-type-and-components)                           |
+| 2026-11-29 | The account's settings open with a header like Telegram's: a 64px photo, the name in 20px semibold over the username, a pencil that edits it.   | [Colors, type and components](#colors-type-and-components)                           |
+| 2026-11-29 | Right pane titles are 17px semibold, the size of the room's name in the room header.                                                            | [Radius and spacing](#radius-and-spacing)                                            |
+| 2026-11-29 | The keyword field and its chips end their card 16px above its edge; the layout previews' bubble keeps no room for a time it doesn't show.       | [Radius and spacing](#radius-and-spacing)                                            |
 
 ## Upstream merge log
 
