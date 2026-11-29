@@ -6,6 +6,36 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
+/* Telement: the rules and the ban lists are rows one after another, as the ignored users are
+   (_SecurityUserSettingsTab.pcss): 44px, what they name on the card's content edge and what can be done with them as
+   text at the row's end. They span the card, whose other content keeps its width */
+.mx_MjolnirUserSettingsTab_listGroup {
+    justify-self: stretch;
+}
+
+.mx_MjolnirUserSettingsTab_list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
 .mx_MjolnirUserSettingsTab_listItem {
-    margin-bottom: 2px;
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+    box-sizing: border-box;
+    min-block-size: calc(var(--tl-control-size) + var(--cpd-space-2x));
+    padding-block: var(--cpd-space-1x);
+}
+
+.mx_MjolnirUserSettingsTab_listItem_name {
+    flex: 1;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+
+.mx_MjolnirUserSettingsTab_listItem_actions {
+    @mixin settingsRowActions;
 }

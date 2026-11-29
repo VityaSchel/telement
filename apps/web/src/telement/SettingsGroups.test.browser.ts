@@ -78,6 +78,7 @@ import rolesRoomSettingsTabStyles from "../../res/css/views/settings/tabs/room/_
 import appearanceTabStyles from "../../res/css/views/settings/tabs/user/_AppearanceUserSettingsTab.pcss?raw";
 import keyboardTabStyles from "../../res/css/views/settings/tabs/user/_KeyboardUserSettingsTab.pcss?raw";
 import mediaPreviewAccountSettingsStyles from "../../res/css/views/settings/tabs/user/_MediaPreviewAccountSettings.pcss?raw";
+import mjolnirTabStyles from "../../res/css/views/settings/tabs/user/_MjolnirUserSettingsTab.pcss?raw";
 import securityTabStyles from "../../res/css/views/settings/tabs/user/_SecurityUserSettingsTab.pcss?raw";
 import sidebarTabStyles from "../../res/css/views/settings/tabs/user/_SidebarUserSettingsTab.pcss?raw";
 import headingStyles from "../../res/css/views/typography/_Heading.pcss?raw";
@@ -131,6 +132,7 @@ const APP_STYLES = [
     appearanceTabStyles,
     keyboardTabStyles,
     mediaPreviewAccountSettingsStyles,
+    mjolnirTabStyles,
     securityTabStyles,
     sidebarTabStyles,
     headingStyles,
@@ -1342,6 +1344,92 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
             renderList(address("first", "alice@example.org", ["Remove"]) + form);
 
             expect(box("#field").top - box("#first").bottom).toBe(12);
+        });
+    });
+
+    describe("the ban lists lab", () => {
+        /** A rule's or a list's row, as the Mjolnir tab renders it, with its buttons, the red ones last. */
+        const listItem = (id: string, name: string, buttons: string[], red: string[]): string => `
+            <li class="mx_MjolnirUserSettingsTab_listItem" id="${id}">
+                <code class="mx_MjolnirUserSettingsTab_listItem_name" id="${id}-name">${name}</code>
+                <div class="DialogFooterView_footer mx_MjolnirUserSettingsTab_listItem_actions">
+                    ${buttons
+                        .map(
+                            (label) =>
+                                `<button class="DialogFooterView_button ${red.includes(label) ? "DialogFooterView_destructive" : ""}" id="${id}-${label.replace(" ", "-")}">${label}</button>`,
+                        )
+                        .join("")}
+                </div>
+            </li>
+        `;
+
+        it("lists the rules as 44px rows one after another, without bullets, what they name and Remove on the card's edges", () => {
+            const container = renderTab(
+                theme,
+                section(
+                    "mjolnir",
+                    "",
+                    subsection(
+                        "personal",
+                        "Personal ban list",
+                        `<div class="mx_MjolnirUserSettingsTab_listGroup">
+                            <p>You are currently ignoring:</p>
+                            <ul class="mx_MjolnirUserSettingsTab_list" id="rules">
+                                ${listItem("spam", "@spam:example.org", ["Remove"], ["Remove"])}
+                                ${listItem("evil", "evil.example.org", ["Remove"], ["Remove"])}
+                            </ul>
+                        </div>`,
+                    ),
+                ),
+            );
+            const card = box("#personal-card");
+            const remove = box("#spam-Remove");
+
+            expect(getComputedStyle(get("#rules")).listStyleType).toBe("none");
+            expect([box("#rules").left, box("#rules").right]).toEqual([card.left + 16, card.right - 16]);
+            expect([box("#spam").height, box("#evil").height]).toEqual([44, 44]);
+            expect(box("#evil").top).toBe(box("#spam").bottom);
+            expect(textBox("#spam-name").left - card.left).toBe(16);
+            expect(card.right - textBox("#spam-Remove").right).toBeCloseTo(16, 0);
+            expect([remove.height, card.right - remove.right]).toEqual([36, 8]);
+            expect((remove.top + remove.bottom) / 2).toBe((box("#spam").top + box("#spam").bottom) / 2);
+            expect(getComputedStyle(get("#spam-Remove")).color).toBe(
+                tokenColor("--cpd-color-text-critical-primary", container),
+            );
+        });
+
+        it("ends a list's row with View rules in the accent, then Unsubscribe in red on the card's edge", () => {
+            const container = renderTab(
+                theme,
+                section(
+                    "mjolnir",
+                    "",
+                    subsection(
+                        "lists",
+                        "Subscribed lists",
+                        `<div class="mx_MjolnirUserSettingsTab_listGroup">
+                            <p>You are currently subscribed to:</p>
+                            <ul class="mx_MjolnirUserSettingsTab_list">
+                                ${listItem("shared", "!shared:example.org", ["View rules", "Unsubscribe"], ["Unsubscribe"])}
+                            </ul>
+                        </div>`,
+                    ),
+                ),
+            );
+            const card = box("#lists-card");
+
+            expect(box("#shared").height).toBe(44);
+            expect(card.right - textBox("#shared-Unsubscribe").right).toBeCloseTo(16, 0);
+            expect(card.right - box("#shared-Unsubscribe").right).toBe(8);
+            // The labels are as far apart as a dialog footer's, the pills 8px apart
+            expect(box("#shared-Unsubscribe").left - box("#shared-View-rules").right).toBe(8);
+            expect(textBox("#shared-Unsubscribe").left - textBox("#shared-View-rules").right).toBeCloseTo(24, 0);
+            expect(getComputedStyle(get("#shared-View-rules")).color).toBe(
+                tokenColor("--cpd-color-text-action-accent", container),
+            );
+            expect(getComputedStyle(get("#shared-Unsubscribe")).color).toBe(
+                tokenColor("--cpd-color-text-critical-primary", container),
+            );
         });
     });
 

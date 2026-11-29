@@ -9,6 +9,7 @@ Please see LICENSE files in the repository root for full details.
 import React, { type JSX, type ChangeEvent, type SyntheticEvent } from "react";
 import { logger } from "matrix-js-sdk/src/logger";
 import { type EmptyObject } from "matrix-js-sdk/src/matrix";
+import { DialogFooterButton, DialogFooterView } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../../../languageHandler";
 import SdkConfig from "../../../../../SdkConfig";
@@ -169,27 +170,33 @@ export default class MjolnirUserSettingsTab extends React.Component<EmptyObject,
         const rules = list ? [...list.userRules, ...list.serverRules] : [];
         if (!list || rules.length <= 0) return <i>{_t("labs_mjolnir|personal_empty")}</i>;
 
+        // Telement: rows like the ignored users', what the rule names with Remove as red text at the row's end
         const tiles: JSX.Element[] = [];
         for (const rule of rules) {
+            const id = `mx_MjolnirUserSettingsTab_rule_${rule.entity}`;
             tiles.push(
                 <li key={rule.entity} className="mx_MjolnirUserSettingsTab_listItem">
-                    <AccessibleButton
-                        kind="danger_sm"
-                        onClick={() => this.removePersonalRule(rule)}
-                        disabled={this.state.busy}
-                    >
-                        {_t("action|remove")}
-                    </AccessibleButton>
-                    &nbsp;
-                    <code>{rule.entity}</code>
+                    <code id={id} className="mx_MjolnirUserSettingsTab_listItem_name">
+                        {rule.entity}
+                    </code>
+                    <DialogFooterView className="mx_MjolnirUserSettingsTab_listItem_actions">
+                        <DialogFooterButton
+                            destructive
+                            onClick={() => this.removePersonalRule(rule)}
+                            disabled={this.state.busy}
+                            aria-describedby={id}
+                        >
+                            {_t("action|remove")}
+                        </DialogFooterButton>
+                    </DialogFooterView>
                 </li>,
             );
         }
 
         return (
-            <div>
+            <div className="mx_MjolnirUserSettingsTab_listGroup">
                 <p>{_t("labs_mjolnir|personal_section")}</p>
-                <ul>{tiles}</ul>
+                <ul className="mx_MjolnirUserSettingsTab_list">{tiles}</ul>
             </div>
         );
     }
@@ -211,33 +218,39 @@ export default class MjolnirUserSettingsTab extends React.Component<EmptyObject,
             ) : (
                 <code>list.roomId</code>
             );
+            // Telement: rows like the rules', the list's name with View rules in the accent and Unsubscribe in red at
+            // the row's end
+            const id = `mx_MjolnirUserSettingsTab_list_${list.roomId}`;
             tiles.push(
                 <li key={list.roomId} className="mx_MjolnirUserSettingsTab_listItem">
-                    <AccessibleButton
-                        kind="danger_sm"
-                        onClick={() => this.unsubscribeFromList(list)}
-                        disabled={this.state.busy}
-                    >
-                        {_t("action|unsubscribe")}
-                    </AccessibleButton>
-                    &nbsp;
-                    <AccessibleButton
-                        kind="primary_sm"
-                        onClick={() => this.viewListRules(list)}
-                        disabled={this.state.busy}
-                    >
-                        {_t("labs_mjolnir|view_rules")}
-                    </AccessibleButton>
-                    &nbsp;
-                    {name}
+                    <span id={id} className="mx_MjolnirUserSettingsTab_listItem_name">
+                        {name}
+                    </span>
+                    <DialogFooterView className="mx_MjolnirUserSettingsTab_listItem_actions">
+                        <DialogFooterButton
+                            onClick={() => this.viewListRules(list)}
+                            disabled={this.state.busy}
+                            aria-describedby={id}
+                        >
+                            {_t("labs_mjolnir|view_rules")}
+                        </DialogFooterButton>
+                        <DialogFooterButton
+                            destructive
+                            onClick={() => this.unsubscribeFromList(list)}
+                            disabled={this.state.busy}
+                            aria-describedby={id}
+                        >
+                            {_t("action|unsubscribe")}
+                        </DialogFooterButton>
+                    </DialogFooterView>
                 </li>,
             );
         }
 
         return (
-            <div>
+            <div className="mx_MjolnirUserSettingsTab_listGroup">
                 <p>{_t("labs_mjolnir|lists")}</p>
-                <ul>{tiles}</ul>
+                <ul className="mx_MjolnirUserSettingsTab_list">{tiles}</ul>
             </div>
         );
     }
