@@ -151,7 +151,7 @@ Please see LICENSE files in the repository root for full details.
        other content. Only as specific as the card, so that a fieldset inside a card keeps no padding */
     &:where(
         :has(
-            > :is(.mx_Field, .mx_CopyableText_field):first-child,
+            > .mx_Field:first-child,
             > form:first-child > .mx_Field:first-child,
             > form:first-child > div:first-child > .mx_Field:first-child
         )

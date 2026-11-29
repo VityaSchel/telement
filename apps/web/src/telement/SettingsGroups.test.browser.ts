@@ -1027,27 +1027,6 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
             }
         });
 
-        it("spans a copy field with a label, such as the room's ID, across the card", () => {
-            renderTab(
-                theme,
-                section(
-                    "advanced",
-                    "",
-                    subsection(
-                        "info",
-                        "Room information",
-                        `<div class="mx_CopyableText_field">
-                            <span class="mx_CopyableText_label">Internal room ID</span>
-                            <span class="mx_CopyableText mx_CopyableText_border" id="room-id">!room:server.org</span>
-                        </div>`,
-                    ),
-                ),
-            );
-            const edges = contentBox("#info-card");
-
-            expect([box("#room-id").left, box("#room-id").right]).toEqual([edges.left, edges.right]);
-        });
-
         it("draws no floated label on a field named only by its group's label, such as the font size", () => {
             renderTab(
                 theme,
@@ -1139,14 +1118,6 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
                     <label for="input" id="label">Main address</label>
                 </div>
                 <div id="last">Publish this room</div>`,
-            ],
-            [
-                "the room's ID",
-                `<div class="mx_CopyableText_field" id="field">
-                    <span class="mx_CopyableText_label" id="label">Internal room ID</span>
-                    <span class="mx_CopyableText mx_CopyableText_border">!room:server.org</span>
-                </div>
-                <div id="last">This room isn’t bridging messages</div>`,
             ],
         ])(
             "puts %s 16px under its card's edge when it is first on it, its floating label as far inside as other content",

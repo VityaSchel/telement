@@ -2047,7 +2047,6 @@
             "room_predecessor": "View older messages in %(roomName)s.",
             "room_upgrade_button": "Upgrade this room to the recommended room version",
             "room_upgrade_warning": "<b>Warning</b>: upgrading a room will <i>not automatically migrate room members to the new version of the room.</i> We'll post a link to the new room in the old version of the room - room members will have to follow this link to join the new room.",
-            "room_version": "Room version:",
             "room_version_section": "Room version",
             "space_predecessor": "View older version of %(spaceName)s.",
             "space_upgrade_button": "Upgrade this space to the recommended room version",

@@ -8,7 +8,8 @@ Please see LICENSE files in the repository root for full details.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Form, SettingsToggleInput } from "@vector-im/compound-web";
+import { Form, IconButton, SettingsToggleInput } from "@vector-im/compound-web";
+import { CopyIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
 import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
 import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
@@ -42,6 +43,7 @@ import voiceUserSettingsTabStyles from "../../res/css/views/settings/tabs/user/_
 import headingStyles from "../../res/css/views/typography/_Heading.pcss?raw";
 import compoundOverrides from "../../res/css/telement/_CompoundOverrides.pcss?raw";
 import notificationTargetsStyles from "../../res/css/telement/_NotificationTargets.pcss?raw";
+import settingsInfoRowStyles from "../../res/css/telement/_SettingsInfoRow.pcss?raw";
 import settingsSearchStyles from "../../res/css/telement/_SettingsSearch.pcss?raw";
 import userSelectStyles from "../../res/css/telement/_UserSelect.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
@@ -68,6 +70,7 @@ const APP_STYLES = [
     headingStyles,
     compoundOverrides,
     notificationTargetsStyles,
+    settingsInfoRowStyles,
     settingsSearchStyles,
     userSelectStyles,
 ];
@@ -447,6 +450,119 @@ describe.each(THEMES.map(([theme]) => theme))("Settings rows in %s", (theme) => 
             expect(box("#token").height).toBeGreaterThan(72);
             expect(getComputedStyle(get("#value")).userSelect).not.toBe("none");
             expect(getComputedStyle(get("#warning strong")).userSelect).not.toBe("none");
+        });
+    });
+
+    describe("the room information", () => {
+        /** A row of what can't be changed (SettingsInfoRow), a copyable one ending with CopyTextButton's button. */
+        const infoRow = (id: string, label: string, value: string, copyable = false): string => `
+            <div class="mx_SettingsInfoRow ${copyable ? "mx_SettingsInfoRow_copyable" : ""}" id="${id}">
+                <span class="mx_SettingsInfoRow_label" id="${id}-label">${label}</span>
+                <span class="mx_SettingsInfoRow_end">
+                    <span class="mx_SettingsInfoRow_value" id="${id}-value">${value}</span>
+                    ${
+                        copyable
+                            ? renderToStaticMarkup(
+                                  createElement(
+                                      IconButton,
+                                      {
+                                          size: "28px",
+                                          style: { padding: "4px" },
+                                          className: "mx_SettingsInfoRow_copyButton",
+                                      },
+                                      createElement(CopyIcon),
+                                  ),
+                              )
+                            : ""
+                    }
+                </span>
+            </div>
+        `;
+
+        /** The Advanced tab's one group as AdvancedRoomSettingsTab renders it, with the upgrade and its help. */
+        function renderInformation(roomId: string): void {
+            renderTab(
+                theme,
+                section(
+                    "",
+                    subsection(
+                        "Room information",
+                        `<div class="SettingsRow_list" data-settings-row="">
+                            ${infoRow("id", "Internal room ID", roomId, true)}
+                            ${infoRow("version", "Room version", "12")}
+                            ${row("Upgrade this room to the recommended room version", "accent")}
+                        </div>`,
+                        `<p id="unfederated">This room is not accessible by remote Matrix servers</p>
+                        <p class="mx_SettingsTab_warningText" id="warning"><strong>Warning</strong>: upgrading</p>`,
+                    ),
+                ),
+            );
+        }
+
+        it("lists the ID, the version and the upgrade as 44px rows one after another on one card", () => {
+            renderInformation("!b2GcLXF4xhTrmSPXc:example.org");
+            const card = box("[data-card]");
+            const upgrade = get(".SettingsRow_row").getBoundingClientRect();
+
+            expect([box("#id").height, box("#version").height, upgrade.height]).toEqual([44, 44, 44]);
+            expect(box("#id").top - card.top).toBe(4);
+            expect(box("#version").top).toBe(box("#id").bottom);
+            expect(upgrade.top).toBe(box("#version").bottom);
+            expect(card.bottom - upgrade.bottom).toBe(4);
+            for (const label of [get("#id-label"), get("#version-label"), get(".SettingsRow_label")]) {
+                expect(textBox(label).left - card.left).toBe(16);
+            }
+            expect(getComputedStyle(get(".SettingsRow_label")).color).toBe(
+                tokenColor("--cpd-color-text-action-accent", get("[data-card]")),
+            );
+        });
+
+        it("writes the values in secondary text at the rows' end, the ID as typed before its copy button", () => {
+            renderInformation("!b2GcLXF4xhTrmSPXc:example.org");
+            const card = box("[data-card]");
+            const copy = box(".mx_SettingsInfoRow_copyButton");
+
+            for (const value of ["#id-value", "#version-value"]) {
+                const style = getComputedStyle(get(value));
+                expect([style.fontSize, style.color]).toEqual([
+                    "15px",
+                    tokenColor("--cpd-color-text-secondary", get("[data-card]")),
+                ]);
+                expect(box(value).top + box(value).height / 2).toBe(
+                    box(value.replace("-value", "")).top + box(value.replace("-value", "")).height / 2,
+                );
+            }
+            expect(card.right - textBox(get("#version-value")).right).toBeCloseTo(16, 0);
+            expect(getComputedStyle(get("#id-value")).fontFeatureSettings).toContain('"calt" 0');
+            expect(getComputedStyle(get("#version-value")).fontFeatureSettings).not.toContain('"calt" 0');
+            expect([copy.width, copy.height]).toEqual([28, 28]);
+            // The copy icon's glyph, 3 of its 24 units inside its 20px box, ends where the version's value does
+            const icon = box(".mx_SettingsInfoRow_copyButton svg");
+            expect(icon.width).toBe(20);
+            expect(card.right - (icon.right - (20 * 3) / 24)).toBe(16);
+            expect(copy.left - box("#id-value").right).toBe(4);
+            expect([copy.top - box("#id").top, box("#id").bottom - copy.bottom]).toEqual([8, 8]);
+        });
+
+        it("cuts a long ID short before its copy button, keeping the label whole and the row 44px", () => {
+            renderInformation("!room:example.org");
+            const labelWidth = textBox(get("#id-label")).width;
+            renderInformation(`!${"b2GcLXF4xhTrmSPXc".repeat(6)}`);
+
+            expect(box("#id").height).toBe(44);
+            expect(get("#id-value").scrollWidth).toBeGreaterThan(get("#id-value").clientWidth);
+            expect(getComputedStyle(get("#id-value")).textOverflow).toBe("ellipsis");
+            expect(textBox(get("#id-label")).width).toBe(labelWidth);
+            expect(box("#id-value").left - box("#id-label").right).toBeGreaterThanOrEqual(12);
+            expect(box("[data-card]").right - box(".mx_SettingsInfoRow_copyButton").right).toBe(16 - 4 - (20 * 3) / 24);
+        });
+
+        it("puts what to know as help under the card, its paragraphs 8px apart", () => {
+            renderInformation("!room:example.org");
+
+            expect(box("#unfederated").top - box("[data-card]").bottom).toBe(8);
+            expect(box("#warning").top - box("#unfederated").bottom).toBe(8);
+            expect(getComputedStyle(get("#warning")).marginBottom).toBe("0px");
         });
     });
 

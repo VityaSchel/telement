@@ -6,20 +6,20 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX } from "react";
+import React, { type JSX, type MouseEvent } from "react";
 import { EventType, type Room } from "matrix-js-sdk/src/matrix";
+import { ActionRowView, ValueRowList } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../../../languageHandler";
-import AccessibleButton, { type ButtonEvent } from "../../../elements/AccessibleButton";
 import RoomUpgradeDialog from "../../../dialogs/RoomUpgradeDialog";
 import Modal from "../../../../../Modal";
 import dis from "../../../../../dispatcher/dispatcher";
 import { Action } from "../../../../../dispatcher/actions";
-import CopyableText from "../../../elements/CopyableText";
 import { type ViewRoomPayload } from "../../../../../dispatcher/payloads/ViewRoomPayload";
 import SettingsTab from "../SettingsTab";
 import { SettingsSection } from "../../shared/SettingsSection";
 import { SettingsSubsection } from "../../shared/SettingsSubsection";
+import { SettingsInfoRow } from "../../../../../telement/settings/SettingsInfoRow";
 
 interface IProps {
     room: Room;
@@ -81,7 +81,7 @@ export default class AdvancedRoomSettingsTab extends React.Component<IProps, ISt
         Modal.createDialog(RoomUpgradeDialog, { room: this.props.room });
     };
 
-    private onOldRoomClicked = (e: ButtonEvent): void => {
+    private onOldRoomClicked = (e: MouseEvent): void => {
         e.preventDefault();
         e.stopPropagation();
 
@@ -100,29 +100,30 @@ export default class AdvancedRoomSettingsTab extends React.Component<IProps, ISt
 
         let unfederatableSection: JSX.Element | undefined;
         if (room.currentState.getStateEvents(EventType.RoomCreate, "")?.getContent()["m.federate"] === false) {
-            unfederatableSection = <div>{_t("room_settings|advanced|unfederated")}</div>;
+            unfederatableSection = <p>{_t("room_settings|advanced|unfederated")}</p>;
         }
 
-        let roomUpgradeButton;
+        let roomUpgradeButton: JSX.Element | undefined;
+        let roomUpgradeWarning: JSX.Element | undefined;
         if (this.state.upgradeRecommendation && this.state.upgradeRecommendation.needsUpgrade && !this.state.upgraded) {
+            roomUpgradeWarning = (
+                <p className="mx_SettingsTab_warningText">
+                    {_t(
+                        "room_settings|advanced|room_upgrade_warning",
+                        {},
+                        {
+                            b: (sub) => <strong>{sub}</strong>,
+                            i: (sub) => <i>{sub}</i>,
+                        },
+                    )}
+                </p>
+            );
             roomUpgradeButton = (
-                <div>
-                    <p className="mx_SettingsTab_warningText">
-                        {_t(
-                            "room_settings|advanced|room_upgrade_warning",
-                            {},
-                            {
-                                b: (sub) => <strong>{sub}</strong>,
-                                i: (sub) => <i>{sub}</i>,
-                            },
-                        )}
-                    </p>
-                    <AccessibleButton onClick={this.upgradeRoom} kind="primary">
-                        {isSpace
-                            ? _t("room_settings|advanced|space_upgrade_button")
-                            : _t("room_settings|advanced|room_upgrade_button")}
-                    </AccessibleButton>
-                </div>
+                <ActionRowView onClick={this.upgradeRoom}>
+                    {isSpace
+                        ? _t("room_settings|advanced|space_upgrade_button")
+                        : _t("room_settings|advanced|room_upgrade_button")}
+                </ActionRowView>
             );
         }
 
@@ -135,13 +136,12 @@ export default class AdvancedRoomSettingsTab extends React.Component<IProps, ISt
                 copy = _t("room_settings|advanced|room_predecessor", { roomName: room.name ?? this.state.oldRoomId });
             }
 
-            oldRoomLink = (
-                <AccessibleButton element="a" onClick={this.onOldRoomClicked}>
-                    {copy}
-                </AccessibleButton>
-            );
+            oldRoomLink = <ActionRowView onClick={this.onOldRoomClicked}>{copy}</ActionRowView>;
         }
 
+        // Telement: one group, as Telegram lists a chat's details: the ID and the version as rows with their values, then
+        // what can be done, the older room and the upgrade, as accent rows, with what to know about them as help under
+        // the card
         return (
             <SettingsTab>
                 <SettingsSection>
@@ -151,22 +151,28 @@ export default class AdvancedRoomSettingsTab extends React.Component<IProps, ISt
                                 ? _t("room_settings|advanced|information_section_space")
                                 : _t("room_settings|advanced|information_section_room")
                         }
+                        description={
+                            (unfederatableSection || roomUpgradeWarning) && (
+                                <>
+                                    {unfederatableSection}
+                                    {roomUpgradeWarning}
+                                </>
+                            )
+                        }
                     >
-                        <div className="mx_CopyableText_field">
-                            <span className="mx_CopyableText_label">{_t("room_settings|advanced|room_id")}</span>
-                            <CopyableText getTextToCopy={() => this.props.room.roomId}>
-                                {this.props.room.roomId}
-                            </CopyableText>
-                        </div>
-                        {unfederatableSection}
-                    </SettingsSubsection>
-                    <SettingsSubsection heading={_t("room_settings|advanced|room_version_section")}>
-                        <div>
-                            <span>{_t("room_settings|advanced|room_version")}</span>&nbsp;
-                            {room.getVersion()}
-                        </div>
-                        {oldRoomLink}
-                        {roomUpgradeButton}
+                        <ValueRowList>
+                            <SettingsInfoRow
+                                label={_t("room_settings|advanced|room_id")}
+                                value={this.props.room.roomId}
+                                copyable
+                            />
+                            <SettingsInfoRow
+                                label={_t("room_settings|advanced|room_version_section")}
+                                value={room.getVersion()}
+                            />
+                            {oldRoomLink}
+                            {roomUpgradeButton}
+                        </ValueRowList>
                     </SettingsSubsection>
                 </SettingsSection>
             </SettingsTab>

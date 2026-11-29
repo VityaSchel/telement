@@ -54,25 +54,3 @@ Please see LICENSE files in the repository root for full details.
         }
     }
 }
-
-/* Telement: a copy field's label floats on the middle of its top border, its text where the field's starts, like a
-   text field's (_Field.pcss) */
-.mx_CopyableText_field {
-    position: relative;
-
-    > .mx_CopyableText_label {
-        position: absolute;
-        z-index: 1;
-        inset-block-start: calc(var(--cpd-border-width-1) / 2);
-        inset-inline-start: calc(var(--cpd-border-width-1) + var(--cpd-space-3x) - var(--cpd-space-0-5x));
-        max-inline-size: calc(100% - 2 * var(--cpd-space-3x));
-        padding-inline: var(--cpd-space-0-5x);
-        transform: translateY(-50%);
-        overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-        font: var(--cpd-font-body-xs-regular);
-        color: var(--cpd-color-text-secondary);
-        background-color: var(--cpd-color-bg-canvas-default);
-    }
-}

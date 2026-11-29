@@ -30,69 +30,73 @@ exports[`AdvancedRoomSettingsTab > should render as expected 1`] = `
               class="mx_SettingsSubsection_content"
             >
               <div
-                class="mx_CopyableText_field"
+                class="_list"
+                data-settings-row=""
               >
-                <span
-                  class="mx_CopyableText_label"
+                <div
+                  class="mx_SettingsInfoRow mx_SettingsInfoRow_copyable"
                 >
-                  Internal room ID
-                </span>
-                <span
-                  class="mx_CopyableText mx_CopyableText_border"
-                >
-                  !room:example.com
-                  <button
-                    aria-labelledby="react-use-id-1"
-                    class="_icon-button mx_CopyableText_copyButton"
-                    data-kind="primary"
-                    role="button"
-                    style="--cpd-icon-button-size: 28px; padding: 4px;"
-                    tabindex="0"
+                  <span
+                    class="mx_SettingsInfoRow_label"
                   >
-                    <div
-                      class="_indicator-icon"
-                      style="--cpd-icon-button-size: 100%;"
+                    Internal room ID
+                  </span>
+                  <span
+                    class="mx_SettingsInfoRow_end"
+                  >
+                    <span
+                      class="mx_SettingsInfoRow_value"
                     >
-                      <svg
-                        fill="currentColor"
-                        height="1em"
-                        viewBox="0 0 24 24"
-                        width="1em"
-                        xmlns="http://www.w3.org/2000/svg"
+                      !room:example.com
+                    </span>
+                    <button
+                      aria-labelledby="react-use-id-1"
+                      class="_icon-button mx_SettingsInfoRow_copyButton"
+                      data-kind="primary"
+                      role="button"
+                      style="--cpd-icon-button-size: 28px; padding: 4px;"
+                      tabindex="0"
+                    >
+                      <div
+                        class="_indicator-icon"
+                        style="--cpd-icon-button-size: 100%;"
                       >
-                        <path
-                          d="M14 5H5v9h1a1 1 0 1 1 0 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1a1 1 0 1 1-2 0z"
-                        />
-                        <path
-                          d="M8 10a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2zm2 0v9h9v-9z"
-                        />
-                      </svg>
-                    </div>
-                  </button>
-                </span>
-              </div>
-            </div>
-          </div>
-          <div
-            class="mx_SettingsSubsection"
-          >
-            <div
-              class="mx_SettingsSubsectionHeading"
-            >
-              <h2
-                class="mx_Heading_h4 mx_SettingsSubsectionHeading_heading"
-              >
-                Room version
-              </h2>
-            </div>
-            <div
-              class="mx_SettingsSubsection_content"
-            >
-              <div>
-                <span>
-                  Room version:
-                </span>
-                 1
+                        <svg
+                          fill="currentColor"
+                          height="1em"
+                          viewBox="0 0 24 24"
+                          width="1em"
+                          xmlns="http://www.w3.org/2000/svg"
+                        >
+                          <path
+                            d="M14 5H5v9h1a1 1 0 1 1 0 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1a1 1 0 1 1-2 0z"
+                          />
+                          <path
+                            d="M8 10a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2zm2 0v9h9v-9z"
+                          />
+                        </svg>
+                      </div>
+                    </button>
+                  </span>
+                </div>
+                <div
+                  class="mx_SettingsInfoRow"
+                >
+                  <span
+                    class="mx_SettingsInfoRow_label"
+                  >
+                    Room version
+                  </span>
+                  <span
+                    class="mx_SettingsInfoRow_end"
+                  >
+                    <span
+                      class="mx_SettingsInfoRow_value"
+                    >
+                      1
+                    </span>
+                  </span>
+                </div>
               </div>
             </div>
           </div>

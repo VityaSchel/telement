@@ -16,6 +16,15 @@ Please see LICENSE files in the repository root for full details.
 
 .mx_SettingsSubsection_description {
     @mixin settingsGroupHelp;
+
+    /* Telement: paragraphs of help 8px apart, as a fieldset's are (_SettingsFieldset.pcss) */
+    p {
+        margin: var(--cpd-space-2x) 0 0;
+
+        &:first-child {
+            margin-top: 0;
+        }
+    }
 }
 
 /* Telement: without content of its own, such as the FAQ's, the description is what the card holds, in the size of
@@ -66,16 +75,5 @@ Please see LICENSE files in the repository root for full details.
 
     &.mx_SettingsSubsection_content_newUi {
         gap: var(--cpd-space-6x);
-    }
-
-    /* Telement: like every other field, a copy field with a label, such as the room's ID, spans the card (Telegram's
-       rows span the pane) */
-    .mx_CopyableText_field {
-        justify-self: stretch;
-
-        > .mx_CopyableText {
-            box-sizing: border-box;
-            width: 100%;
-        }
     }
 }

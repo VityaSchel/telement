@@ -272,25 +272,6 @@ describe.each(THEMES.map(([theme]) => theme))("Settings content in %s", (theme) 
 
             expect([style.marginTop, style.marginBottom]).toEqual(["8px", "12px"]);
         });
-
-        it("floats its label on the middle of its top border, the label's text where the field's starts", () => {
-            const container = render(
-                theme,
-                `<div class="mx_CopyableText_field">
-                    <div class="mx_CopyableText_label" id="label">Username</div>
-                    ${copyField("@alice:localhost")}
-                </div>`,
-            );
-            const field = box("#copy");
-            const label = box("#label");
-            const style = getComputedStyle(document.querySelector("#label")!);
-
-            expect(Math.abs((label.top + label.bottom) / 2 - (field.top + 0.5))).toBeLessThanOrEqual(0.5);
-            expect(textStart("#label")).toBe(textStart("#copy"));
-            expect(style.fontSize).toBe("11px");
-            expect(style.color).toBe(tokenColor("--cpd-color-text-secondary", container));
-            expect(style.backgroundColor).toBe(tokenColor("--cpd-color-bg-canvas-default", container));
-        });
     });
 
     it("floats a dropdown's shown label on its top border, like a text field's", () => {
