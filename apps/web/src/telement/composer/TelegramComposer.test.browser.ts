@@ -18,6 +18,11 @@ import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 // The package doesn't export its token stylesheet on its own
 // eslint-disable-next-line no-restricted-imports
 import telementTokens from "../../../../../packages/shared-components/src/telement/tokens.css?raw";
+// The voice message player's own stylesheets, their classes unhashed, as the markup below names them
+// eslint-disable-next-line no-restricted-imports
+import mediaBodyStyles from "../../../../../packages/shared-components/src/room/timeline/event-tile/body/MediaBody/MediaBody.module.css?raw";
+// eslint-disable-next-line no-restricted-imports
+import playPauseButtonStyles from "../../../../../packages/shared-components/src/audio/PlayPauseButton/PlayPauseButton.module.css?raw";
 import commonStyles from "../../../res/css/_common.pcss?raw";
 import fontSizes from "../../../res/css/_font-sizes.pcss?raw";
 import messageComposerStyles from "../../../res/css/views/rooms/_MessageComposer.pcss?raw";
@@ -28,6 +33,11 @@ import telegramComposerStyles from "../../../res/css/telement/_TelegramComposer.
 import threadPanelStyles from "../../../res/css/views/right_panel/_ThreadPanel.pcss?raw";
 import replyPreviewStyles from "../../../res/css/views/rooms/_ReplyPreview.pcss?raw";
 import emojiButtonStyles from "../../../res/css/views/rooms/_EmojiButton.pcss?raw";
+import voiceRecordComposerTileStyles from "../../../res/css/views/rooms/_VoiceRecordComposerTile.pcss?raw";
+import playbackContainerStyles from "../../../res/css/views/audio_messages/_PlaybackContainer.pcss?raw";
+import waveformStyles from "../../../res/css/views/audio_messages/_Waveform.pcss?raw";
+import accessibleButtonStyles from "../../../res/css/views/elements/_AccessibleButton.pcss?raw";
+import inlineSpinnerStyles from "../../../res/css/views/elements/_InlineSpinner.pcss?raw";
 import lightTheme from "../../../res/themes/light/css/_light.pcss?raw";
 import { toBrowserCss } from "../../test/telement/browserCss";
 import { settledStyle, tokenColor } from "../../test/telement/computedStyle";
@@ -75,6 +85,11 @@ function renderComposerRow(richText: boolean, dir = "ltr", html = "Hello"): void
 
 function box(selector: string): DOMRect {
     return document.querySelector(selector)!.getBoundingClientRect();
+}
+
+/** The vertical middle of a box. */
+function middle({ top, height }: DOMRect): number {
+    return top + height / 2;
 }
 
 /** The horizontal space between two boxes in a row, whichever comes first. */
@@ -346,5 +361,122 @@ describe("Telegram composer buttons while their menus are open", () => {
 
         expect(settledStyle(paperclip).backgroundColor).toBe("rgba(0, 0, 0, 0)");
         expect(glyphColor(paperclip)).toBe(tokenColor("--cpd-color-icon-secondary", paperclip));
+    });
+});
+
+/** What VoiceRecordComposerTile shows in the composer's actions, from the first press of the microphone to the upload. */
+type VoiceState = "recording" | "recorded" | "sending" | "failed";
+
+const WAVEFORM = `<div class="mx_Waveform">${'<span class="mx_Waveform_bar" style="--barHeight: 0.8"></span>'.repeat(24)}</div>`;
+const DELETE = `<div class="mx_AccessibleButton mx_VoiceRecordComposerTile_delete" role="button">${ICON}</div>`;
+const STOP = `<div class="mx_AccessibleButton mx_VoiceRecordComposerTile_stop" role="button">${ICON}</div>`;
+/** RecordingPlayback in the composer's layout: the play button (Compound's 32px IconButton), the clock and the waveform. */
+const PLAYBACK = `
+    <div class="mx_MediaBody mediaBody mx_VoiceMessagePrimaryContainer" data-testid="voice">
+        <button class="button" style="--cpd-icon-button-size: 32px">${ICON}</button>
+        <span class="mx_Clock">00:03</span>
+        ${WAVEFORM}
+    </div>
+`;
+
+const VOICE_STATES: Record<VoiceState, string> = {
+    recording: `${DELETE}${STOP}
+        <div class="mx_MediaBody mediaBody mx_VoiceMessagePrimaryContainer mx_VoiceRecordComposerTile_recording" data-testid="voice">
+            <span class="mx_Clock">00:03</span>
+            ${WAVEFORM}
+        </div>`,
+    recorded: `${DELETE}${PLAYBACK}`,
+    sending: `<span class="mx_VoiceRecordComposerTile_uploadingState">
+            <div class="mx_InlineSpinner"><div class="mx_InlineSpinner_icon mx_Spinner_icon" style="width: 16px; height: 16px"></div></div>
+        </span>${PLAYBACK}`,
+    failed: `<span class="mx_VoiceRecordComposerTile_failedState">
+            <span class="mx_VoiceRecordComposerTile_uploadState_badge"><span style="display: inline-block; width: 16px; height: 16px"></span></span>
+            <span class="text-warning">Failed to send</span>
+        </span>${DELETE}${PLAYBACK}`,
+};
+
+/**
+ * MessageComposer with an empty field, as it is before a voice message and while one is recorded and sent: the field
+ * stays (disabled), the recorder's controls come first in the actions, then the emoji button and the send slot, which
+ * holds the microphone until there is a recording to send.
+ */
+function renderVoiceComposer(richText: boolean, state?: VoiceState): HTMLElement {
+    document.body.innerHTML = `
+        <div class="cpd-theme-light mx_MessageComposer${richText ? " mx_MessageComposer_wysiwyg" : ""}" style="width: 640px">
+            <div class="mx_MessageComposer_wrapper">
+                <div class="mx_MessageComposer_row">
+                    <div class="mx_TelementAttachButton" style="display: flex; --cpd-icon-button-size: 36px">${ICON}</div>
+                    ${richText ? richTextField("") : PLAIN_FIELD.replace("Hello", "")}
+                    <div class="mx_MessageComposer_actions">
+                        ${state ? VOICE_STATES[state] : ""}
+                        <div class="mx_AccessibleButton mx_MessageComposer_button" role="button" aria-label="Emoji">${ICON}</div>
+                        <div class="mx_AccessibleButton mx_MessageComposer_button${state ? " mx_MessageComposer_sendMessage" : ""}" role="button">${ICON}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    return document.querySelector<HTMLElement>(".mx_MessageComposer_wrapper")!;
+}
+
+describe("Telegram composer with a voice message", () => {
+    beforeAll(() => {
+        stylesheet = document.createElement("style");
+        stylesheet.textContent = `
+            @layer compound-tokens, compound-web, shared-components, app-web;
+            @layer compound-tokens { ${compoundTokens} ${compoundSemantic} ${compoundLightTheme} }
+            @layer compound-web { ${compoundStyles} }
+            @layer shared-components { ${telementTokens} ${mediaBodyStyles} ${playPauseButtonStyles} }
+            @layer app-web {
+                ${toBrowserCss(accessibleButtonStyles, commonStyles, lightTheme)}
+                ${toBrowserCss(inlineSpinnerStyles, commonStyles, lightTheme)}
+                ${toBrowserCss(messageComposerStyles, commonStyles, lightTheme, fontSizes)}
+                ${toBrowserCss(sendMessageComposerStyles, fontSizes)}
+                ${toBrowserCss(sendWysiwygComposerStyles, fontSizes)}
+                ${toBrowserCss(editorStyles, commonStyles, fontSizes)}
+                ${toBrowserCss(telegramComposerStyles, fontSizes)}
+                ${toBrowserCss(voiceRecordComposerTileStyles, commonStyles, lightTheme, fontSizes)}
+                ${toBrowserCss(playbackContainerStyles, commonStyles, lightTheme, fontSizes)}
+                ${toBrowserCss(waveformStyles, commonStyles, lightTheme)}
+            }
+        `;
+        document.head.append(stylesheet);
+    });
+
+    afterAll(() => {
+        stylesheet.remove();
+    });
+
+    afterEach(() => {
+        document.body.innerHTML = "";
+    });
+
+    describe.each([
+        { composer: "plain", richText: false },
+        { composer: "rich text", richText: true },
+    ])("in the $composer composer", ({ richText }) => {
+        it.each<VoiceState>(["recording", "recorded", "sending", "failed"])(
+            "keeps the composer's height while the voice message is %s",
+            (state) => {
+                const idle = renderVoiceComposer(richText).getBoundingClientRect().height;
+                const composer = renderVoiceComposer(richText, state).getBoundingClientRect();
+                const row = box(".mx_MessageComposer_row");
+
+                expect(composer.height).toBe(idle);
+                // The recorder's box is centered on the field's one line, as the buttons are
+                expect(middle(box("[data-testid=voice]"))).toBe(middle(box(".mx_MessageComposer_actions")));
+                expect(box("[data-testid=voice]").bottom).toBeLessThanOrEqual(row.bottom);
+            },
+        );
+
+        it("centers the recording's live dot on the clock", () => {
+            renderVoiceComposer(richText, "recording");
+            const voice = document.querySelector<HTMLElement>("[data-testid=voice]")!;
+            const dot = getComputedStyle(voice, "::before");
+            const dotMiddle = voice.clientTop + parseFloat(dot.top) + parseFloat(dot.height) / 2;
+
+            expect(dotMiddle).toBe(voice.getBoundingClientRect().height / 2);
+            expect(middle(box("[data-testid=voice] .mx_Clock"))).toBe(middle(voice.getBoundingClientRect()));
+        });
     });
 });
