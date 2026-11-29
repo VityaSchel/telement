@@ -68,7 +68,6 @@ const ELEMENT_CALL_PACKAGES: Record<string, Override> = {
         texts: ["texts/i18next-browser-languagedetector.txt"],
     },
     "livekit-client": { ...APACHE_LICENSED, versions: ["2.22.3"] },
-    "observable-hooks": { license: "MIT", versions: ["4.2.4"], texts: ["texts/observable-hooks.txt"] },
     "pako": { license: "MIT AND Zlib", versions: ["2.2.0"], sameAs: "pako" },
     "posthog-js": { license: "Apache-2.0 AND MIT", versions: ["1.408.2"], texts: ["texts/posthog-js.txt"] },
     "react-i18next": { license: "MIT", versions: ["16.6.6"], texts: ["texts/react-i18next.txt"] },
