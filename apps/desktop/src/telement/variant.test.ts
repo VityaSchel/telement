@@ -37,6 +37,7 @@ interface PackagingConfig {
     extraResources: { from?: string; to?: string; filter?: string[] }[];
     protocols: { name: string; schemes: string[] };
     dmg: { format: string };
+    toolsets: { nsis: string };
     linux: { executableName: string; extraFiles: { from: string; to: string }[] };
     deb: { depends: string[]; recommends: string[]; synopsis: string; fpm: string[] };
 }
@@ -370,6 +371,11 @@ describe("Telement desktop variant", () => {
 
         it("compresses the disk image with LZFSE", () => {
             expect(packaging.dmg.format).toBe("ULFO");
+        });
+
+        // The default toolset's makensis for macOS is x86_64 only, and needs Rosetta on Apple silicon
+        it("makes Windows installers with NSIS 3.12, whose makensis runs natively on either Mac architecture", () => {
+            expect(packaging.toolsets.nsis).toBe("1.2.1");
         });
 
         // Seshat loads the build for the architecture that the app runs on, which is the app's own, also under Rosetta

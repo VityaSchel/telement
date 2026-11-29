@@ -619,14 +619,17 @@ third-party notices from it, deletes its source maps, packs it into `webapp.asar
 - **Windows** (2026-11-29): built on a Mac, unsigned. Once,
   `pnpm install --filter=element-desktop --frozen-lockfile --os win32 --os darwin --cpu x64 --cpu arm64` adds seshat's
   Windows builds, which an install for the Mac skips. Then
-  `apps/desktop/telement/build.sh --reuse-web --win zip --x64 -c.npmRebuild=false` makes the portable zip; native
-  modules can't be rebuilt for Windows on a Mac. Upstream's `afterPack` keeps only `seshat-win32-x64`, which loads
-  `VCRUNTIME140.dll`: Electron doesn't ship it, and without the Visual C++ runtime the app starts without search.
-  `pkcs11js` is compiled on install for the system that installs it, so `packaging.ts` removes it from apps for another
-  platform: the app starts without it, and can't sign the user's identity with a smart card (X.509, which needs an
-  `x509` section in the config; Telement's has none). Upstream signs with signtool only when `ED_SIGNTOOL_SUBJECT_NAME`
-  and `ED_SIGNTOOL_THUMBPRINT` are set, so nothing is signed and SmartScreen warns. The NSIS installer (`--win nsis`)
-  needs Rosetta: electron-builder's `makensis` for macOS is x86_64 only.
+  `apps/desktop/telement/build.sh --reuse-web --win nsis zip --x64 -c.npmRebuild=false` makes the installer and the
+  portable zip; native modules can't be rebuilt for Windows on a Mac. Upstream's `afterPack` keeps only
+  `seshat-win32-x64`, which loads `VCRUNTIME140.dll`: Electron doesn't ship it, and without the Visual C++ runtime the
+  app starts without search. `pkcs11js` is compiled on install for the system that installs it, so `packaging.ts`
+  removes it from apps for another platform: the app starts without it, and can't sign the user's identity with a smart
+  card (X.509, which needs an `x509` section in the config; Telement's has none). Upstream signs with signtool only
+  when `ED_SIGNTOOL_SUBJECT_NAME` and `ED_SIGNTOOL_THUMBPRINT` are set, so nothing is signed and SmartScreen warns. The
+  installer is made with electron-builder's NSIS 3.12 toolset (`toolsets.nsis` `1.2.1`, still marked beta), whose
+  `makensis` has an arm64 build: the default toolset's, NSIS 3.0.4, is x86_64 only and needs Rosetta. electron-builder
+  writes the exe's icon and version information itself, so the `winCodeSign` toolset is only for signing and isn't
+  downloaded.
 
 ### What makes it Telement
 
@@ -652,10 +655,10 @@ third-party notices from it, deletes its source maps, packs it into `webapp.asar
 - `apps/desktop/telement/packaging.ts`, called from `electron-builder.ts` for the `telement-desktop` variant, sets what
   the variant JSON can't: the deb's recommendations (none), synopsis, description and copyright file, the license files
   in `resources`, what only the tar.gz holds (`install.txt` with a desktop file and icon, since the tarball has no
-  installer), the DMG's format, and an `afterPack` that removes the other Mac architecture's seshat build before
-  upstream's `afterPack` removes other platforms' (it keeps both Mac ones for universal apps), and `pkcs11js` from apps
-  for another platform than the building system's. The deb depends on `libasound2t64 | libasound2`: apt would
-  otherwise take OSS's emulation on Ubuntu 24.04 and the app would not start.
+  installer), the DMG's format, the NSIS toolset, and an `afterPack` that removes the other Mac architecture's seshat
+  build before upstream's `afterPack` removes other platforms' (it keeps both Mac ones for universal apps), and
+  `pkcs11js` from apps for another platform than the building system's. The deb depends on
+  `libasound2t64 | libasound2`: apt would otherwise take OSS's emulation on Ubuntu 24.04 and the app would not start.
 - The deb's synopsis is "Telegram-style Matrix client based on Element", with two sentences under it (2026-11-29).
   electron-builder takes the deb's description from the variant's, which is also the desktop file's `Comment`, so the
   longer one goes to fpm as a second `--description`, the one fpm keeps.
@@ -666,8 +669,8 @@ third-party notices from it, deletes its source maps, packs it into `webapp.asar
   and GPL-3.0 that diff-dom needs, which the credits in Help & about name (LGPL-3.0 section 4c).
 - `apps/desktop/src/telement/variant.test.ts` checks the variant, the config and the packaging: no Element URL schemes
   or services, the homeserver config, the OAuth rules below, the deb's dependencies and description, the license files,
-  the tar.gz files, the DMG's format, the seshat builds each app keeps and the apps that keep `pkcs11js`. The upstream
-  merge must keep `electron-builder.ts`'s `libasound2` line, its `afterPack` and the call to
+  the tar.gz files, the DMG's format, the NSIS toolset, the seshat builds each app keeps and the apps that keep
+  `pkcs11js`. The upstream merge must keep `electron-builder.ts`'s `libasound2` line, its `afterPack` and the call to
   `configureTelementPackaging`, and the desktop file in `telement/release` must follow the one electron-builder makes
   for the deb.
 
@@ -727,8 +730,8 @@ icon and keeps its name by choice.
 - The `ELEMENT_PROFILE_DIR` environment variable is shared with Element Desktop: if it is set, both apps use the
   same profile directory.
 - Built and checked on 2026-11-17: the signed and notarized macOS arm64 app, and Linux x64 `deb` and `tar.gz`. Windows
-  has only the zip built on a Mac (2026-11-29), checked by its files but never run on Windows; its installer and
-  signing are untested.
+  has only the installer and zip built on a Mac (2026-11-29), checked by their files but never run on Windows, and
+  is unsigned.
 
 ## CI
 
@@ -1751,7 +1754,8 @@ Deferred work:
 | 2026-11-29 | The account's settings open with a header like Telegram's: a 64px photo, the name in 20px semibold over the username, a pencil that edits it.   | [Colors, type and components](#colors-type-and-components)                           |
 | 2026-11-29 | Right pane titles are 17px semibold, the size of the room's name in the room header.                                                            | [Radius and spacing](#radius-and-spacing)                                            |
 | 2026-11-29 | The keyword field and its chips end their card 16px above its edge; the layout previews' bubble keeps no room for a time it doesn't show.       | [Radius and spacing](#radius-and-spacing)                                            |
-| 2026-11-29 | Windows packages are built on a Mac, unsigned, as a portable zip; an app for another platform than the building system's has no pkcs11js.       | [Building](#building)                                                                |
+| 2026-11-29 | Windows packages are built on a Mac, unsigned; an app for another platform than the building system's has no pkcs11js.                          | [Building](#building)                                                                |
+| 2026-11-29 | Windows installers are made with electron-builder's NSIS 3.12 toolset (1.2.1), whose makensis runs natively on Apple silicon.                   | [Building](#building)                                                                |
 
 ## Upstream merge log
 

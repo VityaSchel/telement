@@ -18,6 +18,7 @@ interface PackagingConfiguration {
     beforePack?: Configuration["beforePack"];
     afterPack?: Configuration["afterPack"];
     dmg?: { format?: DmgOptions["format"] };
+    toolsets?: Configuration["toolsets"];
     linux: { extraFiles?: Configuration["extraFiles"] };
     deb: { recommends?: string[]; synopsis?: string; fpm: string[] };
 }
@@ -106,6 +107,10 @@ export function configureTelementPackaging(config: PackagingConfiguration): void
         await removePkcs11OfOtherPlatform(context);
         if (typeof upstreamAfterPack === "function") await upstreamAfterPack(context);
     };
+
+    // NSIS 3.12, whose makensis has a build for each Mac architecture. That of the default toolset, NSIS 3.0.4, is x86_64
+    // only, so an installer for Windows built on Apple silicon would need Rosetta.
+    config.toolsets = { ...config.toolsets, nsis: "1.2.1" };
 
     // LZFSE, a little smaller than the default zlib and quicker to open. It needs macOS 10.11; Electron needs macOS 12.
     config.dmg = { ...config.dmg, format: "ULFO" };
