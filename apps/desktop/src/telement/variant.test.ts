@@ -183,10 +183,10 @@ describe("Telement desktop variant", () => {
         expect(config[key]).toBeUndefined();
     });
 
-    it("connects to matrix.org by its server config alone, as default_server_name is deprecated", () => {
-        expect(config.default_server_name).toBeUndefined();
+    it("names the homeserver matrix.org even when an offline start can't look it up, like Element's config", () => {
+        expect(config.default_server_name).toBe("matrix.org");
         expect(config.default_server_config).toEqual({
-            "m.homeserver": { base_url: "https://matrix-client.matrix.org", server_name: "matrix.org" },
+            "m.homeserver": { base_url: "https://matrix-client.matrix.org" },
             "m.identity_server": { base_url: "https://vector.im" },
         });
     });

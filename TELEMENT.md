@@ -629,9 +629,11 @@ third-party notices from it, deletes its source maps, packs it into `webapp.asar
   (`element.io/release/config.json`) it keeps the matrix.org homeserver, Element's identity server (`vector.im`) and
   integration manager (Scalar), and drops the update feed, crash report upload (`bug_report_endpoint_url`), PostHog
   analytics, the map tile key and Element's terms and privacy links. Without them there are no automatic updates, no
-  "submit debug logs", and location sharing maps only work on homeservers that advertise a tile server. The homeserver
-  is named by `default_server_config` alone, with matrix.org as its `server_name`: Element's also sets the deprecated
-  `default_server_name`, which looks matrix.org up on every start and logs a warning (2026-11-29).
+  "submit debug logs", and location sharing maps only work on homeservers that advertise a tile server. Like Element's,
+  it names the homeserver with both `default_server_name` and `default_server_config` (2026-11-29). The first is
+  deprecated and logs a warning in the developer console on every start, but without it a start with no session and no
+  network names the server `matrix-client.matrix.org` on the login page instead of matrix.org: the app takes a
+  `server_name` from the server config only once the homeserver has answered.
 - `web_base_url` and `help_url` keep Element's defaults (`app.element.io`, Element's help centre) until Telement hosts
   its own. `web_base_url` is used for Jitsi widget links and for links copied from inside the app.
 - `apps/desktop/package.json` sets the product name, so `pnpm start` in `apps/desktop` uses the Telement profile and
