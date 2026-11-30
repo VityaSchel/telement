@@ -1145,6 +1145,20 @@ Do not repeat:
       upload limit, and returns the pack's `info`: the display size, half the file's and 256px at most (Element then
       shows a 512px sticker at 256), the type and size, both animated flags, and as thumbnail the sticker itself when
       still or its uploaded first frame when animated.
+    - Tests: unit tests of the pack model, `ImagePackStore`, `ImagePackWriter`, the enabled list, pack edits, sending,
+      recent and favorite stickers, emoji, sizes, toasts and uploads (`apps/web/src/telement/stickers/`, with a browser
+      test of `prepareStickerImage` on real PNG, WebP and GIF images), of each view model
+      (`apps/web/src/viewmodels/telement/stickers/`), and of the timeline sticker, the chat list preview, the message
+      menu, the composer's suggestions (with a browser test of the panel's place over the timeline), room settings and
+      Roles & permissions; view tests, run in a browser with layout checks, and stories of the Stickers tab, the pack
+      preview, the pack editor, the pack list and the suggestions (`packages/shared-components/src/telement/stickers/`).
+      The Playwright happy path (`apps/web/playwright/e2e/stickers/stickers.spec.ts`) creates a pack from two PNGs,
+      giving each an emoji, sends its stickers from the Stickers tab, the pack's preview and the suggestions, checks
+      that another member sees them and that the pack room is in neither the chat list nor Search, and deletes the pack
+      in Settings, with screenshots of the drawer and the pack's preview. The sticker stories and both screenshots have
+      Linux baselines (2026-11-30), made in the playwright-server image with `pnpm test:playwright:screenshots` and,
+      kept to the sticker stories, `CI=1 playwright-screenshots vitest --project=storybook --run src/telement/stickers
+      --update=all` in `packages/shared-components`.
 
 ### GIFs
 
