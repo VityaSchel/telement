@@ -9,7 +9,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "test-utils-rtl";
+import { act, render, screen, within } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 
 import Modal from "../../Modal";
@@ -38,6 +38,7 @@ describe("StickerPackEditorDialog", () => {
     });
 
     afterEach(() => {
+        act(() => Modal.forceCloseAllModals());
         ImagePackStore.of(test.client).destroy();
         vi.restoreAllMocks();
     });
@@ -87,6 +88,28 @@ describe("StickerPackEditorDialog", () => {
         await vi.waitFor(() => expect(createDialog).toHaveBeenCalled());
         expect(onFinished).not.toHaveBeenCalled();
         await expect(guard.confirmClose()).resolves.toBe(false);
+    });
+
+    it("is named by its own titles over the Settings dialog, whose title has the same ID, as are its questions", async () => {
+        render(
+            <>
+                <h1 id="mx_BaseDialog_title">Settings: Stickers</h1>
+                <StickerPackEditorDialog
+                    client={test.client}
+                    target={{ roomId: MINE, stateKey: "moods" }}
+                    onFinished={vi.fn()}
+                />
+            </>,
+        );
+        expect(screen.getByRole("dialog", { name: "Edit pack" })).toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("button", { name: "Delete pack" }));
+        const deletion = await screen.findByRole("dialog", { name: "Delete Work moods?" });
+        await userEvent.click(within(deletion).getByRole("button", { name: "Cancel" }));
+
+        await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "!");
+        await userEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+        expect(await screen.findByRole("dialog", { name: "Discard your changes?" })).toBeInTheDocument();
     });
 
     it("opens as a dialog that asks the editor before a click beside it closes it", async () => {

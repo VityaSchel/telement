@@ -794,6 +794,19 @@ describe("RoomView", () => {
         await waitFor(() => expect(instance.state.e2eStatus).toBe(E2EStatus.Verified));
     });
 
+    it("keys the floating date and the unread mentions button apart (Telement)", async () => {
+        vi.spyOn(room, "getMyMembership").mockReturnValue(KnownMembership.Join);
+        const consoleError = vi.spyOn(console, "error");
+
+        const { container } = await mountRoomView();
+        await waitFor(() => expect(container.querySelector(".mx_RoomView_messagePanel")).not.toBeNull());
+
+        expect(consoleError).not.toHaveBeenCalledWith(
+            expect.stringContaining("Encountered two children with the same key"),
+            expect.anything(),
+        );
+    });
+
     it("updates live timeline when a timeline reset happens", async () => {
         const roomViewInstance = await getRoomViewInstance();
         const oldTimeline = roomViewInstance.state.liveTimeline;

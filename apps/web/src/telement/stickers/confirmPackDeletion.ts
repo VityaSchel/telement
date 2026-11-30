@@ -19,8 +19,11 @@ import QuestionDialog from "../../components/views/dialogs/QuestionDialog";
  * @returns whether the user confirmed.
  */
 export async function confirmPackDeletion(name: string, count: number, roomPack = false): Promise<boolean> {
+    const title = _t("telement|stickers|delete_pack_title", { name });
     const { finished } = Modal.createDialog(QuestionDialog, {
-        title: _t("telement|stickers|delete_pack_title", { name }),
+        title,
+        // Named by its own title, not by that of the Settings dialog it often opens over
+        ariaLabel: title,
         description: roomPack
             ? _t("telement|stickers|delete_room_pack_description", { count })
             : _t("telement|stickers|delete_pack_description", { count }),

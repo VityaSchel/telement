@@ -54,12 +54,14 @@ export function StickerPackEditorDialog({
         return () => guard?.attach();
     }, [guard, vm]);
 
+    const title =
+        target?.stateKey !== undefined ? _t("telement|stickers|edit_pack") : _t("telement|stickers|create_pack");
     return (
         <BaseDialog
             className="mx_TelementStickerPackEditor"
-            title={
-                target?.stateKey !== undefined ? _t("telement|stickers|edit_pack") : _t("telement|stickers|create_pack")
-            }
+            title={title}
+            // Named by its own title, not by that of the Settings dialog it often opens over
+            aria-label={title}
             onFinished={vm.close}
         >
             <StickerPackEditorView vm={vm} />

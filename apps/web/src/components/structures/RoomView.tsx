@@ -2768,7 +2768,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
             );
             // Telement: the date of the first message in view, held at the top while the timeline scrolls
             if (!hideMessagePanel) {
-                floatingDate = <TimelineFloatingDate key={this.state.room.roomId} room={this.state.room} />;
+                floatingDate = <TimelineFloatingDate key={`date ${this.state.room.roomId}`} room={this.state.room} />;
             }
         }
 
@@ -2790,7 +2790,11 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
         let unreadMentions: JSX.Element | undefined;
         if (floatingDate) {
             unreadMentions = (
-                <UnreadMentionsButton key={this.state.room.roomId} room={this.state.room} stacked={!!jumpToBottom} />
+                <UnreadMentionsButton
+                    key={`mentions ${this.state.room.roomId}`}
+                    room={this.state.room}
+                    stacked={!!jumpToBottom}
+                />
             );
         }
 

@@ -475,8 +475,11 @@ export class StickerPackEditorViewModel
      */
     public confirmClose = async (): Promise<boolean> => {
         if (this.finishing || !this.hasChanges()) return true;
+        const title = _t("telement|stickers|discard_title");
         const { finished } = Modal.createDialog(QuestionDialog, {
-            title: _t("telement|stickers|discard_title"),
+            title,
+            // Named by its own title, not by that of the Settings dialog the editor often opens over
+            ariaLabel: title,
             description: _t("telement|stickers|discard_description"),
             button: _t("telement|stickers|discard"),
             danger: true,

@@ -493,6 +493,7 @@ describe("StickerPackEditorViewModel", () => {
 
         expect(createDialog).toHaveBeenCalledWith(expect.anything(), {
             title: "Delete Work moods?",
+            ariaLabel: "Delete Work moods?",
             description:
                 "This deletes the pack and its 3 stickers on all your devices. Stickers you already sent stay in their chats.",
             button: "Delete pack",
@@ -530,6 +531,7 @@ describe("StickerPackEditorViewModel", () => {
         await Promise.resolve();
         expect(createDialog).toHaveBeenCalledWith(expect.anything(), {
             title: "Discard your changes?",
+            ariaLabel: "Discard your changes?",
             description: "Your changes to this pack haven't been saved.",
             button: "Discard",
             danger: true,
