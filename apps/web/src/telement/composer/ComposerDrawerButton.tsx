@@ -7,6 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { type JSX, useState } from "react";
 import classNames from "classnames";
+import FocusLock from "react-focus-lock";
 import { ReactionIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 import { ComposerDrawerView, useCreateAutoDisposedViewModel, useViewModel } from "@element-hq/web-shared-components";
 
@@ -49,6 +50,16 @@ function ComposerDrawer({ addEmoji, onClose, ...stickersProps }: ComposerDrawerP
 }
 
 /**
+ * Whether the drawer's focus lock looks after the focused element: not in one of Compound's menus opened from the
+ * drawer, such as a sticker's, which keeps the focus itself while it is open and gives it back when it closes. The
+ * lock would otherwise pull the focus back into the drawer, and the two would fight forever, freezing the app, when the
+ * menu is opened from the keyboard and focuses its first item.
+ */
+function isOutsideMenu(element: HTMLElement): boolean {
+    return !element.closest("[data-radix-menu-content]");
+}
+
+/**
  * The emoji button of the Telegram composer layout. It opens a drawer with Emoji and Stickers tabs above the composer.
  */
 export function ComposerDrawerButton({ menuPosition, ...drawerProps }: ComposerDrawerButtonProps): JSX.Element {
@@ -72,9 +83,10 @@ export function ComposerDrawerButton({ menuPosition, ...drawerProps }: ComposerD
                 menuClassName="mx_TelementComposerDrawer_menu"
                 onFinished={closeMenu}
                 managed={false}
-                focusLock
             >
-                <ComposerDrawer {...drawerProps} onClose={closeMenu} />
+                <FocusLock returnFocus whiteList={isOutsideMenu}>
+                    <ComposerDrawer {...drawerProps} onClose={closeMenu} />
+                </FocusLock>
             </ContextMenu>
         );
     }

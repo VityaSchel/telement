@@ -100,6 +100,28 @@ describe("ComposerDrawerButton", () => {
         expect(screen.getByRole("textbox", { name: "Search" })).not.toHaveFocus();
     });
 
+    it("leaves the focus in a menu opened from the drawer, which keeps it itself, and elsewhere brings it back", async () => {
+        renderButton();
+        await userEvent.click(screen.getByRole("button", { name: "Emoji" }));
+        await waitFor(() => expect(screen.getByRole("tab", { name: "Smileys & People" })).toHaveFocus());
+        // Where Compound puts a menu, such as a sticker's: outside the drawer, under the page's body
+        const menu = document.createElement("div");
+        menu.setAttribute("data-radix-menu-content", "");
+        const item = document.createElement("button");
+        menu.append(item);
+        const outside = document.createElement("button");
+        document.body.append(menu, outside);
+
+        item.focus();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(item).toHaveFocus();
+
+        outside.focus();
+        await waitFor(() => expect(screen.getByRole("tab", { name: "Smileys & People" })).toHaveFocus());
+        menu.remove();
+        outside.remove();
+    });
+
     it("gives focus back to the button on close", async () => {
         renderButton();
         const button = screen.getByRole("button", { name: "Emoji" });
