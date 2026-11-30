@@ -579,6 +579,14 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
                     this.editorRef.current?.focus();
                 }
                 break;
+            case Action.ClearAndFocusSendMessageComposer:
+                // Telement: as the rich text composer does, for a sticker sent in place of the emoji typed for it
+                if (payload.timelineRenderingType !== this.context.timelineRenderingType) break;
+                this.model.reset([]);
+                this.editorRef.current?.clearUndoHistory();
+                this.editorRef.current?.focus();
+                this.clearStoredEditorState();
+                break;
             case Action.ComposerInsert:
                 if (payload.timelineRenderingType !== this.context.timelineRenderingType) break;
                 if (payload.composerType !== ComposerType.Send) break;

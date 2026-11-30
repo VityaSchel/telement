@@ -1,0 +1,64 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/*
+ * Docked above the composer as its own bar, with a line on top as the composer has. The 12px inset puts the first
+ * sticker's drawn edge, 4px into its cell, under the paperclip's glyph. It shrinks to the height it is given and
+ * scrolls.
+ */
+.panel {
+    box-sizing: border-box;
+    min-block-size: 0;
+    padding: var(--cpd-space-2x) var(--cpd-space-3x);
+    background-color: var(--cpd-color-bg-canvas-default);
+    border-block-start: var(--cpd-border-width-1) solid var(--cpd-color-separator-primary);
+}
+
+/* Telegram's grid: as many square cells of at least 80px as fit a row, sharing its width */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+}
+
+.suggestion {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    border-radius: var(--tl-radius-row);
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+    }
+}
+
+/* The sticker the arrow keys picked, filled as a hovered one is */
+.selected {
+    background-color: var(--cpd-color-bg-subtle-primary);
+}
+
+/* Telegram leaves 4px around each sticker */
+.image {
+    inline-size: calc(100% - var(--cpd-space-2x));
+    block-size: calc(100% - var(--cpd-space-2x));
+}
+
+/* Pressed, a sticker shrinks a little, as in the Stickers tab */
+.suggestion:active .image {
+    scale: 0.95;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .image {
+        transition: scale 0.1s ease-out;
+    }
+}

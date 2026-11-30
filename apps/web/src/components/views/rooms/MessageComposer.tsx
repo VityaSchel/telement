@@ -19,7 +19,7 @@ import {
 import { Tooltip } from "@vector-im/compound-web";
 import { logger } from "matrix-js-sdk/src/logger";
 import { SendSolidIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
-import { useCreateAutoDisposedViewModel } from "@element-hq/web-shared-components";
+import { type StickerSuggestionsHandle, useCreateAutoDisposedViewModel } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../languageHandler";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
@@ -63,6 +63,8 @@ import { TelegramComposerActions } from "../../../telement/composer/TelegramComp
 import { VoiceMessageButton } from "../../../telement/composer/VoiceMessageButton";
 import { notifyDraftChanged } from "../../../telement/room-list/roomDrafts";
 import { setComposerReply } from "../../../telement/composer/composerReplies";
+import { StickerSuggestions } from "../../../telement/composer/StickerSuggestions";
+import { type ComposerMessage } from "../../../telement/stickers";
 
 // The prefix used when persisting editor drafts to localstorage.
 export const WYSIWYG_EDITOR_STATE_STORAGE_PREFIX = "mx_wysiwyg_state_";
@@ -105,6 +107,8 @@ interface IState {
     isWysiwygLabEnabled: boolean;
     isRichTextEnabled: boolean;
     initialComposerContent: string;
+    /** Telement: what the composer holds, for the stickers suggested while it is emoji alone. */
+    stickerMessage: ComposerMessage | null;
 }
 
 type WysiwygComposerState = {
@@ -118,6 +122,7 @@ export class MessageComposer extends React.Component<IProps, IState> {
     private messageComposerInput = createRef<SendMessageComposerClass>();
     private voiceRecordingButton = createRef<VoiceRecordComposerTile>();
     private ref = createRef<HTMLDivElement>();
+    private stickerSuggestions = createRef<StickerSuggestionsHandle>();
 
     private _voiceRecording?: VoiceMessageRecording;
 
@@ -151,6 +156,7 @@ export class MessageComposer extends React.Component<IProps, IState> {
             isWysiwygLabEnabled: isWysiwygLabEnabled,
             isRichTextEnabled: isRichTextEnabled,
             initialComposerContent: initialComposerContent,
+            stickerMessage: isWysiwygLabEnabled ? { kind: "html", html: initialComposerContent } : null,
         };
     }
 
@@ -403,6 +409,7 @@ export class MessageComposer extends React.Component<IProps, IState> {
         });
         this.setState({
             isComposerEmpty: model.isEmpty,
+            stickerMessage: { kind: "parts", parts: model.parts.map(({ type, text }) => ({ type, text })) },
         });
     };
 
@@ -411,7 +418,28 @@ export class MessageComposer extends React.Component<IProps, IState> {
         this.setState({
             composerContent: content,
             isComposerEmpty: content?.length === 0,
+            stickerMessage: { kind: "html", html: content },
         });
+    };
+
+    // Telement: a sticker sent from the suggestions takes the place of the emoji typed for it
+    private clearComposer = (): void => {
+        if (this.state.isWysiwygLabEnabled) this.setState({ composerContent: "", initialComposerContent: "" });
+        dis.dispatch({
+            action: Action.ClearAndFocusSendMessageComposer,
+            timelineRenderingType: this.context.timelineRenderingType,
+        });
+    };
+
+    // Telement: while stickers are suggested, the arrow keys, Enter and Escape typed in the text field are theirs first.
+    // Element's autocomplete keeps its keys: it opens for text such as ":" or "@", which suggests no stickers anyway.
+    private onKeyDownCapture = (event: React.KeyboardEvent): void => {
+        const field = event.target instanceof Element ? event.target.closest("[contenteditable='true']") : null;
+        if (!field || !this.ref.current?.contains(field) || this.ref.current.querySelector(".mx_Autocomplete")) return;
+        if (this.stickerSuggestions.current?.handleKeyDown(event.nativeEvent)) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
     };
 
     private onRichTextToggle = async (): Promise<void> => {
@@ -602,8 +630,24 @@ export class MessageComposer extends React.Component<IProps, IState> {
         });
 
         return (
-            <div className={classes} ref={this.ref} role="region" aria-label={_t("a11y|message_composer")}>
+            <div
+                className={classes}
+                ref={this.ref}
+                role="region"
+                aria-label={_t("a11y|message_composer")}
+                onKeyDownCapture={this.onKeyDownCapture}
+            >
                 <div className="mx_MessageComposer_wrapper">
+                    {canSendMessages && (
+                        <StickerSuggestions
+                            key={`${this.props.room.roomId} ${this.threadId}`}
+                            ref={this.stickerSuggestions}
+                            room={this.props.room}
+                            threadId={this.threadId}
+                            message={this.state.haveRecording ? null : this.state.stickerMessage}
+                            onSent={this.clearComposer}
+                        />
+                    )}
                     <MessageComposerUrlPreviewWrapper urlPreviewVm={this.props.urlPreviewVm} />
                     <UserIdentityWarning room={this.props.room} key={this.props.room.roomId} />
                     <ReplyPreview

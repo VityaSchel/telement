@@ -10,7 +10,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
-import { fireEvent, render, waitFor } from "test-utils-rtl";
+import { act, fireEvent, render, waitFor } from "test-utils-rtl";
 import { type MatrixClient, MsgType } from "matrix-js-sdk/src/matrix";
 import userEvent from "@testing-library/user-event";
 import { createTestClient, mkEvent, mkStubRoom, stubClient, mockPlatformPeg, tearDownAfterTest } from "test-utils";
@@ -23,7 +23,8 @@ import { type RoomContextType, TimelineRenderingType, MainSplitContentType } fro
 import EditorModel from "../../../editor/model";
 import { createPartCreator } from "../../../editor/__mocks__";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
-import defaultDispatcher from "../../../dispatcher/dispatcher";
+import defaultDispatcher, { MatrixDispatcher } from "../../../dispatcher/dispatcher";
+import { Action } from "../../../dispatcher/actions";
 import DocumentOffset from "../../../editor/offset";
 import { Layout } from "../../../settings/enums/Layout";
 import { doMaybeLocalRoomAction } from "../../../utils/local-room";
@@ -303,6 +304,31 @@ describe("<SendMessageComposer/>", () => {
             expect(JSON.parse(localStorage.getItem("mx_cider_state_myfakeroom")!)).toStrictEqual({
                 parts: [{ type: "plain", text: "Notes from call" }],
             });
+        });
+
+        it("clears itself when its timeline's composer is asked to, as for a sticker sent in place of the emoji typed", () => {
+            const onDraft = vi.fn();
+            const stop = onDraftChanged("myfakeroom", onDraft);
+            const { container } = getComponent();
+            addTextToComposer(container, "😂");
+            // The real dispatcher, as the spy stubs it out
+            const dispatch = (timelineRenderingType: TimelineRenderingType): void =>
+                act(() =>
+                    MatrixDispatcher.prototype.dispatch.call(
+                        defaultDispatcher,
+                        { action: Action.ClearAndFocusSendMessageComposer, timelineRenderingType },
+                        true,
+                    ),
+                );
+
+            dispatch(TimelineRenderingType.Thread);
+            expect(container.textContent).toBe("😂");
+
+            dispatch(TimelineRenderingType.Room);
+            expect(container.textContent).toBe("");
+            expect(container.querySelector('[role="textbox"]')).toHaveFocus();
+            stop();
+            expect(onDraft).toHaveBeenCalled();
         });
 
         it("persists state correctly without replyToEvent onbeforeunload", () => {

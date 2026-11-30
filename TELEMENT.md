@@ -453,7 +453,9 @@ What Telement changes in Element's behavior, apart from the features described f
   room types `m.image_pack` and `com.beeper.image_pack`), such as the user's own pack room, aren't chats: they show
   in neither the chat list (nor its badges and the threads activity), Search, Forward, `#` autocomplete nor a space's
   Add existing room. Settings has a Stickers tab after Appearance, and a group room's settings one after Roles &
-  permissions, which has a "Change sticker packs" row.
+  permissions, which has a "Change sticker packs" row. A message of emoji alone gets the user's stickers carrying them
+  suggested above the composer, where the arrow keys pick one, Enter sends it in place of the emoji and Escape hides
+  them.
 - **Defaults:** GIFs autoplay, and the message layout is bubbles.
 - **Settings tabs** (2026-11-23): the user settings keep Element's tab names in a new order: Account, Notifications,
   Appearance (with a theme icon), Sidebar, Preferences, Voice & video, Security & privacy, Encryption, Devices,
@@ -900,6 +902,22 @@ Do not repeat:
       five stickers a row after an Add tile that also takes dropped images, and Delete pack in red and Done at the
       bottom. Emoji (D4 a): each tile shows its sticker's first emoji in its corner, and a click opens a popover with
       the sticker, its emoji as removable chips and the emoji picker to add more, 20 at most.
+- Decided (2026-11-30, the user's picks on a second picks page, by its item numbers):
+    - Toasts for sticker actions stay Element's, at the bottom left of the window (1 a).
+    - The preview of a pack the user can add keeps the note that adding saves a copy that the room's later changes
+      don't reach (2 a), and a sticker bridged from Telegram keeps Open the pack, its t.me link (4 a).
+    - The drawer closes once a sticker is sent from the Stickers tab (3 a).
+    - A sticker sent from a pack's preview replies to the message that chat's composer is replying to (5 a).
+    - A pack copied from a room shows once in the Stickers tab, as the user's copy among their packs (6 a).
+    - Closing the pack editor with unsaved changes asks "Discard your changes?" first (7 a).
+    - The pack editor's Done stays disabled until every sticker has an emoji, with a note saying so, and each sticker
+      without one marked (8 a).
+    - Clicking the pack's icon in the editor opens a menu with Change icon and Use first sticker, which drops a custom
+      icon so the pack shows its first sticker (9 a).
+    - An × on the Stickers tab's Recent header clears the recent stickers, on every device, with a toast (10 a).
+    - Room settings › Stickers is only in group rooms, not in direct messages (11 a).
+    - No suggestion is picked as they appear, so Enter sends the emoji as text until an arrow key picks a sticker
+      (12 a); Escape hides them until the message changes, and a second Escape cancels a reply (13 a).
 - Progress:
     - Element's sticker picker is deleted: `Stickerpicker.tsx` with its styles and placeholder, the composer's state
       for it, the Ctrl/Cmd+; shortcut, `WidgetUtils`' sticker picker helpers, the `m.stickerpicker` account widget's
@@ -1037,7 +1055,7 @@ Do not repeat:
       a click beside the dialog ("Discard your changes?").
     - Settings › Stickers (`StickersUserSettingsTab`, after Appearance, D2 a) is in Telement's settings style: the
       group Suggestions with the switch "Suggest stickers by emoji" (`Stickers.suggestByEmoji`, an account setting, on
-      by default; the suggestions come next) and "Shows your matching stickers above the composer while you type
+      by default, see the suggestions below) and "Shows your matching stickers above the composer while you type
       emoji." under its card; Animation with "Loop animated stickers" and "Animated stickers stay still when your
       system is set to reduce motion."; and Sticker packs (`StickerPackListView`, `StickerPacksSettingsViewModel`),
       whose card starts with "Create a pack" in the accent and lists the packs the Stickers tab offers from the user's
@@ -1066,6 +1084,28 @@ Do not repeat:
       Only group rooms have the tab and the row (`offersRoomPacks`, 11 a): a direct message's settings, as Element
       tells direct messages (`DMRoomMap`), have neither, though packs another app put in one still show in its
       Stickers tab.
+    - Suggestions while typing (`StickerSuggestionsView`, `StickerSuggestionsViewModel`, placed by
+      `StickerSuggestions` in `MessageComposer`, D6 a): whenever the message is emoji alone, Telegram's panel docks
+      on the composer's top line, across its width, over the timeline. An emoji's skin tone, presentation selector and
+      ZWJ sequence belong to it and spaces between emoji are left out, as when Element shows such a message in big
+      emoji; any other text, a pill or formatting shows nothing. The panel holds square cells of at least 80px sharing
+      each row (Telegram's `width / floor(width / 80)`), each sticker 8px smaller, the first one's edge under the
+      paperclip's glyph, and takes half the timeline's height at most, scrolling beyond it. It covers the timeline's
+      floating buttons and leaves the reply preview, which is part of the composer, clear. It shows the stickers
+      carrying any of the emoji, each once and matched without skin tones and presentation selectors, in the order of
+      the Stickers tab's search (favorites, recent stickers, this room's packs and its spaces', then the user's own),
+      those carrying more of the different emoji first; the brief left the order open. The focus stays in the text
+      field: up picks the first sticker of the row next to it and down the very first, as in Telegram, then the arrows
+      move a row or a sticker (left and right move the caret until one is picked, and down from the last row goes back
+      to typing); the picked sticker gets the hover's gray fill, Enter sends it (with none picked, Enter sends the text
+      as before), and Escape hides the panel until the message changes (a second Escape cancels the reply, as before).
+      Clicking a sticker sends it too. A sticker sent goes where the composer would send the message, in its thread
+      and as a reply to the message it replies to (`composerReplies`), and takes the emoji's place: the composer is
+      cleared, the plain one through `ClearAndFocusSendMessageComposer`, which only the rich text one heard before. It
+      works in the plain composer and the rich text lab, in threads too, and hides while "Suggest stickers by emoji"
+      is off or a voice message is recorded. Element's autocomplete keeps its keys and comes first: it opens for text
+      such as ":", "@" or "#", which is never emoji alone, so the two don't show together. Animated stickers move as in
+      the Stickers tab.
     - Animated stickers loop in the tab (only the rows in view are drawn) while the account setting
       `Stickers.loopAnimated` ("Loop animated stickers", on by default; its switch is in Settings › Stickers) is
       on; when it is off they show their first frame and play while hovered or focused; when the system asks for
@@ -1187,8 +1227,11 @@ Do not repeat:
       line (46px, 36px in the rich text composer) and has no margin above or below, so the composer keeps its height
       while a voice message is recorded, played back and sent (2026-11-29). The video note record button still lands
       with the redesign.
-    - Next: the record button with the video note overlay, the rest of the sticker packs (suggestions) and the GIFs
-      tab.
+    - A message of emoji alone gets the stickers carrying them suggested in a panel docked on the composer's top line
+      (2026-11-30, see [Stickers pane](#stickers-pane)). While it shows, the arrow keys, Enter and Escape typed in the
+      text field go to it first (`onKeyDownCapture` on `MessageComposer`'s region), in the plain composer and the
+      rich text lab alike.
+    - Next: the record button with the video note overlay and the GIFs tab.
 
 ### Radius and spacing
 
@@ -2040,6 +2083,15 @@ Deferred work:
 | 2026-11-30 | Members who may not change a room's packs get Add to my stickers there, which adds a copy.                                                      | [Stickers pane](#stickers-pane)                                                      |
 | 2026-11-30 | Roles & permissions has one Change sticker packs row, which sets the level of both pack event names at once.                                    | [Stickers pane](#stickers-pane)                                                      |
 | 2026-11-30 | A sticker sent from a pack's preview opened in a chat replies to the message that chat's composer is replying to, as from the Stickers tab.     | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | Stickers are suggested whenever the message is emoji alone, in Telegram's panel on the composer's top line, up to half the timeline.            | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | Arrow keys pick a suggested sticker, Enter or a click sends it in place of the emoji, and Escape hides them until the message changes.          | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | Sticker toasts stay Element's, the drawer closes after sending, and a pack copied from a room shows once, as the user's copy.                   | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | The pack preview keeps the note that adding saves a copy, and a sticker bridged from Telegram keeps the link to its pack.                       | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | No suggested sticker is picked as they appear: Enter sends the emoji as text until an arrow key picks one.                                      | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | The pack editor's Done stays disabled until every sticker has an emoji; a note says so, and each sticker without one is marked.                 | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | Clicking the pack's icon in the editor opens a menu: Change icon, and Use first sticker, which drops a custom icon.                             | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | An × on the Stickers tab's Recent header clears the recent stickers on every device, with a toast.                                              | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | Room settings › Stickers is only in group rooms, not in direct messages, and so is Roles & permissions' Change sticker packs row.               | [Stickers pane](#stickers-pane)                                                      |
 
 ## Upstream merge log
 

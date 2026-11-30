@@ -6,8 +6,9 @@ Please see LICENSE files in the repository root for full details.
 */
 
 /*
- * Telement's sticker packs, as spec image packs (MSC2545): what the Stickers tab, the pack preview, Settings › Stickers
- * and the pack editor build on. The views use what comes first; the rest is there for the parts still to come.
+ * Telement's sticker packs, as spec image packs (MSC2545): what the Stickers tab, the pack preview, Settings › Stickers,
+ * the pack editor and the suggestions while typing build on. The views use what comes first; the rest is there for the
+ * parts still to come.
  */
 
 export {
@@ -49,7 +50,7 @@ export { preparePackIcon, prepareStickerImage, StickerImageError, StickerImagePr
 export { uploadStickerImage } from "./uploadStickerImage";
 export { confirmPackDeletion } from "./confirmPackDeletion";
 
-/** @knipignore - the rest of the packs' API, for the suggestions while typing and what comes after them */
+/** @knipignore - the rest of the packs' API, for what comes after them */
 export {
     ImagePackEventType,
     ImagePackRoomsEventType,
@@ -63,7 +64,7 @@ export {
     type ImagePackUsage,
     type PackSourceReference,
 } from "./imagePackEvents";
-/** @knipignore - the rest of the packs' API, for the suggestions while typing and what comes after them */
+/** @knipignore - the rest of the packs' API, for what comes after them */
 export {
     isStickerImage,
     isValidShortcode,
@@ -73,24 +74,24 @@ export {
     type PackImage,
     type ParsedImagePack,
 } from "./parseImagePack";
-/** @knipignore - the rest of the packs' API, for the suggestions while typing and what comes after them */
+/** @knipignore - the rest of the packs' API, for what comes after them */
 export { ImagePackRoomType, isImagePackRoom } from "./imagePackRoom";
 export { type EnabledPack, imagePackKey } from "./ImagePackStore";
-/** @knipignore - the rest of the packs' API, for the suggestions while typing and what comes after them */
+/** @knipignore - the rest of the packs' API, for what comes after them */
 export { type StickerPackReference } from "./ImagePackStore";
 export { canEditPacks } from "./ImagePackWriter";
-/** @knipignore - the rest of the packs' API, for the suggestions while typing and what comes after them */
+/** @knipignore - the rest of the packs' API, for what comes after them */
 export { type NewPack, type NewSticker, type PackLocation } from "./ImagePackWriter";
-/** @knipignore - the rest of the packs' API, for the suggestions while typing and what comes after them */
+/** @knipignore - the rest of the packs' API, for what comes after them */
 export {
     LARGE_ANIMATED_BYTES,
     MAX_ANIMATED_BYTES,
     MAX_ANIMATED_SIDE,
     type PreparedStickerImage,
 } from "./prepareStickerImage";
-/** @knipignore - the rest of the packs' API, for the suggestions while typing and what comes after them */
+/** @knipignore - the rest of the packs' API, for what comes after them */
 export { buildStickerContent, type SendStickerOptions } from "./sendSticker";
-/** @knipignore - the rest of the packs' API, for the suggestions while typing and what comes after them */
+/** @knipignore - the rest of the packs' API, for what comes after them */
 export {
     addFavoriteSticker,
     addRecentSticker,
@@ -101,5 +102,7 @@ export {
     removeFavoriteSticker,
     type StickerSource,
 } from "./stickerCollections";
-/** @knipignore - the rest of the packs' API, for the suggestions while typing and what comes after them */
-export { stickerMatchesEmoji, withStickerEmoji } from "./stickerEmoji";
+export { stickerMatchesEmoji } from "./stickerEmoji";
+export { type ComposerMessage, emojiOfMessage } from "./messageEmoji";
+/** @knipignore - the rest of the packs' API, for what comes after them */
+export { withStickerEmoji } from "./stickerEmoji";

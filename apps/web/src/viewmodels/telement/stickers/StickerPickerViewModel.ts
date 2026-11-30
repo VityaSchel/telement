@@ -41,7 +41,7 @@ import {
     toggleFavoriteSticker,
     watchStickerAnimation,
 } from "../../../telement/stickers";
-import { packIcon, stickerItem } from "./stickerItem";
+import { packIcon, packsInStripOrder, stickerItem } from "./stickerItem";
 import { openStickerPackSheet } from "../../../telement/stickers/StickerPackSheet";
 import { openPackEditor } from "../../../telement/stickers/openPackEditor";
 
@@ -79,28 +79,6 @@ function emojiIn(text: string): string[] {
 }
 
 /**
- * The packs in the order of the Telegram strip: this room's packs (and its spaces'), then the user's own and those
- * they enabled, then the legacy personal pack.
- */
-function stripOrder(packs: ImagePack[]): ImagePack[] {
-    const rank = (pack: ImagePack): number => {
-        switch (pack.source) {
-            case ImagePackSource.Room:
-            case ImagePackSource.Space:
-                return 0;
-            case ImagePackSource.Enabled:
-                return 1;
-            default:
-                return 2;
-        }
-    };
-    return packs
-        .map((pack, index) => ({ pack, index }))
-        .sort((a, b) => rank(a.pack) - rank(b.pack) || a.index - b.index)
-        .map(({ pack }) => pack);
-}
-
-/**
  * View model of the composer drawer's Stickers tab: the user's favorite and recent stickers and the packs they can use
  * in the room, from {@link ImagePackStore}, kept up to date. It searches stickers by emoji and text, sends them as the
  * composer would (in its thread, as a reply), and changes the favorites and recent stickers, which it can also empty.
@@ -135,7 +113,7 @@ export class StickerPickerViewModel
         const { client, room } = this.props;
         const favorites = this.store.getFavoriteStickers();
         const recent = this.store.getRecentStickers();
-        const packs = stripOrder(this.store.getStickerPacks(room.roomId));
+        const packs = packsInStripOrder(this.store.getStickerPacks(room.roomId));
         const favoriteUrls = new Set(favorites.map((entry) => entry.url));
 
         const toSticker = (id: string, entry: StickerEntry): StickerPickerSticker => ({

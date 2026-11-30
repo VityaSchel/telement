@@ -416,6 +416,10 @@ exports[`RoomView > for a local room > in state NEW > should match the snapshot 
           class="mx_MessageComposer_wrapper"
         >
           <div
+            class="mx_TelementStickerSuggestions"
+            style="max-height: 0;"
+          />
+          <div
             class="mx_MessageComposer_row"
           >
             <button
@@ -815,6 +819,10 @@ exports[`RoomView > for a local room > in state NEW > that is encrypted > should
         <div
           class="mx_MessageComposer_wrapper"
         >
+          <div
+            class="mx_TelementStickerSuggestions"
+            style="max-height: 0;"
+          />
           <div
             class="mx_MessageComposer_row"
           >
@@ -1503,6 +1511,10 @@ exports[`RoomView > should hide the header when hideHeader=true 1`] = `
             class="mx_MessageComposer_wrapper"
           >
             <div
+              class="mx_TelementStickerSuggestions"
+              style="max-height: 0;"
+            />
+            <div
               class="mx_MessageComposer_row"
             >
               <button
@@ -2038,6 +2050,10 @@ exports[`RoomView > should hide the pinned message banner when hidePinnedMessage
             class="mx_MessageComposer_wrapper"
           >
             <div
+              class="mx_TelementStickerSuggestions"
+              style="max-height: 0;"
+            />
+            <div
               class="mx_MessageComposer_row"
             >
               <button
@@ -2572,6 +2588,10 @@ exports[`RoomView > should hide the right panel when hideRightPanel=true 1`] = `
           <div
             class="mx_MessageComposer_wrapper"
           >
+            <div
+              class="mx_TelementStickerSuggestions"
+              style="max-height: 0;"
+            />
             <div
               class="mx_MessageComposer_row"
             >
@@ -3401,6 +3421,10 @@ exports[`RoomView > should not display the timeline when the room encryption is 
             class="mx_MessageComposer_wrapper"
           >
             <div
+              class="mx_TelementStickerSuggestions"
+              style="max-height: 0;"
+            />
+            <div
               class="mx_MessageComposer_row"
             >
               <button
@@ -3983,6 +4007,9 @@ exports[`RoomView > video rooms > should render joined video room view 1`] = `
               <div
                 class="mx_MessageComposer_wrapper"
               >
+                <div
+                  class="mx_TelementStickerSuggestions"
+                />
                 <div
                   class="mx_MessageComposer_row"
                 >

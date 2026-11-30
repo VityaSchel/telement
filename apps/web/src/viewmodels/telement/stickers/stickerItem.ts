@@ -10,7 +10,13 @@ import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 
 import { _t } from "../../../languageHandler";
 import { mediaFromMxc } from "../../../customisations/Media";
-import { type ImagePack, isAnimatedSticker, readStickerEmoji, type StickerEntry } from "../../../telement/stickers";
+import {
+    type ImagePack,
+    ImagePackSource,
+    isAnimatedSticker,
+    readStickerEmoji,
+    type StickerEntry,
+} from "../../../telement/stickers";
 
 /** The size of the server's still of an animated sticker without one of its own: the picker's cells, at 2×. */
 const STILL_SIZE = 128;
@@ -51,4 +57,26 @@ export function packIcon(client: MatrixClient, pack: ImagePack): { src?: string;
         round = !!avatar && avatar === pack.avatarUrl;
     }
     return { src, round };
+}
+
+/**
+ * The packs in the order of the Telegram strip: this room's packs (and its spaces'), then the user's own and those
+ * they enabled, then the legacy personal pack.
+ */
+export function packsInStripOrder(packs: ImagePack[]): ImagePack[] {
+    const rank = (pack: ImagePack): number => {
+        switch (pack.source) {
+            case ImagePackSource.Room:
+            case ImagePackSource.Space:
+                return 0;
+            case ImagePackSource.Enabled:
+                return 1;
+            default:
+                return 2;
+        }
+    };
+    return packs
+        .map((pack, index) => ({ pack, index }))
+        .sort((a, b) => rank(a.pack) - rank(b.pack) || a.index - b.index)
+        .map(({ pack }) => pack);
 }

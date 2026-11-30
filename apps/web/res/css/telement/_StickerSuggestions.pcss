@@ -1,0 +1,21 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/*
+ * The stickers suggested while typing emoji, over the timeline: docked on the composer's top line, across the
+ * composer's width, so the reply preview and the rest of the composer stay clear. StickerSuggestions caps the height
+ * at half the timeline's, within which the panel scrolls. It covers the timeline's floating buttons (z-index 1000), as
+ * the autocomplete does.
+ */
+.mx_TelementStickerSuggestions {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: calc(100% + var(--cpd-border-width-1));
+    z-index: 1001;
+    display: flex;
+    flex-direction: column;
+}
