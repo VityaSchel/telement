@@ -466,7 +466,10 @@ What Telement changes in Element's behavior, apart from the features described f
   tab's list of the user's GIFs or take it out; in that list, right-clicking a GIF, or Shift+F10 or the context menu
   key on it, opens a menu with Remove from GIFs too. When one of several uploads ends, the upload bar drops that one;
   Element dropped the first one listed.
-- **Defaults:** GIFs autoplay, and the message layout is bubbles.
+- **Defaults:** GIFs autoplay, and the message layout is bubbles. With reduced motion, "Autoplay GIFs" is off and
+  can't be turned on, as "Show chat effects" and the sticker looping switch: GIFs in chats show their first frame and
+  play while hovered (2026-11-30). Each of the three then says "Off while your system is set to reduce motion." under
+  its label, where Element said nothing.
 - **Settings tabs** (2026-11-23): the user settings keep Element's tab names in a new order: Account, Notifications,
   Appearance (with a theme icon), Sidebar, Preferences, Voice & video, Security & privacy, Encryption, Devices,
   Keyboard, Labs, Ignored users (a lab) and Help & about. Within Preferences, the five desktop toggles moved to the
@@ -1085,7 +1088,8 @@ Do not repeat:
       group Suggestions with the switch "Suggest stickers by emoji" (`Stickers.suggestByEmoji`, an account setting, on
       by default, see the suggestions below) and "Shows your matching stickers above the composer while you type
       emoji." under its card; Animation with "Loop animated stickers" and "Animated stickers stay still when your
-      system is set to reduce motion."; and Sticker packs (`StickerPackListView`, `StickerPacksSettingsViewModel`),
+      system is set to reduce motion." (under reduced motion the switch is off and disabled, and says so under its
+      label, see [GIFs](#gifs)); and Sticker packs (`StickerPackListView`, `StickerPacksSettingsViewModel`),
       whose card starts with "Create a pack" in the accent and lists the packs the Stickers tab offers from the user's
       own, in its order: the packs they made, their copies ("10 stickers · From <room>") and packs other clients
       enabled, a pack in a room they're not in ("This pack is in a room you're not in."), then the legacy pack with
@@ -1247,6 +1251,10 @@ Do not repeat:
       sends go first, and a GIF in a chat has Save GIF / Remove from GIFs in its message menu (D7 a), where clicking it
       opens the picture viewer as before. Removing happens there and, since 2026-11-30, from the GIF's menu in the
       tab; past 50 the oldest drops off.
+    - Reduced motion (D15 a): the tab shows first frames, and "Autoplay GIFs" follows reduced motion, so GIFs in chats
+      stay still and play while hovered. The disabled switch says why (2026-11-30, the user's follow-up): "Off while
+      your system is set to reduce motion." under its label, worded as the sticker looping card's line; "Show chat
+      effects" and "Loop animated stickers", disabled under reduced motion too, say the same.
 - What the GIFs tab builds on (2026-11-30, `apps/web/src/telement/gifs/`):
     - `GiphyClient` asks GIPHY's trending and search endpoints for 50 GIFs at a time, rated up to R, searches in the
       app's language when GIPHY has it, and names in `fields` only what Telement reads. Requests are plain GETs
@@ -1310,7 +1318,10 @@ Do not repeat:
       as no upload's `promise` is ever set). A GIF that can't be downloaded, or is too large, says "Couldn't send the
       GIF." in a toast (the sticker toasts' `showStickerToast`); Element's dialog still says when an upload fails.
     - Animation (`gifAnimation.ts`): GIFs loop in the tab while "Autoplay GIFs" is on, else show their first frame and
-      play while hovered or focused; with reduced motion they stay on their first frame.
+      play while hovered or focused; with reduced motion they stay on their first frame. `autoplayGifs` has
+      Element's `ReducedMotionController`, as `Stickers.loopAnimated` does. The controller (upstream, marked
+      "Telement") gives the caption as its `settingDisabled`, which Element's `SettingsFlag` shows under a disabled
+      switch, as it does for Element's own disabled switches that have a reason; Element's controller returned `true`.
     - The menu (2026-11-30): while the user's GIFs are shown (`showsSavedGifs`), the grid is the trigger of Compound's
       `ContextMenu`, as the Stickers tab's is, with Remove from GIFs (`removeSavedGif`, which calls `unsaveGif` in
       `toggleSavedGif.ts`, the message menu's removal and toasts). Right-clicking beside the GIFs, or anywhere in
@@ -2261,7 +2272,9 @@ Deferred work:
 | 2026-11-30 | "Preparing GIF…" shows in the upload bar while a GIF downloads; its × stops the download.                                                       | [GIFs](#gifs)                                                                        |
 | 2026-11-30 | The user's GIFs sync in account data as homeserver copies, 50 at most; sent GIFs go first; chats' GIFs have Save GIF.                           | [GIFs](#gifs)                                                                        |
 | 2026-11-30 | A GIF is sent as built: GIPHY's original image/gif, body "GIF", Element's size and PNG thumbnail, and no fi.mau.gif.                            | [GIFs](#gifs)                                                                        |
+| 2026-11-30 | Under reduced motion the GIFs tab shows first frames and Autoplay GIFs is off, so GIFs in chats play while hovered.                             | [GIFs](#gifs)                                                                        |
 | 2026-11-30 | Right-clicking one of the user's GIFs in the GIFs tab, or Shift+F10 on it, opens a menu with Remove from GIFs; GIPHY's GIFs have none.          | [GIFs](#gifs)                                                                        |
+| 2026-11-30 | Switches disabled under reduced motion (Autoplay GIFs, sticker looping, chat effects) say "Off while your system is set to reduce motion."      | [GIFs](#gifs)                                                                        |
 
 ## Upstream merge log
 

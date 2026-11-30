@@ -823,6 +823,8 @@ export const SETTINGS: Settings = {
         supportedLevels: LEVELS_ACCOUNT_SETTINGS,
         displayName: _td("settings|autoplay_gifs"),
         default: true,
+        // Telement: reduced motion keeps GIFs on their first frame, where they play while hovered
+        controller: new ReducedMotionController(),
     },
     "autoplayVideo": {
         supportedLevels: LEVELS_ACCOUNT_SETTINGS,

@@ -264,6 +264,34 @@ describe("PreferencesUserSettingsTab", () => {
         });
     });
 
+    it("says under Autoplay GIFs and Show chat effects why they are off while the system reduces motion", () => {
+        vi.spyOn(window, "matchMedia").mockImplementation(
+            (query) =>
+                ({
+                    matches: query.includes("reduce"),
+                    addEventListener: vi.fn(),
+                    removeEventListener: vi.fn(),
+                    addListener: vi.fn(),
+                    removeListener: vi.fn(),
+                }) as unknown as MediaQueryList,
+        );
+        renderTab();
+
+        for (const name of ["Autoplay GIFs", "Show chat effects (animations when receiving e.g. confetti)"]) {
+            const toggle = screen.getByRole("switch", { name });
+            expect(toggle).toBeDisabled();
+            expect(toggle).not.toBeChecked();
+            // The caption follows the label, as with Element's other disabled switches that say why
+            expect(screen.getByText(name, { selector: "label" }).parentElement).toHaveTextContent(
+                `${name}Off while your system is set to reduce motion.`,
+            );
+        }
+        expect(screen.getByText("Autoplay videos", { selector: "label" }).parentElement).toHaveTextContent(
+            /^Autoplay videos$/,
+        );
+        vi.mocked(window.matchMedia).mockRestore();
+    });
+
     describe("bundled url previews only", () => {
         const LABEL = "Only show bundled previews in encrypted rooms";
 

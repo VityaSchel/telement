@@ -8,6 +8,7 @@ Please see LICENSE files in the repository root for full details.
 
 import SettingController from "./SettingController";
 import { type SettingLevel } from "../SettingLevel";
+import { _t } from "../../languageHandler";
 
 /**
  * For animation-like settings, this controller checks whether the user has
@@ -27,8 +28,9 @@ export default class ReducedMotionController extends SettingController {
         return null; // no override
     }
 
-    public get settingDisabled(): boolean {
-        return this.prefersReducedMotion();
+    /** Telement: the switch, disabled, says why under its label, as Element's disabled switches with a reason do. */
+    public get settingDisabled(): string | false {
+        return this.prefersReducedMotion() ? _t("telement|settings|off_for_reduced_motion") : false;
     }
 
     private prefersReducedMotion(): boolean {

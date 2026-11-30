@@ -34,11 +34,7 @@ export function StickersUserSettingsTab(): JSX.Element {
                 >
                     <SettingsFlag name="Stickers.suggestByEmoji" level={SettingLevel.ACCOUNT} />
                 </SettingsSubsection>
-                <SettingsSubsection
-                    heading={_t("telement|stickers|animation")}
-                    description={_t("telement|stickers|loop_animated_description")}
-                    formWrap
-                >
+                <SettingsSubsection heading={_t("telement|stickers|animation")} formWrap>
                     <SettingsFlag name="Stickers.loopAnimated" level={SettingLevel.ACCOUNT} />
                 </SettingsSubsection>
                 <SettingsSubsection
