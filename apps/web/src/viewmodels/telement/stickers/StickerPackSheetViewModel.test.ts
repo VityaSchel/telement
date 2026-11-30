@@ -20,6 +20,7 @@ import { PackTooLargeError } from "../../../telement/stickers/ImagePackWriter";
 import { FAVORITE_STICKERS_EVENT_TYPE } from "../../../telement/stickers/stickerCollections";
 import { sendSticker } from "../../../telement/stickers/sendSticker";
 import { addStickerPack, moveLegacyPack, removeStickerPack } from "../../../telement/stickers/stickerPackActions";
+import { openPackEditor } from "../../../telement/stickers/openPackEditor";
 import {
     makeRoom,
     ME,
@@ -36,6 +37,7 @@ import {
 } from "./StickerPackSheetViewModel";
 
 vi.mock("../../../telement/stickers/sendSticker", () => ({ sendSticker: vi.fn(() => Promise.resolve({})) }));
+vi.mock("../../../telement/stickers/openPackEditor", () => ({ openPackEditor: vi.fn() }));
 vi.mock("../../../telement/stickers/stickerPackActions", () => ({
     addStickerPack: vi.fn(() => Promise.resolve({ roomId: "!mine:example.org", stateKey: "copy" })),
     removeStickerPack: vi.fn(() => Promise.resolve()),
@@ -172,20 +174,30 @@ describe("StickerPackSheetViewModel", () => {
         expect(toasts()).toEqual([`${shown.name} is no longer in your stickers.`]);
     });
 
-    it("offers a pack the user made only Delete pack, which asks first", async () => {
+    it("offers a pack the user made Edit pack, which opens the editor in place of the sheet", () => {
+        createVm({ pack: packIn(MINE, "moods") });
+        expect(vm.getSnapshot()).toMatchObject({ action: undefined, canEdit: true });
+
+        vm.editPack();
+
+        expect(onFinished).toHaveBeenCalled();
+        expect(openPackEditor).toHaveBeenCalledWith(test.client, { roomId: MINE, stateKey: "moods" });
+    });
+
+    it("offers a pack the user made Delete pack, which asks first", async () => {
         const moods = packIn(MINE, "moods");
         const finished = { finished: Promise.resolve([true]) };
         const createDialog = vi.spyOn(Modal, "createDialog").mockReturnValue(finished as never);
         createVm({ pack: moods });
-        expect(vm.getSnapshot()).toMatchObject({ action: undefined, canDelete: true, canEdit: false });
+        expect(vm.getSnapshot()).toMatchObject({ action: undefined, canDelete: true });
 
         vm.deletePack();
 
         expect(createDialog).toHaveBeenCalledWith(expect.anything(), {
             title: "Delete Daily moods?",
             description:
-                "Its stickers will be gone from your packs on every device. Stickers you sent stay in their chats.",
-            button: "Delete",
+                "This deletes the pack and its 1 sticker on all your devices. Stickers you already sent stay in their chats.",
+            button: "Delete pack",
             danger: true,
         });
         await vi.waitFor(() => expect(removeStickerPack).toHaveBeenCalledWith(test.client, moods));

@@ -60,6 +60,11 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     { tab: UserTab.Appearance, label: "settings|appearance|font_size" },
     { tab: UserTab.Appearance, group: "settings|appearance|timeline_image_size" },
 
+    ...settings(UserTab.Stickers, "telement|stickers|suggestions", ["Stickers.suggestByEmoji"]),
+    ...settings(UserTab.Stickers, "telement|stickers|animation", ["Stickers.loopAnimated"]),
+    { tab: UserTab.Stickers, group: "telement|stickers|packs" },
+    { tab: UserTab.Stickers, group: "telement|stickers|packs", label: "telement|stickers|create_pack" },
+
     { tab: UserTab.Sidebar, group: "settings|sidebar|metaspaces_subsection" },
     { tab: UserTab.Sidebar, group: "settings|sidebar|metaspaces_subsection", label: "common|home" },
     {

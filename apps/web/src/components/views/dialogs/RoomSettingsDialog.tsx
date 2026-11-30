@@ -18,6 +18,7 @@ import {
     VoiceCallIcon,
     NotificationsIcon,
     AdvancedSettingsIcon,
+    StickerIcon,
     TreeIcon,
 } from "@vector-im/compound-design-tokens/assets/web/icons";
 
@@ -44,6 +45,8 @@ import { SDKContext } from "../../../contexts/SDKContext";
 import { type SDKContextClass } from "../../../contexts/SDKContextClass";
 import { RoomSettingsTab } from "./RoomSettingsDialog-tab.ts";
 import SdkConfig from "../../../SdkConfig";
+import { RoomStickersSettingsTab } from "../../../telement/settings/RoomStickersSettingsTab";
+import { offersRoomPacks } from "../../../telement/stickers/offersRoomPacks";
 
 interface IProps {
     roomId: string;
@@ -175,6 +178,17 @@ class RoomSettingsDialog extends React.Component<IProps, IState> {
                 <RolesRoomSettingsTab room={this.state.room} />,
             ),
         );
+        // Telement: a group room's own sticker packs, which direct messages don't offer (TELEMENT.md, "Stickers pane")
+        if (offersRoomPacks(this.state.room)) {
+            tabs.push(
+                new Tab(
+                    RoomSettingsTab.Stickers,
+                    _td("telement|stickers|title"),
+                    <StickerIcon />,
+                    <RoomStickersSettingsTab room={this.state.room} />,
+                ),
+            );
+        }
         if (!SdkConfig.get("element_call").disable) {
             tabs.push(
                 new Tab(

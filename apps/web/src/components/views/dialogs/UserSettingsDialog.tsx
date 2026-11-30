@@ -23,6 +23,7 @@ import LockIcon from "@vector-im/compound-design-tokens/assets/web/icons/lock";
 import LabsIcon from "@vector-im/compound-design-tokens/assets/web/icons/labs";
 import BlockIcon from "@vector-im/compound-design-tokens/assets/web/icons/block";
 import HelpIcon from "@vector-im/compound-design-tokens/assets/web/icons/help";
+import StickerIcon from "@vector-im/compound-design-tokens/assets/web/icons/sticker";
 import {
     SettingsSearchView,
     ToastContext,
@@ -59,6 +60,7 @@ import { SettingsSearchViewModel } from "../../../viewmodels/telement/settings/S
 import { getSettingsSearchTargets } from "../../../telement/settings/settingsSearchTargets";
 import { revealSetting } from "../../../telement/settings/revealSetting";
 import { refreshMediaDevices } from "../../../telement/media/mediaDevices";
+import { StickersUserSettingsTab } from "../../../telement/settings/StickersUserSettingsTab";
 
 interface IProps {
     initialTabId?: UserTab;
@@ -88,6 +90,8 @@ function titleForTabID(tabId: UserTab): React.ReactNode {
             return _t("settings|sessions|dialog_title", undefined, subs);
         case UserTab.Appearance:
             return _t("settings|appearance|dialog_title", undefined, subs);
+        case UserTab.Stickers:
+            return _t("telement|stickers|settings_dialog_title", undefined, subs);
         case UserTab.Notifications:
             return _t("settings|notifications|dialog_title", undefined, subs);
         case UserTab.Preferences:
@@ -161,6 +165,10 @@ export default function UserSettingsDialog(props: IProps): JSX.Element {
             ),
         );
         tabs.push(new Tab(UserTab.Appearance, _td("common|appearance"), <ThemeIcon />, <AppearanceUserSettingsTab />));
+        // Telement: Telement's sticker packs and their settings (TELEMENT.md, "Stickers pane")
+        tabs.push(
+            new Tab(UserTab.Stickers, _td("telement|stickers|title"), <StickerIcon />, <StickersUserSettingsTab />),
+        );
         tabs.push(new Tab(UserTab.Sidebar, _td("settings|sidebar|title"), <SidebarIcon />, <SidebarUserSettingsTab />));
         tabs.push(
             new Tab(

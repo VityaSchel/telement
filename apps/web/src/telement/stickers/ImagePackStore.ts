@@ -404,6 +404,15 @@ export class ImagePackStore extends TypedEventEmitter<ImagePackStoreEvent, Image
     }
 
     /**
+     * A room's own packs, by name, those without stickers too, so that whoever may change them can fill them. None
+     * when the user isn't in the room.
+     */
+    public getRoomPacks(roomId: string): ImagePack[] {
+        const room = this.readableRoom(roomId);
+        return room ? this.roomPacks(room, ImagePackSource.Room) : [];
+    }
+
+    /**
      * Whether a pack is enabled in every room, under either account data name.
      */
     public isPackEnabled(roomId: string, stateKey: string): boolean {

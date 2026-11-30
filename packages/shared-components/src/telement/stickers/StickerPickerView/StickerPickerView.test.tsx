@@ -49,7 +49,6 @@ const SNAPSHOT: StickerPickerViewSnapshot = {
     query: "",
     empty: false,
     showEncryptionNotice: false,
-    canCreatePack: false,
     animation: "loop",
 };
 
@@ -323,23 +322,15 @@ describe("StickerPickerView", () => {
         expect(screen.queryByRole("grid")).toBeNull();
     });
 
-    it("offers to create a pack only when it can", async () => {
-        const { vm } = renderPicker({ canCreatePack: true });
+    it("ends the strip with Create a pack", async () => {
+        const { vm } = renderPicker();
         await userEvent.click(screen.getByRole("button", { name: "Create a pack" }));
         expect(vm.createPack).toHaveBeenCalled();
-
-        renderPicker({ canCreatePack: false });
-        expect(screen.getAllByRole("button", { name: "Create a pack" })).toHaveLength(1);
     });
 
-    it("says what to do when there are no packs yet, with Create a pack once it can", async () => {
-        const { unmount } = renderPicker({ empty: true, tabs: [], sections: [] });
+    it("says what to do when there are no packs yet, with Create a pack", async () => {
+        const { vm } = renderPicker({ empty: true, tabs: [], sections: [] });
         expect(screen.getByText("No sticker packs yet")).toBeVisible();
-        expect(screen.getByText("Click a sticker in a chat to add its pack.")).toBeVisible();
-        expect(screen.queryByRole("button", { name: "Create a pack" })).toBeNull();
-        unmount();
-
-        const { vm } = renderPicker({ empty: true, tabs: [], sections: [], canCreatePack: true });
         expect(
             screen.getByText("Create a pack from your own pictures, or click a sticker in a chat to add its pack."),
         ).toBeVisible();

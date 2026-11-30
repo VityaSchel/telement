@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 import { describe, expect, it } from "vitest";
 
 import { blobIsAnimated } from "../../utils/Image";
-import { prepareStickerImage, StickerImageError } from "./prepareStickerImage";
+import { preparePackIcon, prepareStickerImage, StickerImageError } from "./prepareStickerImage";
 
 async function fixture(name: string): Promise<Blob> {
     const response = await fetch(new URL(`../../../test/unit-tests/images/${name}`, import.meta.url));
@@ -137,5 +137,27 @@ describe("prepareStickerImage", () => {
         });
 
         await expect(prepareStickerImage(broken)).rejects.toMatchObject({ reason: StickerImageError.Undecodable });
+    });
+});
+
+describe("preparePackIcon", () => {
+    it("makes a pack's icon no larger than 128 on its longest side, as WebP", async () => {
+        const icon = await preparePackIcon(await drawn(600, 300, "image/png"));
+
+        expect(icon.type).toBe("image/webp");
+        await expect(sizeOf(icon)).resolves.toEqual([128, 64]);
+        await expect(sizeOf(await preparePackIcon(await drawn(64, 64, "image/png")))).resolves.toEqual([64, 64]);
+    });
+
+    it("takes an animated image's first frame", async () => {
+        const icon = await preparePackIcon(await fixture("animated-logo.gif"));
+
+        await expect(blobIsAnimated(icon)).resolves.toBe(false);
+    });
+
+    it("refuses what isn't a PNG, WebP or GIF image", async () => {
+        await expect(preparePackIcon(await drawn(10, 10, "image/jpeg"))).rejects.toMatchObject({
+            reason: StickerImageError.UnsupportedType,
+        });
     });
 });

@@ -9,6 +9,7 @@ Please see LICENSE files in the repository root for full details.
 export enum UserTab {
     Account = "USER_ACCOUNT_TAB",
     Appearance = "USER_APPEARANCE_TAB",
+    Stickers = "USER_STICKERS_TAB",
     Notifications = "USER_NOTIFICATIONS_TAB",
     Preferences = "USER_PREFERENCES_TAB",
     Keyboard = "USER_KEYBOARD_TAB",

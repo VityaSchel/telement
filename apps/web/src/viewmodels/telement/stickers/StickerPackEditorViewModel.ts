@@ -1,0 +1,494 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+import {
+    BaseViewModel,
+    type StickerPackEditorNote,
+    type StickerPackEditorSticker,
+    type StickerPackEditorViewModel as StickerPackEditorViewModelInterface,
+    type StickerPackEditorViewSnapshot,
+} from "@element-hq/web-shared-components";
+import type { MatrixClient } from "matrix-js-sdk/src/matrix";
+import type { ImageInfo } from "matrix-js-sdk/src/types";
+import { logger } from "matrix-js-sdk/src/logger";
+
+import { _t } from "../../../languageHandler";
+import Modal from "../../../Modal";
+import QuestionDialog from "../../../components/views/dialogs/QuestionDialog";
+import { mediaFromMxc } from "../../../customisations/Media";
+import * as recentEmoji from "../../../emojipicker/recent";
+import {
+    applyPackEdits,
+    confirmPackDeletion,
+    type EditedSticker,
+    type ImagePack,
+    type ImagePackContent,
+    ImagePackStore,
+    ImagePackWriter,
+    MAX_PACK_CONTENT_BYTES,
+    MAX_STICKER_EMOJI,
+    MAX_STICKERS_PER_PACK,
+    packContentSize,
+    type PackEdits,
+    PackPermissionError,
+    PackTooLargeError,
+    type PackWriteResult,
+    preparePackIcon,
+    prepareStickerImage,
+    showStickerToast,
+    stickerAnimation,
+    StickerImageError,
+    StickerImageProblem,
+    uploadStickerImage,
+    watchStickerAnimation,
+} from "../../../telement/stickers";
+import { type PackEditorTarget } from "../../../telement/stickers/openPackEditor";
+import { stickerItem } from "./stickerItem";
+
+/** The share of what a pack can hold past which the editor says the pack is nearly full. */
+const NEARLY_FULL = 0.9;
+/** The size of the server's thumbnail of a pack's icon: 64px at 2×. */
+const ICON_SIZE = 128;
+
+export interface StickerPackEditorViewModelProps {
+    client: MatrixClient;
+    /** The pack to edit, or the room to create a pack in; without it, a new pack in the user's own pack room. */
+    target?: PackEditorTarget;
+    /** Closes the editor. */
+    onFinished: () => void;
+}
+
+/** A sticker as the editor keeps it: in the pack, being uploaded, or failed. */
+interface EditorSticker {
+    id: string;
+    /** Its shortcode, for a sticker the pack had. */
+    shortcode?: string;
+    url?: string;
+    info?: ImageInfo;
+    body?: string;
+    emoji: string[];
+    status: StickerPackEditorSticker["status"];
+    progress?: number;
+    error?: string;
+    /** The image and the still of an animated one as picked, shown while and after they upload. */
+    preview?: { src: string; stillSrc?: string };
+    abort?: AbortController;
+}
+
+/** What the user sees for an image that can't become a sticker. */
+function problemText(error: unknown): string {
+    if (!(error instanceof StickerImageProblem)) return _t("telement|stickers|upload_failed");
+    switch (error.reason) {
+        case StickerImageError.UnsupportedType:
+            return _t("telement|stickers|image_unsupported");
+        case StickerImageError.Undecodable:
+            return _t("telement|stickers|image_unreadable");
+        case StickerImageError.TooLarge:
+            return _t("telement|stickers|image_too_large");
+        case StickerImageError.TooBig:
+            return _t("telement|stickers|image_too_big");
+    }
+}
+
+/**
+ * View model of the sticker pack editor, for a new pack (in the user's own pack room, or in a room for its members) or
+ * one the user may change. It keeps the editor's changes until Done, which writes them in one state event: a new pack
+ * with its stickers, or the changes applied to the pack as it is by then, so that another device's change made
+ * meanwhile is kept (see {@link applyPackEdits}). Images added are made into stickers and uploaded at once, each with
+ * its progress, or why it failed. Closing with changes asks first.
+ */
+export class StickerPackEditorViewModel
+    extends BaseViewModel<StickerPackEditorViewSnapshot, StickerPackEditorViewModelProps>
+    implements StickerPackEditorViewModelInterface
+{
+    private readonly writer: ImagePackWriter;
+    /** The pack being edited, as it was when the editor opened; absent for a new pack. */
+    private readonly pack?: ImagePack;
+    private readonly before: PackEdits["before"];
+    private readonly originalOrder: string[];
+    private name: string;
+    private avatarUrl?: string;
+    private iconPreview?: string;
+    private stickers: EditorSticker[];
+    private nextId = 0;
+    private busy = false;
+    /** Set once the editor closes on its own, so that closing asks nothing more. */
+    private finishing = false;
+    private readonly objectUrls = new Set<string>();
+
+    public constructor(props: StickerPackEditorViewModelProps) {
+        const { client, target } = props;
+        const pack =
+            target?.stateKey !== undefined
+                ? ImagePackStore.of(client).getPack(target.roomId, target.stateKey)
+                : undefined;
+        const name = pack?.name ?? "";
+        const avatarUrl = pack?.content.pack?.avatar_url;
+        super(props, {
+            name,
+            hasOwnIcon: !!avatarUrl,
+            iconBusy: false,
+            stickers: [],
+            maxEmoji: MAX_STICKER_EMOJI,
+            recentEmoji: recentEmoji.get(),
+            canAdd: true,
+            note: { text: "", kind: "default" },
+            canDelete: !!pack,
+            canSave: false,
+            busy: false,
+            animation: stickerAnimation(),
+        });
+        this.writer = ImagePackWriter.of(client);
+        this.pack = pack;
+        this.name = name;
+        this.avatarUrl = avatarUrl;
+        this.stickers = (pack?.stickers ?? []).map((image) => ({
+            id: image.shortcode,
+            shortcode: image.shortcode,
+            url: image.url,
+            info: image.info,
+            body: image.body,
+            emoji: image.emoji,
+            status: "ready",
+        }));
+        this.originalOrder = this.stickers.map((sticker) => sticker.id);
+        this.before = {
+            name,
+            avatarUrl,
+            emoji: Object.fromEntries(this.stickers.map((sticker) => [sticker.shortcode!, sticker.emoji])),
+        };
+        this.refresh();
+
+        this.disposables.track(watchStickerAnimation(() => this.snapshot.merge({ animation: stickerAnimation() })));
+        this.disposables.track(() => {
+            for (const sticker of this.stickers) sticker.abort?.abort();
+            for (const url of this.objectUrls) URL.revokeObjectURL(url);
+        });
+    }
+
+    private objectUrl(blob: Blob): string {
+        const url = URL.createObjectURL(blob);
+        this.objectUrls.add(url);
+        return url;
+    }
+
+    private edits(): PackEdits {
+        const stickers: EditedSticker[] = this.stickers.flatMap((sticker) =>
+            sticker.status === "ready" && sticker.url
+                ? [{ shortcode: sticker.shortcode, url: sticker.url, info: sticker.info ?? {}, emoji: sticker.emoji }]
+                : [],
+        );
+        return { before: this.before, name: this.name.trim(), avatarUrl: this.avatarUrl, stickers };
+    }
+
+    /** The content a save would write, from the pack as it opened, to tell how much room it takes. */
+    private contentToSave(): ImagePackContent {
+        const base: ImagePackContent = this.pack?.content ?? { images: {}, pack: { usage: ["sticker"] } };
+        return applyPackEdits(base, this.edits());
+    }
+
+    private hasChanges(): boolean {
+        if (this.name.trim() !== this.before.name || this.avatarUrl !== this.before.avatarUrl) return true;
+        const kept = this.stickers.filter((sticker) => sticker.status !== "failed");
+        if (kept.length !== this.originalOrder.length) return true;
+        return kept.some(
+            (sticker, index) =>
+                sticker.id !== this.originalOrder[index] ||
+                sticker.emoji.join() !== (this.before.emoji[sticker.id] ?? []).join(),
+        );
+    }
+
+    private note(count: number, size: number, uploading: boolean, needsEmoji: boolean): StickerPackEditorNote {
+        if (size > MAX_PACK_CONTENT_BYTES) return { text: _t("telement|stickers|editor_too_large"), kind: "critical" };
+        // Before how full the pack is, as it says why Done is off
+        if (!uploading && needsEmoji) return { text: _t("telement|stickers|editor_needs_emoji"), kind: "default" };
+        if (count >= MAX_STICKERS_PER_PACK) {
+            return { text: _t("telement|stickers|editor_full", { max: MAX_STICKERS_PER_PACK }), kind: "default" };
+        }
+        if (size > MAX_PACK_CONTENT_BYTES * NEARLY_FULL) {
+            return { text: _t("telement|stickers|editor_nearly_full", { count }), kind: "default" };
+        }
+        if (count === 0) return { text: _t("telement|stickers|editor_empty"), kind: "default" };
+        if (!uploading && this.name.trim() === "") {
+            return { text: _t("telement|stickers|editor_needs_name"), kind: "default" };
+        }
+        return { text: _t("telement|stickers|editor_count", { count, max: MAX_STICKERS_PER_PACK }), kind: "default" };
+    }
+
+    /**
+     * Updates what depends on the stickers and the name: the tiles, the icon, the note and whether Done may save. A
+     * sticker without emoji keeps the pack from being saved, as suggestions and search find stickers by their emoji.
+     */
+    private refresh(): void {
+        const { client } = this.props;
+        const stickers = this.stickers.map((sticker): StickerPackEditorSticker => {
+            const entry = sticker.url
+                ? { url: sticker.url, body: sticker.body ?? "", info: sticker.info ?? {} }
+                : undefined;
+            const item = entry ? stickerItem(client, sticker.id, entry) : undefined;
+            const emoji = sticker.emoji;
+            return {
+                id: sticker.id,
+                src: sticker.preview?.src ?? item?.src ?? "",
+                stillSrc: sticker.preview ? sticker.preview.stillSrc : item?.stillSrc,
+                label: emoji.length > 0 ? emoji.join(" ") : (item?.label ?? _t("telement|stickers|sticker")),
+                emoji,
+                status: sticker.status,
+                progress: sticker.progress,
+                error: sticker.error,
+                needsEmoji: sticker.status === "ready" && emoji.length === 0,
+            };
+        });
+        const count = this.stickers.filter((sticker) => sticker.status !== "failed").length;
+        const uploading = this.stickers.some((sticker) => sticker.status === "uploading");
+        const needsEmoji = stickers.some((sticker) => sticker.needsEmoji);
+        const size = packContentSize(this.contentToSave());
+        const named = this.name.trim() !== "";
+        const icon =
+            this.iconPreview ??
+            (this.avatarUrl &&
+                mediaFromMxc(this.avatarUrl, client).getThumbnailOfSourceHttp(ICON_SIZE, ICON_SIZE, "scale"));
+        this.snapshot.merge({
+            stickers,
+            iconSrc: icon || stickers.find((sticker) => sticker.status !== "failed")?.src || undefined,
+            hasOwnIcon: !!this.avatarUrl,
+            canAdd: count < MAX_STICKERS_PER_PACK,
+            note: this.note(count, size, uploading, needsEmoji),
+            canSave:
+                named &&
+                !uploading &&
+                !needsEmoji &&
+                size <= MAX_PACK_CONTENT_BYTES &&
+                (this.pack !== undefined || count > 0),
+        });
+    }
+
+    public setName = (name: string): void => {
+        this.name = name;
+        this.snapshot.merge({ name });
+        this.refresh();
+    };
+
+    public changeIcon = (file: File): void => {
+        this.snapshot.merge({ iconBusy: true });
+        void (async () => {
+            try {
+                const icon = await preparePackIcon(file);
+                const { content_uri: url } = await this.props.client.uploadContent(icon, {
+                    type: icon.type,
+                    includeFilename: false,
+                });
+                if (this.isDisposed) return;
+                this.avatarUrl = url;
+                this.iconPreview = this.objectUrl(icon);
+            } catch (e) {
+                logger.warn("Failed to change a sticker pack's icon", e);
+                showStickerToast(
+                    e instanceof StickerImageProblem ? problemText(e) : _t("telement|stickers|icon_failed"),
+                );
+            } finally {
+                if (!this.isDisposed) {
+                    this.snapshot.merge({ iconBusy: false });
+                    this.refresh();
+                }
+            }
+        })();
+    };
+
+    public resetIcon = (): void => {
+        this.avatarUrl = undefined;
+        this.iconPreview = undefined;
+        this.refresh();
+    };
+
+    public addFiles = (files: File[]): void => {
+        const room = MAX_STICKERS_PER_PACK - this.stickers.filter((sticker) => sticker.status !== "failed").length;
+        const added = files.slice(0, Math.max(0, room)).map((file): [EditorSticker, File] => [
+            {
+                id: `new-${this.nextId++}`,
+                emoji: [],
+                status: "uploading",
+                progress: 0,
+                preview: { src: this.objectUrl(file) },
+                abort: new AbortController(),
+            },
+            file,
+        ]);
+        if (added.length === 0) return;
+        this.stickers = [...this.stickers, ...added.map(([sticker]) => sticker)];
+        this.refresh();
+        for (const [sticker, file] of added) void this.upload(sticker.id, file);
+    };
+
+    private changeSticker(id: string, change: Partial<EditorSticker>): void {
+        if (this.isDisposed) return;
+        this.stickers = this.stickers.map((sticker) => (sticker.id === id ? { ...sticker, ...change } : sticker));
+        this.refresh();
+    }
+
+    private async upload(id: string, file: File): Promise<void> {
+        const abortController = this.stickers.find((sticker) => sticker.id === id)?.abort;
+        try {
+            const prepared = await prepareStickerImage(file);
+            if (prepared.still) {
+                const preview = { src: this.objectUrl(prepared.file), stillSrc: this.objectUrl(prepared.still.file) };
+                this.changeSticker(id, { preview });
+            }
+            const { url, info } = await uploadStickerImage(this.props.client, prepared, {
+                abortController,
+                progressHandler: ({ loaded, total }) =>
+                    this.changeSticker(id, { progress: total ? loaded / total : 0 }),
+            });
+            this.changeSticker(id, { url, info, status: "ready", progress: undefined, abort: undefined });
+        } catch (e) {
+            if (abortController?.signal.aborted) return;
+            logger.warn("Failed to add a sticker", e);
+            this.changeSticker(id, { status: "failed", error: problemText(e), preview: undefined, abort: undefined });
+        }
+    }
+
+    public selectSticker = (id: string | undefined): void => {
+        this.snapshot.merge({ selectedId: id });
+    };
+
+    public addEmoji = (id: string, emoji: string): void => {
+        const sticker = this.stickers.find((candidate) => candidate.id === id);
+        if (!sticker || sticker.emoji.includes(emoji) || sticker.emoji.length >= MAX_STICKER_EMOJI) return;
+        this.changeSticker(id, { emoji: [...sticker.emoji, emoji] });
+    };
+
+    public removeEmoji = (id: string, emoji: string): void => {
+        const sticker = this.stickers.find((candidate) => candidate.id === id);
+        if (!sticker) return;
+        this.changeSticker(id, { emoji: sticker.emoji.filter((candidate) => candidate !== emoji) });
+    };
+
+    public moveSticker = (id: string, index: number): void => {
+        const from = this.stickers.findIndex((sticker) => sticker.id === id);
+        if (from < 0 || from === index) return;
+        const stickers = [...this.stickers];
+        const [moved] = stickers.splice(from, 1);
+        stickers.splice(Math.max(0, Math.min(stickers.length, index)), 0, moved);
+        this.stickers = stickers;
+        this.refresh();
+    };
+
+    public removeSticker = (id: string): void => {
+        this.stickers.find((sticker) => sticker.id === id)?.abort?.abort();
+        this.stickers = this.stickers.filter((sticker) => sticker.id !== id);
+        if (this.getSnapshot().selectedId === id) this.snapshot.merge({ selectedId: undefined });
+        this.refresh();
+    };
+
+    private setBusy(busy: boolean): void {
+        this.busy = busy;
+        if (!this.isDisposed) this.snapshot.merge({ busy });
+    }
+
+    private finish(): void {
+        this.finishing = true;
+        this.props.onFinished();
+    }
+
+    /** Whether the target is one of the user's own pack rooms, rather than a room whose members share the pack. */
+    private inOwnPackRoom(): boolean {
+        const roomId = this.props.target?.roomId;
+        if (roomId === undefined) return true;
+        return ImagePackStore.of(this.props.client)
+            .getOwnPackRooms()
+            .some((room) => room.roomId === roomId);
+    }
+
+    public save = (): void => {
+        if (this.busy || !this.getSnapshot().canSave) return;
+        if (this.pack && !this.hasChanges()) {
+            this.finish();
+            return;
+        }
+        this.setBusy(true);
+        void (async () => {
+            try {
+                const { target } = this.props;
+                const edits = this.edits();
+                if (this.pack && target?.stateKey !== undefined) {
+                    const result = await this.writer.updatePack(target.roomId, target.stateKey, (content) =>
+                        applyPackEdits(content, edits),
+                    );
+                    this.tellIfPartlySaved(result);
+                } else {
+                    const ownRoom = this.inOwnPackRoom();
+                    await this.writer.createPack(
+                        { name: edits.name, avatarUrl: edits.avatarUrl, stickers: edits.stickers },
+                        ownRoom ? undefined : target?.roomId,
+                    );
+                    if (ownRoom) showStickerToast(_t("telement|stickers|pack_added", { name: edits.name }));
+                }
+                this.finish();
+            } catch (e) {
+                logger.error("Failed to save a sticker pack", e);
+                if (e instanceof PackTooLargeError) showStickerToast(_t("telement|stickers|editor_too_large"));
+                else if (e instanceof PackPermissionError) showStickerToast(_t("telement|stickers|pack_not_allowed"));
+                else showStickerToast(_t("telement|stickers|pack_save_failed"));
+            } finally {
+                this.setBusy(false);
+            }
+        })();
+    };
+
+    /** Says when only one of a pack's two copies could be written, which some apps then don't see. */
+    private tellIfPartlySaved(result: PackWriteResult): void {
+        if (!result.stable || !result.unstable) showStickerToast(_t("telement|stickers|pack_saved_partly"));
+    }
+
+    public deletePack = (): void => {
+        const { pack } = this;
+        const { target, client } = this.props;
+        if (!pack || target?.stateKey === undefined || this.busy) return;
+        const name = pack.name ?? "";
+        const roomPack = !this.inOwnPackRoom();
+        void confirmPackDeletion(name, pack.stickers.length, roomPack).then(async (confirmed) => {
+            if (!confirmed) return;
+            this.setBusy(true);
+            try {
+                await ImagePackWriter.of(client).deletePack(target.roomId, target.stateKey!);
+                showStickerToast(
+                    roomPack
+                        ? _t("telement|stickers|room_pack_deleted", { name })
+                        : _t("telement|stickers|pack_removed", { name }),
+                );
+                this.finish();
+            } catch (e) {
+                logger.error("Failed to delete a sticker pack", e);
+                showStickerToast(_t("telement|stickers|pack_remove_failed"));
+            } finally {
+                this.setBusy(false);
+            }
+        });
+    };
+
+    /**
+     * Whether the editor may close: at once when nothing changed, else once the user agrees to lose the changes.
+     */
+    public confirmClose = async (): Promise<boolean> => {
+        if (this.finishing || !this.hasChanges()) return true;
+        const { finished } = Modal.createDialog(QuestionDialog, {
+            title: _t("telement|stickers|discard_title"),
+            description: _t("telement|stickers|discard_description"),
+            button: _t("telement|stickers|discard"),
+            danger: true,
+        });
+        const [discard] = await finished;
+        return !!discard;
+    };
+
+    /** Closes the editor, from its × or Escape, asking first when there are changes. */
+    public close = (): void => {
+        void this.confirmClose().then((close) => {
+            if (close) this.finish();
+        });
+    };
+}

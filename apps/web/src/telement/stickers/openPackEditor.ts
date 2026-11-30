@@ -5,15 +5,28 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import type { PackLocation } from "./ImagePackWriter";
+import type { MatrixClient } from "matrix-js-sdk/src/matrix";
+
+import Modal from "../../Modal";
+import { StickerPackEditorCloseGuard, StickerPackEditorDialog } from "./StickerPackEditorDialog";
 
 /**
- * Opens the pack editor, on a new pack or on one of the user's own.
+ * What the pack editor opens on: a pack, by its room and state key, or a room to create a pack in.
  */
-export type PackEditorOpener = (pack?: PackLocation) => void;
+export interface PackEditorTarget {
+    roomId: string;
+    /** The pack's state key; absent to create a pack in the room. */
+    stateKey?: string;
+}
 
 /**
- * The pack editor, through which every "Create a pack" and "Edit pack" goes. It arrives with the editor; while it is
- * undefined, nothing offers to create or edit a pack.
+ * Opens the pack editor, through which every "Create a pack" and "Edit pack" goes: on one of the user's own packs or a
+ * room's pack they may change, on a new pack in a room, or, without a target, on a new pack of their own. A click
+ * beside it closes it like its ×, asking first when there are changes.
  */
-export const openPackEditor: PackEditorOpener | undefined = undefined;
+export function openPackEditor(client: MatrixClient, target?: PackEditorTarget): void {
+    const guard = new StickerPackEditorCloseGuard();
+    Modal.createDialog(StickerPackEditorDialog, { client, target, guard }, undefined, false, false, {
+        onBeforeClose: async (reason) => (reason === "backgroundClick" ? guard.confirmClose() : true),
+    });
+}

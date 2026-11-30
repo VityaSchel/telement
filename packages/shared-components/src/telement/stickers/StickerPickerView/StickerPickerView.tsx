@@ -86,8 +86,6 @@ export interface StickerPickerViewSnapshot {
     empty: boolean;
     /** Whether to say, once, that stickers aren't end-to-end encrypted, as in an encrypted room. */
     showEncryptionNotice: boolean;
-    /** Whether the user can create a pack from the picker. */
-    canCreatePack: boolean;
     animation: StickerAnimation;
 }
 
@@ -195,7 +193,7 @@ interface MenuTarget {
  * searches.
  */
 export function StickerPickerView({ vm }: Readonly<StickerPickerViewProps>): JSX.Element {
-    const { tabs, sections, query, empty, showEncryptionNotice, canCreatePack, animation } = useViewModel(vm);
+    const { tabs, sections, query, empty, showEncryptionNotice, animation } = useViewModel(vm);
     const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null);
     const [selectedTab, setSelectedTab] = useState<string | undefined>(tabs[0]?.id);
     const [showHighlight, setShowHighlight] = useState(false);
@@ -471,17 +469,11 @@ export function StickerPickerView({ vm }: Readonly<StickerPickerViewProps>): JSX
                 <EmptyStateView
                     Icon={StickerIcon}
                     title={_t("telement|stickers|empty_title")}
-                    description={
-                        canCreatePack
-                            ? _t("telement|stickers|empty_description")
-                            : _t("telement|stickers|empty_description_add")
-                    }
+                    description={_t("telement|stickers|empty_description")}
                 >
-                    {canCreatePack && (
-                        <Button kind="primary" size="md" onClick={vm.createPack}>
-                            {_t("telement|stickers|create_pack")}
-                        </Button>
-                    )}
+                    <Button kind="primary" size="md" onClick={vm.createPack}>
+                        {_t("telement|stickers|create_pack")}
+                    </Button>
                 </EmptyStateView>
             </section>
         );
@@ -540,17 +532,15 @@ export function StickerPickerView({ vm }: Readonly<StickerPickerViewProps>): JSX
                         onTabSelected={onTabSelected}
                         controlsId={items.length > 0 ? gridId : undefined}
                         endButton={
-                            canCreatePack && (
-                                <button
-                                    type="button"
-                                    className={styles.createPack}
-                                    aria-label={_t("telement|stickers|create_pack")}
-                                    title={_t("telement|stickers|create_pack")}
-                                    onClick={vm.createPack}
-                                >
-                                    <PlusIcon aria-hidden />
-                                </button>
-                            )
+                            <button
+                                type="button"
+                                className={styles.createPack}
+                                aria-label={_t("telement|stickers|create_pack")}
+                                title={_t("telement|stickers|create_pack")}
+                                onClick={vm.createPack}
+                            >
+                                <PlusIcon aria-hidden />
+                            </button>
                         }
                     />
                     {/* As in Telegram, the search below the strip scrolls away with the stickers */}

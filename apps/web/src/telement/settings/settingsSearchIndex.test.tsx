@@ -8,8 +8,9 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import React from "react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "test-utils-rtl";
+import { type MatrixClient } from "matrix-js-sdk/src/matrix";
 import {
     getMockClientWithEventEmitter,
     mockClientMethodsServer,
@@ -24,6 +25,8 @@ import { UserTab } from "../../components/views/dialogs/UserTab";
 import PreferencesUserSettingsTab from "../../components/views/settings/tabs/user/PreferencesUserSettingsTab";
 import SidebarUserSettingsTab from "../../components/views/settings/tabs/user/SidebarUserSettingsTab";
 import VoiceUserSettingsTab from "../../components/views/settings/tabs/user/VoiceUserSettingsTab";
+import MatrixClientContext from "../../contexts/MatrixClientContext";
+import { StickersUserSettingsTab } from "./StickersUserSettingsTab";
 import { SETTINGS_SEARCH_INDEX } from "./settingsSearchIndex";
 import { getSettingsSearchTargets } from "./settingsSearchTargets";
 import { findSetting } from "./revealSetting";
@@ -40,17 +43,31 @@ describe("SETTINGS_SEARCH_INDEX", () => {
     });
 
     describe("on the tabs it names", () => {
+        let client: MatrixClient;
+
         beforeEach(() => {
             mockPlatformPeg();
-            MatrixClientBackedController.matrixClient = getMockClientWithEventEmitter({
+            client = getMockClientWithEventEmitter({
                 ...mockClientMethodsServer(),
                 ...mockClientMethodsUser(),
+                getAccountData: vi.fn(),
+                getRooms: vi.fn(() => []),
+                getRoom: vi.fn(() => null),
             });
+            MatrixClientBackedController.matrixClient = client;
         });
+
+        /** The Stickers tab, which reads the user's packs through the client its context gives. */
+        const StickersTab = (): React.JSX.Element => (
+            <MatrixClientContext.Provider value={client}>
+                <StickersUserSettingsTab />
+            </MatrixClientContext.Provider>
+        );
 
         it.each([
             [UserTab.Preferences, PreferencesUserSettingsTab],
             [UserTab.Sidebar, SidebarUserSettingsTab],
+            [UserTab.Stickers, StickersTab],
             [UserTab.Voice, VoiceUserSettingsTab],
         ])("finds each place on the %s tab", (tab, Tab: React.ComponentType) => {
             const { container } = render(<Tab />);

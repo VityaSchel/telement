@@ -287,6 +287,7 @@ export interface Settings {
     "recent_emoji": IBaseSetting<RecentEmojiData>;
     "Stickers.legacyPackMoved": IBaseSetting<boolean>;
     "Stickers.loopAnimated": IBaseSetting<boolean>;
+    "Stickers.suggestByEmoji": IBaseSetting<boolean>;
     "Stickers.encryptionNoticeDismissed": IBaseSetting<boolean>;
     "showMediaEventIds": IBaseSetting<{ [eventId: string]: boolean }>;
     "pdfViewerState": IBaseSetting<{ [mxcUri: string]: PdfViewerState }>;
@@ -1005,6 +1006,11 @@ export const SETTINGS: Settings = {
         default: true,
         // Reduced motion keeps stickers on their first frame, where looping is off they also play while hovered
         controller: new ReducedMotionController(),
+    },
+    "Stickers.suggestByEmoji": {
+        supportedLevels: LEVELS_ACCOUNT_SETTINGS,
+        displayName: _td("telement|stickers|suggest_by_emoji"),
+        default: true,
     },
     "Stickers.encryptionNoticeDismissed": {
         // not really a setting: whether the user dismissed the Stickers tab's line saying stickers aren't end-to-end

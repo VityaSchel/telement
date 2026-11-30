@@ -452,7 +452,8 @@ What Telement changes in Element's behavior, apart from the features described f
   text. Rooms that hold sticker packs (MSC4476's
   room types `m.image_pack` and `com.beeper.image_pack`), such as the user's own pack room, aren't chats: they show
   in neither the chat list (nor its badges and the threads activity), Search, Forward, `#` autocomplete nor a space's
-  Add existing room.
+  Add existing room. Settings has a Stickers tab after Appearance, and a group room's settings one after Roles &
+  permissions, which has a "Change sticker packs" row.
 - **Defaults:** GIFs autoplay, and the message layout is bubbles.
 - **Settings tabs** (2026-11-23): the user settings keep Element's tab names in a new order: Account, Notifications,
   Appearance (with a theme icon), Sidebar, Preferences, Voice & video, Security & privacy, Encryption, Devices,
@@ -889,6 +890,16 @@ Do not repeat:
     - Animation (D14 a): animated stickers loop while visible in chats and the picker; with looping off they show
       their first frame and play while hovered; with reduced motion they stay on their first frame, hovered or not.
     - Recent and favorite stickers (D10 a): synced in account data, 20 of each, as built.
+    - Suggestions (D6, setting a): one switch, "Suggest stickers by emoji", on by default, as Telement has no
+      server-wide pack search that would make Telegram's three values differ.
+    - A room's own packs (D7 a): room settings › Stickers, after Roles & permissions, lists them, with "Create a pack
+      for this room" and Edit (the same editor) for whoever may send the pack events, Moderator by default and set by
+      a "Change sticker packs" row in Roles & permissions; the others see the list with Add to my stickers, a copy (as
+      D8 c).
+    - The pack editor (D3 a): a 640px dialog with the pack's 64px icon (click to change) beside its name, a grid of
+      five stickers a row after an Add tile that also takes dropped images, and Delete pack in red and Done at the
+      bottom. Emoji (D4 a): each tile shows its sticker's first emoji in its corner, and a click opens a popover with
+      the sticker, its emoji as removable chips and the emoji picker to add more, 20 at most.
 - Progress:
     - Element's sticker picker is deleted: `Stickerpicker.tsx` with its styles and placeholder, the composer's state
       for it, the Ctrl/Cmd+; shortcut, `WidgetUtils`' sticker picker helpers, the `m.stickerpicker` account widget's
@@ -965,7 +976,9 @@ Do not repeat:
       emoji picker's search over emojibase's names and shortcodes, its first 40 matches), or whose text holds them,
       shown first without a header, then the packs whose name holds the query, whole; nothing found says "No stickers
       found". Without packs, favorites or recent stickers, the tab shows the sticker glyph, "No sticker packs yet" and
-      "Click a sticker in a chat to add its pack." (D12 a). The legacy pack's header has "Move to Telement's packs".
+      "Create a pack from your own pictures, or click a sticker in a chat to add its pack." with Create a pack (D12 a),
+      and the strip ends with "+", which creates a pack too (D2 a). The legacy pack's header has "Move to Telement's
+      packs".
     - The pack preview (`StickerPackSheetView`, `StickerPackSheetViewModel`, opened by `openStickerPackSheet`) is
       Telegram's sheet, 352px wide: × at the start of its header, filled as the right panel's header buttons are, the
       pack's name centered in 17px semibold, "…" at the end, and the pack's stickers in the picker's five columns,
@@ -973,8 +986,9 @@ Do not repeat:
       with the header's buttons (26px) and the bottom pill (34px). At the bottom, as the pack's status says: a pack the
       user can read but hasn't added has the accent pill "Add N stickers", which copies it (D8 c), under the line
       "Saved to your own packs. Later changes in <room> won't reach your copy."; a pack added, a copy, or a pack another
-      client enabled has "Remove N stickers" in red, with no confirmation; a pack the user made has Edit pack (hidden
-      until the editor lands) and Delete pack in its "…" menu, which asks in the 400px confirmation first; the legacy
+      client enabled has "Remove N stickers" in red, with no confirmation; a pack the user made has Edit pack, which
+      opens the editor, and Delete pack in its "…" menu, which asks first in the 400px confirmation ("This deletes the
+      pack and its N stickers on all your devices. Stickers you already sent stay in their chats.", D9 a); the legacy
       pack has "Move to Telement's packs". Each says how it went in a toast ("<pack> has been added to your
       stickers.", "<pack> is no longer in your stickers.") and closes the sheet; the sheet follows the pack as it
       changes elsewhere. Clicking a sticker sends it to the chat the sheet was opened from, as the composer would, and
@@ -996,11 +1010,64 @@ Do not repeat:
       View pack and Add to favorites or Remove from favorites after the reply items, as in Telegram. The chat list
       shows a sticker as its first emoji and "Sticker" ("Ana: 🥶 Sticker"), or "Sticker" when it has none (D17 a), in
       place of its text, which widget stickers make a long description.
-    - Creating a pack goes through one function, `openPackEditor`, which the pack editor will be. Until it lands
-      nothing offers it: the strip's "+" (D2 a) and the empty state's Create a pack, with its longer help text, stay
-      hidden.
+    - The pack editor (`StickerPackEditorView`, `StickerPackEditorViewModel`, `StickerPackEditorDialog`, opened by
+      `openPackEditor`) is where every Create a pack and Edit pack goes: the strip's "+", the empty state's Create a
+      pack and the sheet's Edit pack. It is a 640px dialog titled Create a pack or Edit pack (D3 a): the pack's icon, a
+      64px circle with a pencil in the accent, whose menu, the app's Compound menu under it, has Change icon, which
+      picks an image (its first frame, 128px at most, as WebP, `preparePackIcon`), and Use first sticker, which drops
+      the pack's own icon so that it shows its first sticker and is disabled while it has none (9 a); beside it the name
+      in the app's 36px field; then five 112px tiles a row, 8px apart, after a dashed Add tile that picks PNG, WebP and
+      GIF images, which can also be dropped anywhere on the grid. Each image is made a sticker and uploaded at once
+      (`prepareStickerImage`, `uploadStickerImage`), its tile showing the image under a ring that fills as it uploads,
+      or why it failed in red ("Not a PNG, WebP or GIF image", "Too large to upload", …) with × to drop it. A tile shows
+      its first emoji on a 24px circle in its bottom end corner (D4 a); a click opens a 340px popover beside it with the
+      sticker, its emoji as chips with ×, "N of 20 emoji", Delete sticker, and the emoji picker, where clicking an emoji
+      adds it or, if the sticker has it, removes it, 20 at most as in Telegram; Escape or a click outside closes it.
+      Stickers move by dragging, dropped before or after a tile by the half the pointer is over, or with Alt and the
+      arrow keys (a row at a time up and down); the arrow keys alone move the focus between tiles. A line under the grid
+      says how many stickers the pack has of the 120 it may hold, that it is nearly full past 90% of the 60 000 bytes
+      its content may take, or in red that it is too large to save. A sticker without emoji, such as an image just added
+      or one from another app, has a red border and a red mark in place of its first emoji, and Done stays disabled
+      until every sticker has one (8 a), which the line says first, once nothing uploads: "Give every sticker an emoji
+      to save the pack.", as suggestions and search find stickers by their emoji. Done saves once, in one state event
+      under both names: a new pack with its stickers (in the user's pack room, enabled; Done waits for a name and a
+      sticker), or the editor's changes applied to the pack as it is by then (`applyPackEdits`, a three-way merge by
+      shortcode where the editor wins on what it changed, and stickers another device added meanwhile stay, after the
+      editor's). Delete pack, in red for a pack that exists, asks first, as does closing with changes, from ×, Escape or
+      a click beside the dialog ("Discard your changes?").
+    - Settings › Stickers (`StickersUserSettingsTab`, after Appearance, D2 a) is in Telement's settings style: the
+      group Suggestions with the switch "Suggest stickers by emoji" (`Stickers.suggestByEmoji`, an account setting, on
+      by default; the suggestions come next) and "Shows your matching stickers above the composer while you type
+      emoji." under its card; Animation with "Loop animated stickers" and "Animated stickers stay still when your
+      system is set to reduce motion."; and Sticker packs (`StickerPackListView`, `StickerPacksSettingsViewModel`),
+      whose card starts with "Create a pack" in the accent and lists the packs the Stickers tab offers from the user's
+      own, in its order: the packs they made, their copies ("10 stickers · From <room>") and packs other clients
+      enabled, a pack in a room they're not in ("This pack is in a room you're not in."), then the legacy pack with
+      "Move to Telement's packs". Each is a 52px row with its 36px icon (a room's avatar round), its name and how many
+      stickers it has, and a text button at its end: Delete in red for a pack the user made, after the confirmation
+      (D9 a), and Remove in the accent for the others, at once with a toast. Clicking a pack opens it in the editor
+      when the user made it, else in the pack preview. Packs move by dragging (dropped before or after a row by the
+      half the pointer is over) or with Alt and the up and down arrow keys, as "Drag a pack to change its place in the
+      Stickers tab." says under the card; moving writes every enabled pack's place in both account data lists
+      (MSC4377's `com.enovale.msc4377.order`, `reorderEnabledPacks`), and the list keeps the new order until the
+      account data comes back. Settings search finds the groups, both switches and Create a pack.
+    - Room settings › Stickers (`RoomStickersSettingsTab`, `RoomStickerPacksViewModel`, D7 a) lists the room's own
+      packs (`ImagePackStore.getRoomPacks`) under "Packs in this room", in the pack list of Settings › Stickers. Whoever
+      may send the room's pack events under either name (`state_default`, Moderator, unless the power levels name
+      them) gets "Create a pack for this room", a pack in the room itself that its members see in their Stickers tab
+      while they're in it and that nobody's account data enables, and Edit on each pack, empty ones too, both in the
+      pack editor; deleting a room's pack there says it goes for everyone in the room. The others get Add to my
+      stickers, a copy in their own packs (D8 c), or Remove once they have one; a room without packs says "This room
+      has no sticker packs.". Clicking a pack opens its preview. Under the card, who may change the packs ("Moderators
+      can change this room's packs.", Admins, or "People with power level N or more"), then "Set who can in Roles &
+      permissions. People here see these packs in their Stickers tab while they're in this room." or "Add one to use it
+      in your other chats too.". Roles & permissions has one "Change sticker packs" row, Moderator by default, which
+      sets the level of both `m.room.image_pack` and `im.ponies.room_emotes` in one change; it isn't offered in spaces.
+      Only group rooms have the tab and the row (`offersRoomPacks`, 11 a): a direct message's settings, as Element
+      tells direct messages (`DMRoomMap`), have neither, though packs another app put in one still show in its
+      Stickers tab.
     - Animated stickers loop in the tab (only the rows in view are drawn) while the account setting
-      `Stickers.loopAnimated` ("Loop animated stickers", on by default; its switch comes with Settings › Stickers) is
+      `Stickers.loopAnimated` ("Loop animated stickers", on by default; its switch is in Settings › Stickers) is
       on; when it is off they show their first frame and play while hovered or focused; when the system asks for
       reduced motion they stay on their first frame (D14 a). The first frame is the still an animated sticker carries
       as its thumbnail, else the server's thumbnail of it.
@@ -1120,8 +1187,8 @@ Do not repeat:
       line (46px, 36px in the rich text composer) and has no margin above or below, so the composer keeps its height
       while a voice message is recorded, played back and sent (2026-11-29). The video note record button still lands
       with the redesign.
-    - Next: the record button with the video note overlay, the rest of the sticker packs (Settings › Stickers, the
-      pack editor, suggestions) and the GIFs tab.
+    - Next: the record button with the video note overlay, the rest of the sticker packs (suggestions) and the GIFs
+      tab.
 
 ### Radius and spacing
 
@@ -1960,6 +2027,18 @@ Deferred work:
 | 2026-11-29 | Stickers in chats take Telegram's 208px box, without rounded corners or a tooltip; clicking one opens its pack's preview.                       | [Stickers pane](#stickers-pane)                                                      |
 | 2026-11-29 | A sticker replying to a message keeps the quote above it, as pictures do.                                                                       | [Stickers pane](#stickers-pane)                                                      |
 | 2026-11-29 | The chat list shows a sticker as "😀 Sticker" from its emoji, else "Sticker", rather than its text.                                             | [Behavior changes](#behavior-changes)                                                |
+| 2026-11-30 | The sticker pack editor is a 640px dialog: icon and name, five tiles a row after an Add tile that takes dropped images, Delete pack and Done.   | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | A sticker's first emoji is its tile's corner badge; a popover with removable chips and the emoji picker sets its emoji, 20 at most.             | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | Closing the pack editor with changes, from its ×, Escape or a click beside it, asks before throwing them away.                                  | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | Deleting a pack asks first, saying that the pack and its stickers go on all devices and that stickers already sent stay.                        | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | The pack editor saves once, applying its changes to the pack as another device may have left it, the editor winning on what it changed.         | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | Settings has a Stickers tab after Appearance: suggestions and looping switches, then the packs with Create a pack at the top.                   | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | Stickers are suggested by emoji unless the user turns one switch off; there is no My packs or All packs choice.                                 | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | In Settings, packs you made say Delete (asked first) and others Remove (at once); a pack opens in the editor or the preview.                    | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | Packs are reordered in Settings by dragging or with Alt and the arrow keys; the order is MSC4377's, in both account data lists.                 | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | Room settings have a Stickers tab after Roles & permissions: the room's packs, created and edited by Moderators by default.                     | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | Members who may not change a room's packs get Add to my stickers there, which adds a copy.                                                      | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | Roles & permissions has one Change sticker packs row, which sets the level of both pack event names at once.                                    | [Stickers pane](#stickers-pane)                                                      |
 | 2026-11-30 | A sticker sent from a pack's preview opened in a chat replies to the message that chat's composer is replying to, as from the Stickers tab.     | [Stickers pane](#stickers-pane)                                                      |
 
 ## Upstream merge log

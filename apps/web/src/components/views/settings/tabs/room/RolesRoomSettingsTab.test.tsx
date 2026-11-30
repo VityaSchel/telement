@@ -24,6 +24,7 @@ import { KnownMembership, type RoomPowerLevelsEventContent } from "matrix-js-sdk
 import userEvent from "@testing-library/user-event";
 
 import RolesRoomSettingsTab from "./RolesRoomSettingsTab";
+import DMRoomMap from "../../../../../utils/DMRoomMap";
 import { MatrixClientPeg } from "../../../../../MatrixClientPeg";
 import SdkConfig from "../../../../../SdkConfig";
 import { ElementCallEventType, ElementCallMemberEventType } from "../../../../../call-types";
@@ -44,6 +45,7 @@ describe("RolesRoomSettingsTab", () => {
     beforeEach(() => {
         stubClient();
         cli = MatrixClientPeg.safeGet();
+        DMRoomMap.makeShared(cli);
         room = mkStubRoom(roomId, "test room", cli);
     });
 
@@ -169,6 +171,40 @@ describe("RolesRoomSettingsTab", () => {
 
             expect(screen.queryByText(START_CALLS)).toBeNull();
             expect(screen.queryByText(JOIN_CALLS)).toBeNull();
+        });
+    });
+
+    describe("Sticker packs", () => {
+        const CHANGE_PACKS = "Change sticker packs";
+
+        beforeEach(() => vi.mocked(room.getMember).mockReturnValue(member(100)));
+
+        it("has one row for the room's packs, Moderator by default, which sets both of their names' levels", async () => {
+            await renderTab();
+            expect(valueOf(CHANGE_PACKS)).toBe("Moderator");
+            expect(screen.queryByText(/im\.ponies\.room_emotes/)).toBeNull();
+
+            await chooseLevel(CHANGE_PACKS, "Admin");
+
+            expect(valueOf(CHANGE_PACKS)).toBe("Admin");
+            expect(cli.sendStateEvent).toHaveBeenCalledWith(roomId, EventType.RoomPowerLevels, {
+                events: { "m.room.image_pack": 100, "im.ponies.room_emotes": 100 },
+            });
+        });
+
+        it("isn't offered in a space", async () => {
+            vi.mocked(room.isSpaceRoom).mockReturnValue(true);
+            await renderTab();
+
+            expect(screen.queryByText(CHANGE_PACKS)).toBeNull();
+        });
+
+        it("isn't offered in a direct message, whose settings have no Stickers tab", async () => {
+            vi.spyOn(DMRoomMap.shared(), "getUserIdForRoomId").mockReturnValue("@bob:server.org");
+            await renderTab();
+
+            expect(screen.queryByText(CHANGE_PACKS)).toBeNull();
+            expect(screen.queryByText(/im\.ponies\.room_emotes|m\.room\.image_pack/)).toBeNull();
         });
     });
 

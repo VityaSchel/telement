@@ -136,7 +136,6 @@ async function encode(image: ImageBitmap, width: number, height: number): Promis
  * its first frame is kept as a still.
  *
  * @throws StickerImageProblem when the image can't become a sticker
- * @knipignore - for the pack editor, which comes next
  */
 export async function prepareStickerImage(input: Blob): Promise<PreparedStickerImage> {
     const type = await sniffStickerType(input);
@@ -170,6 +169,27 @@ export async function prepareStickerImage(input: Blob): Promise<PreparedStickerI
         }
         const { width, height } = stickerFileSize(image.width, image.height);
         return { file: await encode(image, width, height), width, height, animated: false, large: false };
+    } finally {
+        image.close();
+    }
+}
+
+/** The longest side of a pack's icon: the Stickers tab shows icons at 26 to 36px, and the editor at 64. */
+export const PACK_ICON_SIDE = 128;
+
+/**
+ * A pack's icon from a PNG, WebP or GIF image: its first frame, made no larger than {@link PACK_ICON_SIDE} on its
+ * longest side and re-encoded as WebP where the browser can (else PNG), so that the icon stays small and still.
+ *
+ * @throws StickerImageProblem if the file isn't such an image or can't be read
+ */
+export async function preparePackIcon(input: Blob): Promise<Blob> {
+    const type = await sniffStickerType(input);
+    if (!type) throw new StickerImageProblem(StickerImageError.UnsupportedType);
+    const image = await decode(input.type === type ? input : new Blob([input], { type }));
+    try {
+        const { width, height } = fitWithin(image.width, image.height, PACK_ICON_SIDE);
+        return await encode(image, width, height);
     } finally {
         image.close();
     }

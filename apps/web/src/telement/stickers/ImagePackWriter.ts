@@ -29,6 +29,7 @@ import {
     type ImagePackImage,
     type ImagePackMeta,
     ImagePackRoomsEventType,
+    PACK_ORDER_FIELD,
     PACK_SOURCE_FIELD,
 } from "./imagePackEvents";
 import { type EnabledRooms, readEnabledRooms } from "./enabledPacks";
@@ -52,8 +53,6 @@ export const MAX_PACK_CONTENT_BYTES = 60_000;
 
 /**
  * Telegram's limit of stickers in a pack, which Telement's editor keeps to. Packs from elsewhere may hold more.
- *
- * @knipignore - for the pack editor, which comes next
  */
 export const MAX_STICKERS_PER_PACK = 120;
 
@@ -272,10 +271,15 @@ export class ImagePackWriter {
     }
 
     /**
-     * Creates a pack in the user's pack room, creating the room first if need be, and enables it in every room.
+     * Creates a pack in the user's pack room, creating the room first if need be, and enables it in every room. Given a
+     * room, it creates the pack there instead, as one of that room's own packs, which its members see while they are in
+     * it, and enables nothing.
+     *
+     * @throws PackTooLargeError if the pack is larger than {@link MAX_PACK_CONTENT_BYTES}
+     * @throws PackPermissionError if the user may not change the room's packs
      */
-    public async createPack({ name, avatarUrl, stickers = [] }: NewPack): Promise<PackLocation> {
-        const room = await this.getOrCreatePackRoom();
+    public async createPack({ name, avatarUrl, stickers = [] }: NewPack, roomId?: string): Promise<PackLocation> {
+        const target = roomId ?? (await this.getOrCreatePackRoom()).roomId;
         const stateKey = packStateKey(name);
         const content = withNewStickers(
             {
@@ -284,9 +288,9 @@ export class ImagePackWriter {
             },
             stickers,
         );
-        await this.writePack(room.roomId, stateKey, content);
-        await this.enablePack(room.roomId, stateKey);
-        return { roomId: room.roomId, stateKey };
+        await this.writePack(target, stateKey, content);
+        if (roomId === undefined) await this.enablePack(target, stateKey);
+        return { roomId: target, stateKey };
     }
 
     /**
@@ -432,6 +436,25 @@ export class ImagePackWriter {
             if (!packs || !(stateKey in packs)) return false;
             delete packs[stateKey];
             if (Object.keys(packs).length === 0) delete rooms[roomId];
+        });
+    }
+
+    /**
+     * Puts the enabled packs in this order, as MSC4377 orders them (`com.enovale.msc4377.order`, compared as text), so
+     * that every client offers them so. Packs not named keep their place after them, as packs without an order do.
+     */
+    public reorderEnabledPacks(order: PackLocation[]): Promise<void> {
+        const width = String(order.length).length;
+        return this.writeEnabledRooms((rooms) => {
+            let changed = false;
+            order.forEach(({ roomId, stateKey }, index) => {
+                const entry = rooms[roomId]?.[stateKey];
+                const position = String(index).padStart(width, "0");
+                if (!entry || entry[PACK_ORDER_FIELD] === position) return;
+                rooms[roomId][stateKey] = { ...entry, [PACK_ORDER_FIELD]: position };
+                changed = true;
+            });
+            if (!changed) return false;
         });
     }
 

@@ -34,16 +34,28 @@ export { isAnimatedSticker, stickerAnimation, watchStickerAnimation } from "./st
 export { stickerTimelineSize } from "./stickerSize";
 export { showStickerToast } from "./stickerToast";
 export { toggleFavoriteSticker } from "./toggleFavoriteSticker";
-export { openPackEditor } from "./openPackEditor";
+export { MAX_STICKER_EMOJI } from "./stickerEmoji";
+export {
+    ImagePackWriter,
+    MAX_PACK_CONTENT_BYTES,
+    MAX_STICKERS_PER_PACK,
+    packContentSize,
+    PackPermissionError,
+    type PackWriteResult,
+} from "./ImagePackWriter";
+export { type ImagePackContent } from "./imagePackEvents";
+export { applyPackEdits, type EditedSticker, type PackEdits } from "./packEdits";
+export { preparePackIcon, prepareStickerImage, StickerImageError, StickerImageProblem } from "./prepareStickerImage";
+export { uploadStickerImage } from "./uploadStickerImage";
+export { confirmPackDeletion } from "./confirmPackDeletion";
 
-/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
+/** @knipignore - the rest of the packs' API, for the suggestions while typing and what comes after them */
 export {
     ImagePackEventType,
     ImagePackRoomsEventType,
     LEGACY_USER_PACK_EVENT_TYPE,
     PACK_SOURCE_FIELD,
     STICKER_EMOJI_FIELD,
-    type ImagePackContent,
     type ImagePackImage,
     type ImagePackMeta,
     type ImagePackRoomsContent,
@@ -51,7 +63,7 @@ export {
     type ImagePackUsage,
     type PackSourceReference,
 } from "./imagePackEvents";
-/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
+/** @knipignore - the rest of the packs' API, for the suggestions while typing and what comes after them */
 export {
     isStickerImage,
     isValidShortcode,
@@ -61,36 +73,24 @@ export {
     type PackImage,
     type ParsedImagePack,
 } from "./parseImagePack";
-/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
+/** @knipignore - the rest of the packs' API, for the suggestions while typing and what comes after them */
 export { ImagePackRoomType, isImagePackRoom } from "./imagePackRoom";
-/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
-export { type EnabledPack, imagePackKey, type StickerPackReference } from "./ImagePackStore";
-/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
-export {
-    canEditPacks,
-    ImagePackWriter,
-    MAX_PACK_CONTENT_BYTES,
-    MAX_STICKERS_PER_PACK,
-    type NewPack,
-    type NewSticker,
-    packContentSize,
-    type PackLocation,
-    PackPermissionError,
-    type PackWriteResult,
-} from "./ImagePackWriter";
-/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
+export { type EnabledPack, imagePackKey } from "./ImagePackStore";
+/** @knipignore - the rest of the packs' API, for the suggestions while typing and what comes after them */
+export { type StickerPackReference } from "./ImagePackStore";
+export { canEditPacks } from "./ImagePackWriter";
+/** @knipignore - the rest of the packs' API, for the suggestions while typing and what comes after them */
+export { type NewPack, type NewSticker, type PackLocation } from "./ImagePackWriter";
+/** @knipignore - the rest of the packs' API, for the suggestions while typing and what comes after them */
 export {
     LARGE_ANIMATED_BYTES,
     MAX_ANIMATED_BYTES,
     MAX_ANIMATED_SIDE,
     type PreparedStickerImage,
-    prepareStickerImage,
-    StickerImageError,
-    StickerImageProblem,
 } from "./prepareStickerImage";
-/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
+/** @knipignore - the rest of the packs' API, for the suggestions while typing and what comes after them */
 export { buildStickerContent, type SendStickerOptions } from "./sendSticker";
-/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
+/** @knipignore - the rest of the packs' API, for the suggestions while typing and what comes after them */
 export {
     addFavoriteSticker,
     addRecentSticker,
@@ -101,9 +101,5 @@ export {
     removeFavoriteSticker,
     type StickerSource,
 } from "./stickerCollections";
-/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
-export { MAX_STICKER_EMOJI, stickerMatchesEmoji, withStickerEmoji } from "./stickerEmoji";
-/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
-export { uploadStickerImage } from "./uploadStickerImage";
-/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
-export { type PackEditorOpener } from "./openPackEditor";
+/** @knipignore - the rest of the packs' API, for the suggestions while typing and what comes after them */
+export { stickerMatchesEmoji, withStickerEmoji } from "./stickerEmoji";

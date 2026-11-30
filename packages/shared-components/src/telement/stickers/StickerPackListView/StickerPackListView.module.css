@@ -1,0 +1,143 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+.packs {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* The settings card's two-line row (SettingsRow.module.css), its content on the card's edge */
+.pack {
+    position: relative;
+    gap: var(--cpd-space-2x);
+
+    &[data-dragging] {
+        opacity: 0.4;
+    }
+}
+
+/* Where a dragged pack would go: a line in the accent between the rows */
+.pack[data-drop-position]::after {
+    content: "";
+    position: absolute;
+    inset-inline: var(--settings-row-inset);
+    block-size: var(--cpd-border-width-2);
+    border-radius: var(--tl-radius-control);
+    background-color: var(--cpd-color-bg-accent-rest);
+}
+
+.pack[data-drop-position="before"]::after {
+    inset-block-start: calc(-1 * var(--cpd-border-width-2) / 2);
+}
+
+.pack[data-drop-position="after"]::after {
+    inset-block-end: calc(-1 * var(--cpd-border-width-2) / 2);
+}
+
+/* The icon and the two lines, as one button that opens the pack, filling the row up to its end button */
+.open {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: start;
+
+    &:is(button) {
+        cursor: pointer;
+    }
+
+    &:focus-visible {
+        outline: none;
+    }
+}
+
+/* Keyboard focus is the row's ring, as on the card's other rows */
+.pack:has(> .open:focus-visible) {
+    outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
+    outline-offset: calc(-1 * var(--cpd-border-width-2));
+}
+
+/* A sticker fitted in the avatar's 36px, or a room's avatar, round */
+.icon {
+    flex: none;
+    inline-size: var(--cpd-space-9x);
+    block-size: var(--cpd-space-9x);
+    object-fit: contain;
+}
+
+.round {
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.placeholder {
+    box-sizing: border-box;
+    padding: var(--cpd-space-1-5x);
+    border-radius: 50%;
+    background-color: var(--cpd-color-bg-subtle-secondary);
+    color: var(--cpd-color-icon-secondary);
+}
+
+.name {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* The second line in the body's own figures, not an identifier's */
+.description {
+    font-feature-settings: normal;
+}
+
+/* A text button at the row's end in the accent, or in red to delete, its label on the card's edge */
+.action {
+    flex: none;
+    min-block-size: var(--tl-control-size);
+    margin-inline-end: calc(-1 * var(--cpd-space-3x));
+    padding: 0 var(--cpd-space-3x);
+    border: none;
+    border-radius: var(--tl-radius-control);
+    background: none;
+    color: var(--cpd-color-text-action-accent);
+    font: var(--cpd-font-body-md-semibold);
+    letter-spacing: var(--cpd-font-letter-spacing-body-md);
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        background-color: var(--cpd-color-bg-subtle-primary);
+    }
+
+    &:focus-visible {
+        outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
+        outline-offset: calc(-1 * var(--cpd-border-width-2));
+    }
+
+    &:disabled {
+        cursor: default;
+        opacity: 0.6;
+    }
+}
+
+.critical {
+    color: var(--cpd-color-text-critical-primary);
+}
+
+/* Nothing to list: a line of secondary text in a row's place */
+.empty {
+    color: var(--cpd-color-text-secondary);
+}

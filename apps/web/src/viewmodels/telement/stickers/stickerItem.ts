@@ -10,7 +10,7 @@ import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 
 import { _t } from "../../../languageHandler";
 import { mediaFromMxc } from "../../../customisations/Media";
-import { isAnimatedSticker, readStickerEmoji, type StickerEntry } from "../../../telement/stickers";
+import { type ImagePack, isAnimatedSticker, readStickerEmoji, type StickerEntry } from "../../../telement/stickers";
 
 /** The size of the server's still of an animated sticker without one of its own: the picker's cells, at 2×. */
 const STILL_SIZE = 128;
@@ -37,4 +37,18 @@ export function stickerItem(client: MatrixClient, id: string, sticker: StickerEn
         stillSrc: stillSrc ?? undefined,
         label: emoji.length > 0 ? emoji.join(" ") : sticker.body || _t("telement|stickers|sticker"),
     };
+}
+
+/**
+ * A pack's icon as the sticker views show it: its own, else its room's avatar, which is drawn round as avatars are,
+ * else its first sticker.
+ */
+export function packIcon(client: MatrixClient, pack: ImagePack): { src?: string; round: boolean } {
+    const src = (pack.avatarUrl && mediaFromMxc(pack.avatarUrl, client).srcHttp) || undefined;
+    let round = false;
+    if (pack.roomId && !pack.content.pack?.avatar_url) {
+        const avatar = client.getRoom(pack.roomId)?.getMxcAvatarUrl();
+        round = !!avatar && avatar === pack.avatarUrl;
+    }
+    return { src, round };
 }

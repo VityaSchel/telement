@@ -710,14 +710,15 @@ summary {
     width: calc(400px - 2 * var(--cpd-space-6x));
 }
 
-/* Telement: lists, and also developer tools (a QuestionDialog by its class), a widget's own dialog and the screen
-   sharing picker, which hold neither a form nor a list but show as much as a list does */
+/* Telement: lists, and also developer tools (a QuestionDialog by its class), a widget's own dialog, the screen
+   sharing picker and the sticker pack editor, which hold neither a form nor a list but show as much as a list does */
 :is(
     .mx_ViewSource,
     .mx_PollHistoryDialog,
     .mx_MessageEditHistoryDialog,
     .mx_ModalWidgetDialog,
-    .mx_desktopCapturerSourcePicker
+    .mx_desktopCapturerSourcePicker,
+    .mx_TelementStickerPackEditor
 ).mx_Dialog_fixedWidth,
 .mx_DevtoolsDialog_wrapper .mx_Dialog_fixedWidth.mx_QuestionDialog {
     width: calc(640px - 2 * var(--cpd-space-6x));

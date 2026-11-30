@@ -17,6 +17,8 @@ export * from "./room/composer/ComposerDrawerView";
 export * from "./stickers/StickerImage";
 export * from "./stickers/StickerPickerView";
 export * from "./stickers/StickerPackSheetView";
+export * from "./stickers/StickerPackEditorView";
+export * from "./stickers/StickerPackListView";
 export * from "./core/DialogFooterView";
 export * from "./core/Avatar";
 export * from "./core/EmptyStateView";

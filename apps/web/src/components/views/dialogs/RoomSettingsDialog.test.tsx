@@ -138,10 +138,20 @@ describe("<RoomSettingsDialog />", () => {
                 "Security & Privacy",
                 "People",
                 "Roles & Permissions",
+                "Stickers",
                 "Voice & Video",
                 "Bridges",
                 "Advanced",
             ]);
+        });
+
+        it("has no Stickers tab in a direct message, as only group rooms have their own sticker packs", () => {
+            vi.mocked(DMRoomMap.shared().getUserIdForRoomId).mockReturnValue("@bob:server.org");
+            const { container } = getComponent();
+
+            const tabs = [...container.querySelectorAll(".mx_TabbedView_tabLabel")].map((tab) => tab.textContent);
+            expect(tabs).toContain("Roles & Permissions");
+            expect(tabs).not.toContain("Stickers");
         });
 
         it("renders default tabs correctly", () => {

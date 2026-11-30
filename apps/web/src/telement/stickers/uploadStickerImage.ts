@@ -19,7 +19,6 @@ import { stickerDisplaySize } from "./stickerSize";
  *
  * @param uploadLimit - The server's upload limit, if known; ContentMessages' by default.
  * @throws StickerImageProblem when a file is above the upload limit
- * @knipignore - for the pack editor, which comes next
  */
 export async function uploadStickerImage(
     client: MatrixClient,

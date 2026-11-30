@@ -104,7 +104,6 @@ const meta = {
         query: "",
         empty: false,
         showEncryptionNotice: false,
-        canCreatePack: false,
         animation: "loop",
         search: fn(),
         send: fn(),
@@ -127,11 +126,6 @@ export const Default: Story = {};
 /** In an encrypted room, once per account. */
 export const EncryptionNotice: Story = {
     args: { showEncryptionNotice: true },
-};
-
-/** With the pack editor, the strip ends with "Create a pack". */
-export const WithCreatePack: Story = {
-    args: { canCreatePack: true },
 };
 
 /** The legacy personal pack of older apps, with the offer to move it. */
@@ -162,11 +156,7 @@ export const NoResults: Story = {
     args: { query: "zebra", sections: [] },
 };
 
-/** No packs, favorites or recent stickers yet, before the pack editor arrives. */
+/** No packs, favorites or recent stickers yet: what to do next, and Create a pack. */
 export const Empty: Story = {
     args: { empty: true, tabs: [], sections: [] },
-};
-
-export const EmptyWithCreatePack: Story = {
-    args: { empty: true, tabs: [], sections: [], canCreatePack: true },
 };

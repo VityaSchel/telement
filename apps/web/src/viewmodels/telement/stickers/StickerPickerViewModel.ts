@@ -23,7 +23,6 @@ import SettingsStore from "../../../settings/SettingsStore";
 import { SettingLevel } from "../../../settings/SettingLevel";
 import { getEmojiRegex } from "../../../HtmlUtils";
 import { type TimelineRenderingType } from "../../../contexts/RoomContext";
-import { mediaFromMxc } from "../../../customisations/Media";
 import {
     clearRecentStickers,
     type ImagePack,
@@ -32,7 +31,6 @@ import {
     ImagePackStoreEvent,
     moveLegacyPack,
     normalizeEmoji,
-    openPackEditor,
     readStickerEmoji,
     removeRecentSticker,
     sendSticker,
@@ -43,8 +41,9 @@ import {
     toggleFavoriteSticker,
     watchStickerAnimation,
 } from "../../../telement/stickers";
-import { stickerItem } from "./stickerItem";
+import { packIcon, stickerItem } from "./stickerItem";
 import { openStickerPackSheet } from "../../../telement/stickers/StickerPackSheet";
+import { openPackEditor } from "../../../telement/stickers/openPackEditor";
 
 export interface StickerPickerViewModelProps {
     client: MatrixClient;
@@ -77,15 +76,6 @@ interface SectionEntries {
 function emojiIn(text: string): string[] {
     const emoji = getEmojiRegex();
     return text.match(new RegExp(emoji.source, `${emoji.flags}g`)) ?? [];
-}
-
-/**
- * Whether a pack's icon is its room's avatar, which it shows for want of an icon of its own.
- */
-function isRoomAvatarIcon(client: MatrixClient, pack: ImagePack): boolean {
-    if (!pack.roomId || pack.content.pack?.avatar_url) return false;
-    const avatar = client.getRoom(pack.roomId)?.getMxcAvatarUrl();
-    return !!avatar && avatar === pack.avatarUrl;
 }
 
 /**
@@ -130,7 +120,6 @@ export class StickerPickerViewModel
             query: "",
             empty: false,
             showEncryptionNotice: false,
-            canCreatePack: openPackEditor !== undefined,
             animation: stickerAnimation(),
         });
         this.store = ImagePackStore.of(props.client);
@@ -195,8 +184,8 @@ export class StickerPickerViewModel
             id: section.id,
             kind: section.kind === "pack" ? "pack" : section.kind === "favorites" ? "favorites" : "recent",
             label: section.title ?? "",
-            iconSrc: (pack?.avatarUrl && mediaFromMxc(pack.avatarUrl, client).srcHttp) || undefined,
-            round: pack ? isRoomAvatarIcon(client, pack) : undefined,
+            iconSrc: pack ? packIcon(client, pack).src : undefined,
+            round: pack ? packIcon(client, pack).round : undefined,
         }));
 
         this.snapshot.merge({
@@ -338,7 +327,7 @@ export class StickerPickerViewModel
     };
 
     public createPack = (): void => {
-        openPackEditor?.();
+        openPackEditor(this.props.client);
     };
 
     public runSectionAction = (sectionId: string): void => {

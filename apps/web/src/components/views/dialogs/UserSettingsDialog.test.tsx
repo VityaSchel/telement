@@ -177,6 +177,7 @@ describe("<UserSettingsDialog />", () => {
             "Account",
             "Notifications",
             "Appearance",
+            "Stickers",
             "Sidebar",
             "Preferences",
             "Voice & Video",

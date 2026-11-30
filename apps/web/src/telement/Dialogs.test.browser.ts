@@ -512,6 +512,13 @@ describe("Dialogs", () => {
                 width: 640,
             },
             {
+                kind: "the sticker pack editor",
+                className: "mx_TelementStickerPackEditor",
+                wrapper: "",
+                fixedWidth: true,
+                width: 640,
+            },
+            {
                 kind: "the rooms to add to a space",
                 className: "mx_AddExistingToSpaceDialog",
                 wrapper: "mx_AddExistingToSpaceDialog_wrapper",

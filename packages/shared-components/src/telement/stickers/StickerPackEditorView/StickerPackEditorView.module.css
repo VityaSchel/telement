@@ -1,0 +1,534 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/*
+ * The pack editor fills a dialog's content on its 24px edge. Its parts sit 16px apart, and the footer's line 24px
+ * under the note, as in other dialogs.
+ */
+.editor {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-4x);
+    min-block-size: 0;
+}
+
+/* The 64px icon, its middle on the name field's */
+.header {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-4x);
+}
+
+.icon {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    inline-size: var(--cpd-space-16x);
+    block-size: var(--cpd-space-16x);
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background-color: var(--cpd-color-bg-subtle-secondary);
+    color: var(--cpd-color-icon-secondary);
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: 2px;
+    }
+
+    &[aria-busy="true"] .iconImage {
+        opacity: 0.5;
+    }
+}
+
+/* The icon fitted, as a sticker is, in the circle's inner square */
+.iconImage {
+    inline-size: 75%;
+    block-size: 75%;
+    object-fit: contain;
+}
+
+.iconPlaceholder {
+    inline-size: var(--cpd-space-8x);
+    block-size: var(--cpd-space-8x);
+}
+
+/* A pencil in the accent at the icon's bottom end, cut out of it by a ring of the dialog's color */
+.iconBadge {
+    position: absolute;
+    inset-inline-end: calc(-1 * var(--cpd-space-0-5x));
+    inset-block-end: calc(-1 * var(--cpd-space-0-5x));
+    display: grid;
+    place-items: center;
+    inline-size: var(--cpd-space-6x);
+    block-size: var(--cpd-space-6x);
+    border: var(--cpd-border-width-2) solid var(--cpd-color-bg-canvas-default);
+    border-radius: 50%;
+    background-color: var(--cpd-color-bg-accent-rest);
+    color: var(--tl-color-on-accent);
+
+    svg {
+        inline-size: calc(var(--cpd-space-3x) + var(--cpd-space-0-5x));
+        block-size: calc(var(--cpd-space-3x) + var(--cpd-space-0-5x));
+    }
+}
+
+/*
+ * The name, as the app's other text fields: 36px, its 15px text 12px inside the 1px border, and its label floating
+ * onto the top border once the field has focus or text (TELEMENT.md, "Legacy fields and dropdowns").
+ */
+.field {
+    position: relative;
+    flex: 1 1 auto;
+    display: flex;
+    min-inline-size: 0;
+    border: var(--cpd-border-width-1) solid var(--cpd-color-border-interactive-secondary);
+    border-radius: var(--tl-radius-row);
+    transition: border-color 0.25s;
+
+    &:hover {
+        border-color: var(--cpd-color-border-interactive-hovered);
+    }
+
+    &:focus-within {
+        border-color: var(--cpd-color-border-focused);
+    }
+}
+
+.fieldInput {
+    flex: 1;
+    min-inline-size: 0;
+    margin: 0;
+    padding: calc((var(--tl-control-size) - 2 * var(--cpd-border-width-1) - 1lh) / 2) var(--cpd-space-3x);
+    border: none;
+    border-radius: var(--tl-radius-row);
+    background: none;
+    color: var(--cpd-color-text-primary);
+    font: var(--cpd-font-body-md-regular);
+    letter-spacing: var(--cpd-font-letter-spacing-body-md);
+
+    &:focus {
+        outline: none;
+    }
+}
+
+.fieldLabel {
+    position: absolute;
+    inset-inline-start: 0;
+    max-inline-size: calc(100% - 2 * var(--cpd-space-3x));
+    margin: calc((var(--tl-control-size) - 2 * var(--cpd-border-width-1) - 1lh) / 2)
+        calc(var(--cpd-space-3x) - var(--cpd-space-0-5x));
+    padding: 0 var(--cpd-space-0-5x);
+    overflow: hidden;
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-md-regular);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}
+
+.fieldInput:is(:focus, :not(:placeholder-shown)) + .fieldLabel {
+    /* From the middle of the field's line to the middle of its top border, in Compound's smallest size */
+    transform: translateY(calc(var(--cpd-border-width-1) / 2 - var(--tl-control-size) / 2));
+    background-color: var(--cpd-color-bg-canvas-default);
+    font-size: var(--cpd-font-size-body-xs);
+}
+
+.fieldInput:focus + .fieldLabel {
+    color: var(--cpd-color-border-focused);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .fieldLabel {
+        transition:
+            font-size 0.25s ease-out,
+            color 0.25s ease-out,
+            transform 0.25s ease-out;
+    }
+}
+
+/* Five square tiles a row, 8px apart, on the dialog's edge */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--cpd-space-2x);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    > li {
+        display: flex;
+        min-inline-size: 0;
+    }
+}
+
+/* A card in the bubble radius, as standalone cards are, the sticker fitted in its middle */
+.tile {
+    position: relative;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    inline-size: 100%;
+    aspect-ratio: 1;
+    padding: 0;
+    border: var(--cpd-border-width-2) solid transparent;
+    border-radius: var(--tl-radius-bubble);
+    background-color: var(--cpd-color-bg-subtle-secondary);
+    color: var(--cpd-color-text-primary);
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: 2px;
+    }
+
+    &[data-dragging] {
+        opacity: 0.4;
+    }
+}
+
+/* Where a dragged sticker would go: a line in the accent in the gap before or after the tile */
+.tile[data-drop-position]::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inline-size: var(--cpd-border-width-2);
+    border-radius: var(--tl-radius-control);
+    background-color: var(--cpd-color-bg-accent-rest);
+}
+
+.tile[data-drop-position="before"]::after {
+    inset-inline-start: calc(-1 * var(--cpd-space-1x) - var(--cpd-border-width-2) * 1.5);
+}
+
+.tile[data-drop-position="after"]::after {
+    inset-inline-end: calc(-1 * var(--cpd-space-1x) - var(--cpd-border-width-2) * 1.5);
+}
+
+/* A sticker without emoji, which the pack can't be saved with: in red until it has one, unless its popover is open */
+.needsEmoji,
+.needsEmoji:hover {
+    border-color: var(--cpd-color-border-critical-primary);
+}
+
+/* The sticker whose popover is open: in the accent, as other selections */
+.selected,
+.selected:hover {
+    border-color: var(--cpd-color-border-accent-primary);
+    background-color: var(--cpd-color-bg-accent-subtle);
+}
+
+.tileImage {
+    inline-size: 70%;
+    block-size: 70%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .tileImage {
+        transition: scale 0.1s ease-out;
+    }
+}
+
+.tile:active .tileImage {
+    scale: 0.95;
+}
+
+/* The first emoji 6px from the tile's bottom end, inside its border, on a circle of the dialog's color */
+.badge {
+    position: absolute;
+    inset-inline-end: calc(var(--cpd-space-1-5x) - var(--cpd-border-width-2));
+    inset-block-end: calc(var(--cpd-space-1-5x) - var(--cpd-border-width-2));
+    display: grid;
+    place-items: center;
+    inline-size: var(--cpd-space-6x);
+    block-size: var(--cpd-space-6x);
+    border-radius: 50%;
+    background-color: var(--cpd-color-bg-canvas-default);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+    font-size: var(--cpd-font-size-body-md);
+    line-height: 1;
+}
+
+/* In place of the emoji, the red mark of a sticker without any */
+.needsEmojiIcon {
+    inline-size: var(--cpd-space-5x);
+    block-size: var(--cpd-space-5x);
+    color: var(--cpd-color-icon-critical-primary);
+}
+
+/* How far an upload got: a ring filling clockwise over the dimmed sticker */
+.progress {
+    position: absolute;
+    inline-size: var(--cpd-space-8x);
+    block-size: var(--cpd-space-8x);
+    border-radius: 50%;
+    background: conic-gradient(var(--cpd-color-bg-accent-rest) calc(var(--progress) * 1turn), transparent 0)
+        var(--cpd-color-alpha-gray-400);
+    mask: radial-gradient(circle, transparent 11px, #000 12px);
+}
+
+.tile[aria-busy="true"] .tileImage {
+    opacity: 0.5;
+}
+
+/* An image that couldn't be added: why, in red, and a button to drop it */
+.failed {
+    grid-template-rows: auto auto;
+    align-content: center;
+    gap: var(--cpd-space-1x);
+    padding: var(--cpd-space-2x);
+    cursor: default;
+    color: var(--cpd-color-text-critical-primary);
+    text-align: center;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-secondary);
+    }
+}
+
+.failedIcon {
+    inline-size: var(--cpd-space-6x);
+    block-size: var(--cpd-space-6x);
+    color: var(--cpd-color-icon-critical-primary);
+}
+
+.failedText {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    font: var(--cpd-font-body-xs-regular);
+    letter-spacing: var(--cpd-font-letter-spacing-body-xs);
+}
+
+.failedRemove {
+    position: absolute;
+    inset-block-start: var(--cpd-space-1x);
+    inset-inline-end: var(--cpd-space-1x);
+    display: grid;
+    place-items: center;
+    inline-size: var(--cpd-space-6x);
+    block-size: var(--cpd-space-6x);
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: var(--cpd-color-icon-secondary);
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-primary);
+        color: var(--cpd-color-icon-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+    }
+
+    svg {
+        inline-size: var(--cpd-space-4x);
+        block-size: var(--cpd-space-4x);
+    }
+}
+
+/* The Add tile: a dashed outline with a plus and its label in the accent, filled while images are dragged over */
+.add {
+    align-content: center;
+    gap: var(--cpd-space-1x);
+    border: var(--cpd-border-width-2) dashed var(--cpd-color-border-interactive-secondary);
+    background: none;
+    color: var(--cpd-color-text-action-accent);
+    font: var(--cpd-font-body-md-semibold);
+    letter-spacing: var(--cpd-font-letter-spacing-body-md);
+
+    &:hover:not(:disabled),
+    &.filesOver {
+        border-color: var(--cpd-color-border-accent-primary);
+        background-color: var(--cpd-color-bg-accent-subtle);
+    }
+
+    &:disabled {
+        cursor: default;
+        color: var(--cpd-color-text-disabled);
+
+        .addIcon {
+            color: inherit;
+        }
+    }
+}
+
+.addIcon {
+    inline-size: var(--cpd-space-6x);
+    block-size: var(--cpd-space-6x);
+    justify-self: center;
+    color: var(--cpd-color-icon-accent-primary);
+}
+
+.note {
+    margin: 0;
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-md-regular);
+    letter-spacing: var(--cpd-font-letter-spacing-body-md);
+}
+
+.default {
+    color: var(--cpd-color-text-secondary);
+}
+
+.critical {
+    color: var(--cpd-color-text-critical-primary);
+}
+
+/* The footer's line 24px under the note: the dialog's 16px gap and 8px more */
+.footer {
+    margin-block-start: var(--cpd-space-2x);
+}
+
+/*
+ * A sticker's emoji popover: the emoji picker's 340px under a header with the sticker and its emoji, on a floating
+ * surface whose corners are concentric with the picker's 36px tabs inset 8px.
+ */
+.popover {
+    position: fixed;
+    z-index: 5000;
+    display: flex;
+    flex-direction: column;
+    inline-size: 340px;
+    max-block-size: calc(100vh - 2 * var(--cpd-space-2x));
+    border-radius: calc(var(--tl-control-size) / 2 + var(--cpd-space-2x));
+    overflow: clip;
+    background-color: var(--tl-color-bg-floating);
+    box-shadow: var(--tl-shadow-floating);
+    color: var(--cpd-color-text-primary);
+
+    --cpd-color-bg-canvas-default: var(--tl-color-bg-floating);
+    --cpd-color-bg-subtle-secondary: var(--tl-color-bg-floating-subtle-secondary);
+    --cpd-color-bg-subtle-primary: var(--tl-color-bg-floating-subtle-primary);
+    --cpd-color-separator-primary: var(--tl-color-separator-floating);
+}
+
+/* The sticker, as large as the header's two lines with their padding, then the chips and the count */
+.popoverHeader {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+    padding: var(--cpd-space-3x);
+    border-block-end: var(--cpd-border-width-1) solid var(--cpd-color-separator-primary);
+}
+
+.popoverSticker {
+    flex: none;
+    inline-size: var(--cpd-space-13x);
+    block-size: var(--cpd-space-13x);
+}
+
+.popoverEmoji {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-1x);
+    min-inline-size: 0;
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cpd-space-1x);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* A 28px chip: the emoji, then a button to remove it */
+.chip {
+    display: flex;
+    align-items: center;
+    block-size: var(--cpd-space-7x);
+    padding-inline-start: var(--cpd-space-2x);
+    border-radius: var(--tl-radius-control);
+    background-color: var(--cpd-color-bg-subtle-secondary);
+}
+
+.chipEmoji {
+    font-size: var(--cpd-font-size-body-lg);
+    line-height: 1;
+}
+
+.chipRemove {
+    display: grid;
+    place-items: center;
+    inline-size: var(--cpd-space-7x);
+    block-size: var(--cpd-space-7x);
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: var(--cpd-color-icon-secondary);
+    cursor: pointer;
+
+    &:hover {
+        color: var(--cpd-color-icon-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+    }
+
+    svg {
+        inline-size: var(--cpd-space-4x);
+        block-size: var(--cpd-space-4x);
+    }
+}
+
+.emojiCount {
+    margin: 0;
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-regular);
+    letter-spacing: var(--cpd-font-letter-spacing-body-sm);
+}
+
+/* The right panel cards' header buttons, in red: filled at rest */
+.popoverDelete {
+    flex: none;
+    align-self: flex-start;
+    display: grid;
+    place-items: center;
+    inline-size: var(--tl-control-size);
+    block-size: var(--tl-control-size);
+    padding: 0;
+    border: none;
+    border-radius: var(--tl-radius-control);
+    background-color: var(--cpd-color-bg-subtle-secondary);
+    color: var(--cpd-color-icon-critical-primary);
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-critical-subtle);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+    }
+
+    svg {
+        inline-size: 20px;
+        block-size: 20px;
+    }
+}

@@ -131,7 +131,7 @@ describe("StickerPackSheetView", () => {
         expect(remove).toBeDisabled();
     });
 
-    it("offers a pack the user made Edit pack, when it can, and Delete pack in its menu", async () => {
+    it("offers a pack the user made Edit pack, and Delete pack in its menu", async () => {
         const { vm } = renderSheet({ action: undefined, note: undefined, canEdit: true, canDelete: true });
 
         await userEvent.click(screen.getByRole("button", { name: "Edit pack" }));
@@ -141,7 +141,7 @@ describe("StickerPackSheetView", () => {
         expect(vm.deletePack).toHaveBeenCalled();
     });
 
-    it("has no buttons at the bottom for a pack the user made, before the editor exists", () => {
+    it("has no buttons at the bottom for a pack it can't edit", () => {
         renderSheet({ action: undefined, note: undefined, canDelete: true });
 
         expect(screen.queryByRole("button", { name: "Edit pack" })).toBeNull();

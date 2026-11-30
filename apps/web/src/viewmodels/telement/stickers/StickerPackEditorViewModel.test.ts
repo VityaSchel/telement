@@ -1,0 +1,555 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+// @vitest-environment happy-dom
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EventType } from "matrix-js-sdk/src/matrix";
+
+import Modal from "../../../Modal";
+import NonUrgentToastStore from "../../../stores/NonUrgentToastStore";
+import { ImagePackStore } from "../../../telement/stickers";
+import { ImagePackRoomType } from "../../../telement/stickers/imagePackRoom";
+import {
+    type ImagePackContent,
+    ImagePackEventType,
+    ImagePackRoomsEventType,
+} from "../../../telement/stickers/imagePackEvents";
+import { MAX_STICKERS_PER_PACK } from "../../../telement/stickers/ImagePackWriter";
+import {
+    preparePackIcon,
+    prepareStickerImage,
+    StickerImageError,
+    StickerImageProblem,
+} from "../../../telement/stickers/prepareStickerImage";
+import { uploadStickerImage } from "../../../telement/stickers/uploadStickerImage";
+import {
+    makeRoom,
+    ME,
+    packEvent,
+    setAccountData,
+    setUpStickerTestClient,
+    stateEvent,
+    type StickerTestClient,
+    updateRoomState,
+} from "../../../telement/stickers/__mocks__/stickerTestClient";
+import { StickerPackEditorViewModel, type StickerPackEditorViewModelProps } from "./StickerPackEditorViewModel";
+
+vi.mock("../../../telement/stickers/prepareStickerImage", async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    prepareStickerImage: vi.fn(async (file: Blob) => ({
+        file,
+        width: 512,
+        height: 512,
+        animated: false,
+        large: false,
+    })),
+    preparePackIcon: vi.fn(async (file: Blob) => new Blob([file], { type: "image/webp" })),
+}));
+vi.mock("../../../telement/stickers/uploadStickerImage", () => ({ uploadStickerImage: vi.fn() }));
+
+const MINE = "!mine:example.org";
+const HIKES = "!hikes:example.org";
+
+const image = (code: string, emoji: string, order: number): object => ({
+    "url": `mxc://example.org/${code}`,
+    "body": emoji,
+    "info": { "w": 256, "h": 256, "dev.hloth.telement.emoji": [emoji] },
+    "fi.mau.msc4389.order": order,
+});
+
+const MOODS = {
+    images: { grinning: image("grinning", "😀", 0), joy: image("joy", "😂", 1), sob: image("sob", "😭", 2) },
+    pack: { display_name: "Work moods", usage: ["sticker"] },
+};
+
+const png = (name: string): File => new File([name], `${name}.png`, { type: "image/png" });
+
+/** The user's membership of a room and the power levels, at `level` with `state_default` 50 unless 100. */
+const member = (roomId: string, level: number, events: Record<string, number> = {}) => [
+    stateEvent(roomId, EventType.RoomMember, ME, { membership: "join" }),
+    stateEvent(roomId, EventType.RoomPowerLevels, "", { users: { [ME]: level }, state_default: level, events }),
+];
+
+describe("StickerPackEditorViewModel", () => {
+    let test: StickerTestClient;
+    let vm: StickerPackEditorViewModel;
+    const onFinished = vi.fn();
+    let uploads: Array<{ resolve: (value: { url: string; info: object }) => void; reject: (e: unknown) => void }>;
+
+    const createVm = (props: Partial<StickerPackEditorViewModelProps> = {}): StickerPackEditorViewModel => {
+        vm = new StickerPackEditorViewModel({ client: test.client, onFinished, ...props });
+        return vm;
+    };
+
+    const editMoods = (): StickerPackEditorViewModel => createVm({ target: { roomId: MINE, stateKey: "moods" } });
+
+    const toasts = (): string[] =>
+        vi.mocked(NonUrgentToastStore.instance.addToast).mock.calls.map(([toast]) => {
+            // The toast is a function component rendering its text
+            const renderToast = toast as unknown as () => { props: { children: string } };
+            return renderToast().props.children;
+        });
+
+    const sentContent = (): ImagePackContent => {
+        const call = vi
+            .mocked(test.client.sendStateEvent)
+            .mock.calls.find(([, type]) => type === ImagePackEventType.Stable);
+        return call![2] as ImagePackContent;
+    };
+
+    /** The upload of the nth image added, once it has started. */
+    const upload = async (index: number) => {
+        await vi.waitFor(() => expect(uploads.length).toBeGreaterThan(index));
+        return uploads[index];
+    };
+
+    const labels = (): string[] => vm.getSnapshot().stickers.map((sticker) => sticker.label);
+
+    const confirmWith = (answer: boolean) =>
+        vi.spyOn(Modal, "createDialog").mockReturnValue({ finished: Promise.resolve([answer]) } as never);
+
+    beforeEach(() => {
+        test = setUpStickerTestClient();
+        uploads = [];
+        vi.mocked(uploadStickerImage).mockImplementation(
+            () => new Promise((resolve, reject) => uploads.push({ resolve: resolve as never, reject })),
+        );
+        vi.mocked(test.client.setAccountData).mockImplementation(async (type, content) => {
+            setAccountData(test, type, content);
+            return {};
+        });
+        vi.mocked(test.client.uploadContent).mockResolvedValue({ content_uri: "mxc://example.org/icon" });
+        vi.spyOn(NonUrgentToastStore.instance, "addToast");
+        globalThis.URL.createObjectURL = vi.fn((blob: Blob) => `blob:${(blob as File).name ?? "icon"}`);
+        globalThis.URL.revokeObjectURL = vi.fn();
+        makeRoom(test, MINE, {
+            type: ImagePackRoomType.Unstable,
+            state: [...member(MINE, 100), packEvent(MINE, "moods", MOODS)],
+        });
+        setAccountData(test, ImagePackRoomsEventType.Stable, { rooms: { [MINE]: { moods: {} } } });
+    });
+
+    afterEach(() => {
+        vm?.dispose();
+        ImagePackStore.of(test.client).destroy();
+        vi.restoreAllMocks();
+        onFinished.mockReset();
+    });
+
+    it("opens on a pack with its name, icon, stickers with their emoji, and how many it has", () => {
+        editMoods();
+
+        expect(vm.getSnapshot()).toMatchObject({
+            name: "Work moods",
+            canDelete: true,
+            canAdd: true,
+            canSave: true,
+            maxEmoji: 20,
+            note: {
+                text: "3 of 120 stickers. Drop images here to add them, or drag a sticker to move it.",
+                kind: "default",
+            },
+        });
+        expect(labels()).toEqual(["😀", "😂", "😭"]);
+        expect(vm.getSnapshot().stickers[0]).toMatchObject({ id: "grinning", emoji: ["😀"], status: "ready" });
+        // Without an icon of its own, the pack shows its first sticker
+        expect(vm.getSnapshot().iconSrc).toBe(vm.getSnapshot().stickers[0].src);
+    });
+
+    it("closes at once on Done when nothing changed, writing nothing", () => {
+        editMoods().save();
+
+        expect(onFinished).toHaveBeenCalled();
+        expect(test.client.sendStateEvent).not.toHaveBeenCalled();
+    });
+
+    it("saves its changes in one write: name, order, emoji, removed and added stickers", async () => {
+        editMoods();
+
+        vm.setName("Office moods");
+        vm.moveSticker("sob", 0);
+        vm.addEmoji("grinning", "😃");
+        vm.addEmoji("grinning", "😃");
+        vm.removeEmoji("joy", "😂");
+        vm.removeSticker("joy");
+        vm.addFiles([png("sleepy")]);
+        expect(vm.getSnapshot().canSave).toBe(false);
+        (await upload(0)).resolve({ url: "mxc://example.org/sleepy", info: { w: 256, h: 256 } });
+        await vi.waitFor(() => expect(vm.getSnapshot().stickers.at(-1)!.status).toBe("ready"));
+        vm.addEmoji("new-0", "😴");
+        expect(vm.getSnapshot().canSave).toBe(true);
+
+        vm.save();
+
+        await vi.waitFor(() => expect(onFinished).toHaveBeenCalled());
+        const content = sentContent();
+        expect(content.pack!.display_name).toBe("Office moods");
+        expect(Object.keys(content.images!).sort()).toEqual(["grinning", "sleeping", "sob"]);
+        expect(content.images!.sob["fi.mau.msc4389.order"]).toBe(0);
+        expect(content.images!.grinning).toMatchObject({
+            "body": "😀",
+            "info": { "dev.hloth.telement.emoji": ["😀", "😃"] },
+            "fi.mau.msc4389.order": 1,
+        });
+        expect(content.images!.sleeping).toMatchObject({ url: "mxc://example.org/sleepy", body: "😴" });
+        // One pack write, under both names
+        expect(vi.mocked(test.client.sendStateEvent).mock.calls.map(([, type]) => type)).toEqual([
+            ImagePackEventType.Stable,
+            ImagePackEventType.Unstable,
+        ]);
+    });
+
+    it("applies its changes to the pack as another device left it meanwhile", async () => {
+        editMoods();
+        updateRoomState(test, test.client.getRoom(MINE)!, [
+            packEvent(MINE, "moods", { ...MOODS, images: { ...MOODS.images, cat: image("cat", "🐱", 3) } }),
+        ]);
+
+        vm.removeSticker("sob");
+        vm.save();
+
+        await vi.waitFor(() => expect(onFinished).toHaveBeenCalled());
+        expect(Object.keys(sentContent().images!).sort()).toEqual(["cat", "grinning", "joy"]);
+    });
+
+    it("shows an upload's progress and the image picked, then the sticker", async () => {
+        editMoods();
+        let progress: ((progress: { loaded: number; total: number }) => void) | undefined;
+        vi.mocked(uploadStickerImage).mockImplementationOnce((_client, _prepared, options) => {
+            progress = options?.progressHandler;
+            return new Promise((resolve) => uploads.push({ resolve: resolve as never, reject: () => {} }));
+        });
+
+        vm.addFiles([png("cat")]);
+        expect(vm.getSnapshot().stickers[3]).toMatchObject({ id: "new-0", status: "uploading", src: "blob:cat.png" });
+        await vi.waitFor(() => expect(progress).toBeDefined());
+        progress!({ loaded: 30, total: 120 });
+        expect(vm.getSnapshot().stickers[3].progress).toBe(0.25);
+        expect(vm.getSnapshot().canSave).toBe(false);
+
+        (await upload(0)).resolve({ url: "mxc://example.org/cat", info: {} });
+        await vi.waitFor(() => expect(vm.getSnapshot().stickers[3].status).toBe("ready"));
+        expect(vm.getSnapshot().stickers[3].src).toBe("blob:cat.png");
+    });
+
+    it("says why an image couldn't become a sticker, and drops it when asked", async () => {
+        editMoods();
+        vi.mocked(prepareStickerImage).mockRejectedValueOnce(
+            new StickerImageProblem(StickerImageError.UnsupportedType),
+        );
+
+        vm.addFiles([png("photo"), png("cat")]);
+        await vi.waitFor(() =>
+            expect(vm.getSnapshot().stickers[3]).toMatchObject({
+                status: "failed",
+                error: "Not a PNG, WebP or GIF image",
+            }),
+        );
+        await vi.waitFor(() => expect(uploads).toHaveLength(1));
+        (await upload(0)).reject(new Error("network"));
+        await vi.waitFor(() =>
+            expect(vm.getSnapshot().stickers[4]).toMatchObject({ status: "failed", error: "Couldn't upload" }),
+        );
+        // Failed images don't count, and don't stop Done
+        expect(vm.getSnapshot().canSave).toBe(true);
+
+        vm.removeSticker("new-0");
+        expect(vm.getSnapshot().stickers.map((sticker) => sticker.id)).toEqual(["grinning", "joy", "sob", "new-1"]);
+    });
+
+    it("won't save until every sticker has an emoji, marking those without and saying so", async () => {
+        editMoods();
+        vm.addFiles([png("hedgehog")]);
+        expect(vm.getSnapshot().stickers[3].needsEmoji).toBe(false);
+        expect(vm.getSnapshot().note.text).toBe(
+            "4 of 120 stickers. Drop images here to add them, or drag a sticker to move it.",
+        );
+
+        (await upload(0)).resolve({ url: "mxc://example.org/hedgehog", info: {} });
+        await vi.waitFor(() => expect(vm.getSnapshot().stickers[3].status).toBe("ready"));
+        expect(vm.getSnapshot()).toMatchObject({
+            canSave: false,
+            note: { text: "Give every sticker an emoji to save the pack.", kind: "default" },
+        });
+        expect(vm.getSnapshot().stickers.map((sticker) => sticker.needsEmoji)).toEqual([false, false, false, true]);
+        vm.save();
+        expect(test.client.sendStateEvent).not.toHaveBeenCalled();
+
+        vm.addEmoji("new-0", "🦔");
+        expect(vm.getSnapshot().canSave).toBe(true);
+        expect(vm.getSnapshot().stickers[3].needsEmoji).toBe(false);
+
+        vm.removeEmoji("joy", "😂");
+        expect(vm.getSnapshot().canSave).toBe(false);
+        expect(vm.getSnapshot().stickers[1].needsEmoji).toBe(true);
+    });
+
+    it("gives a sticker 20 emoji at most", () => {
+        editMoods();
+        const many = [..."😀😃😄😁😆😅🤣😂🙂🙃😉😊😇🥰😍🤩😘😗😚😙🥲"].filter((char) => char.trim());
+
+        for (const emoji of many) vm.addEmoji("joy", emoji);
+
+        expect(vm.getSnapshot().stickers[1].emoji).toHaveLength(20);
+    });
+
+    it("takes no more stickers than a pack may hold", () => {
+        createVm();
+
+        vm.addFiles(Array.from({ length: MAX_STICKERS_PER_PACK + 5 }, (_, index) => png(`s${index}`)));
+
+        expect(vm.getSnapshot().stickers).toHaveLength(MAX_STICKERS_PER_PACK);
+        expect(vm.getSnapshot()).toMatchObject({
+            canAdd: false,
+            note: { text: "120 of 120 stickers: a pack holds no more.", kind: "default" },
+        });
+    });
+
+    it("says when the pack would be too large to save, and won't save it", async () => {
+        editMoods();
+        vm.addFiles([png("huge")]);
+        (await upload(0)).resolve({
+            url: "mxc://example.org/huge",
+            info: { "org.example.padding": "x".repeat(60_000) } as object,
+        });
+
+        await vi.waitFor(() =>
+            expect(vm.getSnapshot().note).toEqual({
+                text: "The pack is too large to save. Remove some stickers.",
+                kind: "critical",
+            }),
+        );
+        expect(vm.getSnapshot().canSave).toBe(false);
+    });
+
+    it("warns when the pack is nearly full", async () => {
+        editMoods();
+        vm.addFiles([png("big")]);
+        (await upload(0)).resolve({
+            url: "mxc://example.org/big",
+            info: { "org.example.padding": "x".repeat(55_000) } as object,
+        });
+
+        await vi.waitFor(() => expect(vm.getSnapshot().stickers[3].status).toBe("ready"));
+        vm.addEmoji("new-0", "🐘");
+
+        expect(vm.getSnapshot().note.text).toBe("4 stickers. The pack is nearly full, with room for only a few more.");
+        expect(vm.getSnapshot().canSave).toBe(true);
+    });
+
+    it("changes the pack's icon to an image picked, made small and uploaded", async () => {
+        editMoods();
+
+        vm.changeIcon(png("icon"));
+        expect(vm.getSnapshot().iconBusy).toBe(true);
+
+        await vi.waitFor(() => expect(vm.getSnapshot().iconBusy).toBe(false));
+        expect(preparePackIcon).toHaveBeenCalled();
+        expect(test.client.uploadContent).toHaveBeenCalledWith(expect.any(Blob), {
+            type: "image/webp",
+            includeFilename: false,
+        });
+        expect(vm.getSnapshot().iconSrc).toMatch(/^blob:/);
+        vm.save();
+        await vi.waitFor(() => expect(onFinished).toHaveBeenCalled());
+        expect(sentContent().pack!.avatar_url).toBe("mxc://example.org/icon");
+    });
+
+    it("goes back to the first sticker, dropping the pack's own icon on Done", async () => {
+        makeRoom(test, MINE, {
+            type: ImagePackRoomType.Unstable,
+            state: [
+                ...member(MINE, 100),
+                packEvent(MINE, "moods", { ...MOODS, pack: { ...MOODS.pack, avatar_url: "mxc://example.org/smile" } }),
+            ],
+        });
+        editMoods();
+        expect(vm.getSnapshot().hasOwnIcon).toBe(true);
+        expect(vm.getSnapshot().iconSrc).not.toBe(vm.getSnapshot().stickers[0].src);
+
+        vm.resetIcon();
+
+        expect(vm.getSnapshot().hasOwnIcon).toBe(false);
+        expect(vm.getSnapshot().iconSrc).toBe(vm.getSnapshot().stickers[0].src);
+        vm.save();
+        await vi.waitFor(() => expect(onFinished).toHaveBeenCalled());
+        expect(sentContent().pack).toEqual({ display_name: "Work moods", usage: ["sticker"] });
+    });
+
+    it("drops an icon picked in the editor as well, and asks nothing on closing once back to how it was", async () => {
+        editMoods();
+        expect(vm.getSnapshot().hasOwnIcon).toBe(false);
+        vm.changeIcon(png("icon"));
+        await vi.waitFor(() => expect(vm.getSnapshot().hasOwnIcon).toBe(true));
+
+        vm.resetIcon();
+
+        expect(vm.getSnapshot().iconSrc).toBe(vm.getSnapshot().stickers[0].src);
+        expect(await vm.confirmClose()).toBe(true);
+    });
+
+    describe("a new pack", () => {
+        it("needs a sticker and a name before Done saves it", async () => {
+            createVm();
+            expect(vm.getSnapshot()).toMatchObject({
+                name: "",
+                canDelete: false,
+                canSave: false,
+                note: { text: "Add PNG, WebP or GIF images, or drop them here." },
+            });
+
+            vm.addFiles([png("cat")]);
+            vm.addEmoji("new-0", "🐱");
+            (await upload(0)).resolve({ url: "mxc://example.org/cat", info: {} });
+            await vi.waitFor(() => expect(vm.getSnapshot().note.text).toBe("Name the pack to save it."));
+            expect(vm.getSnapshot().canSave).toBe(false);
+
+            vm.setName("Cats");
+            expect(vm.getSnapshot().canSave).toBe(true);
+        });
+
+        it("is created in the user's pack room, enabled, with its stickers, and said so", async () => {
+            createVm();
+            vm.setName("Cats");
+            vm.addFiles([png("cat")]);
+            (await upload(0)).resolve({ url: "mxc://example.org/cat", info: { w: 256, h: 256 } });
+            await vi.waitFor(() => expect(vm.getSnapshot().stickers[0].status).toBe("ready"));
+            vm.addEmoji("new-0", "🐱");
+            expect(vm.getSnapshot().canSave).toBe(true);
+
+            vm.save();
+
+            await vi.waitFor(() => expect(onFinished).toHaveBeenCalled());
+            const [roomId, , content, stateKey] = vi.mocked(test.client.sendStateEvent).mock.calls[0];
+            expect(roomId).toBe(MINE);
+            expect(content).toMatchObject({
+                images: { cat: { url: "mxc://example.org/cat", body: "🐱" } },
+                pack: { display_name: "Cats", usage: ["sticker"] },
+            });
+            expect(ImagePackStore.of(test.client).isPackEnabled(MINE, stateKey!)).toBe(true);
+            expect(toasts()).toEqual(["Cats has been added to your stickers."]);
+        });
+
+        it("is created in a room for its members, without enabling it", async () => {
+            makeRoom(test, HIKES, {
+                state: member(HIKES, 50),
+            });
+            createVm({ target: { roomId: HIKES } });
+            vm.setName("Trail days");
+            vm.addFiles([png("tent")]);
+            vm.addEmoji("new-0", "⛺");
+            (await upload(0)).resolve({ url: "mxc://example.org/tent", info: {} });
+            await vi.waitFor(() => expect(vm.getSnapshot().canSave).toBe(true));
+
+            vm.save();
+
+            await vi.waitFor(() => expect(onFinished).toHaveBeenCalled());
+            expect(vi.mocked(test.client.sendStateEvent).mock.calls[0][0]).toBe(HIKES);
+            expect(test.client.setAccountData).not.toHaveBeenCalledWith(
+                ImagePackRoomsEventType.Stable,
+                expect.objectContaining({ rooms: expect.objectContaining({ [HIKES]: expect.anything() }) }),
+            );
+            expect(toasts()).toEqual([]);
+        });
+    });
+
+    it("says when only one copy of a room's pack could be changed", async () => {
+        makeRoom(test, HIKES, {
+            state: [...member(HIKES, 50, { [ImagePackEventType.Unstable]: 100 }), packEvent(HIKES, "trail", MOODS)],
+        });
+        createVm({ target: { roomId: HIKES, stateKey: "trail" } });
+
+        vm.setName("Trail days");
+        vm.save();
+
+        await vi.waitFor(() => expect(onFinished).toHaveBeenCalled());
+        expect(toasts()).toEqual([
+            "Saved, but some apps won't see the change: you may change only one of the pack's two copies.",
+        ]);
+    });
+
+    it("keeps the editor open and says so when saving fails", async () => {
+        editMoods();
+        vi.mocked(test.client.sendStateEvent).mockRejectedValueOnce(new Error("offline"));
+
+        vm.setName("Office moods");
+        vm.save();
+
+        await vi.waitFor(() => expect(toasts()).toEqual(["Couldn't save the pack"]));
+        expect(onFinished).not.toHaveBeenCalled();
+        expect(vm.getSnapshot().busy).toBe(false);
+    });
+
+    it("deletes the pack once the user confirms, and says so", async () => {
+        const createDialog = confirmWith(true);
+        editMoods();
+
+        vm.deletePack();
+
+        expect(createDialog).toHaveBeenCalledWith(expect.anything(), {
+            title: "Delete Work moods?",
+            description:
+                "This deletes the pack and its 3 stickers on all your devices. Stickers you already sent stay in their chats.",
+            button: "Delete pack",
+            danger: true,
+        });
+        await vi.waitFor(() => expect(onFinished).toHaveBeenCalled());
+        expect(sentContent()).toEqual({});
+        expect(ImagePackStore.of(test.client).isPackEnabled(MINE, "moods")).toBe(false);
+        expect(toasts()).toEqual(["Work moods is no longer in your stickers."]);
+    });
+
+    it("says a room's pack goes for everyone in the room", async () => {
+        makeRoom(test, HIKES, {
+            state: [...member(HIKES, 50), packEvent(HIKES, "trail", MOODS)],
+        });
+        const createDialog = confirmWith(true);
+        createVm({ target: { roomId: HIKES, stateKey: "trail" } });
+
+        vm.deletePack();
+
+        expect(createDialog.mock.lastCall?.[1]).toMatchObject({
+            description:
+                "This deletes the pack and its 3 stickers for everyone in this room. Stickers already sent stay in their chats.",
+        });
+        await vi.waitFor(() => expect(toasts()).toEqual(["Work moods has been deleted."]));
+    });
+
+    it("asks before throwing changes away, and closes at once without any", async () => {
+        editMoods();
+        expect(await vm.confirmClose()).toBe(true);
+
+        vm.setName("Office moods");
+        const createDialog = confirmWith(false);
+        vm.close();
+        await Promise.resolve();
+        expect(createDialog).toHaveBeenCalledWith(expect.anything(), {
+            title: "Discard your changes?",
+            description: "Your changes to this pack haven't been saved.",
+            button: "Discard",
+            danger: true,
+        });
+        expect(onFinished).not.toHaveBeenCalled();
+
+        confirmWith(true);
+        vm.close();
+        await vi.waitFor(() => expect(onFinished).toHaveBeenCalled());
+    });
+
+    it("stops uploads and lets go of the images picked when it closes", async () => {
+        editMoods();
+        vm.addFiles([png("cat")]);
+        await vi.waitFor(() => expect(uploadStickerImage).toHaveBeenCalled());
+        const signal = vi.mocked(uploadStickerImage).mock.lastCall?.[2]?.abortController?.signal;
+
+        vm.dispose();
+
+        expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:cat.png");
+        expect(signal?.aborted).toBe(true);
+    });
+});

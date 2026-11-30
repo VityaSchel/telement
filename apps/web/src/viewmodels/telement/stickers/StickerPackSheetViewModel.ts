@@ -14,18 +14,16 @@ import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
 
 import { _t } from "../../../languageHandler";
-import Modal from "../../../Modal";
-import QuestionDialog from "../../../components/views/dialogs/QuestionDialog";
 import { type TimelineRenderingType } from "../../../contexts/RoomContext";
 import {
     addStickerPack,
+    confirmPackDeletion,
     type ImagePack,
     ImagePackSource,
     ImagePackStore,
     ImagePackStoreEvent,
     isFavoriteSticker,
     moveLegacyPack,
-    openPackEditor,
     PackTooLargeError,
     readStickerEmoji,
     removeStickerPack,
@@ -39,6 +37,7 @@ import {
     toggleFavoriteSticker,
     watchStickerAnimation,
 } from "../../../telement/stickers";
+import { openPackEditor } from "../../../telement/stickers/openPackEditor";
 import { stickerItem } from "./stickerItem";
 
 /**
@@ -168,7 +167,7 @@ export class StickerPackSheetViewModel
             single: undefined,
             action,
             note,
-            canEdit: status === StickerPackStatus.Created && openPackEditor !== undefined,
+            canEdit: status === StickerPackStatus.Created,
             canDelete: status === StickerPackStatus.Created,
             busy: this.busy,
         });
@@ -282,7 +281,7 @@ export class StickerPackSheetViewModel
         const pack = this.pack;
         if (!pack?.roomId || pack.stateKey === undefined || !this.getSnapshot().canEdit) return;
         this.close();
-        openPackEditor?.({ roomId: pack.roomId, stateKey: pack.stateKey });
+        openPackEditor(this.props.client, { roomId: pack.roomId, stateKey: pack.stateKey });
     };
 
     /** Deletes a pack the user made, once they confirm, as it can't be undone. */
@@ -290,13 +289,7 @@ export class StickerPackSheetViewModel
         const pack = this.pack;
         if (!pack || !this.getSnapshot().canDelete) return;
         const name = pack.name ?? "";
-        const { finished } = Modal.createDialog(QuestionDialog, {
-            title: _t("telement|stickers|delete_pack_title", { name }),
-            description: _t("telement|stickers|delete_pack_description"),
-            button: _t("action|delete"),
-            danger: true,
-        });
-        void finished.then(([confirmed]) => {
+        void confirmPackDeletion(name, pack.stickers.length).then((confirmed) => {
             if (!confirmed) return;
             void this.act(
                 () => removeStickerPack(this.props.client, pack),

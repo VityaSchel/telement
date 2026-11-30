@@ -75,7 +75,7 @@ export const Added: Story = {
     args: { action: { kind: "remove", label: "Remove 10 stickers" }, note: undefined },
 };
 
-/** A pack the user made: Edit pack once the editor exists, and Delete pack in the "…" menu. */
+/** A pack the user made: Edit pack, and Delete pack in the "…" menu. */
 export const OwnPack: Story = {
     args: { title: "Daily moods", action: undefined, note: undefined, canEdit: true, canDelete: true },
 };

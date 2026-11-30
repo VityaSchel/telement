@@ -175,6 +175,24 @@ describe("ImagePackWriter", () => {
                 pack: { display_name: "Dogs", avatar_url: "mxc://example.org/icon", usage: ["sticker"] },
             });
         });
+
+        it("creates a room's own pack in that room, enabling nothing and creating no pack room", async () => {
+            const hikes = "!hikes:example.org";
+            makeRoom(test, hikes, { state: permissions(hikes, { state_default: 50 }) });
+
+            const { roomId, stateKey } = await writer.createPack(
+                { name: "Trail days", stickers: [{ url: "mxc://example.org/t", info: {}, emoji: ["🏕️"] }] },
+                hikes,
+            );
+
+            expect(roomId).toBe(hikes);
+            expect(sent().map(([room, type, , key]) => [room, type, key])).toEqual([
+                [hikes, ImagePackEventType.Stable, stateKey],
+                [hikes, ImagePackEventType.Unstable, stateKey],
+            ]);
+            expect(test.client.createRoom).not.toHaveBeenCalled();
+            expect(test.client.setAccountData).not.toHaveBeenCalled();
+        });
     });
 
     describe("copyPack", () => {
@@ -537,6 +555,44 @@ describe("ImagePackWriter", () => {
             await writer.disablePack("!a:example.org", "dogs");
             expect(accountData(ImagePackRoomsEventType.Stable)).toEqual({ rooms: {} });
             expect(accountData(ImagePackRoomsEventType.Unstable)).toEqual({ rooms: {} });
+        });
+
+        it("orders the enabled packs as asked, keeping what each entry keeps, and the store follows", async () => {
+            for (const room of ["!a:example.org", "!b:example.org"]) {
+                makeRoom(test, room, {
+                    state: ["cats", "dogs"].map((key) => packEvent(room, key, { images: { x: { url: "mxc://x/y" } } })),
+                });
+            }
+            setAccountData(test, ImagePackRoomsEventType.Stable, {
+                rooms: {
+                    "!a:example.org": { cats: { "org.example.entry": 1 }, dogs: {} },
+                    "!b:example.org": { cats: {} },
+                },
+            });
+
+            await writer.reorderEnabledPacks([
+                { roomId: "!b:example.org", stateKey: "cats" },
+                { roomId: "!a:example.org", stateKey: "dogs" },
+                { roomId: "!a:example.org", stateKey: "cats" },
+            ]);
+
+            const rooms = {
+                "!a:example.org": {
+                    cats: { "org.example.entry": 1, "com.enovale.msc4377.order": "2" },
+                    dogs: { "com.enovale.msc4377.order": "1" },
+                },
+                "!b:example.org": { cats: { "com.enovale.msc4377.order": "0" } },
+            };
+            expect(accountData(ImagePackRoomsEventType.Stable)).toEqual({ rooms });
+            expect(accountData(ImagePackRoomsEventType.Unstable)).toEqual({ rooms });
+            const order = ImagePackStore.of(test.client)
+                .getEnabledPacks()
+                .map(({ roomId, stateKey }) => `${roomId}/${stateKey}`);
+            expect(order).toEqual(["!b:example.org/cats", "!a:example.org/dogs", "!a:example.org/cats"]);
+
+            vi.mocked(test.client.setAccountData).mockClear();
+            await writer.reorderEnabledPacks([{ roomId: "!b:example.org", stateKey: "cats" }]);
+            expect(test.client.setAccountData).not.toHaveBeenCalled();
         });
 
         it("writes nothing that doesn't change", async () => {

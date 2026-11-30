@@ -27,6 +27,8 @@ import { ElementCallEventType, ElementCallMemberEventType } from "../../../../..
 import { objectClone } from "../../../../../utils/objects.ts";
 import { PowerLevelRow } from "../../../../../telement/settings/PowerLevelRow";
 import { mediaFromMxc } from "../../../../../customisations/Media";
+import { ImagePackEventType } from "../../../../../telement/stickers/imagePackEvents";
+import { offersRoomPacks } from "../../../../../telement/stickers/offersRoomPacks";
 
 interface IEventShowOpts {
     isState?: boolean;
@@ -62,6 +64,9 @@ const plEventsToShow: Record<string, IEventShowOpts> = {
 
     // TODO: Enable support for m.widget event type (https://github.com/vector-im/element-web/issues/13111)
     "im.vector.modular.widgets": { isState: true, hideForSpace: true },
+
+    // Telement: one row for a room's sticker packs, which sets the level of their unstable name as well
+    [ImagePackEventType.Stable]: { isState: true, hideForSpace: true },
 };
 
 // parse a string as an integer; if the input is undefined, or cannot be parsed
@@ -246,6 +251,32 @@ export default class RolesRoomSettingsTab extends React.Component<IProps, RolesR
         }
     };
 
+    /**
+     * Telement: sets who may change the room's sticker packs under both of their names in one change, so that clients
+     * reading either name follow the same rule.
+     */
+    private onStickerPackLevelChanged = async (value: number): Promise<void> => {
+        const plEvent = this.props.room.currentState.getStateEvents(EventType.RoomPowerLevels, "");
+        const plContent = objectClone(plEvent?.getContent<RoomPowerLevelsEventContent>() ?? {});
+        plContent.events = {
+            ...plContent.events,
+            [ImagePackEventType.Stable]: value,
+            [ImagePackEventType.Unstable]: value,
+        };
+
+        try {
+            await this.context.sendStateEvent(this.props.room.roomId, EventType.RoomPowerLevels, plContent);
+        } catch (e) {
+            logger.error(e);
+            Modal.createDialog(ErrorDialog, {
+                title: _t("room_settings|permissions|error_changing_pl_reqs_title"),
+                description: _t("room_settings|permissions|error_changing_pl_reqs_description"),
+            });
+            // Rethrow so that the row puts the previous level back
+            throw e;
+        }
+    };
+
     private onUserPowerLevelChanged = async (value: number, powerLevelKey: string): Promise<void> => {
         const client = this.context;
         const room = this.props.room;
@@ -305,6 +336,7 @@ export default class RolesRoomSettingsTab extends React.Component<IProps, RolesR
             [EventType.RoomPinnedEvents]: _td("room_settings|permissions|m.room.pinned_events"),
             // TODO: Enable support for m.widget event type (https://github.com/vector-im/element-web/issues/13111)
             "im.vector.modular.widgets": isSpaceRoom ? null : _td("room_settings|permissions|m.widget"),
+            [ImagePackEventType.Stable]: _td("telement|stickers|change_packs_permission"),
         };
         // MSC3401: Native Group VoIP signaling
         if (!SdkConfig.get("element_call").disable) {
@@ -451,6 +483,10 @@ export default class RolesRoomSettingsTab extends React.Component<IProps, RolesR
 
         const eventPowerSelectors = Object.keys(eventsLevels)
             .map((eventType, i) => {
+                // Telement: the sticker packs' unstable name follows the stable one's row, which only rooms whose
+                // settings offer their own packs have
+                if (eventType === ImagePackEventType.Unstable) return null;
+                if (eventType === ImagePackEventType.Stable && !offersRoomPacks(room)) return null;
                 if (isSpaceRoom && plEventsToShow[eventType]?.hideForSpace) {
                     return null;
                 } else if (!isSpaceRoom && plEventsToShow[eventType]?.hideForRoom) {
@@ -473,7 +509,11 @@ export default class RolesRoomSettingsTab extends React.Component<IProps, RolesR
                         usersDefault={defaultUserLevel}
                         maxValue={currentUserLevel}
                         disabled={!canChangeLevels || currentUserLevel < eventsLevels[eventType]}
-                        onChange={(level) => this.onPowerLevelsChanged(level, EVENTS_LEVEL_PREFIX + eventType)}
+                        onChange={(level) =>
+                            eventType === ImagePackEventType.Stable
+                                ? this.onStickerPackLevelChanged(level)
+                                : this.onPowerLevelsChanged(level, EVENTS_LEVEL_PREFIX + eventType)
+                        }
                     />
                 );
             })

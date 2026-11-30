@@ -539,6 +539,20 @@ describe("ImagePackStore", () => {
         expect(store.getPack(room.roomId, "cats")).toBeUndefined();
     });
 
+    it("lists a room's own packs by name, those without stickers too, if the user is in the room", () => {
+        const room = roomWithPacks("!packs:example.org", {
+            dogs: stickerPack("Dogs", "dog"),
+            empty: { images: {}, pack: { display_name: "Birds" } },
+        });
+
+        expect(store.getRoomPacks(room.roomId).map((pack) => [pack.name, pack.stickers.length])).toEqual([
+            ["Birds", 0],
+            ["Dogs", 1],
+        ]);
+        updateMembership(test, room, KnownMembership.Leave);
+        expect(store.getRoomPacks(room.roomId)).toEqual([]);
+    });
+
     describe("findPackForSticker", () => {
         const sticker = (url: string, extra: object = {}): object => ({ body: "😺", url, info: {}, ...extra });
 

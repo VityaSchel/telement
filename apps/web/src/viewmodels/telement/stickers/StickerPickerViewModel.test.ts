@@ -33,10 +33,12 @@ import {
     stateEvent,
     type StickerTestClient,
 } from "../../../telement/stickers/__mocks__/stickerTestClient";
+import { openPackEditor } from "../../../telement/stickers/openPackEditor";
 import { StickerPickerViewModel, type StickerPickerViewModelProps } from "./StickerPickerViewModel";
 
 vi.mock("../../../telement/stickers/sendSticker", () => ({ sendSticker: vi.fn(() => Promise.resolve({})) }));
 vi.mock("../../../telement/stickers/StickerPackSheet", () => ({ openStickerPackSheet: vi.fn() }));
+vi.mock("../../../telement/stickers/openPackEditor", () => ({ openPackEditor: vi.fn() }));
 vi.mock("../../../telement/stickers/stickerPackActions", async (importOriginal) => ({
     ...(await importOriginal()),
     moveLegacyPack: vi.fn(() => Promise.resolve({ roomId: "!mine:example.org", stateKey: "my-stickers" })),
@@ -130,7 +132,7 @@ describe("StickerPickerViewModel", () => {
     });
 
     it("shows the favorites, the recent stickers, this room's packs, then the user's, each with a tab", () => {
-        const { sections, tabs, empty, canCreatePack } = createVm().getSnapshot();
+        const { sections, tabs, empty } = createVm().getSnapshot();
 
         expect(sections.map((section) => [section.kind, section.title, section.stickers.map((s) => s.label)])).toEqual([
             ["favorites", "Favorites", ["😺"]],
@@ -151,8 +153,6 @@ describe("StickerPickerViewModel", () => {
         expect(sections[0].stickers[0]).toMatchObject({ favorite: true, src: expect.stringContaining("cat") });
         expect(sections[1].stickers[0].favorite).toBe(false);
         expect(empty).toBe(false);
-        // The pack editor isn't there yet, so nothing offers to create a pack
-        expect(canCreatePack).toBe(false);
     });
 
     it("is empty without packs, favorites or recent stickers", () => {
@@ -303,6 +303,12 @@ describe("StickerPickerViewModel", () => {
             sticker: expect.objectContaining({ url: "mxc://example.org/gone" }),
             lookup: { kind: "none" },
         });
+    });
+
+    it("opens the pack editor on a new pack from the strip's + and the empty state", () => {
+        createVm().createPack();
+
+        expect(openPackEditor).toHaveBeenCalledWith(test.client);
     });
 
     it("ignores a sticker it doesn't show", () => {
