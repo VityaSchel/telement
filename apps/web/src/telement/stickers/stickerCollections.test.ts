@@ -12,6 +12,8 @@ import {
     addFavoriteSticker,
     addRecentSticker,
     clearRecentStickers,
+    removeRecentSticker,
+    stickerEntryFromContent,
     FAVORITE_STICKERS_EVENT_TYPE,
     getFavoriteStickers,
     getRecentStickers,
@@ -84,6 +86,15 @@ describe("recent and favorite stickers", () => {
             });
         });
 
+        it("removes one", async () => {
+            await addRecentSticker(client, entry("a"));
+            await addRecentSticker(client, entry("b"));
+
+            await removeRecentSticker(client, "mxc://example.org/a");
+
+            expect(getRecentStickers(client)).toEqual([entry("b")]);
+        });
+
         it("clears them", async () => {
             await addRecentSticker(client, entry("a"));
 
@@ -153,5 +164,14 @@ describe("stickerEntry", () => {
             body: "dog",
             info: {},
         });
+    });
+});
+
+describe("stickerEntryFromContent", () => {
+    it("keeps a sent sticker's image, text and info, and nothing that isn't a sticker", () => {
+        expect(
+            stickerEntryFromContent({ url: "mxc://example.org/cat", body: "😺", info: { w: 256 }, msgtype: "x" }),
+        ).toEqual({ url: "mxc://example.org/cat", body: "😺", info: { w: 256 } });
+        expect(stickerEntryFromContent({ body: "😺" })).toBeNull();
     });
 });

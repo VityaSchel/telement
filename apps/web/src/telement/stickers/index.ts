@@ -7,9 +7,36 @@ Please see LICENSE files in the repository root for full details.
 
 /*
  * Telement's sticker packs, as spec image packs (MSC2545): what the Stickers tab, the pack preview, Settings › Stickers
- * and the pack editor build on.
+ * and the pack editor build on. The views use what comes first; the rest is there for the parts still to come.
  */
 
+export {
+    type ImagePack,
+    ImagePackSource,
+    ImagePackStore,
+    ImagePackStoreEvent,
+    type StickerPackLookup,
+    StickerPackStatus,
+} from "./ImagePackStore";
+export { addStickerPack, moveLegacyPack, removeStickerPack } from "./stickerPackActions";
+export { PackTooLargeError } from "./ImagePackWriter";
+export { sendSticker } from "./sendSticker";
+export {
+    clearRecentStickers,
+    isFavoriteSticker,
+    removeRecentSticker,
+    type StickerEntry,
+    stickerEntry,
+    stickerEntryFromContent,
+} from "./stickerCollections";
+export { normalizeEmoji, readStickerEmoji } from "./stickerEmoji";
+export { isAnimatedSticker, stickerAnimation, watchStickerAnimation } from "./stickerAnimation";
+export { stickerTimelineSize } from "./stickerSize";
+export { showStickerToast } from "./stickerToast";
+export { toggleFavoriteSticker } from "./toggleFavoriteSticker";
+export { openPackEditor } from "./openPackEditor";
+
+/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
 export {
     ImagePackEventType,
     ImagePackRoomsEventType,
@@ -24,6 +51,7 @@ export {
     type ImagePackUsage,
     type PackSourceReference,
 } from "./imagePackEvents";
+/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
 export {
     isStickerImage,
     isValidShortcode,
@@ -33,19 +61,11 @@ export {
     type PackImage,
     type ParsedImagePack,
 } from "./parseImagePack";
+/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
 export { ImagePackRoomType, isImagePackRoom } from "./imagePackRoom";
-export {
-    type EnabledPack,
-    type ImagePack,
-    ImagePackSource,
-    ImagePackStore,
-    ImagePackStoreEvent,
-    imagePackKey,
-    type StickerPackLookup,
-    type StickerPackReference,
-    StickerPackStatus,
-} from "./ImagePackStore";
-export { addStickerPack, moveLegacyPack, removeStickerPack } from "./stickerPackActions";
+/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
+export { type EnabledPack, imagePackKey, type StickerPackReference } from "./ImagePackStore";
+/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
 export {
     canEditPacks,
     ImagePackWriter,
@@ -56,9 +76,9 @@ export {
     packContentSize,
     type PackLocation,
     PackPermissionError,
-    PackTooLargeError,
     type PackWriteResult,
 } from "./ImagePackWriter";
+/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
 export {
     LARGE_ANIMATED_BYTES,
     MAX_ANIMATED_BYTES,
@@ -68,26 +88,22 @@ export {
     StickerImageError,
     StickerImageProblem,
 } from "./prepareStickerImage";
-export { buildStickerContent, sendSticker, type SendStickerOptions } from "./sendSticker";
+/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
+export { buildStickerContent, type SendStickerOptions } from "./sendSticker";
+/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
 export {
     addFavoriteSticker,
     addRecentSticker,
-    clearRecentStickers,
     getFavoriteStickers,
     getRecentStickers,
-    isFavoriteSticker,
     MAX_FAVORITE_STICKERS,
     MAX_RECENT_STICKERS,
     removeFavoriteSticker,
-    type StickerEntry,
-    stickerEntry,
     type StickerSource,
 } from "./stickerCollections";
-export {
-    MAX_STICKER_EMOJI,
-    normalizeEmoji,
-    readStickerEmoji,
-    stickerMatchesEmoji,
-    withStickerEmoji,
-} from "./stickerEmoji";
+/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
+export { MAX_STICKER_EMOJI, stickerMatchesEmoji, withStickerEmoji } from "./stickerEmoji";
+/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
 export { uploadStickerImage } from "./uploadStickerImage";
+/** @knipignore - for Settings › Stickers, the pack editor and the suggestions, which come next */
+export { type PackEditorOpener } from "./openPackEditor";

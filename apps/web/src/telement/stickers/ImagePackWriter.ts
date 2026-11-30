@@ -52,6 +52,8 @@ export const MAX_PACK_CONTENT_BYTES = 60_000;
 
 /**
  * Telegram's limit of stickers in a pack, which Telement's editor keeps to. Packs from elsewhere may hold more.
+ *
+ * @knipignore - for the pack editor, which comes next
  */
 export const MAX_STICKERS_PER_PACK = 120;
 

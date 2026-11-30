@@ -3123,7 +3123,8 @@
             "file": "File",
             "photo_or_video": "Photo or video",
             "placeholder": "Write a message…",
-            "reply_to": "Reply to %(name)s"
+            "reply_to": "Reply to %(name)s",
+            "stickers": "Stickers"
         },
         "console_dev_note": "If you know what you're doing, Telement is open-source, be sure to check out its source code (https://git.hloth.dev/hloth/telement) and contribute!",
         "credits": {
@@ -3214,6 +3215,46 @@
         },
         "space_settings": {
             "preview": "Preview"
+        },
+        "stickers": {
+            "add_pack": {
+                "one": "Add %(count)s sticker",
+                "other": "Add %(count)s stickers"
+            },
+            "add_to_favorites": "Add to favorites",
+            "copy_note": "Saved to your own packs. Later changes in %(room)s won't reach your copy.",
+            "delete_pack_description": "Its stickers will be gone from your packs on every device. Stickers you sent stay in their chats.",
+            "delete_pack_title": "Delete %(name)s?",
+            "favorite_added": "Sticker added to favorites",
+            "favorite_added_replacing": "Sticker added to favorites in place of the oldest one",
+            "favorite_removed": "Sticker removed from favorites",
+            "favorites": "Favorites",
+            "favorites_failed": "Couldn't change your favorite stickers",
+            "legacy_pack_copy_name": "My stickers",
+            "legacy_pack_move_failed": "Couldn't move the stickers",
+            "legacy_pack_moved": "Stickers moved to Telement's packs",
+            "legacy_pack_title": "From other apps",
+            "loop_animated": "Loop animated stickers",
+            "move_legacy_pack": "Move to Telement's packs",
+            "pack_add_failed": "Couldn't add the pack",
+            "pack_added": "%(name)s has been added to your stickers.",
+            "pack_elsewhere": "This sticker comes from a pack outside Matrix.",
+            "pack_in_other_room": "This pack is in a room you're not in.",
+            "pack_not_shared": "This pack isn't shared.",
+            "pack_not_shared_by": "This pack isn't shared, so only %(name)s can add it.",
+            "pack_remove_failed": "Couldn't remove the pack",
+            "pack_removed": "%(name)s is no longer in your stickers.",
+            "pack_too_large": "This pack is too large to add",
+            "recent": "Recent",
+            "recent_clear_failed": "Couldn't clear your recent stickers",
+            "recent_cleared": "Recent stickers cleared",
+            "remove_from_favorites": "Remove from favorites",
+            "remove_pack": {
+                "one": "Remove %(count)s sticker",
+                "other": "Remove %(count)s stickers"
+            },
+            "sticker": "Sticker",
+            "view_pack": "View pack"
         },
         "threads": {
             "empty_description": "Right-click a message and choose “%(replyInThread)s”."

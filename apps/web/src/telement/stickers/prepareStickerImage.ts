@@ -136,6 +136,7 @@ async function encode(image: ImageBitmap, width: number, height: number): Promis
  * its first frame is kept as a still.
  *
  * @throws StickerImageProblem when the image can't become a sticker
+ * @knipignore - for the pack editor, which comes next
  */
 export async function prepareStickerImage(input: Blob): Promise<PreparedStickerImage> {
     const type = await sniffStickerType(input);

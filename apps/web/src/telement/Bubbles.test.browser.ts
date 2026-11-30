@@ -56,6 +56,8 @@ import playbackContainerStyles from "../../res/css/views/audio_messages/_Playbac
 import baseAvatarStyles from "../../res/css/views/avatars/_BaseAvatar.pcss?raw";
 import eventTileStyles from "../../res/css/views/rooms/_EventTile.pcss?raw";
 import textualEventStyles from "../../res/css/views/messages/_TextualEvent.pcss?raw";
+import imageReplyBodyStyles from "../../res/css/views/messages/_MImageReplyBody.pcss?raw";
+import stickerBodyStyles from "../../res/css/views/messages/_MStickerBody.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
 import { cornerRadii, toBrowserCss } from "../test/telement/browserCss";
 import { tokenColor } from "../test/telement/computedStyle";
@@ -218,6 +220,24 @@ const HIDDEN_STICKER = `
         </div>
     </div>
 `;
+
+/** A sticker as MStickerBody renders it, in its box of the given size (Telegram's 208px on its longest side). */
+function sticker(width: number, height: number): string {
+    const art = `<svg xmlns="http://www.w3.org/2000/svg" width="${width * 2}" height="${height * 2}"><rect width="100%" height="100%" fill="red"/></svg>`;
+    return `
+        <div class="mx_MImageBody">
+            <div class="mx_AccessibleButton mx_MStickerBody_wrapper" role="button" tabindex="0">
+                <div class="mx_MImageBody_thumbnail_container"
+                    style="max-height: ${height}px; max-width: ${width}px; aspect-ratio: ${width} / ${height}">
+                    <div></div>
+                    <div style="max-height: ${height}px; max-width: ${width}px">
+                        <img class="mx_MImageBody_thumbnail" alt="🥳" src="data:image/svg+xml,${encodeURIComponent(art)}" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+}
 
 const HIDDEN_MEDIA: Array<[string, string]> = [
     ["picture", HIDDEN_PICTURE],
@@ -483,6 +503,8 @@ describe("Bubble layout", () => {
                 ${toBrowserCss(textualEventStyles, lightTheme)}
                 ${toBrowserCss(baseAvatarStyles)}
                 ${toBrowserCss(playbackContainerStyles, fontSizes, lightTheme)}
+                ${toBrowserCss(imageReplyBodyStyles, lightTheme)}
+                ${toBrowserCss(stickerBodyStyles)}
             }
         `;
         document.head.append(stylesheet);
@@ -820,6 +842,33 @@ describe("Bubble layout", () => {
             expect(tail.content).not.toBe("none");
             expect(tail.backgroundColor).toBe(tokenColor(color, line));
             expect(own ? tail.right : tail.left).toBe("-6px");
+        });
+    });
+
+    describe("a sticker", () => {
+        it("takes Telegram's 208px box with no bubble and no rounded corners, the time badge over its bottom end", async () => {
+            render(tile(sticker(208, 208), { lineClass: "lineMedia lineTimestampOverMedia" }));
+            await document.querySelector("img")!.decode();
+            const [line] = all(".line");
+            const frame = line.querySelector(".mx_MImageBody_thumbnail_container")!;
+            const art = box(frame);
+            const time = timeOf(line);
+
+            expect([art.width, art.height]).toEqual([208, 208]);
+            expect(getComputedStyle(frame).borderRadius).toBe("0px");
+            expect(getComputedStyle(line).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+            // The badge's text 12px inside the sticker's end, and a little below its box, in the space under it
+            expect(art.right - time.right).toBe(12);
+            expect(time.bottom - art.bottom).toBe(4);
+        });
+
+        it("fits a sticker into its box without stretching it", async () => {
+            render(tile(sticker(208, 104), { lineClass: "lineMedia lineTimestampOverMedia" }));
+            const image = document.querySelector("img")!;
+            await image.decode();
+
+            expect([box(image).width, box(image).height]).toEqual([208, 104]);
+            expect(getComputedStyle(image).objectFit).toBe("contain");
         });
     });
 

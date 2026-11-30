@@ -9,13 +9,42 @@ import { BaseViewModel, type ComposerDrawerViewSnapshot } from "@element-hq/web-
 
 import { _t } from "../../../languageHandler";
 
-const EMOJI_TAB = "emoji";
+export const ComposerDrawerTab = {
+    Emoji: "emoji",
+    Stickers: "stickers",
+} as const;
+
+export type ComposerDrawerTab = (typeof ComposerDrawerTab)[keyof typeof ComposerDrawerTab];
+
+const TABS: ComposerDrawerTab[] = [ComposerDrawerTab.Emoji, ComposerDrawerTab.Stickers];
+
+function isTab(id: string): id is ComposerDrawerTab {
+    return TABS.some((tab) => tab === id);
+}
 
 /**
- * View model of the composer's drawer. Its only tab so far is Emoji; Telement's own Stickers tab comes next.
+ * View model of the composer's drawer, with its Emoji and Stickers tabs. Like Telegram, it reopens on the tab the user
+ * last used during the session.
  */
 export class ComposerDrawerViewModel extends BaseViewModel<ComposerDrawerViewSnapshot, Record<string, never>> {
+    private static lastActiveTab: ComposerDrawerTab = ComposerDrawerTab.Emoji;
+
     public constructor() {
-        super({}, { tabs: [{ id: EMOJI_TAB, label: _t("common|emoji") }], activeTab: EMOJI_TAB });
+        super(
+            {},
+            {
+                tabs: [
+                    { id: ComposerDrawerTab.Emoji, label: _t("common|emoji") },
+                    { id: ComposerDrawerTab.Stickers, label: _t("telement|composer|stickers") },
+                ],
+                activeTab: ComposerDrawerViewModel.lastActiveTab,
+            },
+        );
     }
+
+    public onTabSelected = (id: string): void => {
+        if (!isTab(id)) return;
+        ComposerDrawerViewModel.lastActiveTab = id;
+        this.snapshot.merge({ activeTab: id });
+    };
 }

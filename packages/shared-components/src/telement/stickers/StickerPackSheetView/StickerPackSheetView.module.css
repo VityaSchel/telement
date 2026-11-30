@@ -1,0 +1,251 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/*
+ * Telegram's sheet, as wide as the picker's five columns need with a 16px edge. Its corners are concentric with the
+ * 36px buttons inset 8px at the top and the 36px pill inset 16px at the bottom. The dialog it opens in draws its
+ * surface and shadow with the same corners.
+ */
+.sheet {
+    display: flex;
+    flex-direction: column;
+    inline-size: 352px;
+    max-inline-size: 100%;
+    max-block-size: min(600px, 85vh);
+    border-radius: calc(var(--tl-control-size) / 2 + var(--cpd-space-2x))
+        calc(var(--tl-control-size) / 2 + var(--cpd-space-2x)) calc(var(--tl-control-size) / 2 + var(--cpd-space-4x))
+        calc(var(--tl-control-size) / 2 + var(--cpd-space-4x));
+    overflow: clip;
+    background-color: var(--cpd-color-bg-canvas-default);
+    color: var(--cpd-color-text-primary);
+}
+
+.header {
+    flex: none;
+    display: grid;
+    grid-template-columns: var(--tl-control-size) 1fr var(--tl-control-size);
+    align-items: center;
+    gap: var(--cpd-space-2x);
+    padding: var(--cpd-space-2x);
+    border-bottom: var(--cpd-border-width-1) solid var(--cpd-color-separator-primary);
+}
+
+/* The right panel cards' header buttons: filled at rest */
+.headerButton {
+    display: grid;
+    place-items: center;
+    inline-size: var(--tl-control-size);
+    block-size: var(--tl-control-size);
+    padding: 0;
+    border: none;
+    border-radius: var(--tl-radius-control);
+    background-color: var(--cpd-color-bg-subtle-secondary);
+    color: var(--cpd-color-icon-secondary);
+    cursor: pointer;
+
+    &:hover,
+    &[aria-expanded="true"] {
+        background-color: var(--cpd-color-bg-subtle-primary);
+        color: var(--cpd-color-icon-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+    }
+
+    svg {
+        inline-size: 20px;
+        block-size: 20px;
+    }
+}
+
+/* The room header's 17px semibold, on up to two lines */
+.title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    margin: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    text-align: center;
+    font: var(--cpd-font-heading-sm-semibold);
+    font-size: 17px;
+    line-height: 22px;
+}
+
+/* The picker's five columns of 60px stickers in 64px cells, on the sheet's 16px edge, scrolling when many */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(5, 64px);
+    justify-content: space-between;
+    padding: var(--cpd-space-2x) var(--cpd-space-4x) var(--cpd-space-3x);
+    min-block-size: 0;
+    overflow-y: auto;
+}
+
+.sticker {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    inline-size: 64px;
+    block-size: 64px;
+    padding: 0;
+    border: none;
+    border-radius: var(--tl-radius-row);
+    background: none;
+}
+
+.sendable {
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+    }
+}
+
+.image {
+    inline-size: 60px;
+    block-size: 60px;
+}
+
+.sendable:active .image {
+    scale: 0.95;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .image {
+        transition: scale 0.1s ease-out;
+    }
+}
+
+/* A sticker whose pack can't be shown: large, its emoji under it, and why */
+.single {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+    padding: var(--cpd-space-4x) var(--cpd-space-6x) var(--cpd-space-2x);
+    min-block-size: 0;
+    overflow-y: auto;
+    text-align: center;
+}
+
+.singleSticker .sticker,
+.singleSticker .image {
+    inline-size: 160px;
+    block-size: 160px;
+}
+
+.singleEmoji {
+    font-size: 28px;
+    line-height: 1;
+}
+
+.explanation {
+    margin: 0;
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-md-regular);
+    letter-spacing: var(--cpd-font-letter-spacing-body-md);
+}
+
+/* What the user can do with the pack, under a fade where the stickers scroll away */
+.footer {
+    position: relative;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--cpd-space-3x);
+    padding: var(--cpd-space-1x) var(--cpd-space-4x) var(--cpd-space-4x);
+
+    &::before {
+        content: "";
+        position: absolute;
+        inset-inline: 0;
+        bottom: 100%;
+        block-size: var(--cpd-space-6x);
+        background: linear-gradient(to bottom, transparent, var(--cpd-color-bg-canvas-default));
+        pointer-events: none;
+    }
+}
+
+/* A lone sticker's explanation ends right above the buttons, and no stickers scroll away under them to fade */
+.single + .footer::before {
+    content: none;
+}
+
+.note {
+    margin: 0;
+    text-align: center;
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-regular);
+    letter-spacing: var(--cpd-font-letter-spacing-body-sm);
+}
+
+.pill,
+.textButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-block-size: var(--tl-control-size);
+    padding: 0 var(--cpd-space-3x);
+    border: none;
+    border-radius: var(--tl-radius-control);
+    font: var(--cpd-font-body-md-semibold);
+    letter-spacing: var(--cpd-font-letter-spacing-body-md);
+    text-decoration: none;
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: 2px;
+    }
+
+    &:disabled {
+        cursor: default;
+        opacity: 0.6;
+    }
+}
+
+.pill {
+    background-color: var(--cpd-color-bg-accent-rest);
+    color: var(--tl-color-on-accent);
+
+    &:hover:not(:disabled) {
+        background-color: var(--cpd-color-bg-accent-hovered);
+    }
+
+    &:active:not(:disabled) {
+        background-color: var(--cpd-color-bg-accent-pressed);
+    }
+}
+
+/* Text in the accent, or red to remove, hovering as a pill */
+.textButton {
+    align-self: center;
+    background: none;
+    color: var(--cpd-color-text-action-accent);
+
+    &:hover:not(:disabled) {
+        background-color: var(--cpd-color-bg-subtle-secondary);
+    }
+}
+
+.critical {
+    color: var(--cpd-color-text-critical-primary);
+}
+
+.headerSpacer {
+    inline-size: var(--tl-control-size);
+}

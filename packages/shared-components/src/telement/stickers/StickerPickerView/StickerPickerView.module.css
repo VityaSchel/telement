@@ -1,0 +1,306 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* The emoji picker's size, so that switching the drawer's tabs doesn't resize it */
+.picker {
+    display: flex;
+    flex-direction: column;
+    block-size: min(450px, 80vh);
+    max-block-size: 80vh;
+}
+
+/*
+ * Tabs of the control size, inset as the emoji picker's category tabs are, so the drawer's corners are concentric with
+ * them. Packs beyond the width scroll sideways, without a scrollbar, as in Telegram; the selected tab's line takes the
+ * space below.
+ */
+.strip {
+    display: flex;
+    flex: none;
+    padding: var(--cpd-space-2x) var(--cpd-space-2x) 0;
+    border-bottom: var(--cpd-border-width-1) solid var(--cpd-color-separator-primary);
+}
+
+.tabs {
+    display: flex;
+    flex: 1;
+    min-inline-size: 0;
+    padding-block-end: var(--cpd-space-1x);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.createPack {
+    margin-block-end: var(--cpd-space-1x);
+}
+
+.tab,
+.createPack {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    inline-size: var(--tl-control-size);
+    block-size: var(--tl-control-size);
+    padding: 0;
+    border: none;
+    border-radius: var(--tl-radius-control);
+    background: none;
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+    }
+}
+
+/* Favorites, recent and "Create a pack" are Compound's outline icons, in an icon button's colors */
+.tabWithGlyph,
+.createPack {
+    color: var(--cpd-color-icon-secondary);
+
+    &:hover {
+        color: var(--cpd-color-icon-primary);
+    }
+
+    svg {
+        inline-size: 24px;
+        block-size: 24px;
+    }
+}
+
+/* A pack's icon, about as big as an emoji in the emoji picker's tabs */
+.tabIcon {
+    inline-size: 28px;
+    block-size: 28px;
+    object-fit: contain;
+}
+
+/* A room's avatar, round as everywhere else, filling its circle */
+.tabIconRound {
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+/* The emoji picker's line with round ends under the selected tab, resting on the strip's border */
+.tabSelected::after {
+    content: "";
+    position: absolute;
+    inset-inline: var(--cpd-space-2x);
+    bottom: calc(-1 * var(--cpd-space-1x));
+    border-top: 2px solid var(--cpd-color-text-action-accent);
+    border-radius: var(--tl-radius-control);
+}
+
+.body {
+    flex: 1;
+    overflow-y: scroll;
+}
+
+/* Once per account in an encrypted room, above the search, on the search field's 8px inset */
+.notice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--cpd-space-2x);
+    margin: var(--cpd-space-2x) var(--cpd-space-2x) 0;
+    padding: var(--cpd-space-2x) var(--cpd-space-1x) var(--cpd-space-2x) var(--cpd-space-3x);
+    border-radius: var(--tl-radius-bubble);
+    background-color: var(--cpd-color-bg-subtle-secondary);
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-regular);
+    letter-spacing: var(--cpd-font-letter-spacing-body-sm);
+}
+
+/* Centered on the text's first line */
+.noticeIcon {
+    flex: none;
+    inline-size: 16px;
+    block-size: 16px;
+    margin-block-start: 2px;
+    color: var(--cpd-color-icon-secondary);
+}
+
+.noticeText {
+    flex: 1;
+}
+
+.noticeDismiss {
+    flex: none;
+    display: grid;
+    place-items: center;
+    inline-size: 24px;
+    block-size: 24px;
+    margin-block-start: -2px;
+    padding: 0;
+    border: none;
+    border-radius: var(--tl-radius-control);
+    background: none;
+    color: var(--cpd-color-icon-secondary);
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-primary);
+        color: var(--cpd-color-icon-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+    }
+
+    svg {
+        inline-size: 16px;
+        block-size: 16px;
+    }
+}
+
+.search {
+    margin: var(--cpd-space-2x) var(--cpd-space-2x) 0;
+}
+
+/* The stickers share the search field's 8px inset, with room below the last row */
+.groups {
+    padding: 0 var(--cpd-space-2x) var(--cpd-space-2x);
+}
+
+/* What a search found has no header to keep it off the search field, so it keeps a header's space above it */
+.groupsWithoutHeader {
+    padding-block-start: var(--cpd-space-2x);
+}
+
+.list {
+    margin: 0;
+    padding: 0;
+}
+
+/* The emoji picker's section headers, with a section's button at the end */
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cpd-space-2x);
+    padding: var(--cpd-space-2x) 0 var(--cpd-space-1x);
+}
+
+.title {
+    margin: 0;
+    font: var(--cpd-font-heading-sm-semibold);
+    font-size: 1rem;
+}
+
+.headerAction {
+    flex: none;
+    margin-inline-end: calc(-1 * var(--cpd-space-2x));
+    padding: var(--cpd-space-1x) var(--cpd-space-2x);
+    border: none;
+    border-radius: var(--tl-radius-control);
+    background: none;
+    color: var(--cpd-color-text-action-accent);
+    font: var(--cpd-font-body-sm-semibold);
+    letter-spacing: var(--cpd-font-letter-spacing-body-sm);
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+    }
+}
+
+/* Telegram's × on Recently used: a gray 16px glyph whose box ends on the stickers' end, as the dismiss button's */
+.headerClear {
+    flex: none;
+    display: grid;
+    place-items: center;
+    inline-size: var(--cpd-space-6x);
+    block-size: var(--cpd-space-6x);
+    margin-inline-end: calc(-1 * var(--cpd-space-1x));
+    padding: 0;
+    border: none;
+    border-radius: var(--tl-radius-control);
+    background: none;
+    color: var(--cpd-color-icon-secondary);
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-primary);
+        color: var(--cpd-color-icon-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+    }
+
+    svg {
+        inline-size: var(--cpd-space-4x);
+        block-size: var(--cpd-space-4x);
+    }
+}
+
+/* Telegram's five columns of 60px stickers, spread across the width so the first and last line up with the search */
+.row {
+    display: grid;
+    grid-template-columns: repeat(5, 64px);
+    justify-content: space-between;
+}
+
+.cell {
+    inline-size: 64px;
+    block-size: 64px;
+}
+
+.sticker {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    inline-size: 100%;
+    block-size: 100%;
+    border-radius: var(--tl-radius-row);
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+    }
+}
+
+.bodyShowHighlight .cell [tabindex="0"] {
+    background-color: var(--cpd-color-bg-subtle-primary);
+}
+
+.image {
+    inline-size: 60px;
+    block-size: 60px;
+}
+
+/* Pressed, a sticker shrinks a little, as in Telegram */
+.sticker:active .image {
+    scale: 0.95;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .image {
+        transition: scale 0.1s ease-out;
+    }
+}
+
+.noResults {
+    block-size: auto;
+    padding-block: var(--cpd-space-6x);
+}

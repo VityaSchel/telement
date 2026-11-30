@@ -26,3 +26,15 @@ Please see LICENSE files in the repository root for full details.
     left: calc(50% - 40px);
     top: calc(50% - 40px);
 }
+
+/*
+ * Telement: a sticker keeps its own shape, as in Telegram, rather than the rounded corners of the bubble's media, and is
+ * fitted into its box (MStickerBody's 208px) rather than stretched.
+ */
+.mx_MStickerBody_wrapper .mx_MImageBody_thumbnail_container {
+    border-radius: 0;
+}
+
+.mx_MStickerBody_wrapper .mx_MImageBody_thumbnail {
+    object-fit: contain;
+}

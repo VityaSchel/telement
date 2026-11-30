@@ -8,16 +8,17 @@ Please see LICENSE files in the repository root for full details.
 import React, { type JSX, useState } from "react";
 import classNames from "classnames";
 import { ReactionIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
-import { ComposerDrawerView, useCreateAutoDisposedViewModel } from "@element-hq/web-shared-components";
+import { ComposerDrawerView, useCreateAutoDisposedViewModel, useViewModel } from "@element-hq/web-shared-components";
 
 import { _t } from "../../languageHandler";
 import ContextMenu, { aboveLeftOf, type MenuProps, useContextMenu } from "../../components/structures/ContextMenu";
 import { type ButtonEvent } from "../../components/views/elements/AccessibleButton";
 import { CollapsibleButton } from "../../components/views/rooms/CollapsibleButton";
 import { EmojiPickerWithRecents } from "../../emojipicker/EmojiPickerWithRecents";
-import { ComposerDrawerViewModel } from "../../viewmodels/telement/composer/ComposerDrawerViewModel";
+import { ComposerDrawerTab, ComposerDrawerViewModel } from "../../viewmodels/telement/composer/ComposerDrawerViewModel";
+import { StickersTab, type StickersTabProps } from "./StickersTab";
 
-interface ComposerDrawerButtonProps {
+interface ComposerDrawerButtonProps extends Omit<StickersTabProps, "onFinished"> {
     /**
      * Inserts an emoji into the composer.
      */
@@ -32,19 +33,23 @@ interface ComposerDrawerProps extends Omit<ComposerDrawerButtonProps, "menuPosit
     onClose: () => void;
 }
 
-function ComposerDrawer({ addEmoji, onClose }: ComposerDrawerProps): JSX.Element {
+function ComposerDrawer({ addEmoji, onClose, ...stickersProps }: ComposerDrawerProps): JSX.Element {
     const vm = useCreateAutoDisposedViewModel(() => new ComposerDrawerViewModel());
+    const { activeTab } = useViewModel(vm);
 
     return (
         <ComposerDrawerView vm={vm} className="mx_TelementComposerDrawer">
-            <EmojiPickerWithRecents onChoose={addEmoji} onFinished={onClose} showQuickReactions={false} />
+            {activeTab === ComposerDrawerTab.Stickers ? (
+                <StickersTab {...stickersProps} onFinished={onClose} />
+            ) : (
+                <EmojiPickerWithRecents onChoose={addEmoji} onFinished={onClose} showQuickReactions={false} />
+            )}
         </ComposerDrawerView>
     );
 }
 
 /**
- * The emoji button of the Telegram composer layout. It opens a drawer with its tabs, so far only Emoji, above the
- * composer.
+ * The emoji button of the Telegram composer layout. It opens a drawer with Emoji and Stickers tabs above the composer.
  */
 export function ComposerDrawerButton({ menuPosition, ...drawerProps }: ComposerDrawerButtonProps): JSX.Element {
     const [menuDisplayed, button, openMenu, closeMenu] = useContextMenu();

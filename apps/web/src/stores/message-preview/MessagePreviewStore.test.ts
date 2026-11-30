@@ -434,10 +434,10 @@ describe("MessagePreviewStore", () => {
                 type: EventType.Sticker,
                 user: "@sender:server",
                 room: room.roomId,
-                content: { body: "A sticker" },
+                content: { body: "😺" },
             });
 
-            expect(store.generatePreviewForEvent(sticker)).toBe("A sticker");
+            expect(store.generatePreviewForEvent(sticker)).toBe("😺 Sticker");
         });
 
         // Poll start events have both a stable and an unstable event type, each with its own

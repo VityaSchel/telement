@@ -1,0 +1,31 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/*
+ * A sticker pack's preview opens as Telegram's sheet (StickerPackSheetView), which draws its own header and edges: the
+ * dialog keeps its floating surface but loses Glass's frame and its padding, and takes the sheet's corners, concentric
+ * with its 36px buttons inset 8px at the top and its 36px pill inset 16px at the bottom. The dialog clips to its
+ * corners, so the floating shadow is drawn around it.
+ */
+.mx_Dialog_wrapper.mx_TelementStickerPackSheet {
+    --sticker-sheet-radius: calc(var(--tl-control-size) / 2 + var(--cpd-space-2x))
+        calc(var(--tl-control-size) / 2 + var(--cpd-space-2x)) calc(var(--tl-control-size) / 2 + var(--cpd-space-4x))
+        calc(var(--tl-control-size) / 2 + var(--cpd-space-4x));
+
+    .mx_Dialog_border {
+        padding: 0;
+        border-radius: var(--sticker-sheet-radius);
+        background: none;
+        filter: var(--tl-shadow-floating-filter);
+    }
+
+    .mx_Dialog {
+        padding: 0;
+        border-radius: var(--sticker-sheet-radius);
+        overflow: hidden;
+    }
+}

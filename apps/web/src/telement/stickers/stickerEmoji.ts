@@ -86,6 +86,8 @@ export function readStickerEmoji(sticker: StickerLike): string[] {
 
 /**
  * Whether a sticker with these emoji matches an emoji the user typed or searched for.
+ *
+ * @knipignore - for the suggestions while typing, which come next
  */
 export function stickerMatchesEmoji(stickerEmoji: string[], emoji: string): boolean {
     const wanted = normalizeEmoji(emoji);

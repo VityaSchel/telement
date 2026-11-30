@@ -41,6 +41,7 @@ import { RoomUploadContextProvider } from "../../../viewmodels/room/RoomUploadVi
 import { SDKContext } from "../../../contexts/SDKContext.ts";
 import { SDKContextClass } from "../../../contexts/SDKContextClass.ts";
 import { onDraftChanged } from "../../../telement/room-list/roomDrafts";
+import { getComposerReply } from "../../../telement/composer/composerReplies";
 
 const openAttachmentMenu = async (): Promise<void> => {
     await userEvent.click(screen.getByRole("button", { name: "Attachment" }));
@@ -150,6 +151,21 @@ describe("MessageComposer", () => {
             expect(screen.getByText("This room has been replaced and is no longer active.")).toBeInTheDocument();
         });
 
+        it("tells which message it replies to, so that stickers sent from a pack's preview reply to it too", () => {
+            const reply = mkEvent({
+                event: true,
+                type: "m.room.message",
+                room: room.roomId,
+                user: "@a:server",
+                content: {},
+            });
+            const { renderResult } = wrapAndRender({ room, replyToEvent: reply });
+            expect(getComposerReply(room.roomId)).toBe(reply);
+
+            renderResult.unmount();
+            expect(getComposerReply(room.roomId)).toBeUndefined();
+        });
+
         describe("when receiving a »reply_to_event«", () => {
             let roomContext: RoomContextType;
             let resizeNotifier: ResizeNotifier;
@@ -237,11 +253,11 @@ describe("MessageComposer", () => {
             });
         });
 
-        it("should offer only the Emoji tab in the emoji drawer", async () => {
+        it("should offer the Emoji and Stickers tabs in the emoji drawer", async () => {
             wrapAndRender({ room });
             await userEvent.click(screen.getByRole("button", { name: "Emoji" }));
             expect(screen.getByRole("tab", { name: "Emoji" })).toBeInTheDocument();
-            expect(screen.queryByRole("tab", { name: "Stickers" })).not.toBeInTheDocument();
+            expect(screen.getByRole("tab", { name: "Stickers" })).toBeInTheDocument();
         });
 
         it("should open the emoji drawer 8px above the composer, as the autocomplete floats", async () => {

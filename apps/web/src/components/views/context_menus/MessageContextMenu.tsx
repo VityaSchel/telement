@@ -87,6 +87,7 @@ import { MediaEventHelper } from "../../../utils/MediaEventHelper";
 import { getMediaVisibility, setMediaVisibility } from "../../../utils/media/mediaVisibility";
 import { shouldDisplayReply } from "../../../utils/Reply";
 import { checkMediaSavingAllowed, saveMediaAs } from "../../../telement/media/saveMediaAs";
+import { StickerMenuOptions } from "../../../telement/message-context-menu/StickerMenuOptions";
 import { MessageQuickReactions } from "../../../telement/message-context-menu/MessageQuickReactions";
 import { getMessageText } from "../../../telement/message-context-menu/getMessageText";
 import { SeenByMenuItem } from "../../../telement/message-context-menu/SeenByMenuItem";
@@ -922,6 +923,12 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
             );
         }
 
+        // Telement: a sticker's pack and the favorites, as in Telegram
+        let stickerItemsList: JSX.Element | undefined;
+        if (contentActionable && mxEvent.getType() === EventType.Sticker) {
+            stickerItemsList = <StickerMenuOptions client={cli} mxEvent={mxEvent} onFinished={this.closeMenu} />;
+        }
+
         const commonItemsList = (
             <IconizedContextMenuOptionList>
                 {viewInRoomButton}
@@ -989,6 +996,7 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
                     {sendItemsList}
                     {nativeItemsList}
                     {quickItemsList}
+                    {stickerItemsList}
                     {commonItemsList}
                     {redactItemList}
                 </IconizedContextMenu>

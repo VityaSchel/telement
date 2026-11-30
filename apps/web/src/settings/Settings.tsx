@@ -286,6 +286,8 @@ export interface Settings {
     "breadcrumb_rooms": IBaseSetting<string[]>;
     "recent_emoji": IBaseSetting<RecentEmojiData>;
     "Stickers.legacyPackMoved": IBaseSetting<boolean>;
+    "Stickers.loopAnimated": IBaseSetting<boolean>;
+    "Stickers.encryptionNoticeDismissed": IBaseSetting<boolean>;
     "showMediaEventIds": IBaseSetting<{ [eventId: string]: boolean }>;
     "pdfViewerState": IBaseSetting<{ [mxcUri: string]: PdfViewerState }>;
     "SpotlightSearch.recentSearches": IBaseSetting<string[]>;
@@ -994,6 +996,19 @@ export const SETTINGS: Settings = {
     "Stickers.legacyPackMoved": {
         // not really a setting: whether the user moved the legacy personal pack of older apps into Telement's packs,
         // which then no longer offers it
+        supportedLevels: [SettingLevel.ACCOUNT],
+        default: false,
+    },
+    "Stickers.loopAnimated": {
+        supportedLevels: LEVELS_ACCOUNT_SETTINGS,
+        displayName: _td("telement|stickers|loop_animated"),
+        default: true,
+        // Reduced motion keeps stickers on their first frame, where looping is off they also play while hovered
+        controller: new ReducedMotionController(),
+    },
+    "Stickers.encryptionNoticeDismissed": {
+        // not really a setting: whether the user dismissed the Stickers tab's line saying stickers aren't end-to-end
+        // encrypted, which shows once per account
         supportedLevels: [SettingLevel.ACCOUNT],
         default: false,
     },

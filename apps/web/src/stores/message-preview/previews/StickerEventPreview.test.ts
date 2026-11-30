@@ -24,7 +24,7 @@ describe("StickerEventPreview", () => {
     });
 
     describe("getTextFor", () => {
-        it("returns null when the event has no body", () => {
+        it("names a sticker without text a sticker", () => {
             const event = mkEvent({
                 event: true,
                 type: "m.sticker",
@@ -32,10 +32,10 @@ describe("StickerEventPreview", () => {
                 user: "@other:example.com",
                 room: roomId,
             });
-            expect(preview.getTextFor(event)).toBeNull();
+            expect(preview.getTextFor(event)).toBe(`@other:example.com: Sticker`);
         });
 
-        it("returns null when the body is an empty string", () => {
+        it("names a sticker with empty text a sticker", () => {
             const event = mkEvent({
                 event: true,
                 type: "m.sticker",
@@ -43,7 +43,7 @@ describe("StickerEventPreview", () => {
                 user: "@other:example.com",
                 room: roomId,
             });
-            expect(preview.getTextFor(event)).toBeNull();
+            expect(preview.getTextFor(event)).toBe(`@other:example.com: Sticker`);
         });
 
         describe("in a room that should be prefixed (non-DM)", () => {
@@ -58,7 +58,7 @@ describe("StickerEventPreview", () => {
                     user: otherUserId,
                     room: roomId,
                 });
-                expect(preview.getTextFor(event)).toBe(`${otherUserId}: wave`);
+                expect(preview.getTextFor(event)).toBe(`${otherUserId}: Sticker`);
             });
 
             it("returns just the sticker name when the event is from self", () => {
@@ -70,7 +70,7 @@ describe("StickerEventPreview", () => {
                     user: selfUserId,
                     room: roomId,
                 });
-                expect(preview.getTextFor(event)).toBe("wave");
+                expect(preview.getTextFor(event)).toBe("Sticker");
             });
         });
 
@@ -96,7 +96,33 @@ describe("StickerEventPreview", () => {
                     user: otherUserId,
                     room: roomId,
                 });
-                expect(preview.getTextFor(event, DefaultTagID.DM)).toBe("wave");
+                expect(preview.getTextFor(event, DefaultTagID.DM)).toBe("Sticker");
+            });
+        });
+
+        describe("in Telegram's words", () => {
+            it.each([
+                [
+                    "its emoji's first",
+                    { body: "a waving cat", info: { "dev.hloth.telement.emoji": ["😺", "👋"] } },
+                    "😺 Sticker",
+                ],
+                ["a text of emoji", { body: "👋" }, "👋 Sticker"],
+                [
+                    "a bridged sticker's",
+                    { body: "x", info: { "fi.mau.bridged_sticker": { emoji: "🐸" } } },
+                    "🐸 Sticker",
+                ],
+                ["no text but Sticker for a description", { body: "a waving cat" }, "Sticker"],
+            ])("shows %s", (_, content, text) => {
+                const event = mkEvent({
+                    event: true,
+                    type: "m.sticker",
+                    content,
+                    user: MatrixClientPeg.safeGet().getSafeUserId(),
+                    room: roomId,
+                });
+                expect(preview.getTextFor(event)).toBe(text);
             });
         });
 
@@ -110,7 +136,7 @@ describe("StickerEventPreview", () => {
                     user: otherUserId,
                     room: roomId,
                 });
-                expect(preview.getTextFor(event, undefined, true)).toBe("wave");
+                expect(preview.getTextFor(event, undefined, true)).toBe("Sticker");
             });
         });
     });

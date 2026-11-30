@@ -117,6 +117,13 @@ export function stickerEntry(image: PackImage, pack?: Pick<ImagePack, "roomId" |
 }
 
 /**
+ * A sent sticker as kept on its own, from its `m.sticker` content, so that it can be made a favorite.
+ */
+export function stickerEntryFromContent(content: unknown): StickerEntry | null {
+    return readEntry(content);
+}
+
+/**
  * The stickers the user sent last, newest first.
  */
 export function getRecentStickers(client: MatrixClient): StickerEntry[] {
@@ -130,6 +137,13 @@ export function addRecentSticker(client: MatrixClient, sticker: StickerEntry): P
     return writeList(client, RECENT_STICKERS_EVENT_TYPE, (stickers) =>
         [sticker, ...stickers.filter((entry) => entry.url !== sticker.url)].slice(0, MAX_RECENT_STICKERS),
     );
+}
+
+/**
+ * Removes a sticker, by its image, from the recent ones.
+ */
+export function removeRecentSticker(client: MatrixClient, url: string): Promise<void> {
+    return writeList(client, RECENT_STICKERS_EVENT_TYPE, (stickers) => stickers.filter((entry) => entry.url !== url));
 }
 
 /**

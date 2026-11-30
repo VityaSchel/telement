@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import { describe, expect, it } from "vitest";
 
-import { fitWithin, stickerDisplaySize, stickerFileSize } from "./stickerSize";
+import { fitWithin, stickerDisplaySize, stickerFileSize, stickerTimelineSize } from "./stickerSize";
 
 describe("stickerDisplaySize", () => {
     it.each([
@@ -39,5 +39,18 @@ describe("fitWithin", () => {
     it("shrinks an image to fit, and never enlarges one", () => {
         expect(fitWithin(512, 256, 256)).toEqual({ width: 256, height: 128 });
         expect(fitWithin(100, 50, 256)).toEqual({ width: 100, height: 50 });
+    });
+});
+
+describe("stickerTimelineSize", () => {
+    it.each([
+        [256, 256, { w: 208, h: 208 }],
+        [64, 64, { w: 208, h: 208 }],
+        [324, 162, { w: 208, h: 104 }],
+        [150, 256, { w: 122, h: 208 }],
+        [1000, 50, { w: 208, h: 40 }],
+        [0, 0, { w: 40, h: 40 }],
+    ])("fits a %d×%d sticker in Telegram's 208px box, 40px at least", (width, height, size) => {
+        expect(stickerTimelineSize(width, height)).toEqual(size);
     });
 });

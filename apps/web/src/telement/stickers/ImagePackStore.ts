@@ -394,6 +394,16 @@ export class ImagePackStore extends TypedEventEmitter<ImagePackStoreEvent, Image
     }
 
     /**
+     * A room's pack, if Telement can read it: the user is in its room, and it has stickers or had them.
+     */
+    public getPack(roomId: string, stateKey: string): ImagePack | undefined {
+        const room = this.readableRoom(roomId);
+        if (!room) return undefined;
+        const source = this.isPackEnabled(roomId, stateKey) ? ImagePackSource.Enabled : ImagePackSource.Room;
+        return this.roomPack(room, stateKey, source);
+    }
+
+    /**
      * Whether a pack is enabled in every room, under either account data name.
      */
     public isPackEnabled(roomId: string, stateKey: string): boolean {
@@ -414,12 +424,8 @@ export class ImagePackStore extends TypedEventEmitter<ImagePackStoreEvent, Image
 
         const reference = readPackReference(content, url);
         if (reference) {
-            const room = this.readableRoom(reference.roomId);
-            if (!room) return { kind: "unreadable", ...reference };
-            const source = this.isPackEnabled(room.roomId, reference.stateKey)
-                ? ImagePackSource.Enabled
-                : ImagePackSource.Room;
-            const pack = this.roomPack(room, reference.stateKey, source);
+            if (!this.readableRoom(reference.roomId)) return { kind: "unreadable", ...reference };
+            const pack = this.getPack(reference.roomId, reference.stateKey);
             const sticker = pack?.stickers.find((image) => image.url === url);
             if (pack && sticker) return { kind: "pack", pack, sticker };
         }

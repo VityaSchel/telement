@@ -6,6 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React, { type JSX } from "react";
+import { type IEventRelation, type MatrixEvent, type Room } from "matrix-js-sdk/src/matrix";
 import { TextFormattingIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import { _t } from "../../languageHandler";
@@ -22,6 +23,18 @@ interface TelegramComposerActionsProps {
      * Where menus opened from the composer should appear.
      */
     menuPosition?: MenuProps;
+    /**
+     * The room the composer writes in, where the drawer's stickers go.
+     */
+    room: Room;
+    /**
+     * The composer's relation, such as the thread it writes in.
+     */
+    relation?: IEventRelation;
+    /**
+     * The message the composer replies to, if any.
+     */
+    replyToEvent?: MatrixEvent;
     /**
      * Whether Element's rich-text composer lab is on, which adds its "Show formatting" button.
      */

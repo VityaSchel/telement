@@ -529,6 +529,16 @@ describe("ImagePackStore", () => {
         });
     });
 
+    it("reads a room's pack by its state key, if the user is in the room", () => {
+        const room = roomWithPacks("!packs:example.org", { cats: stickerPack("Cats", "cat") });
+        enable({ "!packs:example.org": ["cats"] });
+
+        expect(store.getPack(room.roomId, "cats")).toMatchObject({ name: "Cats", source: ImagePackSource.Enabled });
+        expect(store.getPack(room.roomId, "dogs")).toBeUndefined();
+        updateMembership(test, room, KnownMembership.Leave);
+        expect(store.getPack(room.roomId, "cats")).toBeUndefined();
+    });
+
     describe("findPackForSticker", () => {
         const sticker = (url: string, extra: object = {}): object => ({ body: "😺", url, info: {}, ...extra });
 

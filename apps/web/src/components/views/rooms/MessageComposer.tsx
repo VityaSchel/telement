@@ -62,6 +62,7 @@ import { AttachButton } from "../../../telement/composer/AttachButton";
 import { TelegramComposerActions } from "../../../telement/composer/TelegramComposerActions";
 import { VoiceMessageButton } from "../../../telement/composer/VoiceMessageButton";
 import { notifyDraftChanged } from "../../../telement/room-list/roomDrafts";
+import { setComposerReply } from "../../../telement/composer/composerReplies";
 
 // The prefix used when persisting editor drafts to localstorage.
 export const WYSIWYG_EDITOR_STATE_STORAGE_PREFIX = "mx_wysiwyg_state_";
@@ -224,8 +225,17 @@ export class MessageComposer extends React.Component<IProps, IState> {
         }
     }
 
+    /** Telement: the thread this composer writes in, if any. */
+    private get threadId(): string | null {
+        return this.props.relation?.rel_type === THREAD_RELATION_TYPE.name
+            ? (this.props.relation.event_id ?? null)
+            : null;
+    }
+
     public componentDidMount(): void {
         VoiceRecordingStore.instance.on(UPDATE_EVENT, this.onVoiceStoreUpdate);
+        // Telement: what is sent here from elsewhere, such as a sticker from a pack's preview, replies as this would
+        setComposerReply(this.props.room.roomId, this.threadId, this.props.replyToEvent);
 
         window.addEventListener("beforeunload", this.saveWysiwygEditorState);
         if (this.state.isWysiwygLabEnabled) {
@@ -298,8 +308,18 @@ export class MessageComposer extends React.Component<IProps, IState> {
         });
     }
 
+    public componentDidUpdate(prevProps: Readonly<IProps>): void {
+        const prevThreadId =
+            prevProps.relation?.rel_type === THREAD_RELATION_TYPE.name ? prevProps.relation.event_id : null;
+        if (prevProps.room.roomId !== this.props.room.roomId || prevThreadId !== this.threadId) {
+            setComposerReply(prevProps.room.roomId, prevThreadId);
+        }
+        setComposerReply(this.props.room.roomId, this.threadId, this.props.replyToEvent);
+    }
+
     public componentWillUnmount(): void {
         VoiceRecordingStore.instance.off(UPDATE_EVENT, this.onVoiceStoreUpdate);
+        setComposerReply(this.props.room.roomId, this.threadId);
         dis.unregister(this.dispatcherRef);
 
         window.removeEventListener("beforeunload", this.saveWysiwygEditorState);
@@ -608,6 +628,9 @@ export class MessageComposer extends React.Component<IProps, IState> {
                                 <TelegramComposerActions
                                     addEmoji={this.addEmoji}
                                     menuPosition={menuPosition}
+                                    room={this.props.room}
+                                    relation={this.props.relation}
+                                    replyToEvent={this.props.replyToEvent}
                                     isWysiwygLabEnabled={this.state.isWysiwygLabEnabled}
                                     isRichTextEnabled={this.state.isRichTextEnabled}
                                     onRichTextToggle={this.onRichTextToggle}

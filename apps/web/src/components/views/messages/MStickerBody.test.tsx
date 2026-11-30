@@ -10,7 +10,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "test-utils-rtl";
+import { fireEvent, render, screen, waitFor } from "test-utils-rtl";
 import { EventType, getHttpUriForMxc, MatrixEvent, Room } from "matrix-js-sdk/src/matrix";
 import fetchMock from "@fetch-mock/vitest";
 import userEvent from "@testing-library/user-event";
@@ -26,6 +26,9 @@ import {
 import { RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks";
 import SettingsStore from "../../../settings/SettingsStore";
 import MStickerBody from "./MStickerBody";
+import { openStickerSheetForEvent } from "../../../telement/stickers/StickerPackSheet";
+
+vi.mock("../../../telement/stickers/StickerPackSheet", () => ({ openStickerSheetForEvent: vi.fn() }));
 
 describe("<MStickerBody/>", () => {
     const userId = "@user:server";
@@ -78,13 +81,93 @@ describe("<MStickerBody/>", () => {
         fetchMock.mockReset();
     });
 
-    it("should show a tooltip on hover", async () => {
+    // Telement: the pack preview on click says what the tooltip said, as in Telegram
+    it("shows no tooltip, and opens the sticker's pack when clicked", async () => {
         fetchMock.getOnce(url, { status: 200 });
-
         render(<MStickerBody {...props} mxEvent={mediaEvent} />, withClientContextRenderOptions(cli));
 
-        expect(screen.queryByRole("tooltip")).toBeNull();
         await userEvent.hover(screen.getByRole("img"));
-        await expect(screen.findByRole("tooltip")).resolves.toHaveTextContent("sticker description");
+        expect(screen.queryByRole("tooltip")).toBeNull();
+        await userEvent.click(screen.getByRole("button"));
+
+        expect(openStickerSheetForEvent).toHaveBeenCalledWith(cli, mediaEvent);
+    });
+
+    describe("Telement", () => {
+        const sticker = (info: object, url = "mxc://server/sticker") =>
+            new MatrixEvent({
+                room_id: "!room:server",
+                sender: userId,
+                type: EventType.Sticker,
+                event_id: "$sticker",
+                content: { body: "🥳", url, info },
+            });
+
+        const loaded = async (event: MatrixEvent): Promise<HTMLImageElement> => {
+            fetchMock.get(/\/server\/(sticker|still)$/, { status: 200 });
+            render(<MStickerBody {...props} mxEvent={event} />, withClientContextRenderOptions(cli));
+            const image = (await screen.findByRole("img", { name: "🥳" })) as HTMLImageElement;
+            fireEvent.load(image);
+            return image;
+        };
+
+        const mockAnimation = (loop: boolean, reducedMotion = false): void => {
+            const getValue = SettingsStore.getValue.bind(SettingsStore);
+            vi.spyOn(SettingsStore, "getValue").mockImplementation((name, ...rest) =>
+                name === "Stickers.loopAnimated" ? loop : getValue(name, ...rest),
+            );
+            vi.spyOn(window, "matchMedia").mockImplementation(
+                (query) =>
+                    ({
+                        matches: reducedMotion && query.includes("reduce"),
+                        addEventListener: vi.fn(),
+                        removeEventListener: vi.fn(),
+                    }) as unknown as MediaQueryList,
+            );
+        };
+
+        // As Telement uploads them: with its first frame as a still thumbnail
+        const ANIMATED = {
+            w: 256,
+            h: 128,
+            mimetype: "image/gif",
+            is_animated: true,
+            thumbnail_url: "mxc://server/still",
+            thumbnail_info: { w: 256, h: 128, mimetype: "image/png" },
+        };
+
+        it("fits every sticker in Telegram's 208px box, whatever its info says", async () => {
+            const image = await loaded(sticker({ w: 256, h: 128, mimetype: "image/webp", size: 1000 }));
+
+            const box = image.closest<HTMLElement>(".mx_MImageBody_thumbnail_container")!;
+            expect(box.style).toMatchObject({ maxWidth: "208px", maxHeight: "104px", aspectRatio: "208 / 104" });
+        });
+
+        it("loops an animated sticker while looping is on", async () => {
+            mockAnimation(true);
+            const image = await loaded(sticker(ANIMATED));
+
+            expect(image.src).toContain("/sticker");
+            expect(screen.queryByText("GIF")).toBeNull();
+        });
+
+        it("shows an animated sticker's still, and plays it while hovered, with looping off", async () => {
+            mockAnimation(false);
+            const image = await loaded(sticker(ANIMATED));
+
+            await waitFor(() => expect(image.src).toContain("/still"));
+            expect(screen.queryByText("GIF")).toBeNull();
+            await userEvent.hover(image);
+            expect(image.src).toContain("/sticker");
+        });
+
+        it("keeps an animated sticker still, hovered or not, when the system asks for reduced motion", async () => {
+            mockAnimation(true, true);
+            const image = await loaded(sticker(ANIMATED));
+
+            await waitFor(() => expect(image.src).toContain("/still"));
+            await userEvent.hover(image);
+            expect(image.src).toContain("/still");
+        });
     });
 });

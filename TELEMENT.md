@@ -444,8 +444,12 @@ What Telement changes in Element's behavior, apart from the features described f
   speaker and the camera where upstream says input and output devices and webcam.
 - **Stickers:** Element's integration-manager sticker picker is gone (2026-11-29): the sticker widget's popover, its
   Ctrl/Cmd+; shortcut and the "Show stickers button" setting. Telement's own sticker packs replace it (see
-  [Stickers pane](#stickers-pane)); until their Stickers tab lands, the composer's drawer has only its Emoji tab. Room
-  widgets allowed to send stickers still send them through the widget API. Rooms that hold sticker packs (MSC4476's
+  [Stickers pane](#stickers-pane)) in the composer drawer's Stickers tab, which every room has, whatever its widgets,
+  and which the drawer reopens on when it was used last. Room widgets allowed to send stickers still send them through
+  the widget API. In chats, every sticker takes Telegram's 208px box, whatever size it says it is, without the
+  bubble's rounded corners or a tooltip, and clicking it opens its pack's preview; its message menu has View pack and
+  Add to favorites. The chat list shows a sticker as "😀 Sticker", from its emoji, else "Sticker", rather than its
+  text. Rooms that hold sticker packs (MSC4476's
   room types `m.image_pack` and `com.beeper.image_pack`), such as the user's own pack room, aren't chats: they show
   in neither the chat list (nor its badges and the threads activity), Search, Forward, `#` autocomplete nor a space's
   Add existing room.
@@ -872,6 +876,19 @@ Do not repeat:
       confirmation; there is no archive.
     - The legacy personal pack of `im.ponies.user_emotes`: offered once as "Move to Telement's packs", which copies it
       into the pack room and then hides it, leaving its account data for other apps.
+    - The Stickers tab: the strip holds Favorites, Recent, this room's packs, your packs, then "+" (D11 a), which,
+      with a "Create a pack" row at the top of Settings › Stickers' pack list, is where packs are created (D2 a); five
+      columns of 60px stickers in 64px cells (D13 a); without packs, a sticker glyph, "No sticker packs yet", a line of
+      help and Create a pack (D12 a); in an encrypted room, once per account, a dismissible line saying stickers aren't
+      end-to-end encrypted (D18 a).
+    - In chats (D5 a): Telegram's 208px box for every sticker, aspect-fit, at least 40px, without the bubble's rounded
+      corners. A sticker replying to a message keeps today's layout, the quote above it (D15 b). The chat list shows
+      "🥶 Sticker" from a sticker's emoji, else "Sticker" (D17 a).
+    - The pack preview (D16 a): Telegram's 350px sheet, × at the start, the name centered, "…" at the end, five
+      columns, an accent "Add N stickers" pill or a red Remove when added, Edit pack for your own packs; no count.
+    - Animation (D14 a): animated stickers loop while visible in chats and the picker; with looping off they show
+      their first frame and play while hovered; with reduced motion they stay on their first frame, hovered or not.
+    - Recent and favorite stickers (D10 a): synced in account data, 20 of each, as built.
 - Progress:
     - Element's sticker picker is deleted: `Stickerpicker.tsx` with its styles and placeholder, the composer's state
       for it, the Ctrl/Cmd+; shortcut, `WidgetUtils`' sticker picker helpers, the `m.stickerpicker` account widget's
@@ -926,6 +943,67 @@ Do not repeat:
       The legacy personal pack of `im.ponies.user_emotes` is offered once as "Move to Telement's packs"
       (`moveLegacyPack`): a copy in the pack room, after which Telement stops offering it (the account setting
       `Stickers.legacyPackMoved`); its account data stays for the apps that read it.
+    - The Stickers tab (`StickerPickerView`, `StickerPickerViewModel`, opened from the composer drawer by
+      `StickersTab`) is the emoji picker's size (340 × min(450px, 80vh)). A strip of 36px tabs at its top, 8px from the
+      edges so the drawer's corners are concentric with them, holds Favorites (a star), Recent (a clock), this room's
+      packs (and its spaces'), then the user's own and those they enabled, then the legacy pack, each pack by its icon
+      (a room's avatar round), scrolling sideways when they don't fit (D11 a); the tab of the section at the top is
+      marked with the emoji picker's line, and a picked tab stays marked until the user scrolls. Below it, in an
+      encrypted room, a gray line says once per account "Stickers aren't end-to-end encrypted. Your server can see
+      which ones you send." with a dismiss button (D18 a, the account setting `Stickers.encryptionNoticeDismissed`),
+      then the search field, which scrolls away with the stickers. The grid (Virtuoso, rendering only the rows in
+      view) groups the stickers under the emoji picker's section headers: Favorites, Recent, then each pack, five 60px
+      stickers in 64px cells a row, spread across the search's width (D13 a). Clicking a sticker, or Enter or Space on
+      it, sends it as the composer would send a message, in its thread and as a reply to the message it replies to,
+      and closes the drawer; pressed, it shrinks to 95% as in Telegram. Right-clicking it opens a menu with Add to
+      favorites or Remove from favorites (a toast says which, and when the oldest favorite made room), and for a recent
+      sticker Remove from recent, and View pack, which opens the sticker's pack in the pack preview (below). Recent's
+      header ends with a gray × (16px, ending where the stickers do) that empties the recent stickers on every device,
+      as they are account data, and says "Recent stickers cleared" (`clearRecentStickers`, 10 a). Arrow keys move
+      through the grid, down from the strip and up to the search; typing
+      anywhere searches: emoji find the stickers carrying them, words find the stickers whose emoji match them (the
+      emoji picker's search over emojibase's names and shortcodes, its first 40 matches), or whose text holds them,
+      shown first without a header, then the packs whose name holds the query, whole; nothing found says "No stickers
+      found". Without packs, favorites or recent stickers, the tab shows the sticker glyph, "No sticker packs yet" and
+      "Click a sticker in a chat to add its pack." (D12 a). The legacy pack's header has "Move to Telement's packs".
+    - The pack preview (`StickerPackSheetView`, `StickerPackSheetViewModel`, opened by `openStickerPackSheet`) is
+      Telegram's sheet, 352px wide: × at the start of its header, filled as the right panel's header buttons are, the
+      pack's name centered in 17px semibold, "…" at the end, and the pack's stickers in the picker's five columns,
+      without a count (D16 a). The dialog keeps its floating surface, without Glass's frame, with corners concentric
+      with the header's buttons (26px) and the bottom pill (34px). At the bottom, as the pack's status says: a pack the
+      user can read but hasn't added has the accent pill "Add N stickers", which copies it (D8 c), under the line
+      "Saved to your own packs. Later changes in <room> won't reach your copy."; a pack added, a copy, or a pack another
+      client enabled has "Remove N stickers" in red, with no confirmation; a pack the user made has Edit pack (hidden
+      until the editor lands) and Delete pack in its "…" menu, which asks in the 400px confirmation first; the legacy
+      pack has "Move to Telement's packs". Each says how it went in a toast ("<pack> has been added to your
+      stickers.", "<pack> is no longer in your stickers.") and closes the sheet; the sheet follows the pack as it
+      changes elsewhere. Clicking a sticker sends it to the chat the sheet was opened from, as the composer would, and
+      closes the sheet. A sticker whose pack Telement can't read shows alone at 160px, with its emoji, why ("This pack
+      isn't shared, so only <sender> can add it.", "This pack is in a room you're not in.", or for a sticker bridged
+      from Telegram "This sticker comes from a pack outside Matrix." with Open the pack) and Add to favorites (D8 a).
+      Toasts are Element's non-urgent toasts, at the bottom of the window for three seconds.
+    - In the timeline (`MStickerBody`, with hooks in Element's `ImageBodyBaseInner` for the box, the animation and
+      the still), every sticker is fitted into Telegram's 208px box on its longest side, at least 40px on its
+      shortest, whatever its `info.w/h` say (D5 a; Element showed `info.w/h` up to 324px), with no rounded corners
+      from the bubble and the sticker fitted rather than stretched; the time badge stays over its bottom end, and a
+      sticker that replies keeps the quote above it, as pictures do (D15 b). Animated stickers follow the same
+      setting as in the tab: they loop, or show the still they carry as their thumbnail (else a still made from
+      their first frame) and play while hovered, or stay still under reduced motion (D14 a); they have no "GIF"
+      label. The tooltip with the sticker's text is gone; clicking a sticker opens its pack's preview (once the media
+      preview setting lets it show), from the pack it names, else the first readable pack with its image, else
+      alone, and stickers sent from that preview go to the same chat and thread, as a reply to the message that chat's
+      composer is replying to (`composerReplies`), as from the Stickers tab. The message menu of a sticker has
+      View pack and Add to favorites or Remove from favorites after the reply items, as in Telegram. The chat list
+      shows a sticker as its first emoji and "Sticker" ("Ana: 🥶 Sticker"), or "Sticker" when it has none (D17 a), in
+      place of its text, which widget stickers make a long description.
+    - Creating a pack goes through one function, `openPackEditor`, which the pack editor will be. Until it lands
+      nothing offers it: the strip's "+" (D2 a) and the empty state's Create a pack, with its longer help text, stay
+      hidden.
+    - Animated stickers loop in the tab (only the rows in view are drawn) while the account setting
+      `Stickers.loopAnimated` ("Loop animated stickers", on by default; its switch comes with Settings › Stickers) is
+      on; when it is off they show their first frame and play while hovered or focused; when the system asks for
+      reduced motion they stay on their first frame (D14 a). The first frame is the still an animated sticker carries
+      as its thumbnail, else the server's thumbnail of it.
     - Every pack write goes under both names, the stable copy first and the unstable one retried once, and says which
       copies it reached: in other rooms both need `state_default` (Moderator) unless the power levels name them, and a
       copy the user may not change is skipped. Content above 60 000 bytes (an event may carry 64 KiB with its envelope)
@@ -1031,9 +1109,10 @@ Do not repeat:
 - Progress:
     - Done: the paperclip menu (`AttachButton`, `AttachMenuViewModel`, reusing the shared `UploadButton` view),
       encryption state in the room header, and the drawer (`ComposerDrawerView`, `ComposerDrawerViewModel`,
-      `ComposerDrawerButton`). The drawer has an Emoji tab with Element's picker (without its quick reactions bar).
-      Its Stickers tab opened Element's integration-manager sticker picker and went with it (2026-11-29); Telement's
-      own Stickers tab takes its place.
+      `ComposerDrawerButton`). The drawer has an Emoji tab with Element's picker (without its quick reactions bar) and
+      a Stickers tab with Telement's own packs (2026-11-29, see [Stickers pane](#stickers-pane)), which replaced the
+      tab that opened Element's integration-manager sticker picker. Like Telegram, it reopens on the tab used last
+      during the session.
     - The composer asks "Write a message…" in every state (the encryption state is in the room header). While the
       field is empty, the send slot holds a microphone that starts Element's voice message recorder (not in narrow
       composers, where its controls don't fit); once there is something to send it becomes Send, a bare paper plane in
@@ -1041,7 +1120,8 @@ Do not repeat:
       line (46px, 36px in the rich text composer) and has no margin above or below, so the composer keeps its height
       while a voice message is recorded, played back and sent (2026-11-29). The video note record button still lands
       with the redesign.
-    - Next: the record button with the video note overlay, then Telement's own sticker packs and the GIFs tab.
+    - Next: the record button with the video note overlay, the rest of the sticker packs (Settings › Stickers, the
+      pack editor, suggestions) and the GIFs tab.
 
 ### Radius and spacing
 
@@ -1870,6 +1950,17 @@ Deferred work:
 | 2026-11-29 | Adding a sticker pack copies it into the user's pack room, naming the pack it came from; its owner's later edits don't reach the copy.          | [Stickers pane](#stickers-pane)                                                      |
 | 2026-11-29 | Removing a copied pack or one another client enabled asks nothing; deleting a pack you made asks first; there is no archive.                    | [Stickers pane](#stickers-pane)                                                      |
 | 2026-11-29 | The legacy personal sticker pack is offered once as "Move to Telement's packs", a copy, after which it is hidden; its account data stays.       | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-29 | The composer drawer always has its Stickers tab and reopens on the tab used last.                                                               | [Composer](#one-emoji--stickers--gif-drawer-and-the-composer)                        |
+| 2026-11-29 | The Stickers tab: a strip of Favorites, Recent, this room's packs and yours, then "+"; five 60px stickers a row; an empty state.                | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-29 | In an encrypted room the Stickers tab says once per account that stickers aren't end-to-end encrypted, until dismissed.                         | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-29 | Animated stickers loop; with looping off they play while hovered; with reduced motion they stay on their first frame.                           | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-29 | Packs are created from the Stickers tab's "+" and from Settings › Stickers; both wait for the pack editor.                                      | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-29 | The sticker pack preview is Telegram's 352px sheet with no count: Add N stickers as an accent pill, Remove N stickers in red.                   | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-29 | A sticker whose pack Telement can't read shows alone, with its emoji, "This pack isn't shared" and Add to favorites.                            | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-29 | Stickers in chats take Telegram's 208px box, without rounded corners or a tooltip; clicking one opens its pack's preview.                       | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-29 | A sticker replying to a message keeps the quote above it, as pictures do.                                                                       | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-29 | The chat list shows a sticker as "😀 Sticker" from its emoji, else "Sticker", rather than its text.                                             | [Behavior changes](#behavior-changes)                                                |
+| 2026-11-30 | A sticker sent from a pack's preview opened in a chat replies to the message that chat's composer is replying to, as from the Stickers tab.     | [Stickers pane](#stickers-pane)                                                      |
 
 ## Upstream merge log
 

@@ -5,15 +5,50 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
-import { ComposerDrawerViewModel } from "./ComposerDrawerViewModel";
+import { ComposerDrawerTab, ComposerDrawerViewModel } from "./ComposerDrawerViewModel";
 
 describe("ComposerDrawerViewModel", () => {
-    it("offers only the Emoji tab, whatever the room and its widgets", () => {
+    const viewModels: ComposerDrawerViewModel[] = [];
+    const createVm = (): ComposerDrawerViewModel => {
         const vm = new ComposerDrawerViewModel();
+        viewModels.push(vm);
+        return vm;
+    };
 
-        expect(vm.getSnapshot()).toEqual({ tabs: [{ id: "emoji", label: "Emoji" }], activeTab: "emoji" });
-        vm.dispose();
+    afterEach(() => {
+        // Leave the remembered tab where every test expects to start
+        viewModels.splice(0).forEach((vm) => {
+            vm.onTabSelected(ComposerDrawerTab.Emoji);
+            vm.dispose();
+        });
+    });
+
+    it("offers Emoji and Stickers tabs, whatever the room and its widgets, opening on Emoji", () => {
+        expect(createVm().getSnapshot()).toEqual({
+            tabs: [
+                { id: ComposerDrawerTab.Emoji, label: "Emoji" },
+                { id: ComposerDrawerTab.Stickers, label: "Stickers" },
+            ],
+            activeTab: ComposerDrawerTab.Emoji,
+        });
+    });
+
+    it("switches tabs and reopens on the tab used last", () => {
+        const vm = createVm();
+
+        vm.onTabSelected(ComposerDrawerTab.Stickers);
+
+        expect(vm.getSnapshot().activeTab).toBe(ComposerDrawerTab.Stickers);
+        expect(createVm().getSnapshot().activeTab).toBe(ComposerDrawerTab.Stickers);
+    });
+
+    it("ignores tabs it doesn't offer", () => {
+        const vm = createVm();
+
+        vm.onTabSelected("gifs");
+
+        expect(vm.getSnapshot().activeTab).toBe(ComposerDrawerTab.Emoji);
     });
 });

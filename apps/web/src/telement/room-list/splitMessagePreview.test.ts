@@ -88,12 +88,12 @@ describe("splitMessagePreview", () => {
 
     it("splits stickers and polls like messages", () => {
         const sticker = fromAlice(
-            mkEvent({ event: true, room: ROOM_ID, user: ALICE, type: EventType.Sticker, content: { body: "Cat" } }),
+            mkEvent({ event: true, room: ROOM_ID, user: ALICE, type: EventType.Sticker, content: { body: "😺" } }),
         );
         const poll = makePollStartEvent("Lunch?", client.getSafeUserId(), undefined, { roomId: ROOM_ID });
 
-        expect(splitMessagePreview(preview(sticker, "Alice: Cat"), DefaultTagID.Untagged)).toEqual({
-            text: "Cat",
+        expect(splitMessagePreview(preview(sticker, "Alice: 😺 Sticker"), DefaultTagID.Untagged)).toEqual({
+            text: "😺 Sticker",
             sender: "Alice",
         });
         expect(splitMessagePreview(preview(poll, "Lunch?"), DefaultTagID.Untagged)).toEqual({

@@ -288,6 +288,26 @@
         "space_menu": {
             "space_info": "Space info"
         },
+        "stickers": {
+            "add_to_favorites": "Add to favorites",
+            "clear_recent": "Clear recent stickers",
+            "create_pack": "Create a pack",
+            "delete_pack": "Delete pack",
+            "edit_pack": "Edit pack",
+            "empty_description": "Create a pack from your own pictures, or click a sticker in a chat to add its pack.",
+            "empty_description_add": "Click a sticker in a chat to add its pack.",
+            "empty_title": "No sticker packs yet",
+            "encryption_notice": "Stickers aren't end-to-end encrypted. Your server can see which ones you send.",
+            "no_results": "No stickers found",
+            "open_pack_elsewhere": "Open the pack",
+            "pack_options": "Pack options",
+            "packs": "Sticker packs",
+            "remove_from_favorites": "Remove from favorites",
+            "remove_from_recent": "Remove from recent",
+            "sticker_options": "Sticker options",
+            "title": "Stickers",
+            "view_pack": "View pack"
+        },
         "timeline": {
             "next_unread_mention": "Next unread mention",
             "unread_mentions": {

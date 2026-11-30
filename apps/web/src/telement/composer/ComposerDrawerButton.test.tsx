@@ -8,13 +8,17 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import React from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Room } from "matrix-js-sdk/src/matrix";
+import { mkEvent, stubClient } from "test-utils";
 import { render, screen, waitFor, within } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 
 import { ChevronFace } from "../../components/structures/ContextMenu";
 import UIStore from "../../stores/UIStore";
+import { ComposerDrawerTab, ComposerDrawerViewModel } from "../../viewmodels/telement/composer/ComposerDrawerViewModel";
 import { ComposerDrawerButton } from "./ComposerDrawerButton";
+import type { StickersTabProps } from "./StickersTab";
 
 // The real picker lays out its grid with measured sizes, which happy-dom doesn't provide. Like the real one, the stand-in
 // starts with a search field and marks its selected category for the focus lock.
@@ -30,12 +34,36 @@ vi.mock("../../emojipicker/EmojiPickerWithRecents", () => ({
     ),
 }));
 
+// The Stickers tab has its own tests; this one stands in for it with what the drawer gives it
+vi.mock("./StickersTab", () => ({
+    StickersTab: ({ room, replyToEvent, onFinished }: StickersTabProps) => (
+        <button onClick={onFinished}>
+            Stickers for {room.roomId}, replying to {replyToEvent?.getId()}
+        </button>
+    ),
+}));
+
 describe("ComposerDrawerButton", () => {
+    const room = new Room("!room:example.org", stubClient(), "@me:example.org");
+    const replyToEvent = mkEvent({
+        event: true,
+        type: "m.room.message",
+        content: {},
+        user: "@a:example.org",
+        room: room.roomId,
+        id: "$reply",
+    });
+
     const renderButton = () => {
-        const props = { addEmoji: vi.fn(() => true) };
+        const props = { addEmoji: vi.fn(() => true), room, replyToEvent };
         render(<ComposerDrawerButton {...props} />);
         return props;
     };
+
+    afterEach(() => {
+        // The drawer reopens on the tab used last; every test starts on Emoji
+        new ComposerDrawerViewModel().onTabSelected(ComposerDrawerTab.Emoji);
+    });
 
     it("opens the emoji picker and inserts the chosen emoji", async () => {
         const { addEmoji } = renderButton();
@@ -84,7 +112,7 @@ describe("ComposerDrawerButton", () => {
     });
 
     it("opens where the composer's menus do, its end on the button's end, and stays there while emoji are picked", async () => {
-        const props = { addEmoji: vi.fn(() => true) };
+        const props = { addEmoji: vi.fn(() => true), room };
         // MessageComposer's spot for its menus: over the composer, ending on the composer's end
         const menuPosition = { bottom: 120, right: 0, chevronFace: ChevronFace.None };
         const { rerender } = render(<ComposerDrawerButton {...props} menuPosition={menuPosition} />);
@@ -104,12 +132,30 @@ describe("ComposerDrawerButton", () => {
         expect(wrapper.style).toMatchObject({ bottom: "120px", right: "8px" });
     });
 
-    it("has only the Emoji tab, without Element's integration-manager stickers", async () => {
+    it("has Emoji and Stickers tabs, the Stickers tab sending where the composer would and closing the drawer", async () => {
         renderButton();
-
         await userEvent.click(screen.getByRole("button", { name: "Emoji" }));
 
         const tabs = within(screen.getByRole("tablist")).getAllByRole("tab");
-        expect(tabs.map((tab) => tab.textContent)).toEqual(["Emoji"]);
+        expect(tabs.map((tab) => tab.textContent)).toEqual(["Emoji", "Stickers"]);
+        await userEvent.click(screen.getByRole("tab", { name: "Stickers" }));
+        await userEvent.click(
+            screen.getByRole("button", { name: "Stickers for !room:example.org, replying to $reply" }),
+        );
+
+        await waitFor(() => expect(screen.queryByRole("tablist")).toBeNull());
+    });
+
+    it("reopens on the tab used last", async () => {
+        renderButton();
+        const button = screen.getByRole("button", { name: "Emoji" });
+        await userEvent.click(button);
+        await userEvent.click(screen.getByRole("tab", { name: "Stickers" }));
+        await userEvent.keyboard("[Escape]");
+        await waitFor(() => expect(screen.queryByRole("tablist")).toBeNull());
+
+        await userEvent.click(button);
+
+        expect(screen.getByRole("tab", { name: "Stickers" })).toHaveAttribute("aria-selected", "true");
     });
 });

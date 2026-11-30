@@ -1,0 +1,40 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+import type { StickerItem } from "@element-hq/web-shared-components";
+import type { MatrixClient } from "matrix-js-sdk/src/matrix";
+
+import { _t } from "../../../languageHandler";
+import { mediaFromMxc } from "../../../customisations/Media";
+import { isAnimatedSticker, readStickerEmoji, type StickerEntry } from "../../../telement/stickers";
+
+/** The size of the server's still of an animated sticker without one of its own: the picker's cells, at 2×. */
+const STILL_SIZE = 128;
+
+/**
+ * A sticker as the sticker views show it: its image, its first frame when it is animated (the still it carries as its
+ * thumbnail, else the server's thumbnail, which doesn't move), and its emoji, else its text, as its name.
+ */
+export function stickerItem(client: MatrixClient, id: string, sticker: StickerEntry): StickerItem {
+    const media = mediaFromMxc(sticker.url, client);
+    let stillSrc: string | null | undefined;
+    if (isAnimatedSticker(sticker.info)) {
+        // A thumbnail that is the sticker itself, as some clients send, isn't a still
+        const still = sticker.info.thumbnail_url;
+        stillSrc =
+            still && still !== sticker.url
+                ? mediaFromMxc(still, client).srcHttp
+                : media.getThumbnailOfSourceHttp(STILL_SIZE, STILL_SIZE);
+    }
+    const emoji = readStickerEmoji({ body: sticker.body, info: sticker.info });
+    return {
+        id,
+        src: media.srcHttp ?? "",
+        stillSrc: stillSrc ?? undefined,
+        label: emoji.length > 0 ? emoji.join(" ") : sticker.body || _t("telement|stickers|sticker"),
+    };
+}

@@ -130,8 +130,44 @@ export class ImageBodyBaseInner extends React.Component<ImageBodyBaseProps, ISta
             !this.state.contentUrl ||
             !this.props.mediaVisible ||
             !this.state.isAnimated ||
-            SettingsStore.getValue("autoplayGifs")
+            this.autoplaysAnimation ||
+            !this.playsAnimationOnHover
         );
+    }
+
+    /** Telement: whether animated images move by themselves. Stickers follow their own setting. */
+    protected get autoplaysAnimation(): boolean {
+        return SettingsStore.getValue("autoplayGifs");
+    }
+
+    /** Telement: whether an animated image that doesn't move by itself plays while hovered or focused. */
+    protected get playsAnimationOnHover(): boolean {
+        return true;
+    }
+
+    /** Telement: whether the thumbnail is known to be a still of the animated image, so it needs no still made. */
+    protected get thumbnailIsStill(): boolean {
+        return false;
+    }
+
+    /** Telement: whether an animated image that doesn't move by itself is labelled "GIF". */
+    protected get labelsAnimation(): boolean {
+        return true;
+    }
+
+    /**
+     * Telement: the box the image takes, and its aspect ratio: by the image size setting, never larger than the
+     * image's info says.
+     */
+    protected thumbnailBox(
+        width: number,
+        height: number,
+        forcedHeight?: number,
+    ): { w: number; h: number; ratio: string } {
+        return {
+            ...suggestedImageSize(SettingsStore.getValue("Images.size"), { w: width, h: height }, forcedHeight),
+            ratio: `${width}/${height}`,
+        };
     }
 
     protected onImageEnter = (): void => {
@@ -191,7 +227,7 @@ export class ImageBodyBaseInner extends React.Component<ImageBodyBaseProps, ISta
         return mediaFromContent(this.props.mxEvent.getContent());
     }
 
-    private getThumbUrl(): string | null {
+    protected getThumbUrl(): string | null {
         const thumbWidth = 800;
         const thumbHeight = 600;
 
@@ -250,8 +286,11 @@ export class ImageBodyBaseInner extends React.Component<ImageBodyBaseProps, ISta
         const content = this.props.mxEvent.getContent<ImageContent>();
         let isAnimated = content.info?.["org.matrix.msc4230.is_animated"] ?? mayBeAnimated(content.info?.mimetype);
 
-        if (isAnimated && !SettingsStore.getValue("autoplayGifs")) {
-            if (!thumbUrl || !content?.info?.thumbnail_info || mayBeAnimated(content.info.thumbnail_info.mimetype)) {
+        if (isAnimated && !this.autoplaysAnimation) {
+            if (
+                !this.thumbnailIsStill &&
+                (!thumbUrl || !content?.info?.thumbnail_info || mayBeAnimated(content.info.thumbnail_info.mimetype))
+            ) {
                 const img = document.createElement("img");
                 const loadPromise = new Promise((resolve, reject) => {
                     img.onload = resolve;
@@ -389,11 +428,11 @@ export class ImageBodyBaseInner extends React.Component<ImageBodyBaseProps, ISta
             infoHeight = this.state.loadedImageDimensions.naturalHeight;
         }
 
-        const { w: maxWidth, h: maxHeight } = suggestedImageSize(
-            SettingsStore.getValue("Images.size"),
-            { w: infoWidth, h: infoHeight },
-            forcedHeight ?? this.props.maxImageHeight,
-        );
+        const {
+            w: maxWidth,
+            h: maxHeight,
+            ratio,
+        } = this.thumbnailBox(infoWidth, infoHeight, forcedHeight ?? this.props.maxImageHeight);
 
         let img: JSX.Element | undefined;
         let placeholder: JSX.Element | undefined;
@@ -445,7 +484,7 @@ export class ImageBodyBaseInner extends React.Component<ImageBodyBaseProps, ISta
             showPlaceholder = false;
         }
 
-        if (this.state.isAnimated && !SettingsStore.getValue("autoplayGifs") && !hoverOrFocus) {
+        if (this.state.isAnimated && !this.autoplaysAnimation && this.labelsAnimation && !hoverOrFocus) {
             gifLabel = <p className="mx_MImageBody_gifLabel">GIF</p>;
         }
 
@@ -470,7 +509,7 @@ export class ImageBodyBaseInner extends React.Component<ImageBodyBaseProps, ISta
         let thumbnail = (
             <div
                 className="mx_MImageBody_thumbnail_container"
-                style={{ maxHeight, maxWidth, aspectRatio: `${infoWidth}/${infoHeight}` }}
+                style={{ maxHeight, maxWidth, aspectRatio: ratio }}
                 // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
                 tabIndex={tooltipProps ? 0 : undefined}
             >
@@ -563,7 +602,7 @@ export class ImageBodyBaseInner extends React.Component<ImageBodyBaseProps, ISta
         if (this.props.forExport) {
             contentUrl = this.props.mxEvent.getContent().url ?? this.props.mxEvent.getContent().file?.url;
             thumbUrl = contentUrl;
-        } else if (this.state.isAnimated && SettingsStore.getValue("autoplayGifs")) {
+        } else if (this.state.isAnimated && this.autoplaysAnimation) {
             thumbUrl = contentUrl;
         } else {
             thumbUrl = this.state.thumbUrl ?? this.state.contentUrl;

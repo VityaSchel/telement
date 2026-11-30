@@ -41,3 +41,21 @@ export function fitWithin(width: number, height: number, side: number): { width:
     const scale = Math.min(1, side / Math.max(width, height));
     return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
+
+/**
+ * The box a sticker takes in the timeline, Telegram's: 208px on its longest side, whatever size its info gives, and at
+ * least 40px on its shortest, where the sticker shows fitted without cropping.
+ */
+export const STICKER_TIMELINE_SIDE = 208;
+const STICKER_TIMELINE_MIN_SIDE = 40;
+
+/**
+ * The size of a sticker's box in the timeline, for a sticker of this size (see {@link STICKER_TIMELINE_SIDE}).
+ */
+export function stickerTimelineSize(width: number, height: number): { w: number; h: number } {
+    const scale = STICKER_TIMELINE_SIDE / Math.max(width, height, 1);
+    return {
+        w: Math.max(STICKER_TIMELINE_MIN_SIDE, Math.round(width * scale)),
+        h: Math.max(STICKER_TIMELINE_MIN_SIDE, Math.round(height * scale)),
+    };
+}
