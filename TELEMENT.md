@@ -1421,7 +1421,9 @@ kinds, legacy dialog buttons) giving about 17 button specs in 8 visible families
       as the time is, trimmed to its digits (up to 1.5px off in the IRC layout at font sizes other than 16 and 24).
       Times of emotes center on their last line. Message search results start on the timeline's edges, without the
       browser's list padding. Link preview titles are in the text's color (white in your own bubbles), underlined when hovered.
-      The typing notice is 13px secondary text, its 24px avatars ringed in the page's color.
+      The typing notice is 13px secondary text, centered on its 24px avatars, which are ringed in the page's color.
+      The timeline gives the notice's row back when it hides; Element held on to that space, which could leave a gap
+      above the composer until the timeline reloaded (2026-11-30).
     - **Cards and media:** a captioned picture or video is one bubble, the media across the top, clipped to the
       bubble's corners, with the caption below it; media under 160px wide is centered in a 160px bubble. Files, audio
       and voice messages are bubbles in the sender's color, with or without a caption: the card or player sits 8px

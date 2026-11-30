@@ -12,10 +12,18 @@ Please see LICENSE files in the repository root for full details.
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import React from "react";
 import { EventEmitter } from "node:events";
-import { type MatrixEvent, Room, RoomMember, type Thread, ReceiptType } from "matrix-js-sdk/src/matrix";
+import {
+    type MatrixEvent,
+    Room,
+    RoomEvent,
+    RoomMember,
+    RoomMemberEvent,
+    type Thread,
+    ReceiptType,
+} from "matrix-js-sdk/src/matrix";
 import { KnownMembership } from "matrix-js-sdk/src/types";
 import type { MatrixEvent as ModuleMatrixEvent } from "@element-hq/element-web-module-api";
-import { render, within } from "test-utils-rtl";
+import { act, render, screen, within } from "test-utils-rtl";
 import * as TestUtilsMatrix from "test-utils";
 import {
     clientAndSDKContextRenderOptions,
@@ -66,6 +74,7 @@ describe("MessagePanel", function () {
         ...mockClientMethodsServer(),
         getAccountData: vi.fn(),
         isUserIgnored: vi.fn().mockReturnValue(false),
+        getIgnoredUsers: vi.fn().mockReturnValue([]),
         isRoomEncrypted: vi.fn().mockReturnValue(false),
         getRoom: vi.fn(),
         supportsThreads: vi.fn().mockReturnValue(true),
@@ -1110,6 +1119,75 @@ describe("MessagePanel", function () {
             );
 
             expect(within(container).getByRole("img", { name: "Read" })).toBeInTheDocument();
+        });
+    });
+
+    describe("while someone is typing", () => {
+        const ROW_HEIGHT = 50;
+
+        /** Stacks the timeline's rows 50px apart, each as tall, since happy-dom lays out nothing. */
+        function layOutTimelineRows(): void {
+            const isRow = (element: HTMLElement): boolean =>
+                element.parentElement?.classList.contains("mx_RoomView_MessageList") ?? false;
+            trackSpy(vi.spyOn(HTMLElement.prototype, "clientHeight", "get")).mockImplementation(function (
+                this: HTMLElement,
+            ) {
+                if (this.classList.contains("mx_RoomView_MessageList")) return this.children.length * ROW_HEIGHT;
+                return isRow(this) ? ROW_HEIGHT : 0;
+            });
+            trackSpy(vi.spyOn(HTMLElement.prototype, "offsetTop", "get")).mockImplementation(function (
+                this: HTMLElement,
+            ) {
+                return isRow(this) ? [...this.parentElement!.children].indexOf(this) * ROW_HEIGHT : 0;
+            });
+        }
+
+        function setAliceTyping(typing: boolean): void {
+            aliceMember.typing = typing;
+            act(() => {
+                client.emit(
+                    RoomMemberEvent.Typing,
+                    TestUtilsMatrix.mkEvent({ event: true, type: "m.typing", room: roomId, user: alice, content: {} }),
+                    aliceMember,
+                );
+            });
+        }
+
+        beforeEach(() => {
+            vi.spyOn(SettingsStore, "getValue").mockImplementation(
+                (name) => name === "showDisplaynameChanges" || name === "showTypingNotifications",
+            );
+            room.currentState.members[alice] = aliceMember;
+        });
+
+        afterEach(() => {
+            aliceMember.typing = false;
+            delete room.currentState.members[alice];
+        });
+
+        it("leaves no space under the last message once the notice hides, as when the message it announced arrives", () => {
+            layOutTimelineRows();
+            const { container } = render(
+                getComponent({ events }),
+                clientAndSDKContextRenderOptions(client, sdkContext),
+            );
+
+            setAliceTyping(true);
+            expect(screen.getByText(/Alice is typing/)).toBeInTheDocument();
+
+            // The notice stays a few seconds after Alice stops typing, unless her message comes first
+            setAliceTyping(false);
+            const message = TestUtilsMatrix.mkMessage({ event: true, room: roomId, user: alice, msg: "Here it is" });
+            act(() => {
+                client.emit(RoomEvent.Timeline, message, room, false, false, {
+                    liveEvent: true,
+                    timeline: room.getLiveTimeline(),
+                });
+            });
+
+            expect(screen.queryByText(/Alice is typing/)).not.toBeInTheDocument();
+            const listWrapper = container.querySelector<HTMLElement>(".mx_RoomView_messageListWrapper")!;
+            expect(listWrapper.style.paddingBottom).toBe("");
         });
     });
 });

@@ -268,7 +268,6 @@ export default class MessagePanel extends React.Component<IProps, IState> {
     private unmounted = false;
 
     private readMarkerNode: HTMLLIElement | null = null;
-    private whoIsTyping = createRef<WhoIsTypingTile>();
     public scrollPanel = createRef<ScrollPanel>();
 
     private showTypingNotificationsWatcherRef?: string;
@@ -948,51 +947,11 @@ export default class MessagePanel extends React.Component<IProps, IState> {
 
     private resizeObserver = new ResizeObserver(this.onHeightChanged);
 
-    private onTypingShown = (): void => {
-        const scrollPanel = this.scrollPanel.current;
-        // this will make the timeline grow, so checkScroll
-        scrollPanel?.checkScroll();
-        if (scrollPanel && scrollPanel.getScrollState().stuckAtBottom) {
-            scrollPanel.preventShrinking();
-        }
+    // The timeline grows and shrinks with the typing notice under its last message, so that the notice, and the last
+    // message once it hides, sit just above the composer. Holding the notice's space after it hid left a gap there.
+    private onTypingShownOrHidden = (): void => {
+        this.scrollPanel.current?.checkScroll();
     };
-
-    private onTypingHidden = (): void => {
-        const scrollPanel = this.scrollPanel.current;
-        if (scrollPanel) {
-            // as hiding the typing notifications doesn't
-            // update the scrollPanel, we tell it to apply
-            // the shrinking prevention once the typing notifs are hidden
-            scrollPanel.updatePreventShrinking();
-            // order is important here as checkScroll will scroll down to
-            // reveal added padding to balance the notifs disappearing.
-            scrollPanel.checkScroll();
-        }
-    };
-
-    public updateTimelineMinHeight(): void {
-        const scrollPanel = this.scrollPanel.current;
-
-        if (scrollPanel) {
-            const isAtBottom = scrollPanel.isAtBottom();
-            const whoIsTyping = this.whoIsTyping.current;
-            const isTypingVisible = whoIsTyping && whoIsTyping.isVisible();
-            // when messages get added to the timeline,
-            // but somebody else is still typing,
-            // update the min-height, so once the last
-            // person stops typing, no jumping occurs
-            if (isAtBottom && isTypingVisible) {
-                scrollPanel.preventShrinking();
-            }
-        }
-    }
-
-    public onTimelineReset(): void {
-        const scrollPanel = this.scrollPanel.current;
-        if (scrollPanel) {
-            scrollPanel.clearPreventShrinking();
-        }
-    }
 
     public render(): React.ReactNode {
         let topSpinner;
@@ -1023,9 +982,8 @@ export default class MessagePanel extends React.Component<IProps, IState> {
             whoIsTyping = (
                 <WhoIsTypingTile
                     room={this.props.room}
-                    onShown={this.onTypingShown}
-                    onHidden={this.onTypingHidden}
-                    ref={this.whoIsTyping}
+                    onShown={this.onTypingShownOrHidden}
+                    onHidden={this.onTypingShownOrHidden}
                 />
             );
         }

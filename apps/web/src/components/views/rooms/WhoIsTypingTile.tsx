@@ -73,10 +73,6 @@ export default class WhoIsTypingTile extends React.Component<IProps, IState> {
         return state.usersTyping.length !== 0 || Object.keys(state.delayedStopTypingTimers).length !== 0;
     }
 
-    public isVisible = (): boolean => {
-        return WhoIsTypingTile.isVisible(this.state);
-    };
-
     private onRoomTimeline = (event: MatrixEvent, room?: Room): void => {
         if (room?.roomId === this.props.room.roomId) {
             const userId = event.getSender()!;

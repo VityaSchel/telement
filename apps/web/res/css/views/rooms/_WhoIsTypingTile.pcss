@@ -12,10 +12,20 @@ Please see LICENSE files in the repository root for full details.
     align-items: center;
 }
 
-/* position the indicator in the same place horizontally as the event-tile avatar slot. */
+/* position the indicator in the same place horizontally as the event-tile avatar slot. The avatars are a row of their
+   own, as tall as they are, which centers the label on them: inline, they sat on a line of text and above its center.
+   As when they were inline, the row keeps its width and avatars that don't fit overflow it, to the start when they are
+   aligned to the end. */
 .mx_WhoIsTypingTile_avatars {
     flex: 0 0 82px; /* 18 (padding on message list) + 64 (padding on event lines) */
-    text-align: center;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    > * {
+        flex-shrink: 0;
+    }
 }
 
 .mx_WhoIsTypingTile_avatars > :not(:first-child) {
@@ -84,7 +94,7 @@ Please see LICENSE files in the repository root for full details.
         padding-inline-end: calc(
             var(--WhoIsTypingTile_bubble-label-inset) - var(--WhoIsTypingTile_bubble-avatar-center) - 24px / 2
         );
-        text-align: end;
+        justify-content: flex-end;
     }
 }
 
@@ -100,6 +110,6 @@ Please see LICENSE files in the repository root for full details.
             var(--RoomView_MessageList-padding) + var(--MessageTimestamp-width) + var(--icon-width) + 2 *
                 var(--right-padding)
         );
-        text-align: start;
+        justify-content: flex-start;
     }
 }
