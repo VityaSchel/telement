@@ -1215,6 +1215,33 @@ Do not repeat:
   the packed config and in every request to GIPHY. An installed Telement also takes a key from the user's own config
   (`~/Library/Application Support/Telement/config.json` on macOS), which Desktop merges over the packed one: a way
   for forks to have GIF search without the app asking users for a key.
+- What the GIFs tab will build on (2026-11-30, `apps/web/src/telement/gifs/`; the tab waits for its design):
+    - `GiphyClient` asks GIPHY's trending and search endpoints for 50 GIFs at a time, rated up to R, searches in the
+      app's language when GIPHY has it, and names in `fields` only what Telement reads. Requests are plain GETs
+      without cookies or a referrer, as a custom header would need a CORS preflight, which GIPHY fails. It sends no
+      pingbacks and no `customer_id`.
+    - After a 429, every client waits a minute, and twice as long after each further 429, up to 15 minutes, until
+      GIPHY answers again. A request that fails without an answer after five in a minute counts as a 429, as a 429 may
+      come without CORS headers. A rejected key (401 or 403) stops requests until the app reloads. Errors come as a
+      `GiphyError` whose kind is a state for the tab to show: rate limited, offline, unavailable (also GIPHY's
+      stand-in response during an outage, a 200 with an empty response ID) or bad key.
+    - The first pages of Trending and of the last search are kept in memory for a minute, as GIPHY's own fetch
+      library keeps responses, so reopening the drawer costs no call. Nothing else is kept.
+    - `sendGif` downloads the GIF and sends it with Element's `sendContentToRoom` inside `doMaybeLocalRoomAction`,
+      without the confirmation that Element's uploads ask for. The upload bar, encryption in encrypted rooms (`file`
+      and `thumbnail_file`), the size, thumbnail and blurhash, threads, replies with mentions and Element's "Upload
+      Failed" dialog all come from there. A failed download rejects with a `GifDownloadError` for the tab to show.
+    - Until the tab's design is decided, a GIF is sent as GIPHY's `original` (at most 480px on its longer side), as
+      an `m.image` `image/gif` with both animated flags (Element reads only MSC4230's, mautrix, gomuks and ruma only
+      the stable one), and with the body "GIF" and no `filename`, so it has no caption. Above 5 MB or the server's
+      upload limit it takes GIPHY's copies downsized to 5 MB, then 2 MB, going by GIPHY's sizes and then by the
+      file's own. A response that isn't a GIF fails the send: GIPHY answers some requests with its web page.
+    - Upstream code changed for it, in `ContentMessages.ts`, each change marked "Telement": `sendContentToRoom`
+      takes an optional `extraInfo` that it merges into the info read from the file, and returns the content it sent
+      (undefined when the upload failed), so that the user's GIFs can reuse an upload; `ensureMediaConfigFetched` is
+      public, so that the download knows the server's upload limit.
+    - Only tests use this code until the tab imports `telement/gifs`, so `knip.ts` names its index as an entry; that
+      line goes with the tab.
 
 ### One emoji / stickers / GIF drawer and the composer
 

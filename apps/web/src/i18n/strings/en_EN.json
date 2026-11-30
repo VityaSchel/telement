@@ -3134,6 +3134,9 @@
             "invalid_json": "Your Telement configuration contains invalid JSON. Please correct the problem and reload the page.",
             "misconfigured": "Your Telement is misconfigured"
         },
+        "gifs": {
+            "preparing": "Preparing GIF…"
+        },
         "identity_server": {
             "change_server_prompt": "If you don't want to use <server /> to discover and be discoverable by existing contacts you know, enter another identity server above.",
             "description_connected": "You are currently using <server></server> to discover and be discoverable by existing contacts you know. You can change your identity server above.",

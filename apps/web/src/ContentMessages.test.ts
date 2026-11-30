@@ -29,6 +29,8 @@ import { BlurhashEncoder } from "./BlurhashEncoder";
 import Modal from "./Modal";
 import ErrorDialog from "./components/views/dialogs/ErrorDialog";
 import { _t } from "./languageHandler";
+import dis from "./dispatcher/dispatcher";
+import { Action } from "./dispatcher/actions";
 
 vi.mock("matrix-encrypt-attachment", () => ({ default: { encryptAttachment: vi.fn().mockResolvedValue({}) } }));
 
@@ -304,6 +306,95 @@ describe("ContentMessages", () => {
                     },
                 }),
             );
+        });
+
+        it("adds the extra info to the info read from the file", async () => {
+            vi.mocked(client.uploadContent).mockResolvedValue({ content_uri: "mxc://server/file" });
+            const file = new File([new Uint8Array(64)], "GIF", { type: "image/gif" });
+            await contentMessages.sendContentToRoom(file, roomId, undefined, client, undefined, undefined, {
+                "is_animated": true,
+                "org.matrix.msc4230.is_animated": true,
+            });
+            expect(client.sendMessage).toHaveBeenCalledWith(
+                roomId,
+                null,
+                expect.objectContaining({
+                    body: "GIF",
+                    msgtype: "m.image",
+                    info: expect.objectContaining({
+                        "w": 800,
+                        "h": 600,
+                        "mimetype": "image/gif",
+                        "is_animated": true,
+                        "org.matrix.msc4230.is_animated": true,
+                    }),
+                }),
+            );
+        });
+
+        it("returns the content it sent, or nothing when it couldn't send it", async () => {
+            vi.mocked(client.uploadContent).mockResolvedValueOnce({ content_uri: "mxc://server/file" });
+            const file = new File([], "fileName", { type: "image/jpeg" });
+            const sent = await contentMessages.sendContentToRoom(file, roomId, undefined, client, undefined);
+            expect(sent).toEqual(vi.mocked(client.sendMessage).mock.calls[0][2]);
+            expect(sent).toMatchObject({ url: "mxc://server/file", msgtype: "m.image" });
+
+            vi.mocked(client.uploadContent).mockRejectedValueOnce(new MatrixError({ errcode: "M_UNKNOWN" }, 500));
+            vi.spyOn(Modal, "createDialog").mockReturnValue({} as ReturnType<typeof Modal.createDialog>);
+            expect(await contentMessages.sendContentToRoom(file, roomId, undefined, client, undefined)).toBeUndefined();
+            vi.mocked(Modal.createDialog).mockRestore();
+        });
+
+        it("takes over an upload shown while its file was prepared, keeping it in the upload bar", async () => {
+            vi.mocked(client.uploadContent).mockResolvedValue({ content_uri: "mxc://server/file" });
+            const dispatch = vi.spyOn(dis, "dispatch");
+            const prepared = contentMessages.prepareUpload(roomId, "GIF", "Preparing GIF…", undefined);
+            expect(contentMessages.getCurrentUploads()).toEqual([prepared]);
+            expect(prepared.preparingLabel).toBe("Preparing GIF…");
+            expect(dispatch).toHaveBeenCalledWith({ action: Action.UploadStarted, upload: prepared });
+
+            const file = new File([new Uint8Array(64)], "GIF", { type: "image/gif" });
+            const sending = contentMessages.sendContentToRoom(
+                file,
+                roomId,
+                undefined,
+                client,
+                undefined,
+                undefined,
+                undefined,
+                prepared,
+            );
+            expect(contentMessages.getCurrentUploads()).toEqual([prepared]);
+            expect(prepared.preparingLabel).toBeUndefined();
+            expect(prepared.total).toBe(64);
+            await sending;
+
+            expect(client.sendMessage).toHaveBeenCalledWith(roomId, null, expect.objectContaining({ body: "GIF" }));
+            expect(contentMessages.getCurrentUploads()).toEqual([]);
+            dispatch.mockRestore();
+        });
+
+        it("ends a prepared upload whose file won't be sent", () => {
+            const dispatch = vi.spyOn(dis, "dispatch");
+            const prepared = contentMessages.prepareUpload(roomId, "GIF", "Preparing GIF…", undefined);
+
+            contentMessages.discardPreparedUpload(prepared);
+
+            expect(contentMessages.getCurrentUploads()).toEqual([]);
+            expect(dispatch).toHaveBeenLastCalledWith({ action: Action.UploadCanceled, upload: prepared });
+            dispatch.mockRestore();
+        });
+
+        it("leaves other uploads in the upload bar when one ends", async () => {
+            const deferred = Promise.withResolvers<UploadResponse>();
+            vi.mocked(client.uploadContent).mockReturnValue(deferred.promise);
+            const prepared = contentMessages.prepareUpload(roomId, "GIF", "Preparing GIF…", undefined);
+            const file = new File([], "fileName", { type: "application/pdf" });
+            const sending = contentMessages.sendContentToRoom(file, roomId, undefined, client, undefined);
+            deferred.resolve({ content_uri: "mxc://server/file" });
+            await sending;
+
+            expect(contentMessages.getCurrentUploads()).toEqual([prepared]);
         });
 
         it("handles 413 error", async () => {

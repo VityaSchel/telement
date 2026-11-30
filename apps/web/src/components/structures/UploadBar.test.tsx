@@ -11,6 +11,7 @@ Please see LICENSE files in the repository root for full details.
 import { vi, describe, it, expect } from "vitest";
 import React from "react";
 import { render } from "test-utils-rtl";
+import userEvent from "@testing-library/user-event";
 import { Room } from "matrix-js-sdk/src/matrix";
 import { stubClient } from "test-utils";
 
@@ -42,5 +43,19 @@ describe("UploadBar", () => {
 
         const { getByText } = render(<UploadBar room={room} />);
         expect(getByText("Uploading file1.zip (400.54 MB)")).toBeInTheDocument();
+    });
+
+    it("says what a file still being made is doing, without a size, and cancels it", async () => {
+        const upload = new RoomUpload(room.roomId, "GIF");
+        upload.preparingLabel = "Preparing GIF…";
+        vi.spyOn(ContentMessages.sharedInstance(), "getCurrentUploads").mockReturnValue([upload]);
+        const cancel = vi.spyOn(ContentMessages.sharedInstance(), "cancelUpload").mockReturnValue();
+
+        const { container, getByText, getByRole } = render(<UploadBar room={room} />);
+        expect(getByText("Preparing GIF…")).toBeInTheDocument();
+        expect(container.querySelector("progress")).toHaveAttribute("value", "0");
+        await userEvent.click(getByRole("button"));
+
+        expect(cancel).toHaveBeenCalledWith(upload);
     });
 });

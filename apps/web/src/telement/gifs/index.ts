@@ -10,3 +10,8 @@ Please see LICENSE files in the repository root for full details.
  */
 
 export { giphyApiKey } from "./giphyConfig";
+export { GiphyClient, type GiphyClientOptions, type GiphyPage, type GiphyRequestOptions } from "./GiphyClient";
+export { GiphyError, type GiphyErrorKind } from "./GiphyError";
+export type { GiphyGif, GiphyImage } from "./parseGiphyResponse";
+export { GifDownloadError, type GifDownloadFailure } from "./downloadGifFile";
+export { sendGif, type SendGifOptions } from "./sendGif";

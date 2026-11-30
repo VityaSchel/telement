@@ -32,6 +32,8 @@ interface IState {
     currentLoaded?: number;
     currentTotal?: number;
     countFiles: number;
+    // Telement: what the bar says while the current upload's file is still being made
+    preparingLabel?: string;
 }
 
 function isUploadPayload(payload: ActionPayload): payload is UploadPayload {
@@ -79,6 +81,7 @@ export default class UploadBar extends React.PureComponent<IProps, IState> {
             currentLoaded: currentUpload?.loaded,
             currentTotal: currentUpload?.total,
             countFiles: otherUploads.length + 1,
+            preparingLabel: currentUpload?.preparingLabel,
         };
     }
 
@@ -97,6 +100,21 @@ export default class UploadBar extends React.PureComponent<IProps, IState> {
     public render(): React.ReactNode {
         if (!this.state.currentFile) {
             return null;
+        }
+
+        // Telement: a file still being made, such as a GIF downloading, says so, with no size or progress yet
+        const { preparingLabel } = this.state;
+        if (preparingLabel) {
+            return (
+                <div className="mx_UploadBar">
+                    <ShareIcon />
+                    <div className="mx_UploadBar_filename">{preparingLabel}</div>
+                    <AccessibleButton onClick={this.onCancelClick} className="mx_UploadBar_cancel">
+                        <CloseIcon />
+                    </AccessibleButton>
+                    <ProgressBar value={0} max={1} />
+                </div>
+            );
         }
 
         let uploadText: string;

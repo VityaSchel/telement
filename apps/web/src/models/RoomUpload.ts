@@ -12,6 +12,8 @@ import { type EncryptedFile } from "matrix-js-sdk/src/types";
 export class RoomUpload {
     public readonly abortController = new AbortController();
     public promise?: Promise<{ url?: string; file?: EncryptedFile }>;
+    /** Telement: what the upload bar says while the file is still being made, before its upload starts. */
+    public preparingLabel?: string;
     private uploaded = 0;
 
     public constructor(

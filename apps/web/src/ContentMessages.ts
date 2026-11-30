@@ -554,6 +554,32 @@ export default class ContentMessages {
         dis.dispatch<UploadCanceledPayload>({ action: Action.UploadCanceled, upload });
     }
 
+    /**
+     * Telement: shows an upload in the room's upload bar before its file is ready, such as a GIF that is still being
+     * downloaded, with `label` in place of the upload's progress. The bar's cancel button aborts the upload's
+     * signal. Pass it to {@link sendContentToRoom} once the file is ready, or end it with {@link discardPreparedUpload}.
+     */
+    public prepareUpload(
+        roomId: string,
+        fileName: string,
+        label: string,
+        relation: IEventRelation | undefined,
+    ): RoomUpload {
+        const upload = new RoomUpload(roomId, fileName, relation);
+        upload.preparingLabel = label;
+        this.inprogress.push(upload);
+        dis.dispatch<UploadStartedPayload>({ action: Action.UploadStarted, upload });
+        return upload;
+    }
+
+    /**
+     * Telement: takes an upload made by {@link prepareUpload} out of the upload bar, when its file won't be sent.
+     */
+    public discardPreparedUpload(upload: RoomUpload): void {
+        removeElement(this.inprogress, (e) => e === upload);
+        dis.dispatch<UploadCanceledPayload>({ action: Action.UploadCanceled, upload });
+    }
+
     public async sendContentToRoom(
         file: File,
         roomId: string,
@@ -561,7 +587,11 @@ export default class ContentMessages {
         matrixClient: MatrixClient,
         replyToEvent: MatrixEvent | undefined,
         promBefore?: Promise<any>,
-    ): Promise<void> {
+        // Telement: what to add to the info that is read from the file, such as the stable is_animated of a GIF
+        extraInfo?: Partial<MediaEventInfo>,
+        // Telement: the upload that showed in the upload bar while the file was made, from prepareUpload
+        preparedUpload?: RoomUpload,
+    ): Promise<MediaEventContent | undefined> {
         const fileName = file.name || _t("common|attachment");
         const content: Omit<MediaEventContent, "info"> & { info: Partial<MediaEventInfo> } = {
             body: fileName,
@@ -583,8 +613,15 @@ export default class ContentMessages {
             content.info.mimetype = file.type;
         }
 
-        const upload = new RoomUpload(roomId, fileName, relation, file.size);
-        this.inprogress.push(upload);
+        let upload: RoomUpload;
+        if (preparedUpload) {
+            upload = preparedUpload;
+            upload.preparingLabel = undefined;
+            upload.fileSize = file.size;
+        } else {
+            upload = new RoomUpload(roomId, fileName, relation, file.size);
+            this.inprogress.push(upload);
+        }
         dis.dispatch<UploadStartedPayload>({ action: Action.UploadStarted, upload });
 
         function onProgress(progress: UploadProgress): void {
@@ -630,6 +667,7 @@ export default class ContentMessages {
             } else {
                 content.msgtype = MsgType.File;
             }
+            Object.assign(content.info, extraInfo);
 
             if (upload.cancelled) throw new UploadCanceledError();
             const result = await uploadFile(matrixClient, roomId, file, onProgress, upload.abortController);
@@ -647,6 +685,8 @@ export default class ContentMessages {
 
             dis.dispatch<UploadFinishedPayload>({ action: Action.UploadFinished, upload });
             dis.dispatch({ action: "message_sent" });
+            // Telement: what was sent, so that a GIF can be sent again from the user's GIFs without another upload
+            return content;
         } catch (error) {
             // Unwrap UploadFailedError to get the underlying error
             const unwrappedError = error instanceof UploadFailedError && error.cause ? error.cause : error;
@@ -671,7 +711,8 @@ export default class ContentMessages {
                 dis.dispatch<UploadErrorPayload>({ action: Action.UploadFailed, upload, error });
             }
         } finally {
-            removeElement(this.inprogress, (e) => e.promise === upload.promise);
+            // Telement: this upload, not the first whose unset promise matched, which could be a GIF still preparing
+            removeElement(this.inprogress, (e) => e === upload);
         }
     }
 
@@ -682,7 +723,8 @@ export default class ContentMessages {
         return true;
     }
 
-    private ensureMediaConfigFetched(matrixClient: MatrixClient): Promise<void> {
+    // Telement: public, so that a GIF is downloaded in a size that the server accepts
+    public ensureMediaConfigFetched(matrixClient: MatrixClient): Promise<void> {
         if (this.mediaConfig !== null) return Promise.resolve();
 
         logger.log("[Media Config] Fetching");
