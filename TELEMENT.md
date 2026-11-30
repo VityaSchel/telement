@@ -1336,6 +1336,20 @@ Do not repeat:
       [the drawer](#one-emoji--stickers--gif-drawer-and-the-composer)).
     - In React's development StrictMode the drawer makes its view model three times, so a dev build asks GIPHY for
       Trending up to three times on opening; a production build asks once, and reopening within a minute asks nothing.
+- Tests: unit tests of the user's GIFs, their copies, sending from them and saving from chats
+  (`apps/web/src/telement/gifs/`), of the tab's view model (`apps/web/src/viewmodels/telement/gifs/`), of the drawer,
+  the message menu, the upload bar, `ContentMessages`, the reduced motion controller and its caption in Preferences; a
+  browser test of the grid's geometry in the 340px drawer (`GifsTab.test.browser.tsx`); view tests, run in a browser
+  with layout checks (the user's GIFs' menu from a right-click, and from Shift+F10 and the context menu key as the
+  browser sends them, none on GIPHY's GIFs, and the grid kept while the menu is open), and stories of the tab, its
+  menu and the compact empty state with Retry (`packages/shared-components/src/telement/gifs/`). The
+  Playwright test (`apps/web/playwright/e2e/gifs/gifs.spec.ts`) mocks GIPHY with route interception, a fake key and
+  two generated sample GIFs (`gif-bounce.gif` and its still): it searches once after a pause with `rating=r`, sends a
+  GIF, sees "Preparing GIF…", checks the message and that another member sees it, finds it among the user's GIFs,
+  removes it there from its menu, sends into an encrypted room (`file`, not `url`, and an unencrypted copy kept) and
+  shows the rate-limited line when GIPHY answers with a 429. The GIF stories, the empty state with Retry and the
+  test's drawer screenshot have Linux baselines (2026-11-30), made as the sticker ones were. Retry is accent text, so
+  the stories with it turn off axe's contrast rule (the accent's accepted 4.1:1).
 
 ### One emoji / stickers / GIF drawer and the composer
 
