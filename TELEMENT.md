@@ -180,12 +180,13 @@ for one of those to be split one problem per pull request, and every pull reques
   Telement needs and note it in the upstream merge log.
 
 Pull requests in [element-hq/element-web](https://github.com/element-hq/element-web/pulls) and the Telement commits
-that carry the same fixes, as of 2026-11-26:
+that carry the same fixes, as of 2026-11-30:
 
 | Pull requests                  | Telement commit                                                                    | State                                       |
 | ------------------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------- |
 | #35834, #35852                 | 6941fa855b                                                                         | merged upstream, in `v1.12.36`              |
-| #35835–#35838, #35842          | 17f8ec6213; #35836 also 89400a168f                                                 | open                                        |
+| #35835, #35838, #35842         | 17f8ec6213                                                                         | open                                        |
+| #35836, #35837                 | 17f8ec6213; #35836 also 89400a168f                                                 | merged upstream                             |
 | #35845, #35846                 | 45456fb2da, 3522d6cdc5; #35845 also the user avatar commit, #35846 also 89400a168f | open                                        |
 | #35847–#35851, #35853, #35855  | 15cf3387ba                                                                         | split from #35844; #35853 in `v1.12.36`     |
 | #35854                         | efe6f11062                                                                         | open                                        |
