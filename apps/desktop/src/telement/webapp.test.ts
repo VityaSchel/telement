@@ -5,14 +5,14 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { copyWebapp, removeSourceMaps } from "../../telement/webapp.ts";
+import { buildConfig, copyWebapp, removeSourceMaps, writeConfig } from "../../telement/webapp.ts";
 
 const telementDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "telement");
 const script = path.join(telementDir, "webapp.ts");
@@ -133,6 +133,110 @@ describe("web app of Desktop", () => {
             expect(stderr).toBe("");
             expect(status).toBe(0);
             expect(list(destination)).toContain("bundles/0b3e/bundle.js");
+        });
+    });
+
+    describe("config", () => {
+        const releaseDir = (): string => path.join(directory, "release");
+
+        beforeEach(() => {
+            write("release/config.json", {
+                brand: "Telement",
+                default_server_config: { "m.homeserver": { base_url: "https://matrix-client.matrix.org" } },
+                room_directory: { servers: ["matrix.org", "gitter.im"] },
+            });
+            vi.spyOn(console, "log").mockImplementation(() => {});
+            vi.spyOn(console, "warn").mockImplementation(() => {});
+        });
+
+        afterEach(() => {
+            vi.restoreAllMocks();
+        });
+
+        it("is Telement's config.json as it is when there is nothing to add", () => {
+            expect(buildConfig(releaseDir(), {})).toEqual(JSON.parse(read("release/config.json")));
+        });
+
+        it("takes config.local.json over config.json, merging objects and replacing arrays and values", () => {
+            write("release/config.local.json", {
+                giphy: { api_key: "local-key" },
+                default_server_config: { "m.identity_server": { base_url: "https://vector.im" } },
+                room_directory: { servers: ["example.org"] },
+                brand: "Telement Beta",
+            });
+            expect(buildConfig(releaseDir(), {})).toEqual({
+                brand: "Telement Beta",
+                default_server_config: {
+                    "m.homeserver": { base_url: "https://matrix-client.matrix.org" },
+                    "m.identity_server": { base_url: "https://vector.im" },
+                },
+                room_directory: { servers: ["example.org"] },
+                giphy: { api_key: "local-key" },
+            });
+        });
+
+        it("takes the GIPHY key from TELEMENT_GIPHY_API_KEY over the one in config.local.json", () => {
+            write("release/config.local.json", { giphy: { api_key: "local-key" } });
+            expect(buildConfig(releaseDir(), { TELEMENT_GIPHY_API_KEY: " env-key\n" }).giphy).toEqual({
+                api_key: "env-key",
+            });
+            expect(buildConfig(releaseDir(), { TELEMENT_GIPHY_API_KEY: "" }).giphy).toEqual({ api_key: "local-key" });
+        });
+
+        it("fails on a config.local.json that isn't a JSON object, rather than building without it", () => {
+            write("release/config.local.json", '["giphy"]');
+            expect(() => buildConfig(releaseDir(), {})).toThrow("doesn't hold a JSON object");
+            write("release/config.local.json", "{ giphy: }");
+            expect(() => buildConfig(releaseDir(), {})).toThrow(SyntaxError);
+        });
+
+        it("is written as JSON, saying where the GIPHY key came from without printing it", () => {
+            writeConfig(releaseDir(), path.join(directory, "config.json"), { TELEMENT_GIPHY_API_KEY: "env-key" });
+            expect(JSON.parse(read("config.json")).giphy).toEqual({ api_key: "env-key" });
+            expect(console.log).toHaveBeenCalledWith(
+                "GIF search is on in this build, with the GIPHY key from TELEMENT_GIPHY_API_KEY.",
+            );
+            expect(console.warn).not.toHaveBeenCalled();
+        });
+
+        it("warns, without failing, that a build without a GIPHY key has no GIF search", () => {
+            write("release/config.local.json", { giphy: { api_key: " " } });
+            writeConfig(releaseDir(), path.join(directory, "config.json"), {});
+            expect(console.warn).toHaveBeenCalledWith(
+                expect.stringMatching(
+                    /^Warning: GIF search is off in this build, as it has no GIPHY key\. Put one in .*config\.local\.json or TELEMENT_GIPHY_API_KEY\.$/,
+                ),
+            );
+            expect(console.log).not.toHaveBeenCalled();
+        });
+
+        it("replaces the web app's config in build.sh, after the web app is copied", () => {
+            const commands = buildScript.split("\n");
+            const copy = commands.findIndex((command) => command.includes('webapp.ts" copy '));
+            const config = commands.indexOf(
+                'node "$desktop_dir/telement/webapp.ts" config "$desktop_dir/telement/release" "$desktop_dir/webapp/config.json"',
+            );
+            expect(config).toBeGreaterThan(copy);
+            expect(commands.filter((command) => command.includes("/webapp/config.json"))).toHaveLength(1);
+
+            write("release/config.local.json", { giphy: { api_key: "local-key" } });
+            const destination = path.join(directory, "config.json");
+            const env = { ...process.env, TELEMENT_GIPHY_API_KEY: "" };
+            const { status, stdout, stderr } = spawnSync(
+                process.execPath,
+                [script, "config", releaseDir(), destination],
+                {
+                    encoding: "utf8",
+                    env,
+                },
+            );
+            expect(stderr).toBe("");
+            expect(status).toBe(0);
+            expect(stdout).toBe("GIF search is on in this build, with the GIPHY key from config.local.json.\n");
+            expect(JSON.parse(read("config.json"))).toEqual({
+                ...JSON.parse(read("release/config.json")),
+                giphy: { api_key: "local-key" },
+            });
         });
     });
 

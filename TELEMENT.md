@@ -546,6 +546,9 @@ cd apps/web && pnpm start                             # http://127.0.0.1:8080
   `cd packages/shared-components && pnpm storybook`.
 - To run Desktop against the local web build:
   `cd apps/desktop && ln -s ../web/webapp ./ && pnpm start`.
+- GIF search needs a GIPHY key: add `"giphy": { "api_key": "<key>" }` to `apps/web/config.json`, which git ignores,
+  and reload the app. Desktop run against the local web build reads the same file, which webpack copies into
+  `apps/web/webapp`. See [GIFs](#gifs).
 - Run single unit test files as described in [AGENTS.md](./AGENTS.md#running-unit-tests).
 
 ### Build cost
@@ -602,10 +605,24 @@ apps/desktop/telement/build.sh               # installers (dmg and zip on macOS)
 apps/desktop/telement/build.sh --reuse-web   # skip rebuilding apps/web/webapp
 ```
 
-The script builds the web app, copies it to `apps/desktop/webapp` with Telement's `config.json`, generates the
-third-party notices from it, deletes its source maps, packs it into `webapp.asar`, and runs electron-builder with
-`VARIANT_PATH=telement/release/build.json`. Extra arguments go to electron-builder.
+The script builds the web app, copies it to `apps/desktop/webapp` with Telement's `config.json` (and the GIPHY key, see
+below), generates the third-party notices from it, deletes its source maps, packs it into `webapp.asar`, and runs
+electron-builder with `VARIANT_PATH=telement/release/build.json`. Extra arguments go to electron-builder.
 
+- **GIPHY key** (2026-11-30): GIF search uses the maintainer's GIPHY key, which git must not have (see [GIFs](#gifs)).
+  To build with it:
+    1. Copy the key from GIPHY's [developer dashboard](https://developers.giphy.com/dashboard/). GIPHY wants a key for
+       each platform, so use the one made for Telement Desktop, not a web deployment's.
+    2. Create `apps/desktop/telement/release/config.local.json`, which git ignores, with
+       `{ "giphy": { "api_key": "<key>" } }`. Or set `TELEMENT_GIPHY_API_KEY` for the build, which wins over the
+       file (for a CI secret).
+    3. Build as above. `webapp.ts config` writes `webapp/config.json`: `release/config.json` with `config.local.json`
+       merged over it (objects key by key, anything else replaced) and the variable's key over both. It prints "GIF
+       search is on in this build" with where the key came from, or warns that GIF search is off and builds anyway, so
+       that forks and contributors can build without a key. `apps/desktop/webapp/config.json` is what went into
+       `webapp.asar`.
+    4. `git status` must show neither `config.local.json` nor a change to `release/config.json`. `variant.test.ts`
+       fails if the tracked config ever holds a GIPHY key.
 - **Third-party notices** (2026-11-24): `apps/desktop/telement/notices/generate.ts` writes
   `telement/release/THIRD-PARTY-NOTICES.txt` (ignored by git) from what the web and desktop apps bundle, and ends the
   build if something would ship without a license text. Packing stops without the file (`beforePack` in
@@ -1191,6 +1208,13 @@ Do not repeat:
       [logo files](https://developers.giphy.com/docs/api/) are the only allowed marks.
 - Klipy, considered first: the search placeholder had to read "Search KLIPY", and its API rules forbid storing or
   re-hosting media without written approval.
+- The key (2026-11-30) is `giphy.api_key` in the config (`docs/config.md`, "GIF search"). The maintainer's key stays
+  out of git, so that forks and copies of the repository don't use up its quota: Desktop release builds add it from
+  an ignored file or the environment (see [building](#building)), and the dev server reads `apps/web/config.json`,
+  which git ignores too (see [local development](#local-development)). It isn't secret anyway: anyone can read it in
+  the packed config and in every request to GIPHY. An installed Telement also takes a key from the user's own config
+  (`~/Library/Application Support/Telement/config.json` on macOS), which Desktop merges over the packed one: a way
+  for forks to have GIF search without the app asking users for a key.
 
 ### One emoji / stickers / GIF drawer and the composer
 
@@ -2112,6 +2136,7 @@ Deferred work:
 | 2026-11-30 | Clicking the pack's icon in the editor opens a menu: Change icon, and Use first sticker, which drops a custom icon.                             | [Stickers pane](#stickers-pane)                                                      |
 | 2026-11-30 | An × on the Stickers tab's Recent header clears the recent stickers on every device, with a toast.                                              | [Stickers pane](#stickers-pane)                                                      |
 | 2026-11-30 | Room settings › Stickers is only in group rooms, not in direct messages, and so is Roles & permissions' Change sticker packs row.               | [Stickers pane](#stickers-pane)                                                      |
+| 2026-11-30 | The GIPHY key stays out of git: Desktop builds add it from an ignored `config.local.json` or `TELEMENT_GIPHY_API_KEY`.                          | [GIFs](#gifs)                                                                        |
 
 ## Upstream merge log
 

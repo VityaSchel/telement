@@ -68,6 +68,9 @@ export default {
                 // count tests as entry points. NewTimelinePanel picks it up in a follow-up PR,
                 // at which point this line can go.
                 "src/viewmodels/room/timeline/RoomTimelineViewModel.ts!",
+                // Telement: GIF search and sending, for the composer drawer's GIFs tab, which comes once its design
+                // is picked. The tab's import makes this line unnecessary.
+                "src/telement/gifs/index.ts!",
             ],
             project: [
                 "**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,pcss}!",

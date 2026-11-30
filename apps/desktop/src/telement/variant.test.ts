@@ -203,6 +203,23 @@ describe("Telement desktop variant", () => {
         });
     });
 
+    // A key in the repository would be used by every fork and copy, which share its quota of searches
+    describe("GIPHY key", () => {
+        it("isn't in the config that git has", () => {
+            expect(config.giphy).toBeUndefined();
+            expect(readText("telement", "release", "config.json")).not.toMatch(/giphy|api_key/i);
+        });
+
+        it("is added at build time from a file that git ignores", () => {
+            const localConfig = "telement/release/config.local.json";
+            const ignored = execFileSync("git", ["check-ignore", localConfig], { cwd: desktopDir });
+            expect(ignored.toString().trim()).toBe(localConfig);
+            expect(readText("telement", "build.sh")).toContain(
+                'node "$desktop_dir/telement/webapp.ts" config "$desktop_dir/telement/release" "$desktop_dir/webapp/config.json"',
+            );
+        });
+    });
+
     describe("packaging", () => {
         let packaging: PackagingConfig;
 

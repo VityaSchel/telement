@@ -8,6 +8,7 @@ Please see LICENSE files in the repository root for full details.
 /*
  * Prepares the build of the web app that Desktop packs.
  * Usage: node webapp.ts copy <directory of apps/web> <destination>
+ *        node webapp.ts config <directory of Telement's config.json> <destination>
  *        node webapp.ts remove-source-maps <directory>
  */
 
@@ -22,6 +23,71 @@ const ELEMENT_CALL = path.join("widgets", "element-call");
 
 /** The comment at the end of a script or stylesheet that tells developer tools where its source map is. */
 const SOURCE_MAP_COMMENT = /\n?(?:\/\/# sourceMappingURL=(\S+)|\/\*# sourceMappingURL=(\S+?) ?\*\/)\s*$/;
+
+/** The file next to Telement's config.json with what a build adds to it and git must not have, such as the GIPHY key. */
+const LOCAL_CONFIG = "config.local.json";
+
+/** The environment variable that sets the build's GIPHY key, over the one in config.local.json. */
+const GIPHY_KEY_VARIABLE = "TELEMENT_GIPHY_API_KEY";
+
+type JsonObject = Record<string, unknown>;
+
+function isJsonObject(value: unknown): value is JsonObject {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Merges `changes` into `config`: objects key by key, anything else, arrays included, replaced. */
+function mergeConfig(config: JsonObject, changes: JsonObject): JsonObject {
+    const merged = { ...config };
+    for (const [key, value] of Object.entries(changes)) {
+        const current = merged[key];
+        merged[key] = isJsonObject(current) && isJsonObject(value) ? mergeConfig(current, value) : value;
+    }
+    return merged;
+}
+
+function readJsonObject(file: string): JsonObject {
+    const value: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (!isJsonObject(value)) throw new Error(`${file} doesn't hold a JSON object`);
+    return value;
+}
+
+/** The GIPHY key that a config gives the app, if any. */
+function giphyApiKey(config: JsonObject): string | undefined {
+    const key = isJsonObject(config.giphy) ? config.giphy.api_key : undefined;
+    return typeof key === "string" && key.trim() ? key : undefined;
+}
+
+/**
+ * The config that Desktop packs: Telement's config.json in `releaseDir`, with the untracked config.local.json there
+ * merged over it, and the GIPHY key from the environment over both. Git has only the first, so that the key doesn't
+ * get into the repository, from which forks would use up its quota.
+ */
+export function buildConfig(releaseDir: string, env: NodeJS.ProcessEnv = process.env): JsonObject {
+    let config = readJsonObject(path.join(releaseDir, "config.json"));
+    const localConfig = path.join(releaseDir, LOCAL_CONFIG);
+    if (fs.existsSync(localConfig)) config = mergeConfig(config, readJsonObject(localConfig));
+
+    const key = env[GIPHY_KEY_VARIABLE]?.trim();
+    if (key) config = mergeConfig(config, { giphy: { api_key: key } });
+    return config;
+}
+
+/** Writes the config that Desktop packs to `destination`, saying whether the build has GIF search. */
+export function writeConfig(releaseDir: string, destination: string, env: NodeJS.ProcessEnv = process.env): void {
+    const config = buildConfig(releaseDir, env);
+    fs.writeFileSync(destination, JSON.stringify(config, null, 4) + "\n");
+
+    if (giphyApiKey(config) === undefined) {
+        console.warn(
+            `Warning: GIF search is off in this build, as it has no GIPHY key. ` +
+                `Put one in ${path.join(releaseDir, LOCAL_CONFIG)} or ${GIPHY_KEY_VARIABLE}.`,
+        );
+    } else {
+        const source = env[GIPHY_KEY_VARIABLE]?.trim() ? GIPHY_KEY_VARIABLE : LOCAL_CONFIG;
+        console.log(`GIF search is on in this build, with the GIPHY key from ${source}.`);
+    }
+}
 
 /** Finds the directory of the bundle that index.html loads. */
 function findBundle(build: string): string {
@@ -102,10 +168,13 @@ if (fs.realpathSync(process.argv[1]) === import.meta.filename) {
     const [command, ...paths] = positionals;
     if (command === "copy" && paths.length === 2) {
         copyWebapp(paths[0], paths[1]);
+    } else if (command === "config" && paths.length === 2) {
+        writeConfig(paths[0], paths[1]);
     } else if (command === "remove-source-maps" && paths.length === 1) {
         removeSourceMaps(paths[0]);
     } else {
         console.error("Usage: node webapp.ts copy <directory of apps/web> <destination>");
+        console.error("       node webapp.ts config <directory of Telement's config.json> <destination>");
         console.error("       node webapp.ts remove-source-maps <directory>");
         process.exitCode = 1;
     }

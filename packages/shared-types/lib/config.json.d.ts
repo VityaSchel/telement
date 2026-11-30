@@ -117,6 +117,11 @@ export interface WebConfigJson {
         disable?: boolean;
     };
 
+    /** Telement: GIF search, which needs a GIPHY API key. */
+    giphy?: {
+        api_key?: string;
+    };
+
     logout_redirect_url?: string;
 
     sso_redirect_options?: {
