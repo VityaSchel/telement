@@ -237,6 +237,31 @@ describe("Telement desktop variant", () => {
             expect(description.join(" ")).toMatch(/^Telement is .*\.$/);
         });
 
+        describe("version of the deb", () => {
+            function debVersion(version?: string): string | undefined {
+                const config = minimalPackagingConfig();
+                config.extraMetadata.version = version;
+                configureTelementPackaging(config);
+                const { fpm } = config.deb;
+                if (!fpm.includes("--version")) return undefined;
+                return `${fpm[fpm.lastIndexOf("--version") + 1]}-${fpm[fpm.lastIndexOf("--iteration") + 1]}`;
+            }
+
+            // electron-builder would write 1.12.36~2, which apt sorts before 1.12.36 and wouldn't upgrade to
+            it("takes the number of another release on an upstream version as the Debian revision, sorted after it", () => {
+                expect(debVersion("1.12.36-2")).toBe("1.12.36-2");
+            });
+
+            it("is left to electron-builder for a release of an upstream version", () => {
+                expect(debVersion("1.12.36")).toBeUndefined();
+            });
+
+            it("comes from package.json when the build sets none", () => {
+                const { version } = JSON.parse(readText("package.json"));
+                expect(debVersion() ?? version).toBe(version);
+            });
+        });
+
         describe("license", () => {
             const { license } = JSON.parse(readText("package.json")) as { license: string };
             const licenseText = "LICENSE-AGPL-3.0";

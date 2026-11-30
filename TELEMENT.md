@@ -136,6 +136,11 @@ git merge-tree --write-tree --name-only main upstream/develop
 
 - Telement uses Element's version numbers. A release built from upstream `v1.12.34` plus Telement's changes is
   Telement 1.12.34. The `version` fields in the `package.json` files stay as upstream sets them.
+- Another release on the same upstream version adds `-2`, `-3` and so on (2026-11-30): Telement 1.12.36-2, tagged
+  `telement-v1.12.36-2`, is the second release based on 1.12.36. That version goes in the `version` fields of
+  `apps/web/package.json` and `apps/desktop/package.json`, which Help & about and the packages show, until the next
+  upstream merge takes upstream's again. In the deb, `-2` is the Debian revision, so apt sees it as newer than 1.12.36;
+  electron-builder would have written 1.12.36~2, older than 1.12.36 to apt, so `packaging.ts` sets it.
 - Tag a release on the `main` commit that was released, with the `telement-` prefix:
 
     ```sh
@@ -148,8 +153,6 @@ git merge-tree --write-tree --name-only main upstream/develop
   tag to origin.
 - The web packaging scripts (`apps/web/scripts/package.sh`, `scripts/docker-package.sh`) name the build after
   `git describe`. Pass the version explicitly, for example `DIST_VERSION=v1.12.34 pnpm --filter element-web dist`.
-- Telement-only fixes ship with the next upstream merge. If one can't wait, pick a hotfix numbering scheme then and
-  record it here.
 
 ### Upstream pull requests
 
@@ -665,7 +668,8 @@ third-party notices from it, deletes its source maps, packs it into `webapp.asar
   never opens Element Desktop's data, and the publisher (`Viktor Shchelochkov <hi@hloth.dev>`), homepage and
   repository shown in installer metadata.
 - `apps/desktop/telement/packaging.ts`, called from `electron-builder.ts` for the `telement-desktop` variant, sets what
-  the variant JSON can't: the deb's recommendations (none), synopsis, description and copyright file, the license files
+  the variant JSON can't: the deb's recommendations (none), synopsis, description, copyright file and the version of
+  another release on an upstream version (see [versions](#versions-and-release-tags)), the license files
   in `resources`, what only the tar.gz holds (`install.txt` with a desktop file and icon, since the tarball has no
   installer), the DMG's format, the NSIS toolset, and an `afterPack` that removes the other Mac architecture's seshat
   build before upstream's `afterPack` removes other platforms' (it keeps both Mac ones for universal apps), and

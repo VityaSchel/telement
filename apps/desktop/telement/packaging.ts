@@ -13,7 +13,7 @@ import path from "node:path";
 
 /** The parts of electron-builder's configuration that Telement changes. */
 interface PackagingConfiguration {
-    extraMetadata: { name: string; productName: string; description: string };
+    extraMetadata: { name: string; productName: string; description: string; version?: string };
     extraResources?: Configuration["extraResources"];
     beforePack?: Configuration["beforePack"];
     afterPack?: Configuration["afterPack"];
@@ -37,6 +37,12 @@ const DEB_DESCRIPTION = [
     "Telement is a Matrix client with Telegram's look, based on Element. It keeps",
     "Element's features and adds Telegram-style chats, panes and settings.",
 ];
+
+/** The version of the app, as a build may set it in place of the one package.json gives. */
+function appVersion(config: PackagingConfiguration): string {
+    if (config.extraMetadata.version) return config.extraMetadata.version;
+    return JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "..", "package.json"), "utf8")).version;
+}
 
 /**
  * Leaves in a Mac app of one architecture only that architecture's build of seshat, the search module, which loads the
@@ -83,6 +89,11 @@ export function configureTelementPackaging(config: PackagingConfiguration): void
     // it makes. It passes its own description to fpm before these options, and fpm takes the last of an option it gets
     // twice.
     config.deb.fpm.push("--description", [DEB_SYNOPSIS, ...DEB_DESCRIPTION].join("\n"));
+    // Another release on an upstream version, such as 1.12.36-2, takes its number as the deb's Debian revision, which apt
+    // sorts after 1.12.36. electron-builder would write 1.12.36~2, as for a prerelease, which apt sorts before it and
+    // wouldn't upgrade to.
+    const release = /^(\d+\.\d+\.\d+)-(\d+)$/.exec(appVersion(config));
+    if (release) config.deb.fpm.push("--version", release[1], "--iteration", release[2]);
 
     config.extraResources = [
         config.extraResources ?? [],
