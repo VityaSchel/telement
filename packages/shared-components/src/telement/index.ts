@@ -20,6 +20,7 @@ export * from "./stickers/StickerPackSheetView";
 export * from "./stickers/StickerPackEditorView";
 export * from "./stickers/StickerPackListView";
 export * from "./stickers/StickerSuggestionsView";
+export * from "./gifs/GifPickerView";
 export * from "./core/DialogFooterView";
 export * from "./core/Avatar";
 export * from "./core/EmptyStateView";

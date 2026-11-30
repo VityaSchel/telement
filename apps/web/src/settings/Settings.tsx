@@ -289,6 +289,7 @@ export interface Settings {
     "Stickers.loopAnimated": IBaseSetting<boolean>;
     "Stickers.suggestByEmoji": IBaseSetting<boolean>;
     "Stickers.encryptionNoticeDismissed": IBaseSetting<boolean>;
+    "Gifs.privacyNoticeDismissed": IBaseSetting<boolean>;
     "showMediaEventIds": IBaseSetting<{ [eventId: string]: boolean }>;
     "pdfViewerState": IBaseSetting<{ [mxcUri: string]: PdfViewerState }>;
     "SpotlightSearch.recentSearches": IBaseSetting<string[]>;
@@ -1015,6 +1016,12 @@ export const SETTINGS: Settings = {
     "Stickers.encryptionNoticeDismissed": {
         // not really a setting: whether the user dismissed the Stickers tab's line saying stickers aren't end-to-end
         // encrypted, which shows once per account
+        supportedLevels: [SettingLevel.ACCOUNT],
+        default: false,
+    },
+    "Gifs.privacyNoticeDismissed": {
+        // not really a setting: whether the user dismissed the GIFs tab's line saying that GIPHY sees their searches,
+        // which shows once per account
         supportedLevels: [SettingLevel.ACCOUNT],
         default: false,
     },

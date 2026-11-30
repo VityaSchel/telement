@@ -7,12 +7,16 @@ Please see LICENSE files in the repository root for full details.
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { ComposerDrawerTab, ComposerDrawerViewModel } from "./ComposerDrawerViewModel";
+import {
+    ComposerDrawerTab,
+    ComposerDrawerViewModel,
+    type ComposerDrawerViewModelProps,
+} from "./ComposerDrawerViewModel";
 
 describe("ComposerDrawerViewModel", () => {
     const viewModels: ComposerDrawerViewModel[] = [];
-    const createVm = (): ComposerDrawerViewModel => {
-        const vm = new ComposerDrawerViewModel();
+    const createVm = (props?: ComposerDrawerViewModelProps): ComposerDrawerViewModel => {
+        const vm = new ComposerDrawerViewModel(props);
         viewModels.push(vm);
         return vm;
     };
@@ -44,11 +48,28 @@ describe("ComposerDrawerViewModel", () => {
         expect(createVm().getSnapshot().activeTab).toBe(ComposerDrawerTab.Stickers);
     });
 
-    it("ignores tabs it doesn't offer", () => {
+    it("ignores tabs it doesn't offer, such as GIFs without a GIPHY key", () => {
         const vm = createVm();
 
         vm.onTabSelected("gifs");
+        vm.onTabSelected("videos");
 
         expect(vm.getSnapshot().activeTab).toBe(ComposerDrawerTab.Emoji);
+    });
+
+    it("offers a GIFs tab after Stickers where GIF search has a key, and reopens on it", () => {
+        const vm = createVm({ showGifs: true });
+
+        expect(vm.getSnapshot().tabs).toEqual([
+            { id: ComposerDrawerTab.Emoji, label: "Emoji" },
+            { id: ComposerDrawerTab.Stickers, label: "Stickers" },
+            { id: ComposerDrawerTab.Gifs, label: "GIFs" },
+        ]);
+        vm.onTabSelected(ComposerDrawerTab.Gifs);
+
+        expect(vm.getSnapshot().activeTab).toBe(ComposerDrawerTab.Gifs);
+        expect(createVm({ showGifs: true }).getSnapshot().activeTab).toBe(ComposerDrawerTab.Gifs);
+        // A drawer without the tab opens on Emoji instead
+        expect(createVm().getSnapshot().activeTab).toBe(ComposerDrawerTab.Emoji);
     });
 });

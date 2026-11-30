@@ -12,39 +12,45 @@ import { _t } from "../../../languageHandler";
 export const ComposerDrawerTab = {
     Emoji: "emoji",
     Stickers: "stickers",
+    Gifs: "gifs",
 } as const;
 
 export type ComposerDrawerTab = (typeof ComposerDrawerTab)[keyof typeof ComposerDrawerTab];
 
-const TABS: ComposerDrawerTab[] = [ComposerDrawerTab.Emoji, ComposerDrawerTab.Stickers];
-
-function isTab(id: string): id is ComposerDrawerTab {
-    return TABS.some((tab) => tab === id);
+export interface ComposerDrawerViewModelProps {
+    /** Whether the drawer has a GIFs tab: only where GIF search has a GIPHY key. */
+    showGifs?: boolean;
 }
 
 /**
- * View model of the composer's drawer, with its Emoji and Stickers tabs. Like Telegram, it reopens on the tab the user
- * last used during the session.
+ * View model of the composer's drawer, with its Emoji, Stickers and, where GIF search has a key, GIFs tabs. Like
+ * Telegram, it reopens on the tab the user last used during the session.
  */
-export class ComposerDrawerViewModel extends BaseViewModel<ComposerDrawerViewSnapshot, Record<string, never>> {
+export class ComposerDrawerViewModel extends BaseViewModel<ComposerDrawerViewSnapshot, ComposerDrawerViewModelProps> {
     private static lastActiveTab: ComposerDrawerTab = ComposerDrawerTab.Emoji;
 
-    public constructor() {
-        super(
-            {},
-            {
-                tabs: [
-                    { id: ComposerDrawerTab.Emoji, label: _t("common|emoji") },
-                    { id: ComposerDrawerTab.Stickers, label: _t("telement|composer|stickers") },
-                ],
-                activeTab: ComposerDrawerViewModel.lastActiveTab,
-            },
-        );
+    private readonly offered: ComposerDrawerTab[];
+
+    public constructor(props: ComposerDrawerViewModelProps = {}) {
+        const offered: ComposerDrawerTab[] = [ComposerDrawerTab.Emoji, ComposerDrawerTab.Stickers];
+        if (props.showGifs) offered.push(ComposerDrawerTab.Gifs);
+        const labels: Record<ComposerDrawerTab, string> = {
+            [ComposerDrawerTab.Emoji]: _t("common|emoji"),
+            [ComposerDrawerTab.Stickers]: _t("telement|composer|stickers"),
+            [ComposerDrawerTab.Gifs]: _t("telement|composer|gifs"),
+        };
+        const lastActiveTab = ComposerDrawerViewModel.lastActiveTab;
+        super(props, {
+            tabs: offered.map((id) => ({ id, label: labels[id] })),
+            activeTab: offered.includes(lastActiveTab) ? lastActiveTab : ComposerDrawerTab.Emoji,
+        });
+        this.offered = offered;
     }
 
     public onTabSelected = (id: string): void => {
-        if (!isTab(id)) return;
-        ComposerDrawerViewModel.lastActiveTab = id;
-        this.snapshot.merge({ activeTab: id });
+        const tab = this.offered.find((offered) => offered === id);
+        if (!tab) return;
+        ComposerDrawerViewModel.lastActiveTab = tab;
+        this.snapshot.merge({ activeTab: tab });
     };
 }

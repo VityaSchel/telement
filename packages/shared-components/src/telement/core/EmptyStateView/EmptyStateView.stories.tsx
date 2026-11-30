@@ -9,6 +9,7 @@ import React, { type JSX } from "react";
 import { Button } from "@vector-im/compound-web";
 import { fn } from "storybook/test";
 import PlusIcon from "@vector-im/compound-design-tokens/assets/web/icons/plus";
+import OfflineIcon from "@vector-im/compound-design-tokens/assets/web/icons/offline";
 import RoomIcon from "@vector-im/compound-design-tokens/assets/web/icons/room";
 import ThreadsIcon from "@vector-im/compound-design-tokens/assets/web/icons/threads";
 
@@ -61,5 +62,20 @@ export const Compact: Story = {
         size: "compact",
         title: undefined,
         description: "You don't have unread threads you've participated in.",
+    },
+};
+
+/** A popover's state that a text button helps with, such as Retry. */
+export const CompactWithAction: Story = {
+    args: {
+        size: "compact",
+        title: undefined,
+        Icon: OfflineIcon,
+        description: "You're offline.",
+        children: (
+            <Button size="md" kind="tertiary" onClick={fn()}>
+                Retry
+            </Button>
+        ),
     },
 };

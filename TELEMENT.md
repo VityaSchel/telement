@@ -459,6 +459,13 @@ What Telement changes in Element's behavior, apart from the features described f
   permissions, which has a "Change sticker packs" row. A message of emoji alone gets the user's stickers carrying them
   suggested above the composer, where the arrow keys pick one, Enter sends it in place of the emoji and Escape hides
   them.
+- **GIFs** (2026-11-30): where the build has a GIPHY key, the composer drawer has a GIFs tab after Stickers, in
+  threads too, which searches GIPHY and sends a GIF as an uploaded picture without asking (see [GIFs](#gifs)). While
+  the GIF downloads, the room's upload bar says "Preparing GIF…" and its × stops it; then it shows the upload as for
+  any file. The message menu of a GIF in a chat starts with Save GIF, or Remove from GIFs, which add it to the GIFs
+  tab's list of the user's GIFs or take it out; in that list, right-clicking a GIF, or Shift+F10 or the context menu
+  key on it, opens a menu with Remove from GIFs too. When one of several uploads ends, the upload bar drops that one;
+  Element dropped the first one listed.
 - **Defaults:** GIFs autoplay, and the message layout is bubbles.
 - **Settings tabs** (2026-11-23): the user settings keep Element's tab names in a new order: Account, Notifications,
   Appearance (with a theme icon), Sidebar, Preferences, Voice & video, Security & privacy, Encryption, Devices,
@@ -1215,7 +1222,32 @@ Do not repeat:
   the packed config and in every request to GIPHY. An installed Telement also takes a key from the user's own config
   (`~/Library/Application Support/Telement/config.json` on macOS), which Desktop merges over the packed one: a way
   for forks to have GIF search without the app asking users for a key.
-- What the GIFs tab will build on (2026-11-30, `apps/web/src/telement/gifs/`; the tab waits for its design):
+- Decided (2026-11-30, the user's picks among the options of the GIFs design brief, by its decision numbers):
+    - The grid (D1 a): Telegram's three columns of 107 × 100 cells, 2px apart, each GIF cropped to fill its cell, with
+      square corners.
+    - The strip (D2 b): a clock for the user's GIFs, only once they have some, then Trending, then eight emoji, each
+      searching GIPHY for an English word, its own list; a search replaces the list. The tab opens on the user's GIFs,
+      else Trending.
+    - No GIPHY logo anywhere (D3 d, and neither mark): GIPHY is named only in the empty and error states ("No GIFs
+      found on GIPHY", "GIPHY isn't responding.") and in the privacy line. The search says "Search GIFs" (D4 b).
+    - Once per account, a gray line at the top of the tab, closed with ×: "GIFs come from GIPHY, which sees what you
+      search for and your IP address." (D14 a).
+    - States (D8 a): gray cells while a list loads, else the compact empty state, a glyph and one line, with Retry
+      where it helps: no results, too many searches, offline (Retry), GIPHY not responding (Retry), and the key
+      rejected.
+    - No menu and no tooltip on a GIF in the tab (D16 c): GIFs are saved from chats only. A click sends at once and
+      closes the drawer (D12 a). Changed for the user's GIFs (2026-11-30, the user's follow-up): right-clicking one of
+      them opens the Stickers tab's menu with Remove from GIFs, which says "GIF removed" in a toast as the message
+      menu does; Trending, the emoji and searches keep no menu, nor the browser's.
+    - A build without a key has no GIFs tab (D13 a); thread composers have it (D9 a).
+    - While a GIF downloads, the upload bar says "Preparing GIF…" right away, then shows the usual upload.
+    - What is sent stays as built (D5 a, D10 a, D11 a): GIPHY's original GIF as `image/gif` with both animated flags,
+      the body "GIF", Element's size rule and its PNG thumbnail; no `fi.mau.gif` (D5 b).
+    - The user's GIFs (D6 a): synced in account data as homeserver copies, 50 at most, newest first; GIFs the user
+      sends go first, and a GIF in a chat has Save GIF / Remove from GIFs in its message menu (D7 a), where clicking it
+      opens the picture viewer as before. Removing happens there and, since 2026-11-30, from the GIF's menu in the
+      tab; past 50 the oldest drops off.
+- What the GIFs tab builds on (2026-11-30, `apps/web/src/telement/gifs/`):
     - `GiphyClient` asks GIPHY's trending and search endpoints for 50 GIFs at a time, rated up to R, searches in the
       app's language when GIPHY has it, and names in `fields` only what Telement reads. Requests are plain GETs
       without cookies or a referrer, as a custom header would need a CORS preflight, which GIPHY fails. It sends no
@@ -1231,7 +1263,7 @@ Do not repeat:
       without the confirmation that Element's uploads ask for. The upload bar, encryption in encrypted rooms (`file`
       and `thumbnail_file`), the size, thumbnail and blurhash, threads, replies with mentions and Element's "Upload
       Failed" dialog all come from there. A failed download rejects with a `GifDownloadError` for the tab to show.
-    - Until the tab's design is decided, a GIF is sent as GIPHY's `original` (at most 480px on its longer side), as
+    - As decided (D5 a), a GIF is sent as GIPHY's `original` (at most 480px on its longer side), as
       an `m.image` `image/gif` with both animated flags (Element reads only MSC4230's, mautrix, gomuks and ruma only
       the stable one), and with the body "GIF" and no `filename`, so it has no caption. Above 5 MB or the server's
       upload limit it takes GIPHY's copies downsized to 5 MB, then 2 MB, going by GIPHY's sizes and then by the
@@ -1240,8 +1272,59 @@ Do not repeat:
       takes an optional `extraInfo` that it merges into the info read from the file, and returns the content it sent
       (undefined when the upload failed), so that the user's GIFs can reuse an upload; `ensureMediaConfigFetched` is
       public, so that the download knows the server's upload limit.
-    - Only tests use this code until the tab imports `telement/gifs`, so `knip.ts` names its index as an entry; that
-      line goes with the tab.
+- Progress (2026-11-30):
+    - The GIFs tab (`GifPickerView`, `GifPickerViewModel`, opened from the composer drawer by `GifsTab`) is the emoji
+      picker's size (340 × min(450px, 80vh)), after Stickers in the drawer's tabs only when `giphy.api_key` is set
+      (`giphyApiKey`); the drawer falls back to Emoji when it remembers a GIFs tab it doesn't have. At the top, the
+      sticker strip's 36px tabs: the clock for the user's GIFs once they have some, Trending (a circle around a rising
+      zigzag, drawn in Compound's style as `TrendingIcon`, as Compound has none) and 😂 laugh, 😍 love, 👍 thumbs up,
+      😭 cry, 🥳 party, 🔥 fire, 🙏 thank you and 😮 wow, the mockups' order, with the emoji in the app's emoji font
+      and the English word as their accessible name; they scroll sideways when they don't fit, as the clock's arrival
+      makes them. Below, in a body that scrolls with the GIFs: the privacy line (account setting
+      `Gifs.privacyNoticeDismissed`), the search field ("Search GIFs", 50 characters at most, GIPHY's limit), then the
+      grid in Virtuoso rows (only the rows in view are drawn), 8px from the edges and the search, each cell a 100px
+      tall third of the width, 2px apart, the GIF cropped to fill it on a gray that shows until it loads.
+    - Lists: GIPHY's Trending, an emoji's word and a search are each loaded when shown, 50 GIFs a page, the next page
+      once the grid's end is in view (gray cells as it loads, Retry if it fails), and kept while the drawer is open;
+      showing another list aborts the one loading, and closing the drawer everything. A search goes to GIPHY 450ms
+      after typing stops, or at once on Enter, and never twice for the same query; Enter sends the GIF the arrow keys
+      marked instead. A list that failed while offline loads again when the device is back online. GIFs show GIPHY's
+      200px-tall WebP (its 200px-wide one for a GIF narrower than its cell) and that size's first frame when they don't
+      play; their accessible name is GIPHY's description, else its title, else "GIF".
+    - The user's GIFs (`savedGifs.ts`, `gifLibrary.ts`) are `dev.hloth.telement.saved_gifs` in account data,
+      `{"gifs": [{url, body, info}]}`, newest first, 50 at most, written from the newest synced list keeping other
+      keys. A copy is the same GIF as another when it has the same URL, or the same type, size and dimensions, as a GIF
+      from an encrypted chat has another URL than its copy and the same GIF sent twice is uploaded twice. A GIF sent
+      unencrypted is kept as it was uploaded; one sent encrypted gets an unencrypted upload of the same file, once,
+      without its encrypted thumbnail (the tab shows the server's still for it). Save GIF on an encrypted GIF in a
+      chat decrypts it and uploads the copy; on an unencrypted one it keeps the message's file. The grid shows the
+      copies from the homeserver. `sendSavedGif` sends one into an unencrypted room as it is, at once, without the
+      upload bar, and into an encrypted one downloads it from the homeserver and uploads an encrypted copy as a GIF
+      from GIPHY would be; either way it goes first in the list. Toasts say "GIF saved", "GIF saved in place of the
+      oldest one", "GIF removed" or that it couldn't be done.
+    - Sending: the tab closes the drawer at once and `sendGif` puts "Preparing GIF…" in the room's (or thread's)
+      upload bar before downloading, its × aborting the download; the download's upload then takes the bar over.
+      Upstream code changed for it, in `ContentMessages.ts`, `RoomUpload.ts` and `UploadBar.tsx`, each change marked
+      "Telement": `prepareUpload` and `discardPreparedUpload`, an optional prepared upload for `sendContentToRoom`,
+      the bar's `preparingLabel`, and an ended upload removing itself from the list (Element removed the first upload,
+      as no upload's `promise` is ever set). A GIF that can't be downloaded, or is too large, says "Couldn't send the
+      GIF." in a toast (the sticker toasts' `showStickerToast`); Element's dialog still says when an upload fails.
+    - Animation (`gifAnimation.ts`): GIFs loop in the tab while "Autoplay GIFs" is on, else show their first frame and
+      play while hovered or focused; with reduced motion they stay on their first frame.
+    - The menu (2026-11-30): while the user's GIFs are shown (`showsSavedGifs`), the grid is the trigger of Compound's
+      `ContextMenu`, as the Stickers tab's is, with Remove from GIFs (`removeSavedGif`, which calls `unsaveGif` in
+      `toggleSavedGif.ts`, the message menu's removal and toasts). Right-clicking beside the GIFs, or anywhere in
+      GIPHY's lists, opens neither a menu nor the browser's. The context menu key opens the menu of the focused GIF by
+      itself; Shift+F10, which Chromium on macOS doesn't turn into a context menu, is handled by the grid, which
+      cancels the key (so other systems don't open a second one) and opens the menu from the GIF's middle. While the
+      menu is open the grid keeps the GIFs it showed, so nothing moves under it if the list changes on another device,
+      and the user's GIFs are named by their URL rather than their place, so the menu removes the GIF right-clicked
+      even then. The removed GIF leaves the grid once the account data comes back. The Stickers tab's menu still opens
+      from the keyboard only as the browser does: the context menu key, and Shift+F10 except on macOS. Opening either
+      menu from the keyboard froze the app until the drawer got its own focus lock (see
+      [the drawer](#one-emoji--stickers--gif-drawer-and-the-composer)).
+    - In React's development StrictMode the drawer makes its view model three times, so a dev build asks GIPHY for
+      Trending up to three times on opening; a production build asks once, and reopening within a minute asks nothing.
 
 ### One emoji / stickers / GIF drawer and the composer
 
@@ -1287,8 +1370,13 @@ Do not repeat:
       encryption state in the room header, and the drawer (`ComposerDrawerView`, `ComposerDrawerViewModel`,
       `ComposerDrawerButton`). The drawer has an Emoji tab with Element's picker (without its quick reactions bar) and
       a Stickers tab with Telement's own packs (2026-11-29, see [Stickers pane](#stickers-pane)), which replaced the
-      tab that opened Element's integration-manager sticker picker. Like Telegram, it reopens on the tab used last
-      during the session.
+      tab that opened Element's integration-manager sticker picker, and, where the build has a GIPHY key, a GIFs tab
+      (2026-11-30, see [GIFs](#gifs)). Like Telegram, it reopens on the tab used last during the session.
+    - The drawer keeps the focus inside it with its own focus lock (2026-11-30) rather than Element's `ContextMenu`
+      one, as the lock must leave alone Compound's menus opened from the drawer (a sticker's, a GIF's): they are
+      outside it, under the page's body, and keep the focus themselves while open. Element's lock pulled the focus
+      back when such a menu was opened from the keyboard, which focuses its first item, and the menu pulled it back in
+      turn, forever, freezing the app (the Stickers tab's menu with the context menu key did, before GIFs had one).
     - The composer asks "Write a message…" in every state (the encryption state is in the room header). While the
       field is empty, the send slot holds a microphone that starts Element's voice message recorder (not in narrow
       composers, where its controls don't fit); once there is something to send it becomes Send, a bare paper plane in
@@ -1300,7 +1388,7 @@ Do not repeat:
       (2026-11-30, see [Stickers pane](#stickers-pane)). While it shows, the arrow keys, Enter and Escape typed in the
       text field go to it first (`onKeyDownCapture` on `MessageComposer`'s region), in the plain composer and the
       rich text lab alike.
-    - Next: the record button with the video note overlay and the GIFs tab.
+    - Next: the record button with the video note overlay.
 
 ### Radius and spacing
 
@@ -2164,6 +2252,16 @@ Deferred work:
 | 2026-11-30 | An × on the Stickers tab's Recent header clears the recent stickers on every device, with a toast.                                              | [Stickers pane](#stickers-pane)                                                      |
 | 2026-11-30 | Room settings › Stickers is only in group rooms, not in direct messages, and so is Roles & permissions' Change sticker packs row.               | [Stickers pane](#stickers-pane)                                                      |
 | 2026-11-30 | The GIPHY key stays out of git: Desktop builds add it from an ignored `config.local.json` or `TELEMENT_GIPHY_API_KEY`.                          | [GIFs](#gifs)                                                                        |
+| 2026-11-30 | The GIFs tab: Telegram's three columns of 107 × 100 cells 2px apart, each GIF cropped to fill, with square corners.                             | [GIFs](#gifs)                                                                        |
+| 2026-11-30 | The GIFs strip: the user's GIFs (once they have some), Trending, then eight emoji, each searching GIPHY for an English word.                    | [GIFs](#gifs)                                                                        |
+| 2026-11-30 | No GIPHY logo: GIPHY is named only in the GIFs tab's empty and error states and its privacy line; the search says "Search GIFs".                | [GIFs](#gifs)                                                                        |
+| 2026-11-30 | Once per account, a dismissible line says GIFs come from GIPHY, which sees what the user searches for and their IP address.                     | [GIFs](#gifs)                                                                        |
+| 2026-11-30 | The GIFs tab shows gray cells while loading, else one line saying why there are none, with Retry where it helps.                                | [GIFs](#gifs)                                                                        |
+| 2026-11-30 | No menu or tooltip on GIFs in the tab; a click sends at once and closes the drawer. Threads have the tab; keyless builds don't.                 | [GIFs](#gifs)                                                                        |
+| 2026-11-30 | "Preparing GIF…" shows in the upload bar while a GIF downloads; its × stops the download.                                                       | [GIFs](#gifs)                                                                        |
+| 2026-11-30 | The user's GIFs sync in account data as homeserver copies, 50 at most; sent GIFs go first; chats' GIFs have Save GIF.                           | [GIFs](#gifs)                                                                        |
+| 2026-11-30 | A GIF is sent as built: GIPHY's original image/gif, body "GIF", Element's size and PNG thumbnail, and no fi.mau.gif.                            | [GIFs](#gifs)                                                                        |
+| 2026-11-30 | Right-clicking one of the user's GIFs in the GIFs tab, or Shift+F10 on it, opens a menu with Remove from GIFs; GIPHY's GIFs have none.          | [GIFs](#gifs)                                                                        |
 
 ## Upstream merge log
 

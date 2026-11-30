@@ -246,6 +246,19 @@
         }
     },
     "telement": {
+        "gifs": {
+            "bad_key": "GIF search isn't available right now.",
+            "gif_options": "GIF options",
+            "lists": "GIF lists",
+            "no_results": "No GIFs found on GIPHY",
+            "offline": "You're offline.",
+            "privacy_notice": "GIFs come from GIPHY, which sees what you search for and your IP address.",
+            "rate_limited": "Too many GIF searches right now. Try again in a few minutes.",
+            "remove_from_gifs": "Remove from GIFs",
+            "search_placeholder": "Search GIFs",
+            "title": "GIFs",
+            "unavailable": "GIPHY isn't responding."
+        },
         "media": {
             "cancel_download": "Cancel download",
             "save_as": "Save as…"

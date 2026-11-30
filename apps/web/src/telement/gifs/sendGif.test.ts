@@ -20,11 +20,18 @@ import { Action } from "../../dispatcher/actions";
 import SettingsStore from "../../settings/SettingsStore";
 import { TimelineRenderingType } from "../../contexts/RoomContext";
 import { LOCAL_ROOM_ID_PREFIX, LocalRoom } from "../../models/LocalRoom";
+import { type Media, mediaFromMxc } from "../../customisations/Media";
 import { GifDownloadError } from "./downloadGifFile";
 import type { GiphyGif } from "./parseGiphyResponse";
-import { sendGif } from "./sendGif";
+import { SAVED_GIFS_EVENT_TYPE, type SavedGif } from "./savedGifs";
+import { sendGif, sendSavedGif } from "./sendGif";
 
 vi.mock("matrix-encrypt-attachment", () => ({ default: { encryptAttachment: vi.fn() } }));
+
+vi.mock("../../customisations/Media", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../../customisations/Media")>()),
+    mediaFromMxc: vi.fn(),
+}));
 
 // Blurhashes are made in a worker, which tests don't have
 vi.mock("../../BlurhashEncoder", () => ({
@@ -52,6 +59,19 @@ const gif: GiphyGif = {
     preview: { url: ORIGINAL, width: 480, height: 270 },
 };
 
+/** Element reads a picture's size from an image element, which loads at once here. */
+function loadImagesAtOnce(): void {
+    Object.defineProperty(window.Image.prototype, "src", {
+        configurable: true,
+        set(this: HTMLImageElement) {
+            window.setTimeout(() => this.onload?.(new Event("load")));
+        },
+    });
+    Object.defineProperty(window.Image.prototype, "width", { configurable: true, get: () => 480 });
+    Object.defineProperty(window.Image.prototype, "height", { configurable: true, get: () => 270 });
+    vi.stubGlobal("OffscreenCanvas", undefined);
+}
+
 describe("sendGif", () => {
     const fetchMock = vi.fn<typeof fetch>();
     let client: MatrixClient;
@@ -60,16 +80,7 @@ describe("sendGif", () => {
     const sentContent = (): IContent => vi.mocked(client.sendMessage).mock.calls[0][2];
 
     beforeEach(() => {
-        // Element reads a picture's size from an image element, which loads at once here
-        Object.defineProperty(window.Image.prototype, "src", {
-            configurable: true,
-            set(this: HTMLImageElement) {
-                window.setTimeout(() => this.onload?.(new Event("load")));
-            },
-        });
-        Object.defineProperty(window.Image.prototype, "width", { configurable: true, get: () => 480 });
-        Object.defineProperty(window.Image.prototype, "height", { configurable: true, get: () => 270 });
-        vi.stubGlobal("OffscreenCanvas", undefined);
+        loadImagesAtOnce();
 
         vi.stubGlobal("fetch", fetchMock);
         fetchMock.mockImplementation(
@@ -142,6 +153,40 @@ describe("sendGif", () => {
             expect.any(Blob),
             expect.objectContaining({ type: "application/octet-stream", includeFilename: false }),
         );
+    });
+
+    it("keeps the GIF sent first among the user's GIFs", async () => {
+        await sendGif(room, gif);
+
+        expect(client.setAccountData).toHaveBeenCalledWith(SAVED_GIFS_EVENT_TYPE, {
+            gifs: [{ url: "mxc://example.org/gif", body: "GIF", info: sentContent().info }],
+        });
+    });
+
+    it("keeps an unencrypted copy of a GIF sent into an encrypted room for the user's GIFs", async () => {
+        vi.mocked(client.getCrypto()!.isEncryptionEnabledInRoom).mockResolvedValue(true);
+        vi.mocked(encrypt.encryptAttachment).mockImplementation(async () => ({
+            data: new ArrayBuffer(16),
+            info: { key: { k: "key" }, iv: "iv", hashes: { sha256: "hash" }, v: "v2" } as unknown as IEncryptedFile,
+        }));
+        vi.mocked(client.uploadContent).mockResolvedValueOnce({ content_uri: "mxc://example.org/copy" });
+
+        await sendGif(room, gif);
+
+        expect(client.uploadContent).toHaveBeenLastCalledWith(expect.any(File), {
+            type: "image/gif",
+            includeFilename: false,
+        });
+        const [, list] = vi.mocked(client.setAccountData).mock.lastCall!;
+        expect(list).toEqual({
+            gifs: [
+                {
+                    url: "mxc://example.org/copy",
+                    body: "GIF",
+                    info: expect.not.objectContaining({ thumbnail_file: expect.anything() }),
+                },
+            ],
+        });
     });
 
     it("replies to a message, mentioning its sender, and clears the reply in the composer it was picked in", async () => {
@@ -323,5 +368,107 @@ describe("sendGif", () => {
             action: "scroll_to_bottom",
             timelineRenderingType: TimelineRenderingType.Thread,
         });
+    });
+});
+
+describe("sendSavedGif", () => {
+    const saved: SavedGif = {
+        url: "mxc://example.org/saved",
+        body: "GIF",
+        info: { mimetype: "image/gif", size: 9, w: 480, h: 270 },
+    };
+    let client: MatrixClient;
+    let room: Room;
+
+    beforeEach(() => {
+        loadImagesAtOnce();
+        client = createTestClient();
+        vi.mocked(client.getSafeUserId).mockReturnValue(ME);
+        vi.mocked(client.getMediaConfig).mockResolvedValue({});
+        vi.mocked(client.sendMessage).mockResolvedValue({ event_id: "$sent" });
+        room = new Room(ROOM, client, ME);
+        window.mxContentMessages = new ContentMessages();
+        vi.spyOn(dis, "dispatch");
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    it("sends the copy itself into an unencrypted room, as a reply, and puts it first among the user's GIFs", async () => {
+        const replyTo = mkEvent({
+            event: true,
+            type: EventType.RoomMessage,
+            room: ROOM,
+            user: ALICE,
+            id: "$message",
+            content: { msgtype: "m.text", body: "Hi" },
+        });
+
+        await sendSavedGif(room, saved, { replyTo });
+
+        expect(client.uploadContent).not.toHaveBeenCalled();
+        expect(client.sendMessage).toHaveBeenCalledWith(ROOM, null, {
+            "msgtype": "m.image",
+            "body": "GIF",
+            "url": "mxc://example.org/saved",
+            "info": { ...saved.info, "is_animated": true, "org.matrix.msc4230.is_animated": true },
+            "m.relates_to": { "m.in_reply_to": { event_id: "$message" } },
+            "m.mentions": { user_ids: [ALICE] },
+        });
+        expect(dis.dispatch).toHaveBeenCalledWith({ action: "reply_to_event", event: null, context: "Room" });
+        expect(dis.dispatch).toHaveBeenCalledWith({ action: "message_sent" });
+        expect(client.setAccountData).toHaveBeenCalledWith(SAVED_GIFS_EVENT_TYPE, { gifs: [saved] });
+    });
+
+    it("sends in a thread as its composer would", async () => {
+        await sendSavedGif(room, saved, { threadId: THREAD });
+
+        expect(client.sendMessage).toHaveBeenCalledWith(
+            ROOM,
+            THREAD,
+            expect.objectContaining({
+                "m.relates_to": {
+                    "rel_type": "m.thread",
+                    "event_id": THREAD,
+                    "is_falling_back": true,
+                    "m.in_reply_to": { event_id: THREAD },
+                },
+            }),
+        );
+    });
+
+    it("uploads a copy encrypted for an encrypted room, saying Preparing GIF… while it downloads", async () => {
+        vi.mocked(client.getCrypto()!.isEncryptionEnabledInRoom).mockResolvedValue(true);
+        vi.mocked(encrypt.encryptAttachment).mockImplementation(async () => ({
+            data: new ArrayBuffer(16),
+            info: { key: { k: "key" }, iv: "iv", hashes: { sha256: "hash" }, v: "v2" } as unknown as IEncryptedFile,
+        }));
+        vi.mocked(client.uploadContent).mockResolvedValue({ content_uri: "mxc://example.org/encrypted" });
+        const download = Promise.withResolvers<Response>();
+        vi.mocked(mediaFromMxc).mockReturnValue({ downloadSource: () => download.promise } as unknown as Media);
+
+        const sent = sendSavedGif(room, saved);
+        await vi.waitFor(() =>
+            expect(ContentMessages.sharedInstance().getCurrentUploads()).toEqual([
+                expect.objectContaining({ preparingLabel: "Preparing GIF…" }),
+            ]),
+        );
+        expect(mediaFromMxc).toHaveBeenCalledWith(saved.url, client);
+        download.resolve(new Response(new Uint8Array(GIF_BYTES), { headers: { "Content-Type": "image/gif" } }));
+        await sent;
+
+        const content = vi.mocked(client.sendMessage).mock.calls[0][2] as IContent;
+        expect(content).toMatchObject({ body: "GIF", file: { url: "mxc://example.org/encrypted" } });
+        expect(content.url).toBeUndefined();
+        expect(client.setAccountData).toHaveBeenCalledWith(SAVED_GIFS_EVENT_TYPE, { gifs: [saved] });
+    });
+
+    it("leaves a message that couldn't be sent to the timeline, which offers to try again", async () => {
+        vi.mocked(client.sendMessage).mockRejectedValue(new Error("Network error"));
+
+        await expect(sendSavedGif(room, saved)).resolves.toBeUndefined();
+        expect(client.setAccountData).not.toHaveBeenCalled();
     });
 });

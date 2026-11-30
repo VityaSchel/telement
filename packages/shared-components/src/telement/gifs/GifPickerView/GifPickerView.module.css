@@ -1,0 +1,257 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* The emoji picker's size, so that switching the drawer's tabs doesn't resize it */
+.picker {
+    display: flex;
+    flex-direction: column;
+    block-size: min(450px, 80vh);
+    max-block-size: 80vh;
+}
+
+/*
+ * The sticker strip: tabs of the control size, inset as the emoji picker's category tabs are, so the drawer's corners
+ * are concentric with them. Emoji beyond the width scroll sideways, without a scrollbar; the selected tab's line takes
+ * the space below.
+ */
+.strip {
+    display: flex;
+    flex: none;
+    padding: var(--cpd-space-2x) var(--cpd-space-2x) var(--cpd-space-1x);
+    border-bottom: var(--cpd-border-width-1) solid var(--cpd-color-separator-primary);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.tab {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    inline-size: var(--tl-control-size);
+    block-size: var(--tl-control-size);
+    padding: 0;
+    border: none;
+    border-radius: var(--tl-radius-control);
+    background: none;
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+    }
+}
+
+/* The clock and Trending are outline icons, in an icon button's colors */
+.tabWithGlyph {
+    color: var(--cpd-color-icon-secondary);
+
+    &:hover {
+        color: var(--cpd-color-icon-primary);
+    }
+}
+
+.tabGlyph {
+    inline-size: 24px;
+    block-size: 24px;
+}
+
+/* An emoji about as big as a sticker pack's icon in the Stickers tab */
+.tabEmoji {
+    font-size: var(--cpd-font-size-heading-md);
+    line-height: 1;
+    user-select: none;
+}
+
+/* The emoji picker's line with round ends under the selected tab, resting on the strip's border */
+.tabSelected::after {
+    content: "";
+    position: absolute;
+    inset-inline: var(--cpd-space-2x);
+    bottom: calc(-1 * var(--cpd-space-1x));
+    border-top: 2px solid var(--cpd-color-text-action-accent);
+    border-radius: var(--tl-radius-control);
+}
+
+/* A column, so that the gray cells and the empty states fill what the search leaves */
+.body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow-y: scroll;
+}
+
+.body > * {
+    flex-shrink: 0;
+}
+
+/* Once per account, above the search, on the search field's 8px inset, as the Stickers tab's encryption line */
+.notice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--cpd-space-2x);
+    margin: var(--cpd-space-2x) var(--cpd-space-2x) 0;
+    padding: var(--cpd-space-2x) var(--cpd-space-1x) var(--cpd-space-2x) var(--cpd-space-3x);
+    border-radius: var(--tl-radius-bubble);
+    background-color: var(--cpd-color-bg-subtle-secondary);
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-regular);
+    letter-spacing: var(--cpd-font-letter-spacing-body-sm);
+}
+
+/* Centered on the text's first line */
+.noticeIcon {
+    flex: none;
+    inline-size: 16px;
+    block-size: 16px;
+    margin-block-start: 2px;
+    color: var(--cpd-color-icon-secondary);
+}
+
+.noticeText {
+    flex: 1;
+}
+
+.noticeDismiss {
+    flex: none;
+    display: grid;
+    place-items: center;
+    inline-size: 24px;
+    block-size: 24px;
+    margin-block-start: -2px;
+    padding: 0;
+    border: none;
+    border-radius: var(--tl-radius-control);
+    background: none;
+    color: var(--cpd-color-icon-secondary);
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-primary);
+        color: var(--cpd-color-icon-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+    }
+
+    svg {
+        inline-size: 16px;
+        block-size: 16px;
+    }
+}
+
+.search {
+    margin: var(--cpd-space-2x) var(--cpd-space-2x) 0;
+}
+
+/* The GIFs share the search field's 8px inset, 8px under it, with room below the last row */
+.grid,
+.loading {
+    padding: var(--cpd-space-2x);
+}
+
+.list {
+    margin: 0;
+    padding: 0;
+}
+
+/* Telegram's three columns of 100px cells, 2px apart both ways */
+.row,
+.loading {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+}
+
+.row {
+    padding-block-end: 2px;
+}
+
+.loading {
+    grid-auto-rows: 100px;
+    align-content: start;
+    /* Fills what the search leaves, without scrolling */
+    flex: 1 1 0;
+    min-block-size: 0;
+    overflow: hidden;
+}
+
+.cell,
+.placeholder {
+    block-size: 100px;
+    min-inline-size: 0;
+}
+
+.placeholder {
+    background-color: var(--cpd-color-bg-subtle-secondary);
+}
+
+/* Square corners, as in Telegram; the gray shows until the GIF loads */
+.gif {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: hidden;
+    background-color: var(--cpd-color-bg-subtle-secondary);
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+    }
+}
+
+.bodyShowHighlight .cell [tabindex="0"] {
+    outline: 2px solid var(--cpd-color-border-focused);
+    outline-offset: -2px;
+}
+
+/* Cropped to fill its cell, as Telegram does */
+.image {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+}
+
+.state {
+    flex: 1 1 auto;
+    block-size: auto;
+}
+
+/* Retry under a state's line or at the grid's end, a text button in the accent */
+.textButton {
+    padding: var(--cpd-space-1x) var(--cpd-space-2x);
+    border: none;
+    border-radius: var(--tl-radius-control);
+    background: none;
+    color: var(--cpd-color-text-action-accent);
+    font: var(--cpd-font-body-md-semibold);
+    letter-spacing: var(--cpd-font-letter-spacing-body-md);
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+    }
+}
+
+.moreFailed {
+    display: grid;
+    place-items: center;
+    padding-block: var(--cpd-space-2x);
+}

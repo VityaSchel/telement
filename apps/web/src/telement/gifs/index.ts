@@ -6,12 +6,14 @@ Please see LICENSE files in the repository root for full details.
 */
 
 /*
- * Telement's GIF search on GIPHY and sending a GIF as an uploaded copy, which the composer drawer's GIFs tab builds on.
+ * Telement's GIF search on GIPHY, sending a GIF as an uploaded copy, and the user's GIFs, which the composer drawer's
+ * GIFs tab and the message menu build on.
  */
 
 export { giphyApiKey } from "./giphyConfig";
-export { GiphyClient, type GiphyClientOptions, type GiphyPage, type GiphyRequestOptions } from "./GiphyClient";
+export { GiphyClient, type GiphyPage } from "./GiphyClient";
 export { GiphyError, type GiphyErrorKind } from "./GiphyError";
 export type { GiphyGif, GiphyImage } from "./parseGiphyResponse";
-export { GifDownloadError, type GifDownloadFailure } from "./downloadGifFile";
-export { sendGif, type SendGifOptions } from "./sendGif";
+export { sendGif, sendSavedGif } from "./sendGif";
+export { getSavedGifs, SAVED_GIFS_EVENT_TYPE, type SavedGif } from "./savedGifs";
+export { findSavedGifOfMessage, isGifMessage } from "./gifLibrary";

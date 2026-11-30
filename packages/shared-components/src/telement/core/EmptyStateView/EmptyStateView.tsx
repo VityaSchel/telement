@@ -27,13 +27,14 @@ interface PanelProps extends CommonProps {
     children?: ReactNode;
 }
 
-/** The empty state of a popover, such as the threads activity: the tile and a caption, without a title or buttons. */
+/** The empty state of a popover, such as the threads activity: the tile and a caption, without a title. */
 interface CompactProps extends CommonProps {
     size: "compact";
     title?: never;
     /** What is empty, in 13px secondary text */
     description: ReactNode;
-    children?: never;
+    /** A text button that helps, such as Retry, 16px under the caption */
+    children?: ReactNode;
 }
 
 /**
@@ -44,12 +45,14 @@ export type EmptyStateViewProps = PanelProps | CompactProps;
 /**
  * What a panel or popover shows when it has nothing to list: an icon in a 56px tile, then a title and a description, and
  * the buttons that would fill it, all centered in the space it is given. The panel size is for the right panel, the room
- * list and a space's home; the compact one, the tile and a 13px caption, is for popovers.
+ * list and a space's home; the compact one, the tile and a 13px caption, and a text button where one helps, is for
+ * popovers.
  *
  * @example
  * ```tsx
  * <EmptyStateView Icon={ThreadsIcon} title="No threads yet" description="Reply to a message to start one." />
  * <EmptyStateView size="compact" Icon={ThreadsIcon} description="You don't have unread threads." />
+ * <EmptyStateView size="compact" Icon={OfflineIcon} description="You're offline."><RetryButton /></EmptyStateView>
  * ```
  */
 export function EmptyStateView({

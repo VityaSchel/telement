@@ -88,6 +88,8 @@ import { getMediaVisibility, setMediaVisibility } from "../../../utils/media/med
 import { shouldDisplayReply } from "../../../utils/Reply";
 import { checkMediaSavingAllowed, saveMediaAs } from "../../../telement/media/saveMediaAs";
 import { StickerMenuOptions } from "../../../telement/message-context-menu/StickerMenuOptions";
+import { GifMenuOption } from "../../../telement/message-context-menu/GifMenuOption";
+import { isGifMessage } from "../../../telement/gifs";
 import { MessageQuickReactions } from "../../../telement/message-context-menu/MessageQuickReactions";
 import { getMessageText } from "../../../telement/message-context-menu/getMessageText";
 import { SeenByMenuItem } from "../../../telement/message-context-menu/SeenByMenuItem";
@@ -770,6 +772,12 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
             );
         }
 
+        // Telement: Save GIF or Remove from GIFs for the GIFs tab, first among the picture's items as in Telegram
+        let saveGifButton: JSX.Element | undefined;
+        if (contentActionable && isGifMessage(mxEvent)) {
+            saveGifButton = <GifMenuOption client={cli} mxEvent={mxEvent} onFinished={this.closeMenu} />;
+        }
+
         const selectedText = getSelectedText();
 
         let copyButton: JSX.Element | undefined;
@@ -889,9 +897,10 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
         }
 
         let nativeItemsList: JSX.Element | undefined;
-        if (copyButton || quoteButton || copyImageButton || saveAsButton || copyLinkButton) {
+        if (saveGifButton || copyButton || quoteButton || copyImageButton || saveAsButton || copyLinkButton) {
             nativeItemsList = (
                 <IconizedContextMenuOptionList>
+                    {saveGifButton}
                     {copyButton}
                     {quoteButton}
                     {copyImageButton}

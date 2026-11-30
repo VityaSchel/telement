@@ -3121,6 +3121,7 @@
         "composer": {
             "cancel_reply": "Cancel reply",
             "file": "File",
+            "gifs": "GIFs",
             "photo_or_video": "Photo or video",
             "placeholder": "Write a message…",
             "reply_to": "Reply to %(name)s",
@@ -3135,7 +3136,17 @@
             "misconfigured": "Your Telement is misconfigured"
         },
         "gifs": {
-            "preparing": "Preparing GIF…"
+            "gif_removed": "GIF removed",
+            "gif_saved": "GIF saved",
+            "gif_saved_replacing": "GIF saved in place of the oldest one",
+            "preparing": "Preparing GIF…",
+            "remove_failed": "Couldn't remove the GIF",
+            "remove_from_gifs": "Remove from GIFs",
+            "save_failed": "Couldn't save the GIF",
+            "save_gif": "Save GIF",
+            "saved": "Your GIFs",
+            "send_failed": "Couldn't send the GIF.",
+            "trending": "Trending"
         },
         "identity_server": {
             "change_server_prompt": "If you don't want to use <server /> to discover and be discoverable by existing contacts you know, enter another identity server above.",

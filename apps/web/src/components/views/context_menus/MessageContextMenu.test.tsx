@@ -54,6 +54,8 @@ import { MediaPreviewValue } from "../../../@types/media_preview";
 import * as recent from "../../../emojipicker/recent";
 import { formatDate } from "../../../DateUtils";
 import { type IReadReceiptProps } from "../rooms/EventTile";
+import { toggleSavedGif } from "../../../telement/gifs/toggleSavedGif";
+import { SAVED_GIFS_EVENT_TYPE } from "../../../telement/gifs";
 
 vi.mock("../../../utils/strings", () => ({
     getSelectedText: vi.fn(),
@@ -71,6 +73,7 @@ vi.mock("../../../telement/message-context-menu/copyImageToClipboard", () => ({
     canCopyImageToClipboard: vi.fn(),
     copyImageToClipboard: vi.fn(),
 }));
+vi.mock("../../../telement/gifs/toggleSavedGif", () => ({ toggleSavedGif: vi.fn(() => Promise.resolve()) }));
 vi.mock("../../../Resend", () => ({
     default: { resend: vi.fn(), removeFromQueue: vi.fn() },
 }));
@@ -1107,6 +1110,50 @@ describe("MessageContextMenu", () => {
             createRightClickMenuWithContent(createMessageEventContent("hello"));
 
             expect(screen.queryByRole("menuitem", { name: "View source" })).toBeNull();
+        });
+    });
+
+    describe("GIFs", () => {
+        const gif = {
+            msgtype: "m.image",
+            body: "GIF",
+            url: "mxc://server/gif",
+            info: { "mimetype": "image/gif", "size": 900, "w": 480, "h": 270, "org.matrix.msc4230.is_animated": true },
+        };
+
+        it("offers to save an animated picture to the user's GIFs, first among the picture's items", () => {
+            vi.mocked(canCopyImageToClipboard).mockReturnValue(true);
+            const onFinished = vi.fn();
+            const mxEvent = new MatrixEvent({ type: EventType.RoomMessage, content: gif });
+
+            createMenu(mxEvent, { rightClick: true, loadImage: vi.fn(), onFinished });
+            const saveGif = screen.getByRole("menuitem", { name: "Save GIF" });
+            expect(within(saveGif.parentElement!).getAllByRole("menuitem")[0]).toBe(saveGif);
+            expect(saveGif.nextElementSibling).toHaveAccessibleName("Copy image");
+            fireEvent.click(saveGif);
+
+            expect(onFinished).toHaveBeenCalled();
+            expect(toggleSavedGif).toHaveBeenCalledWith(MatrixClientPeg.safeGet(), mxEvent);
+        });
+
+        it("offers to remove a GIF the user saved", () => {
+            const client = MatrixClientPeg.safeGet();
+            vi.mocked(client.getAccountData).mockImplementation((type) =>
+                type === SAVED_GIFS_EVENT_TYPE
+                    ? new MatrixEvent({ type, content: { gifs: [{ url: gif.url, body: "GIF", info: gif.info }] } })
+                    : undefined,
+            );
+
+            createMenuWithContent(gif);
+
+            expect(screen.getByRole("menuitem", { name: "Remove from GIFs" })).toBeInTheDocument();
+            expect(screen.queryByRole("menuitem", { name: "Save GIF" })).toBeNull();
+        });
+
+        it("is not offered for a picture that doesn't move", () => {
+            createMenuWithContent({ ...gif, info: { mimetype: "image/jpeg", w: 480, h: 270 } });
+
+            expect(screen.queryByRole("menuitem", { name: "Save GIF" })).toBeNull();
         });
     });
 

@@ -18,7 +18,7 @@ import "../../tokens.css";
 import * as stories from "./EmptyStateView.stories";
 import { EmptyStateView } from "./EmptyStateView";
 
-const { Panel, PanelWithActions, Compact } = composeStories(stories);
+const { Panel, PanelWithActions, Compact, CompactWithAction } = composeStories(stories);
 
 /** The box the stories put the empty state in */
 function area(): DOMRect {
@@ -129,6 +129,16 @@ describe("EmptyStateView", () => {
         expect(getComputedStyle(caption).color).toBe(tokenColor("--cpd-color-text-secondary"));
         expect(caption.getBoundingClientRect().top - tile().getBoundingClientRect().bottom).toBe(16);
         expect(caption.getBoundingClientRect().width).toBeLessThanOrEqual(280);
+    });
+
+    it("puts a compact state's text button 16px under its caption, centered on it", () => {
+        render(<CompactWithAction />);
+        const caption = screen.getByText("You're offline.").getBoundingClientRect();
+        const button = screen.getByRole("button", { name: "Retry" }).getBoundingClientRect();
+
+        expect(button.top - caption.bottom).toBe(16);
+        expect(button.left + button.width / 2).toBeCloseTo(caption.left + caption.width / 2, 0);
+        expect(button.width).toBeLessThan(caption.width * 2);
     });
 
     it("hides the tile's icon from assistive technology, which reads the text alone", () => {

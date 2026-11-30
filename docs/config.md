@@ -498,9 +498,9 @@ Telement searches for GIFs on [GIPHY](https://developers.giphy.com/docs/api/), w
 }
 ```
 
-Without a key there is no GIF search. The key can't be kept secret: anyone can read it in `config.json` and in the
-requests the app sends to GIPHY, and every user of the deployment shares its rate limit (a new key allows 100 requests
-an hour until GIPHY makes it a production key). GIPHY asks for a separate key on each platform, so a web deployment
+Without a key there is no GIF search: the composer's drawer has no GIFs tab. The key can't be kept secret: anyone can
+read it in `config.json` and in the requests the app sends to GIPHY, and every user of the deployment shares its rate
+limit (a new key allows 100 requests an hour until GIPHY makes it a production key). GIPHY asks for a separate key on each platform, so a web deployment
 shouldn't reuse the key of a desktop build. GIPHY gets what users search for and their IP address, but nothing that
 names their Matrix account. Telement Desktop's release builds add the key when they're built, as "Building" in
 `TELEMENT.md` describes.

@@ -18,7 +18,9 @@ import { ChevronFace } from "../../components/structures/ContextMenu";
 import UIStore from "../../stores/UIStore";
 import { ComposerDrawerTab, ComposerDrawerViewModel } from "../../viewmodels/telement/composer/ComposerDrawerViewModel";
 import { ComposerDrawerButton } from "./ComposerDrawerButton";
+import SdkConfig from "../../SdkConfig";
 import type { StickersTabProps } from "./StickersTab";
+import type { GifsTabProps } from "./GifsTab";
 
 // The real picker lays out its grid with measured sizes, which happy-dom doesn't provide. Like the real one, the stand-in
 // starts with a search field and marks its selected category for the focus lock.
@@ -43,6 +45,16 @@ vi.mock("./StickersTab", () => ({
     ),
 }));
 
+// The GIFs tab has its own tests too
+vi.mock("./GifsTab", () => ({
+    GifsTab: ({ room, relation, replyToEvent, apiKey, onFinished }: GifsTabProps) => (
+        <button onClick={onFinished}>
+            GIFs for {room.roomId} in {relation?.event_id ?? "the room"}, replying to {replyToEvent?.getId()}, with{" "}
+            {apiKey}
+        </button>
+    ),
+}));
+
 describe("ComposerDrawerButton", () => {
     const room = new Room("!room:example.org", stubClient(), "@me:example.org");
     const replyToEvent = mkEvent({
@@ -63,6 +75,7 @@ describe("ComposerDrawerButton", () => {
     afterEach(() => {
         // The drawer reopens on the tab used last; every test starts on Emoji
         new ComposerDrawerViewModel().onTabSelected(ComposerDrawerTab.Emoji);
+        SdkConfig.reset();
     });
 
     it("opens the emoji picker and inserts the chosen emoji", async () => {
@@ -104,7 +117,7 @@ describe("ComposerDrawerButton", () => {
         renderButton();
         await userEvent.click(screen.getByRole("button", { name: "Emoji" }));
         await waitFor(() => expect(screen.getByRole("tab", { name: "Smileys & People" })).toHaveFocus());
-        // Where Compound puts a menu, such as a sticker's: outside the drawer, under the page's body
+        // Where Compound puts a menu, such as a sticker's or a GIF's: outside the drawer, under the page's body
         const menu = document.createElement("div");
         menu.setAttribute("data-radix-menu-content", "");
         const item = document.createElement("button");
@@ -179,5 +192,30 @@ describe("ComposerDrawerButton", () => {
         await userEvent.click(button);
 
         expect(screen.getByRole("tab", { name: "Stickers" })).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("has a GIFs tab after Stickers with a GIPHY key, sending in the composer's thread and closing the drawer", async () => {
+        SdkConfig.put({ giphy: { api_key: "test-key" } });
+        const relation = { rel_type: "m.thread", event_id: "$thread" };
+        render(
+            <ComposerDrawerButton
+                addEmoji={vi.fn(() => true)}
+                room={room}
+                relation={relation}
+                replyToEvent={replyToEvent}
+            />,
+        );
+        await userEvent.click(screen.getByRole("button", { name: "Emoji" }));
+
+        const tabs = within(screen.getByRole("tablist")).getAllByRole("tab");
+        expect(tabs.map((tab) => tab.textContent)).toEqual(["Emoji", "Stickers", "GIFs"]);
+        await userEvent.click(screen.getByRole("tab", { name: "GIFs" }));
+        await userEvent.click(
+            screen.getByRole("button", {
+                name: "GIFs for !room:example.org in $thread, replying to $reply, with test-key",
+            }),
+        );
+
+        await waitFor(() => expect(screen.queryByRole("tablist")).toBeNull());
     });
 });

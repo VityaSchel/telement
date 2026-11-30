@@ -17,6 +17,8 @@ import { type ButtonEvent } from "../../components/views/elements/AccessibleButt
 import { CollapsibleButton } from "../../components/views/rooms/CollapsibleButton";
 import { EmojiPickerWithRecents } from "../../emojipicker/EmojiPickerWithRecents";
 import { ComposerDrawerTab, ComposerDrawerViewModel } from "../../viewmodels/telement/composer/ComposerDrawerViewModel";
+import { giphyApiKey } from "../gifs";
+import { GifsTab } from "./GifsTab";
 import { StickersTab, type StickersTabProps } from "./StickersTab";
 
 interface ComposerDrawerButtonProps extends Omit<StickersTabProps, "onFinished"> {
@@ -34,33 +36,41 @@ interface ComposerDrawerProps extends Omit<ComposerDrawerButtonProps, "menuPosit
     onClose: () => void;
 }
 
-function ComposerDrawer({ addEmoji, onClose, ...stickersProps }: ComposerDrawerProps): JSX.Element {
-    const vm = useCreateAutoDisposedViewModel(() => new ComposerDrawerViewModel());
+function ComposerDrawer({ addEmoji, onClose, ...tabProps }: ComposerDrawerProps): JSX.Element {
+    // Builds without a GIPHY key, such as forks', have no GIFs tab
+    const giphyKey = giphyApiKey();
+    const vm = useCreateAutoDisposedViewModel(() => new ComposerDrawerViewModel({ showGifs: giphyKey !== undefined }));
     const { activeTab } = useViewModel(vm);
+
+    let content: JSX.Element;
+    if (activeTab === ComposerDrawerTab.Stickers) {
+        content = <StickersTab {...tabProps} onFinished={onClose} />;
+    } else if (activeTab === ComposerDrawerTab.Gifs && giphyKey) {
+        content = <GifsTab {...tabProps} apiKey={giphyKey} onFinished={onClose} />;
+    } else {
+        content = <EmojiPickerWithRecents onChoose={addEmoji} onFinished={onClose} showQuickReactions={false} />;
+    }
 
     return (
         <ComposerDrawerView vm={vm} className="mx_TelementComposerDrawer">
-            {activeTab === ComposerDrawerTab.Stickers ? (
-                <StickersTab {...stickersProps} onFinished={onClose} />
-            ) : (
-                <EmojiPickerWithRecents onChoose={addEmoji} onFinished={onClose} showQuickReactions={false} />
-            )}
+            {content}
         </ComposerDrawerView>
     );
 }
 
 /**
  * Whether the drawer's focus lock looks after the focused element: not in one of Compound's menus opened from the
- * drawer, such as a sticker's, which keeps the focus itself while it is open and gives it back when it closes. The
- * lock would otherwise pull the focus back into the drawer, and the two would fight forever, freezing the app, when the
- * menu is opened from the keyboard and focuses its first item.
+ * drawer, such as a sticker's or a GIF's, which keeps the focus itself while it is open and gives it back when it
+ * closes. The lock would otherwise pull the focus back into the drawer, and the two would fight forever, freezing the
+ * app, when the menu is opened from the keyboard and focuses its first item.
  */
 function isOutsideMenu(element: HTMLElement): boolean {
     return !element.closest("[data-radix-menu-content]");
 }
 
 /**
- * The emoji button of the Telegram composer layout. It opens a drawer with Emoji and Stickers tabs above the composer.
+ * The emoji button of the Telegram composer layout. It opens a drawer with Emoji, Stickers and GIFs tabs above the
+ * composer.
  */
 export function ComposerDrawerButton({ menuPosition, ...drawerProps }: ComposerDrawerButtonProps): JSX.Element {
     const [menuDisplayed, button, openMenu, closeMenu] = useContextMenu();
