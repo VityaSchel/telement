@@ -1207,26 +1207,29 @@ Do not repeat:
       and a sticker's emoji are kept as the editor keeps them (emoji only, without repeats, 20 at most). Each refusal
       has its reason (`StickerZipError`: not a zip, no manifest, a bad manifest, an unknown format, an unsupported
       version, too large, a bad entry, or nothing to import, with what was left out).
-    - `importStickerPack(client, parsed, { onProgress, signal, allowDuplicate })` makes each still sticker a sticker as
-      the editor does (`prepareStickerImage`, then `uploadStickerImage`), three at a time, with its emoji
-      (`dev.hloth.telement.emoji`, the first as `body`), but never scales one up: a custom emoji set's 100px images go
-      up as they are, Telegram's own files, rather than grow blurred and heavier at 512 (user's pick, 2026-12-01). Their
-      `info` follows the same halving rule as every sticker's, so they show at 50px in apps that size stickers by it,
-      sharp on a 2× screen and close to Telegram's own emoji size; Telement's timeline shows every sticker at 208px
-      whatever its `info`. A sticker whose image can't be read is left out and counted;
-      another failed upload is tried once more, after the time a rate-limiting server asks for (else 2 s, 30 s at most),
-      before the import fails. The set's still icon becomes the pack's icon (`preparePackIcon`), else the pack shows its
-      first sticker. The pack, named after the set, is created in the user's pack room and enabled, and names the set in
-      its `pack` part as `dev.hloth.telement.imported_from` (`{"source": "telegram", "name": <set name>}`), so that
-      `findImportedPacks` finds a set imported before by its name, without case, and the import refuses it before
-      uploading anything unless allowed. A set that doesn't fit one pack (more than 120 stickers, as custom emoji sets
-      hold up to 200, or more than 60 000 bytes of content) is split in order into as many packs as it fills, "Title
-      (1)", "Title (2)" and so on, the set's icon on the first only. The result has the packs, how many stickers they
-      hold, those left out (animated, video, invalid), those without emoji, and notes for a mask set, a custom emoji set
-      and a split. Progress is told after each sticker and when saving; the signal cancels the uploads under way and
-      saves no further pack. `prepareStickerPackImport` stops before saving and returns the packs as drafts, which
-      `openPackEditor(client, undefined, draft)` opens in the editor to review: its stickers are new, Done saves the
-      pack with its source, and closing asks first.
+    - The import streams into the editor rather than uploading first (user's pick, 2026-12-01: each tile shows its own
+      upload): `planStickerPackImport(client, parsed)` makes the set into the packs to review, uploading and saving
+      nothing. Its still stickers go in one pack named after the set when they fit, else are split in order into as
+      many packs as they fill, "Title (1)", "Title (2)" and so on, each up to 120 stickers (custom emoji sets hold up to
+      200) and 60 000 bytes of content once uploaded. As nothing is uploaded yet, the size is told from what each
+      sticker's entry will hold, with media IDs of 32 characters on the user's server (Synapse's are 24) and file sizes
+      of seven digits; the editor's own check stays the last word. Only the first pack keeps the set's still icon and
+      the count of stickers left out. Each names the set in its `pack` part as `dev.hloth.telement.imported_from`
+      (`{"source": "telegram", "name": <set name>}`), so that `findImportedPacks` finds a set imported before by its
+      short name, without case. A mask set comes in as regular stickers and a custom emoji set as a sticker pack.
+    - `openImportEditor(client, draft)` opens the editor on one such pack and resolves, once it closes, with whether
+      Done saved it. The pack's stickers show at once with their emoji and upload from there, three at a time, each
+      tile under the ring that fills as it uploads, through `uploadImportedSticker`, which makes a sticker as the editor
+      does (`prepareStickerImage`, then `uploadStickerImage`) but never scales one up and tries a failed upload once
+      more, after the time a rate-limiting server asks for (else 2 s, 30 s at most). A custom emoji set's 100px images
+      thus go up as they are, Telegram's own files, rather than grow blurred and heavier at 512 (user's pick,
+      2026-12-01). Their `info` follows the same halving rule as every sticker's, so they show at 50px in apps that size
+      stickers by it, sharp on a 2× screen and close to Telegram's own emoji size; Telement's timeline shows every
+      sticker at 208px whatever its `info`. A sticker whose image can't be read, or whose upload failed twice, shows as
+      a failed tile saying why, which Done leaves out. The set's icon shows at once and uploads as the editor's Change
+      icon does (`preparePackIcon`), else the pack shows its first sticker. Done waits for every upload, the icon's
+      included, and for every sticker to have an emoji, and saves the pack with its source in the user's pack room,
+      enabled; closing asks first. Images added in the editor now upload three at a time too.
     - Tests: unit tests of the pack model, `ImagePackStore`, `ImagePackWriter`, the enabled list, pack edits, sending,
       recent and favorite stickers, emoji, sizes, toasts, uploads and the Telegram import
       (`apps/web/src/telement/stickers/`, with browser tests of `prepareStickerImage` on real PNG, WebP and GIF images

@@ -8,11 +8,15 @@ Please see LICENSE files in the repository root for full details.
 import { beforeAll, describe, expect, it } from "vitest";
 import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 
-import type { prepareStickerPackImport as prepareStickerPackImportType } from "./importStickerPack";
+import type {
+    planStickerPackImport as planStickerPackImportType,
+    uploadImportedSticker as uploadImportedStickerType,
+} from "./importStickerPack";
 import type { parseStickerZip as parseStickerZipType } from "./parseStickerZip";
 import { fakeWebp, manifestSticker, telegramManifest, telegramStickersZip } from "./__mocks__/telegramStickersZip";
 
-let prepareStickerPackImport: typeof prepareStickerPackImportType;
+let planStickerPackImport: typeof planStickerPackImportType;
+let uploadImportedSticker: typeof uploadImportedStickerType;
 let parseStickerZip: typeof parseStickerZipType;
 
 /**
@@ -45,6 +49,7 @@ async function sizeOf(blob: Blob): Promise<[number, number]> {
 function uploadingClient(): { client: MatrixClient; uploaded: (url: string) => Blob } {
     const uploads: Blob[] = [];
     const client = {
+        getDomain: () => "example.org",
         uploadContent: async (file: Blob) => {
             uploads.push(file);
             return { content_uri: `mxc://example.org/${uploads.length - 1}` };
@@ -57,37 +62,35 @@ describe("importing a Telegram sticker zip", () => {
     beforeAll(async () => {
         // The emoji dependency reads Node's `process`, which the browser lacks
         Object.assign(globalThis, { process: { env: {} } });
-        ({ prepareStickerPackImport } = await import("./importStickerPack"));
+        ({ planStickerPackImport, uploadImportedSticker } = await import("./importStickerPack"));
         ({ parseStickerZip } = await import("./parseStickerZip"));
     });
 
-    it("decodes the WebP stickers and icon of a zip the bot made, and uploads them as they are", async () => {
+    it("decodes the WebP stickers of a zip the bot made, and uploads them as they are", async () => {
         const { client, uploaded } = uploadingClient();
         const parsed = await parseStickerZip(await botFixture());
-
-        const { packs, skipped } = await prepareStickerPackImport(client, parsed, { allowDuplicate: true });
-
-        expect(skipped).toEqual({ animated: 1, video: 1, invalid: 0 });
-        const [pack] = packs;
+        const [pack] = planStickerPackImport(client, parsed);
         expect(pack.name).toBe('Telement <fixture> & "friends"');
-        const icon = uploaded(pack.avatarUrl!);
-        expect(icon.type).toBe("image/webp");
-        await expect(sizeOf(icon)).resolves.toEqual([100, 100]);
-        expect(
-            pack.stickers.map(({ emoji, info }) => [emoji, info.w, info.h, info.mimetype, info.is_animated]),
-        ).toEqual([
-            [["😀"], 256, 256, "image/webp", false],
-            [["👍"], 256, 192, "image/webp", false],
+        await expect(sizeOf(pack.icon!)).resolves.toEqual([100, 100]);
+
+        const stickers = await Promise.all(
+            pack.stickers.map((sticker) =>
+                uploadImportedSticker(client, sticker.blob, { abortController: new AbortController() }),
+            ),
+        );
+
+        expect(stickers.map(({ info }) => [info.w, info.h, info.mimetype, info.is_animated])).toEqual([
+            [256, 256, "image/webp", false],
+            [256, 192, "image/webp", false],
         ]);
         // Telegram's still stickers are 512px WebP already, so the files go up untouched
-        expect(pack.stickers.map((sticker) => uploaded(sticker.url))).toEqual(parsed.stickers.map((s) => s.blob));
-        expect(pack.stickers.map((sticker) => sticker.info.thumbnail_url)).toEqual(pack.stickers.map((s) => s.url));
+        expect(stickers.map((sticker) => uploaded(sticker.url))).toEqual(parsed.stickers.map((s) => s.blob));
+        expect(stickers.map((sticker) => sticker.info.thumbnail_url)).toEqual(stickers.map((s) => s.url));
     });
 
-    it("keeps a small sticker, such as a custom emoji, at its own size, and leaves out one that doesn't decode", async () => {
+    it("keeps a small sticker, such as a custom emoji, at its own size, and refuses one that doesn't decode", async () => {
         const { client, uploaded } = uploadingClient();
         const emoji = await drawnWebp(100, 100);
-        const zipFile = new Blob([emoji as Uint8Array<ArrayBuffer>]);
         const zip = telegramStickersZip(
             telegramManifest({
                 sticker_type: "custom_emoji",
@@ -95,18 +98,16 @@ describe("importing a Telegram sticker zip", () => {
             }),
             { "001.webp": emoji, "002.webp": fakeWebp("broken") },
         );
+        const [pack] = planStickerPackImport(client, await parseStickerZip(zip));
+        const upload = (blob: Blob): ReturnType<typeof uploadImportedSticker> =>
+            uploadImportedSticker(client, blob, { abortController: new AbortController() });
 
-        const prepared = await prepareStickerPackImport(client, await parseStickerZip(zip), { allowDuplicate: true });
+        const sticker = await upload(pack.stickers[0].blob);
 
-        expect(prepared).toMatchObject({
-            skipped: { animated: 0, video: 0, invalid: 1 },
-            notes: ["custom_emoji_as_stickers"],
-        });
-        const [sticker] = prepared.packs[0].stickers;
-        expect(prepared.packs[0].stickers).toHaveLength(1);
         // Shown at half its size, as every sticker is, so that it stays sharp on a 2× screen
         expect(sticker.info).toMatchObject({ w: 50, h: 50, mimetype: "image/webp" });
-        expect(uploaded(sticker.url).size).toBe(zipFile.size);
+        expect(uploaded(sticker.url).size).toBe(emoji.length);
         await expect(sizeOf(uploaded(sticker.url))).resolves.toEqual([100, 100]);
+        await expect(upload(pack.stickers[1].blob)).rejects.toMatchObject({ reason: "undecodable" });
     });
 });

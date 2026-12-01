@@ -33,7 +33,6 @@ import {
     MAX_PACK_CONTENT_BYTES,
     MAX_STICKER_EMOJI,
     MAX_STICKERS_PER_PACK,
-    type NewPack,
     packContentSize,
     type PackEdits,
     PackPermissionError,
@@ -45,6 +44,8 @@ import {
     stickerAnimation,
     StickerImageError,
     StickerImageProblem,
+    type StickerPackDraft,
+    uploadImportedSticker,
     uploadStickerImage,
     watchStickerAnimation,
 } from "../../../telement/stickers";
@@ -55,18 +56,20 @@ import { stickerItem } from "./stickerItem";
 const NEARLY_FULL = 0.9;
 /** The size of the server's thumbnail of a pack's icon: 64px at 2×. */
 const ICON_SIZE = 128;
+/** How many stickers upload at once, so that a whole imported set doesn't hit the server's rate limit. */
+const CONCURRENT_UPLOADS = 3;
 
 export interface StickerPackEditorViewModelProps {
     client: MatrixClient;
     /** The pack to edit, or the room to create a pack in; without it, a new pack in the user's own pack room. */
     target?: PackEditorTarget;
     /**
-     * What a new pack opens with, such as an imported set to review before saving: its name, icon and stickers, already
-     * uploaded, and more of its `pack` part to save with it. Ignored when editing a pack.
+     * An imported pack to review before saving: its name, and its icon and stickers, which upload as the editor opens,
+     * and more of its `pack` part to save with it. Ignored when editing a pack.
      */
-    draft?: NewPack;
-    /** Closes the editor. */
-    onFinished: () => void;
+    draft?: StickerPackDraft;
+    /** Closes the editor, saying whether Done saved the pack. */
+    onFinished: (saved: boolean) => void;
 }
 
 /** A sticker as the editor keeps it: in the pack, being uploaded, or failed. */
@@ -102,11 +105,12 @@ function problemText(error: unknown): string {
 }
 
 /**
- * View model of the sticker pack editor, for a new pack (in the user's own pack room, or in a room for its members) or
- * one the user may change. It keeps the editor's changes until Done, which writes them in one state event: a new pack
- * with its stickers, or the changes applied to the pack as it is by then, so that another device's change made
- * meanwhile is kept (see {@link applyPackEdits}). Images added are made into stickers and uploaded at once, each with
- * its progress, or why it failed. Closing with changes asks first.
+ * View model of the sticker pack editor, for a new pack (in the user's own pack room, or in a room for its members), an
+ * imported one to review, or one the user may change. It keeps the editor's changes until Done, which writes them in
+ * one state event: a new pack with its stickers, or the changes applied to the pack as it is by then, so that another
+ * device's change made meanwhile is kept (see {@link applyPackEdits}). Images added, and an imported pack's stickers as
+ * it opens, are made into stickers and uploaded, a few at once, each with its progress, or why it failed. Closing with
+ * changes asks first.
  */
 export class StickerPackEditorViewModel
     extends BaseViewModel<StickerPackEditorViewSnapshot, StickerPackEditorViewModelProps>
@@ -128,6 +132,9 @@ export class StickerPackEditorViewModel
     /** Set once the editor closes on its own, so that closing asks nothing more. */
     private finishing = false;
     private readonly objectUrls = new Set<string>();
+    /** Uploads waiting for one of the {@link CONCURRENT_UPLOADS} to finish. */
+    private readonly waitingUploads: Array<() => Promise<void>> = [];
+    private runningUploads = 0;
 
     public constructor(props: StickerPackEditorViewModelProps) {
         const { client, target } = props;
@@ -137,11 +144,11 @@ export class StickerPackEditorViewModel
                 : undefined;
         const draft = target?.stateKey === undefined ? props.draft : undefined;
         const name = pack?.name ?? draft?.name ?? "";
-        const avatarUrl = pack?.content.pack?.avatar_url ?? draft?.avatarUrl;
+        const avatarUrl = pack?.content.pack?.avatar_url;
         super(props, {
             name,
             hasOwnIcon: !!avatarUrl,
-            iconBusy: false,
+            iconBusy: !!draft?.icon,
             stickers: [],
             maxEmoji: MAX_STICKER_EMOJI,
             recentEmoji: recentEmoji.get(),
@@ -166,28 +173,42 @@ export class StickerPackEditorViewModel
             emoji: image.emoji,
             status: "ready",
         }));
-        // A draft's stickers are new to the pack, so that closing asks before throwing them away
-        const draftStickers = (draft?.stickers ?? []).map(({ url, info, emoji }): EditorSticker => ({
-            id: `new-${this.nextId++}`,
-            url,
-            info,
-            emoji,
-            status: "ready",
-        }));
-        this.stickers = [...packStickers, ...draftStickers];
+        // A draft's stickers are new to the pack, so that closing asks before throwing them away, and upload from here
+        const draftStickers = (draft?.stickers ?? []).map(({ blob, emoji }): [EditorSticker, Blob] => [
+            {
+                id: `new-${this.nextId++}`,
+                emoji,
+                status: "uploading",
+                progress: 0,
+                preview: { src: this.objectUrl(blob) },
+                abort: new AbortController(),
+            },
+            blob,
+        ]);
+        this.stickers = [...packStickers, ...draftStickers.map(([sticker]) => sticker)];
         this.originalOrder = packStickers.map((sticker) => sticker.id);
         this.before = {
             name: pack?.name ?? "",
             avatarUrl: pack?.content.pack?.avatar_url,
             emoji: Object.fromEntries(packStickers.map((sticker) => [sticker.shortcode!, sticker.emoji])),
         };
+        // The set's icon shows at once, and goes back to the first sticker if it can't be uploaded
+        if (draft?.icon) this.iconPreview = this.objectUrl(draft.icon);
         this.refresh();
 
         this.disposables.track(watchStickerAnimation(() => this.snapshot.merge({ animation: stickerAnimation() })));
         this.disposables.track(() => {
+            this.waitingUploads.length = 0;
             for (const sticker of this.stickers) sticker.abort?.abort();
             for (const url of this.objectUrls) URL.revokeObjectURL(url);
         });
+
+        if (draft?.icon) {
+            void this.uploadIcon(draft.icon, () => {
+                this.iconPreview = undefined;
+            });
+        }
+        for (const [sticker, blob] of draftStickers) this.queueUpload(sticker.id, blob, true);
     }
 
     private objectUrl(blob: Blob): string {
@@ -278,9 +299,11 @@ export class StickerPackEditorViewModel
             hasOwnIcon: !!this.avatarUrl,
             canAdd: count < MAX_STICKERS_PER_PACK,
             note: this.note(count, size, uploading, needsEmoji),
+            // Not while the icon uploads either, as the pack would be saved without it
             canSave:
                 named &&
                 !uploading &&
+                !this.getSnapshot().iconBusy &&
                 !needsEmoji &&
                 size <= MAX_PACK_CONTENT_BYTES &&
                 (this.pack !== undefined || count > 0),
@@ -294,30 +317,34 @@ export class StickerPackEditorViewModel
     };
 
     public changeIcon = (file: File): void => {
-        this.snapshot.merge({ iconBusy: true });
-        void (async () => {
-            try {
-                const icon = await preparePackIcon(file);
-                const { content_uri: url } = await this.props.client.uploadContent(icon, {
-                    type: icon.type,
-                    includeFilename: false,
-                });
-                if (this.isDisposed) return;
-                this.avatarUrl = url;
-                this.iconPreview = this.objectUrl(icon);
-            } catch (e) {
-                logger.warn("Failed to change a sticker pack's icon", e);
-                showStickerToast(
-                    e instanceof StickerImageProblem ? problemText(e) : _t("telement|stickers|icon_failed"),
-                );
-            } finally {
-                if (!this.isDisposed) {
-                    this.snapshot.merge({ iconBusy: false });
-                    this.refresh();
-                }
-            }
-        })();
+        void this.uploadIcon(file, (e) =>
+            showStickerToast(e instanceof StickerImageProblem ? problemText(e) : _t("telement|stickers|icon_failed")),
+        );
     };
+
+    /** Makes an image the pack's icon, small as icons are, once it is uploaded. */
+    private async uploadIcon(file: Blob, onFailure: (error: unknown) => void): Promise<void> {
+        this.snapshot.merge({ iconBusy: true });
+        this.refresh();
+        try {
+            const icon = await preparePackIcon(file);
+            const { content_uri: url } = await this.props.client.uploadContent(icon, {
+                type: icon.type,
+                includeFilename: false,
+            });
+            if (this.isDisposed) return;
+            this.avatarUrl = url;
+            this.iconPreview = this.objectUrl(icon);
+        } catch (e) {
+            logger.warn("Failed to change a sticker pack's icon", e);
+            if (!this.isDisposed) onFailure(e);
+        } finally {
+            if (!this.isDisposed) {
+                this.snapshot.merge({ iconBusy: false });
+                this.refresh();
+            }
+        }
+    }
 
     public resetIcon = (): void => {
         this.avatarUrl = undefined;
@@ -341,8 +368,25 @@ export class StickerPackEditorViewModel
         if (added.length === 0) return;
         this.stickers = [...this.stickers, ...added.map(([sticker]) => sticker)];
         this.refresh();
-        for (const [sticker, file] of added) void this.upload(sticker.id, file);
+        for (const [sticker, file] of added) this.queueUpload(sticker.id, file, false);
     };
+
+    /** Uploads a sticker once fewer than {@link CONCURRENT_UPLOADS} are under way; it shows as uploading meanwhile. */
+    private queueUpload(id: string, file: Blob, imported: boolean): void {
+        this.waitingUploads.push(() => this.upload(id, file, imported));
+        this.startUploads();
+    }
+
+    private startUploads(): void {
+        while (this.runningUploads < CONCURRENT_UPLOADS && this.waitingUploads.length > 0) {
+            const upload = this.waitingUploads.shift()!;
+            this.runningUploads++;
+            void upload().finally(() => {
+                this.runningUploads--;
+                this.startUploads();
+            });
+        }
+    }
 
     private changeSticker(id: string, change: Partial<EditorSticker>): void {
         if (this.isDisposed) return;
@@ -350,22 +394,35 @@ export class StickerPackEditorViewModel
         this.refresh();
     }
 
-    private async upload(id: string, file: File): Promise<void> {
+    /**
+     * Makes an image a sticker and uploads it, showing its progress. An imported sticker keeps its own size and is
+     * tried twice (see `uploadImportedSticker`).
+     */
+    private async upload(id: string, file: Blob, imported: boolean): Promise<void> {
         const abortController = this.stickers.find((sticker) => sticker.id === id)?.abort;
+        // Taken out of the pack while it waited
+        if (!abortController || abortController.signal.aborted) return;
+        const { client } = this.props;
+        const progressHandler = ({ loaded, total }: { loaded: number; total: number }): void =>
+            this.changeSticker(id, { progress: total ? loaded / total : 0 });
         try {
-            const prepared = await prepareStickerImage(file);
-            if (prepared.still) {
-                const preview = { src: this.objectUrl(prepared.file), stillSrc: this.objectUrl(prepared.still.file) };
-                this.changeSticker(id, { preview });
+            let uploaded: { url: string; info: ImageInfo };
+            if (imported) {
+                uploaded = await uploadImportedSticker(client, file, { abortController, progressHandler });
+            } else {
+                const prepared = await prepareStickerImage(file);
+                if (prepared.still) {
+                    const preview = {
+                        src: this.objectUrl(prepared.file),
+                        stillSrc: this.objectUrl(prepared.still.file),
+                    };
+                    this.changeSticker(id, { preview });
+                }
+                uploaded = await uploadStickerImage(client, prepared, { abortController, progressHandler });
             }
-            const { url, info } = await uploadStickerImage(this.props.client, prepared, {
-                abortController,
-                progressHandler: ({ loaded, total }) =>
-                    this.changeSticker(id, { progress: total ? loaded / total : 0 }),
-            });
-            this.changeSticker(id, { url, info, status: "ready", progress: undefined, abort: undefined });
+            this.changeSticker(id, { ...uploaded, status: "ready", progress: undefined, abort: undefined });
         } catch (e) {
-            if (abortController?.signal.aborted) return;
+            if (abortController.signal.aborted) return;
             logger.warn("Failed to add a sticker", e);
             this.changeSticker(id, { status: "failed", error: problemText(e), preview: undefined, abort: undefined });
         }
@@ -409,9 +466,9 @@ export class StickerPackEditorViewModel
         if (!this.isDisposed) this.snapshot.merge({ busy });
     }
 
-    private finish(): void {
+    private finish(saved: boolean): void {
         this.finishing = true;
-        this.props.onFinished();
+        this.props.onFinished(saved);
     }
 
     /** Whether the target is one of the user's own pack rooms, rather than a room whose members share the pack. */
@@ -426,7 +483,7 @@ export class StickerPackEditorViewModel
     public save = (): void => {
         if (this.busy || !this.getSnapshot().canSave) return;
         if (this.pack && !this.hasChanges()) {
-            this.finish();
+            this.finish(true);
             return;
         }
         this.setBusy(true);
@@ -447,7 +504,7 @@ export class StickerPackEditorViewModel
                     );
                     if (ownRoom) showStickerToast(_t("telement|stickers|pack_added", { name: edits.name }));
                 }
-                this.finish();
+                this.finish(true);
             } catch (e) {
                 logger.error("Failed to save a sticker pack", e);
                 if (e instanceof PackTooLargeError) showStickerToast(_t("telement|stickers|editor_too_large"));
@@ -480,7 +537,7 @@ export class StickerPackEditorViewModel
                         ? _t("telement|stickers|room_pack_deleted", { name })
                         : _t("telement|stickers|pack_removed", { name }),
                 );
-                this.finish();
+                this.finish(false);
             } catch (e) {
                 logger.error("Failed to delete a sticker pack", e);
                 showStickerToast(_t("telement|stickers|pack_remove_failed"));
@@ -511,7 +568,7 @@ export class StickerPackEditorViewModel
     /** Closes the editor, from its × or Escape, asking first when there are changes. */
     public close = (): void => {
         void this.confirmClose().then((close) => {
-            if (close) this.finish();
+            if (close) this.finish(false);
         });
     };
 }

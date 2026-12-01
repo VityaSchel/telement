@@ -120,16 +120,6 @@ export {
     type TelegramStickerType,
     type ZipSticker,
 } from "./parseStickerZip";
+export { type StickerPackDraft, uploadImportedSticker } from "./importStickerPack";
 /** @knipignore - Telegram import's API, for the entry points the user is still picking */
-export {
-    findImportedPacks,
-    importStickerPack,
-    PackAlreadyImportedError,
-    type PreparedStickerImport,
-    prepareStickerPackImport,
-    StickerImportNote,
-    type StickerImportOptions,
-    type StickerImportProgress,
-    type StickerImportResult,
-    type StickerPackDraft,
-} from "./importStickerPack";
+export { findImportedPacks, planStickerPackImport } from "./importStickerPack";

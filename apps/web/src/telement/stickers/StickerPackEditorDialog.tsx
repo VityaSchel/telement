@@ -12,7 +12,7 @@ import { StickerPackEditorView, useCreateAutoDisposedViewModel } from "@element-
 import BaseDialog from "../../components/views/dialogs/BaseDialog";
 import { _t } from "../../languageHandler";
 import { StickerPackEditorViewModel } from "../../viewmodels/telement/stickers/StickerPackEditorViewModel";
-import type { NewPack } from "./ImagePackWriter";
+import type { StickerPackDraft } from "./importStickerPack";
 import type { PackEditorTarget } from "./openPackEditor";
 
 /**
@@ -35,10 +35,11 @@ export class StickerPackEditorCloseGuard {
 interface StickerPackEditorDialogProps {
     client: MatrixClient;
     target?: PackEditorTarget;
-    /** What a new pack opens with, such as an imported set to review. */
-    draft?: NewPack;
+    /** An imported pack to review, whose stickers upload as the editor opens. */
+    draft?: StickerPackDraft;
     guard?: StickerPackEditorCloseGuard;
-    onFinished: () => void;
+    /** Closes the dialog, saying whether Done saved the pack. */
+    onFinished: (saved?: boolean) => void;
 }
 
 /**

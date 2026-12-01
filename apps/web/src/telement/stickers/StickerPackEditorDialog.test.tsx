@@ -15,7 +15,7 @@ import userEvent from "@testing-library/user-event";
 import Modal from "../../Modal";
 import { ImagePackStore } from "./ImagePackStore";
 import { ImagePackRoomType } from "./imagePackRoom";
-import { openPackEditor } from "./openPackEditor";
+import { openImportEditor, openPackEditor } from "./openPackEditor";
 import { StickerPackEditorCloseGuard, StickerPackEditorDialog } from "./StickerPackEditorDialog";
 import { makeRoom, packEvent, setUpStickerTestClient, type StickerTestClient } from "./__mocks__/stickerTestClient";
 
@@ -112,22 +112,30 @@ describe("StickerPackEditorDialog", () => {
         expect(await screen.findByRole("dialog", { name: "Discard your changes?" })).toBeInTheDocument();
     });
 
-    it("opens on a draft of a new pack, such as an imported set", () => {
-        const draft = { name: "Cats", stickers: [{ url: "mxc://example.org/cat", info: {}, emoji: ["🐱"] }] };
-        const createDialog = vi.spyOn(Modal, "createDialog").mockReturnValue({} as never);
-        openPackEditor(test.client, undefined, draft);
+    it("opens on an imported pack to review, saying once it closes whether Done saved it", async () => {
+        const draft = {
+            name: "Cats",
+            stickers: [{ blob: new Blob(["cat"]), emoji: ["🐱"], kind: "still" as const, width: 512, height: 512 }],
+            meta: {},
+        };
+        const createDialog = vi.spyOn(Modal, "createDialog");
+        createDialog.mockReturnValueOnce({ finished: Promise.resolve([true]) } as never);
+        await expect(openImportEditor(test.client, draft)).resolves.toBe(true);
         expect(createDialog.mock.calls[0][1]).toMatchObject({ client: test.client, target: undefined, draft });
+        createDialog.mockReturnValueOnce({ finished: Promise.resolve([]) } as never);
+        await expect(openImportEditor(test.client, draft)).resolves.toBe(false);
         createDialog.mockRestore();
 
         render(<StickerPackEditorDialog client={test.client} draft={draft} onFinished={vi.fn()} />);
 
-        expect(screen.getByRole("dialog", { name: "Create a pack" })).toBeInTheDocument();
         expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Cats");
-        expect(screen.getByRole("button", { name: "🐱" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "🐱" })).toHaveAttribute("aria-busy", "true");
     });
 
     it("opens as a dialog that asks the editor before a click beside it closes it", async () => {
-        const createDialog = vi.spyOn(Modal, "createDialog").mockReturnValue({} as never);
+        const createDialog = vi
+            .spyOn(Modal, "createDialog")
+            .mockReturnValue({ finished: new Promise(() => {}) } as never);
 
         openPackEditor(test.client, { roomId: MINE, stateKey: "moods" });
 
