@@ -23,14 +23,14 @@ import {
     fakeWebp,
     manifestSticker,
     telegramManifest,
-    telegramStickerZip,
-} from "./__mocks__/telegramStickerZip";
+    telegramStickersZip,
+} from "./__mocks__/telegramStickersZip";
 
 const problem = (reason: StickerZipError, fields: object = {}): object =>
     expect.objectContaining({ reason, ...fields });
 
 /**
- * A zip made by the telegram-sticker-zip bot's own code (its `stickerzip.Build` and `WriteZip`): the set
+ * A zip made by the telegram-stickers-zip bot's own code (its `stickerzip.Build` and `WriteZip`): the set
  * Telement_fixture, titled `Telement <fixture> & "friends"`, with a still icon, still 512×512 (😀) and 512×384 (👍)
  * stickers, an animated one (🐱) and a video one without emoji.
  */
@@ -47,7 +47,7 @@ const zipOf = (...entries: Parameters<typeof buildZip>[0]): Blob => new Blob([bu
 
 /** A zip of one still sticker, 001.webp, and the files given, with the manifest's fields changed as given. */
 const oneSticker = (fields: Record<string, unknown> = {}, files: Record<string, Uint8Array | string> = {}): Blob =>
-    telegramStickerZip(telegramManifest({ stickers: [manifestSticker("001.webp")], ...fields }), {
+    telegramStickersZip(telegramManifest({ stickers: [manifestSticker("001.webp")], ...fields }), {
         "001.webp": fakeWebp("1"),
         ...files,
     });
@@ -73,7 +73,7 @@ describe("parseStickerZip", () => {
     it("reads the manifest of the bot's golden test byte for byte, a custom emoji set without an icon", async () => {
         // From TestManifestFormat in the bot's internal/stickerzip/pack_test.go
         const golden = `{
-\t"format": "telegram-sticker-zip",
+\t"format": "telegram-stickers-zip",
 \t"version": 1,
 \t"source": "telegram",
 \t"name": "Tiny",
@@ -102,7 +102,7 @@ describe("parseStickerZip", () => {
 `;
 
         const parsed = await parseStickerZip(
-            telegramStickerZip(golden, { "001.tgs": "lottie", "002.webp": fakeWebp("2") }),
+            telegramStickersZip(golden, { "001.tgs": "lottie", "002.webp": fakeWebp("2") }),
         );
 
         expect(parsed).toMatchObject({
@@ -117,7 +117,7 @@ describe("parseStickerZip", () => {
     });
 
     it("ignores fields it doesn't know, as the format may gain them within its version", async () => {
-        const zip = telegramStickerZip(
+        const zip = telegramStickersZip(
             telegramManifest({
                 mask_positions: [],
                 stickers: [manifestSticker("001.webp", { needs_repainting: true, premium: { file: "x" } })],
@@ -209,7 +209,7 @@ describe("parseStickerZip", () => {
             "icon.gif",
             "001.webp ",
         ])("an entry named %j, which the bot never writes", async (name) => {
-            const zip = telegramStickerZip(telegramManifest({ stickers: [manifestSticker(name)] }), {
+            const zip = telegramStickersZip(telegramManifest({ stickers: [manifestSticker(name)] }), {
                 [name]: fakeWebp("odd"),
             });
 
@@ -293,7 +293,7 @@ describe("parseStickerZip", () => {
                 (_, index) => `${String(index + 1).padStart(3, "0")}.webp`,
             );
             const stickers = names.map((name) => manifestSticker(name));
-            const tooManyEntries = telegramStickerZip(
+            const tooManyEntries = telegramStickersZip(
                 telegramManifest({ stickers }),
                 Object.fromEntries(names.map((name) => [name, fakeWebp(name)])),
             );
@@ -304,7 +304,7 @@ describe("parseStickerZip", () => {
         });
 
         it("a set without a sticker it can import, saying what was left out", async () => {
-            const onlyMoving = telegramStickerZip(
+            const onlyMoving = telegramStickersZip(
                 telegramManifest({
                     stickers: [
                         manifestSticker("001.tgs", { kind: "animated" }),
@@ -319,7 +319,7 @@ describe("parseStickerZip", () => {
             await expect(parseStickerZip(onlyMoving)).rejects.toEqual(
                 problem(StickerZipError.Empty, { skipped: { animated: 1, video: 2, invalid: 1 } }),
             );
-            await expect(parseStickerZip(telegramStickerZip(telegramManifest({ stickers: [] })))).rejects.toEqual(
+            await expect(parseStickerZip(telegramStickersZip(telegramManifest({ stickers: [] })))).rejects.toEqual(
                 problem(StickerZipError.Empty, { skipped: { animated: 0, video: 0, invalid: 0 } }),
             );
         });
@@ -345,7 +345,7 @@ describe("parseStickerZip", () => {
         );
         files["009.webp"] = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
-        const parsed = await parseStickerZip(telegramStickerZip(telegramManifest({ stickers }), files));
+        const parsed = await parseStickerZip(telegramStickersZip(telegramManifest({ stickers }), files));
 
         expect(await Promise.all(parsed.stickers.map((sticker) => bytesOf(sticker.blob)))).toEqual([
             [...fakeWebp("001")],

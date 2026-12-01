@@ -10,13 +10,13 @@ import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 
 import type { prepareStickerPackImport as prepareStickerPackImportType } from "./importStickerPack";
 import type { parseStickerZip as parseStickerZipType } from "./parseStickerZip";
-import { fakeWebp, manifestSticker, telegramManifest, telegramStickerZip } from "./__mocks__/telegramStickerZip";
+import { fakeWebp, manifestSticker, telegramManifest, telegramStickersZip } from "./__mocks__/telegramStickersZip";
 
 let prepareStickerPackImport: typeof prepareStickerPackImportType;
 let parseStickerZip: typeof parseStickerZipType;
 
 /**
- * A zip made by the telegram-sticker-zip bot's own code: a still 100×100 icon, still 512×512 (😀) and 512×384 (👍)
+ * A zip made by the telegram-stickers-zip bot's own code: a still 100×100 icon, still 512×512 (😀) and 512×384 (👍)
  * stickers, an animated one and a video one.
  */
 async function botFixture(): Promise<Blob> {
@@ -86,7 +86,7 @@ describe("importing a Telegram sticker zip", () => {
 
     it("scales a small sticker, such as a custom emoji, to 512, and leaves out one that doesn't decode", async () => {
         const { client, uploaded } = uploadingClient();
-        const zip = telegramStickerZip(
+        const zip = telegramStickersZip(
             telegramManifest({
                 sticker_type: "custom_emoji",
                 stickers: [manifestSticker("001.webp", { width: 100, height: 100 }), manifestSticker("002.webp")],

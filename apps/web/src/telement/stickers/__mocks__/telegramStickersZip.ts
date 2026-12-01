@@ -35,7 +35,7 @@ const bytes = (data: Uint8Array | string): Uint8Array =>
     typeof data === "string" ? new TextEncoder().encode(data) : data;
 
 /**
- * A zip laid out as the telegram-sticker-zip bot writes one: entries in order, their sizes and CRC-32 in the local
+ * A zip laid out as the telegram-stickers-zip bot writes one: entries in order, their sizes and CRC-32 in the local
  * headers, no data descriptors, no folders. Names and sizes are written as given, odd or repeated ones too.
  */
 export function buildZip(entries: TestZipEntry[]): Uint8Array<ArrayBuffer> {
@@ -107,7 +107,7 @@ export function fakeWebp(tag: string): Uint8Array {
  */
 export function telegramManifest(fields: Record<string, unknown> = {}): Record<string, unknown> {
     return {
-        format: "telegram-sticker-zip",
+        format: "telegram-stickers-zip",
         version: 1,
         source: "telegram",
         name: "Cats",
@@ -129,7 +129,7 @@ export function manifestSticker(file: string, fields: Record<string, unknown> = 
 /**
  * A zip of manifest.json, written first as the bot does, and the files given.
  */
-export function telegramStickerZip(
+export function telegramStickersZip(
     manifest: Record<string, unknown> | string,
     files: Record<string, Uint8Array | string> = {},
 ): Blob {

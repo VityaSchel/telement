@@ -11,7 +11,7 @@ import { sniffStickerType } from "./prepareStickerImage";
 import { stickerEmojiList } from "./stickerEmoji";
 
 /*
- * Reads the zip the telegram-sticker-zip bot sends for a Telegram sticker set: Telegram's original files, named by a
+ * Reads the zip the telegram-stickers-zip bot sends for a Telegram sticker set: Telegram's original files, named by a
  * counter, and a manifest.json describing them (FORMAT.md in the bot's repository). The bot converts nothing, so the
  * zip holds WebP still stickers, TGS (gzipped Lottie) animated ones and WebM video ones; Telement imports the still
  * ones for now and counts the others. Everything in the zip is untrusted.
@@ -32,7 +32,7 @@ export const MAX_STICKER_ZIP_TOTAL_BYTES = 64 * 1024 * 1024;
 /** Telegram's limit on a set's title. */
 const MAX_TITLE_LENGTH = 64;
 
-const FORMAT = "telegram-sticker-zip";
+const FORMAT = "telegram-stickers-zip";
 const VERSION = 1;
 const SOURCE = "telegram";
 const MANIFEST = "manifest.json";
@@ -248,7 +248,7 @@ function readManifestSticker(value: unknown): ManifestSticker | undefined {
 }
 
 /**
- * Reads a Telegram sticker set from the zip the telegram-sticker-zip bot sends. The zip is read into memory once,
+ * Reads a Telegram sticker set from the zip the telegram-stickers-zip bot sends. The zip is read into memory once,
  * within {@link MAX_STICKER_ZIP_BYTES}, and every entry is checked before any is extracted: only the bot's names, each
  * once, within the caps on their number and sizes, and each named by the manifest. Only the manifest, the still
  * stickers and a still icon are then extracted; animated and video stickers are counted and left in the zip, as are

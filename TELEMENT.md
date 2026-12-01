@@ -954,8 +954,10 @@ Do not repeat:
     - No suggestion is picked as they appear, so Enter sends the emoji as text until an arrow key picks a sticker
       (12 a); Escape hides them until the message changes, and a second Escape cancels a reply (13 a).
 - Decided (2026-12-01): Telegram packs are imported from the zip the user's
-  [telegram-sticker-zip](https://git.hloth.dev/valegram/telegram-stickers-zip) bot sends (its format is `FORMAT.md`
-  there): Telegram's original files, named by a counter, and a `manifest.json`. The bot never converts media; Telement
+  [telegram-stickers-zip](https://git.hloth.dev/valegram/telegram-stickers-zip) bot sends (its format is `FORMAT.md`
+  there): Telegram's original files, named by a counter and stored with their sizes and CRC-32 in the local headers
+  (no data descriptors), and a `manifest.json`; stickers over Telegram's size limits are left out of the zip, so it
+  can hold fewer stickers than the set. The bot never converts media; Telement
   converts what it imports, still stickers first, so that animated (TGS) and video (WebM) ones can come later as
   animated WebP without changing the bot or the format. A mask set comes in as regular stickers and a custom emoji set
   as a sticker pack, as Telement has no custom emoji. Where the import starts from in the app, and whether it saves at
@@ -1193,9 +1195,9 @@ Do not repeat:
       compression private, which the checks need before anything is extracted; fflate 0.8.3 was in the lockfile already,
       through Vitest's UI). The zip is read into memory once, 64 MB at most (the bot's are 50 MB at most), and every
       entry is checked before any is extracted: only the bot's names (`manifest.json`, `icon.webp`, `.tgs` or `.webm`,
-      and three-digit counters such as `001.webp`), each once, stored or deflated, 256 at most, each 1 MB at most
-      (Telegram's largest files are 512 KB) and 64 MB together, and each named by the manifest; anything else refuses
-      the whole zip, folders and `../` names included. A manifest of another format or source, or of a version other
+      and three-digit counters such as `001.webp`), each once, stored as the bot writes them or deflated as an archiver
+      might, 256 at most, each 1 MB at most (Telegram's largest files are 512 KB) and 64 MB together, and each named by
+      the manifest; anything else refuses the whole zip, folders and `../` names included. A manifest of another format or source, or of a version other
       than 1, is refused with its own reason, and fields the format may gain are ignored. Only the manifest, the still
       stickers and a still icon are extracted; animated and video stickers are counted and left in the zip, as are
       stickers the manifest describes wrongly or whose file isn't the WebP it claims to be. The title loses control
@@ -2335,7 +2337,7 @@ Deferred work:
 | 2026-11-30 | Right-clicking one of the user's GIFs in the GIFs tab, or Shift+F10 on it, opens a menu with Remove from GIFs; GIPHY's GIFs have none.          | [GIFs](#gifs)                                                                        |
 | 2026-11-30 | Switches disabled under reduced motion (Autoplay GIFs, sticker looping, chat effects) say "Off while your system is set to reduce motion."      | [GIFs](#gifs)                                                                        |
 | 2026-12-01 | No focus ring on the timeline itself, or any other scroll area, after a click and a key press.                                                  | [Behavior changes](#behavior-changes)                                                |
-| 2026-12-01 | Telegram packs are imported from the telegram-sticker-zip bot's zip; the bot never converts media; Telement imports still stickers first.       | [Stickers pane](#stickers-pane)                                                      |
+| 2026-12-01 | Telegram packs are imported from the telegram-stickers-zip bot's zip; the bot never converts media; Telement imports still stickers first.      | [Stickers pane](#stickers-pane)                                                      |
 
 ## Upstream merge log
 
