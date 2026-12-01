@@ -957,11 +957,26 @@ Do not repeat:
   [telegram-stickers-zip](https://git.hloth.dev/valegram/telegram-stickers-zip) bot sends (its format is `FORMAT.md`
   there): Telegram's original files, named by a counter and stored with their sizes and CRC-32 in the local headers
   (no data descriptors), and a `manifest.json`; stickers over Telegram's size limits are left out of the zip, so it
-  can hold fewer stickers than the set. The bot never converts media; Telement
-  converts what it imports, still stickers first, so that animated (TGS) and video (WebM) ones can come later as
-  animated WebP without changing the bot or the format. A mask set comes in as regular stickers and a custom emoji set
-  as a sticker pack, as Telement has no custom emoji. Where the import starts from in the app, and whether it saves at
-  once or opens the editor to review, are still to be picked.
+  can hold fewer stickers than the set. The bot never converts media; Telement converts what it imports, still stickers
+  first, so that animated (TGS) and video (WebM) ones can come later as animated WebP without changing the bot or the
+  format. A mask set comes in as regular stickers and a custom emoji set as a sticker pack, as Telement has no custom
+  emoji.
+- Decided (2026-12-01, the import picks page https://claude.ai/artifact/2zaU4pCX9wnyap9Mpfe9fh):
+    - Import starts only from an "Import from Telegram" row under "Create a pack" in Settings › Stickers; the
+      Stickers tab's "+" keeps opening the editor, without a menu (1 b).
+    - The bot is explained only in that row's line, "Send a sticker to @<bot> in Telegram, then import the zip it sends
+      you.", the bot's name linking to `t.me/<bot>` (3 b). Its username isn't chosen yet: `StickerZipBot` is a
+      placeholder, one constant (`STICKER_ZIP_BOT` in `importStickerZip.tsx`).
+    - After the zip is picked, the pack editor opens on the set, titled "Import a pack", without Delete pack, for
+      review; Done saves it (2 a). It opens at once, each tile showing its own upload ring (6 a).
+    - Animated and video stickers left out are named in the editor, in the Stickers tab's notice style: "12 animated
+      stickers can't be imported yet." (4 a).
+    - A set imported before asks "Update <title>?": Update writes the zip's stickers, name and icon over its pack,
+      Import as new adds another pack (5 a). The dialog also has Cancel, as every question has; the preview showed its
+      two buttons and its ×.
+    - Files the manifest doesn't name are ignored, while odd names, folders, `../` paths, repeats and unknown
+      compression still refuse the zip; custom emoji keep their own size; a set over 120 stickers is split in order,
+      "Title (1)" with the first 120, reviewed one pack at a time; Done stays off until every sticker has an emoji.
 - Progress:
     - Element's sticker picker is deleted: `Stickerpicker.tsx` with its styles and placeholder, the composer's state
       for it, the Ctrl/Cmd+; shortcut, `WidgetUtils`' sticker picker helpers, the `m.stickerpicker` account widget's
@@ -1183,35 +1198,35 @@ Do not repeat:
       claimed type. A still image is scaled, up or down, to 512px on its longest side (the spec wants stickers of at
       least 512×512; Telegram's have one side of 512) and re-encoded as WebP at 0.9 where the browser can (Chromium, so
       the desktop app; Safari gives PNG), unless it already is a 512px WebP. With `{ upscale: false }`, as imports use
-      it, an image smaller than that keeps its size (a WebP then goes up as it is). Browsers can't encode animations,
-      so an animated image stays as it is, within 1024px on its longest side and 1 MB (with a warning above 512 KB),
-      and its first frame is kept as a still of 256px at most. Animation is told by counting frames, as Chromium's decoder
+      it, an image smaller than that keeps its size (a WebP then goes up as it is). Browsers can't encode animations, so
+      an animated image stays as it is, within 1024px on its longest side and 1 MB (with a warning above 512 KB), and
+      its first frame is kept as a still of 256px at most. Animation is told by counting frames, as Chromium's decoder
       calls some still GIFs animated. `uploadStickerImage(client, prepared)` uploads with `uploadContent` directly,
-      never encrypted (pack images must be readable in every room) and without a file name, within the server's
-      upload limit, and returns the pack's `info`: the display size, half the file's and 256px at most (Element then
-      shows a 512px sticker at 256), the type and size, both animated flags, and as thumbnail the sticker itself when
-      still or its uploaded first frame when animated.
-    - Telegram import, without an entry point in the app yet: `parseStickerZip(file)` reads the bot's zip with fflate,
-      added for it (jszip, which the chat export uses, merges entries of the same name and keeps entries' sizes and
-      compression private, which the checks need before anything is extracted; fflate 0.8.3 was in the lockfile already,
-      through Vitest's UI). The zip is read into memory once, 64 MB at most (the bot's are 50 MB at most), and every
-      entry is checked before any is extracted: only the bot's names (`manifest.json`, `icon.webp`, `.tgs` or `.webm`,
-      and three-digit counters such as `001.webp`), each once, stored as the bot writes them or deflated as an archiver
-      might, 256 at most, each 1 MB at most (Telegram's largest files are 512 KB) and 64 MB together; anything else
-      refuses the whole zip, folders and `../` names included, while files the manifest doesn't name are left in the
-      zip unread, as a later bot may add some. A manifest of another format or source, or of a version other
-      than 1, is refused with its own reason, and fields the format may gain are ignored. Only the manifest, the still
-      stickers and a still icon are extracted; animated and video stickers are counted and left in the zip, as are
-      stickers the manifest describes wrongly or whose file isn't the WebP it claims to be. The title loses control
-      characters and direction overrides and keeps Telegram's 64 characters, else the set's short name names the pack,
-      and a sticker's emoji are kept as the editor keeps them (emoji only, without repeats, 20 at most). Each refusal
-      has its reason (`StickerZipError`: not a zip, no manifest, a bad manifest, an unknown format, an unsupported
-      version, too large, a bad entry, or nothing to import, with what was left out).
+      never encrypted (pack images must be readable in every room) and without a file name, within the server's upload
+      limit, and returns the pack's `info`: the display size, half the file's and 256px at most (Element then shows a
+      512px sticker at 256), the type and size, both animated flags, and as thumbnail the sticker itself when still or
+      its uploaded first frame when animated.
+    - Telegram import: `parseStickerZip(file)` reads the bot's zip with fflate, added for it (jszip, which the chat
+      export uses, merges entries of the same name and keeps entries' sizes and compression private, which the checks
+      need before anything is extracted; fflate 0.8.3 was in the lockfile already, through Vitest's UI). The zip is read
+      into memory once, 64 MB at most (the bot's are 50 MB at most), and every entry is checked before any is extracted:
+      only the bot's names (`manifest.json`, `icon.webp`, `.tgs` or `.webm`, and three-digit counters such as
+      `001.webp`), each once, stored as the bot writes them or deflated as an archiver might, 256 at most, each 1 MB at
+      most (Telegram's largest files are 512 KB) and 64 MB together; anything else refuses the whole zip, folders and
+      `../` names included, while files the manifest doesn't name are left in the zip unread, as a later bot may add
+      some. A manifest of another format or source, or of a version other than 1, is refused with its own reason, and
+      fields the format may gain are ignored. Only the manifest, the still stickers and a still icon are extracted;
+      animated and video stickers are counted and left in the zip, as are stickers the manifest describes wrongly or
+      whose file isn't the WebP it claims to be. The title loses control characters and direction overrides and keeps
+      Telegram's 64 characters, else the set's short name names the pack, and a sticker's emoji are kept as the editor
+      keeps them (emoji only, without repeats, 20 at most). Each refusal has its reason (`StickerZipError`: not a zip,
+      no manifest, a bad manifest, an unknown format, an unsupported version, too large, a bad entry, or nothing to
+      import, with what was left out).
     - The import streams into the editor rather than uploading first (user's pick, 2026-12-01: each tile shows its own
       upload): `planStickerPackImport(client, parsed)` makes the set into the packs to review, uploading and saving
-      nothing. Its still stickers go in one pack named after the set when they fit, else are split in order into as
-      many packs as they fill, "Title (1)", "Title (2)" and so on, each up to 120 stickers (custom emoji sets hold up to
-      200) and 60 000 bytes of content once uploaded. As nothing is uploaded yet, the size is told from what each
+      nothing. Its still stickers go in one pack named after the set when they fit, else are split in order into as many
+      packs as they fill, "Title (1)", "Title (2)" and so on, each up to 120 stickers (as many as 200 in a custom emoji
+      set) and 60 000 bytes of content once uploaded. As nothing is uploaded yet, the size is told from what each
       sticker's entry will hold, with media IDs of 32 characters on the user's server (Synapse's are 24) and file sizes
       of seven digits; the editor's own check stays the last word. Only the first pack keeps the set's still icon and
       the count of stickers left out. Each names the set in its `pack` part as `dev.hloth.telement.imported_from`
@@ -1236,23 +1251,43 @@ Do not repeat:
       stickers, name and icon become the zip's, while its place in the enabled list and in the Stickers tab's order
       stay, as do other apps' fields in its `pack` part), enables it again if it was disabled, and says "<name> has been
       updated." Stickers already sent stay in their chats, as their events hold their own copy.
+    - The import in the app: Settings › Stickers has an "Import from Telegram" row under "Create a pack", in its style
+      (a download icon and the label in the accent, semibold) over a line in secondary text, "Send a sticker to
+      @StickerZipBot in Telegram, then import the zip it sends you.", whose bot name is an accent link to
+      `https://t.me/StickerZipBot`; the line wraps on a narrow card, and the label's button takes the whole row's clicks
+      but the link's. It opens the file picker for a `.zip`, and `importStickerZip(client, file)` takes over. A zip that
+      can't be imported is refused in a toast saying why in one line: not a zip (or damaged), not a sticker set from the
+      bot (no manifest, another format or source), damaged (a bad manifest or entry), a newer format ("This zip needs a
+      newer version of Telement."), too large, or a set of only animated and/or video stickers ("This set has only
+      animated stickers, which can't be imported yet."). For a set imported before, `QuestionDialog` asks "Update
+      <name>?" (named by its title, as the other sticker questions are), with Cancel, Import as new and Update: the
+      pack's own name when there is one pack, else the set's title; packs of a split set are matched to the set's packs
+      in the order of their names. Then each of the set's packs opens in turn in the editor (`openImportEditor`), the
+      next once the one before is saved; closing one without saving stops there. The editor is titled "Import a pack",
+      has no Delete pack, and says above the stickers, in the Stickers tab's notice style with an info icon, which
+      stickers were left out: "12 animated stickers can't be imported yet.", "3 video stickers can't be imported yet."
+      or "2 animated and 1 video stickers can't be imported yet." (the first pack of a split set only). Stickers that
+      couldn't be read aren't named there, as each shows as a failed tile, nor are mask and custom emoji sets, which
+      simply come in as sticker packs.
     - Tests: unit tests of the pack model, `ImagePackStore`, `ImagePackWriter`, the enabled list, pack edits, sending,
-      recent and favorite stickers, emoji, sizes, toasts, uploads and the Telegram import
-      (`apps/web/src/telement/stickers/`, with browser tests of `prepareStickerImage` on real PNG, WebP and GIF images
-      and of the import on real WebP; the import's zips are built in the tests, one holds the bot's golden manifest byte
-      for byte, and `apps/web/test/unit-tests/stickers/Telement_fixture.zip` was made by the bot's own
-      `stickerzip.Build` and `WriteZip`), of each view model
-      (`apps/web/src/viewmodels/telement/stickers/`), and of the timeline sticker, the chat list preview, the message
-      menu, the composer's suggestions (with a browser test of the panel's place over the timeline), room settings and
-      Roles & permissions; view tests, run in a browser with layout checks, and stories of the Stickers tab, the pack
-      preview, the pack editor, the pack list and the suggestions (`packages/shared-components/src/telement/stickers/`).
-      The Playwright happy path (`apps/web/playwright/e2e/stickers/stickers.spec.ts`) creates a pack from two PNGs,
-      giving each an emoji, sends its stickers from the Stickers tab, the pack's preview and the suggestions, checks
-      that another member sees them and that the pack room is in neither the chat list nor Search, and deletes the pack
-      in Settings, with screenshots of the drawer and the pack's preview. The sticker stories and both screenshots have
-      Linux baselines (2026-11-30), made in the playwright-server image with `pnpm test:playwright:screenshots` and,
-      kept to the sticker stories, `CI=1 playwright-screenshots vitest --project=storybook --run src/telement/stickers
-      --update=all` in `packages/shared-components`.
+      recent and favorite stickers, emoji, sizes, toasts, uploads and the Telegram import with its flow from the zip to
+      the editors (`apps/web/src/telement/stickers/`, with browser tests of `prepareStickerImage` on real PNG, WebP and
+      GIF images and of the import on real WebP; the import's zips are built in the tests, one holds the bot's golden
+      manifest byte for byte, and `apps/web/test/unit-tests/stickers/Telement_fixture.zip` was made by the bot's own
+      `stickerzip.Build` and `WriteZip`), of each view model (`apps/web/src/viewmodels/telement/stickers/`), and of the
+      timeline sticker, the chat list preview, the message menu, the composer's suggestions (with a browser test of the
+      panel's place over the timeline), room settings and Roles & permissions; view tests, run in a browser with layout
+      checks, and stories of the Stickers tab, the pack preview, the pack editor, the pack list and the suggestions
+      (`packages/shared-components/src/telement/stickers/`). The Playwright happy path
+      (`apps/web/playwright/e2e/stickers/stickers.spec.ts`) creates a pack from two PNGs, giving each an emoji, sends
+      its stickers from the Stickers tab, the pack's preview and the suggestions, checks that another member sees them
+      and that the pack room is in neither the chat list nor Search, and deletes the pack in Settings, with screenshots
+      of the drawer and the pack's preview; a second test imports the bot's fixture zip from Settings, reviews it in the
+      editor (the note, no Delete pack, the uploads, the emoji) and saves it. The sticker stories and both screenshots
+      have Linux baselines (2026-11-30; the pack list's Default story with the import row and the editor's Imported
+      story 2026-12-01), made in the playwright-server image with `pnpm test:playwright:screenshots` and, kept to the
+      sticker stories, `CI=1 playwright-screenshots vitest --project=storybook --run src/telement/stickers --update=all`
+      in `packages/shared-components`.
 
 ### GIFs
 
@@ -2353,6 +2388,7 @@ Deferred work:
 | 2026-11-30 | Switches disabled under reduced motion (Autoplay GIFs, sticker looping, chat effects) say "Off while your system is set to reduce motion."      | [GIFs](#gifs)                                                                        |
 | 2026-12-01 | No focus ring on the timeline itself, or any other scroll area, after a click and a key press.                                                  | [Behavior changes](#behavior-changes)                                                |
 | 2026-12-01 | Telegram packs are imported from the telegram-stickers-zip bot's zip; the bot never converts media; Telement imports still stickers first.      | [Stickers pane](#stickers-pane)                                                      |
+| 2026-12-01 | Import from Telegram is a Settings › Stickers row; the editor reviews a set as it uploads; Update or Import as new; extras ignored; no upscale. | [Stickers pane](#stickers-pane)                                                      |
 
 ## Upstream merge log
 
