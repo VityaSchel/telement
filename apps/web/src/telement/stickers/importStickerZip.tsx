@@ -13,9 +13,15 @@ import { DialogFooterButton } from "@element-hq/web-shared-components";
 import { _t } from "../../languageHandler";
 import Modal from "../../Modal";
 import QuestionDialog from "../../components/views/dialogs/QuestionDialog";
+import { formatList } from "../../utils/FormattingUtils";
 import type { ImagePack } from "./ImagePackStore";
-import type { PackLocation } from "./ImagePackWriter";
-import { findImportedPacks, planStickerPackImport } from "./importStickerPack";
+import {
+    deleteLeftoverImportedPacks,
+    findImportedPacks,
+    leftoverImportedPacks,
+    planStickerPackImport,
+    type StickerPackDraft,
+} from "./importStickerPack";
 import { openImportEditor } from "./openPackEditor";
 import { type ParsedStickerZip, parseStickerZip, StickerZipError, StickerZipProblem } from "./parseStickerZip";
 import { showStickerToast } from "./stickerToast";
@@ -62,15 +68,21 @@ type ImportAgain = "update" | "new";
  *
  * @param name - The pack's name, or the set's when it was split into several.
  * @param count - How many stickers the zip brings.
+ * @param deleted - The names of the packs Update deletes, as the set no longer needs them.
  */
-async function askToImportAgain(name: string, count: number): Promise<ImportAgain | undefined> {
+async function askToImportAgain(name: string, count: number, deleted: string[]): Promise<ImportAgain | undefined> {
     const title = _t("telement|stickers|import_again_title", { name });
+    const description = _t("telement|stickers|import_again_description", { count });
+    const deletion =
+        deleted.length > 0
+            ? _t("telement|stickers|import_again_deletes", { count: deleted.length, names: formatList(deleted) })
+            : undefined;
     let asNew = false;
     const modal = Modal.createDialog(QuestionDialog, {
         title,
         // Named by its own title, not by that of the Settings dialog it opens over
         ariaLabel: title,
-        description: _t("telement|stickers|import_again_description", { count }),
+        description: deletion ? `${description} ${deletion}` : description,
         button: _t("telement|stickers|import_again_update"),
         extraButtons: (
             <DialogFooterButton
@@ -88,19 +100,13 @@ async function askToImportAgain(name: string, count: number): Promise<ImportAgai
     return update ? "update" : undefined;
 }
 
-/** Where a pack is, for one that has a place. */
-function locationOf(pack: ImagePack): PackLocation[] {
-    return pack.roomId !== undefined && pack.stateKey !== undefined
-        ? [{ roomId: pack.roomId, stateKey: pack.stateKey }]
-        : [];
-}
-
 /**
  * Imports a Telegram sticker set from the zip the telegram-stickers-zip bot sent, from Settings › Stickers. A zip that
- * can't be imported is refused in a toast saying why. For a set imported before, it asks whether to update its pack
- * or import it as a new one. Then the pack editor opens on the set at once, titled Import a pack, its stickers
- * uploading in their tiles, for the user to review before Done saves it. A set split into several packs is reviewed one
- * pack at a time, "Title (1)" first, each opening once the one before is saved; closing one without saving stops there.
+ * can't be imported is refused in a toast saying why. For a set imported before, it asks whether to update the import
+ * written last or import the set as a new one, naming the import's packs that Update deletes as the set now fills
+ * fewer. Then the pack editor opens on the set at once, titled Import a pack, its stickers uploading in their tiles, for
+ * the user to review before Done saves it. A set split into several packs is reviewed one pack at a time, "Title (1)"
+ * first, each opening once the one before is saved; closing one without saving stops there, deleting nothing.
  */
 export async function importStickerZip(client: MatrixClient, file: File): Promise<void> {
     let parsed: ParsedStickerZip;
@@ -112,19 +118,30 @@ export async function importStickerZip(client: MatrixClient, file: File): Promis
         return;
     }
 
-    let replacing: PackLocation[] = [];
-    // In the order of their names, so that an update writes "Title (1)" over "Title (1)"
-    const imported = findImportedPacks(client, parsed.name).sort((a, b) =>
-        (a.name ?? "").localeCompare(b.name ?? "", undefined, { numeric: true }),
-    );
-    if (imported.length > 0) {
-        const name = imported.length === 1 ? (imported[0].name ?? parsed.title) : parsed.title;
-        const choice = await askToImportAgain(name, parsed.stickers.length);
+    let plan: StickerPackDraft[] | undefined;
+    let leftovers: ImagePack[] = [];
+    // Of a set imported more than once, an update writes over the import written last
+    const [latest] = findImportedPacks(client, parsed.name);
+    if (latest) {
+        const update = planStickerPackImport(client, parsed, latest);
+        const unneeded = leftoverImportedPacks(latest, update);
+        const name = latest.packs.length === 1 ? (latest.packs[0].name ?? parsed.title) : parsed.title;
+        const choice = await askToImportAgain(
+            name,
+            parsed.stickers.length,
+            unneeded.map((pack) => pack.name ?? parsed.title),
+        );
         if (!choice) return;
-        if (choice === "update") replacing = imported.flatMap(locationOf);
+        if (choice === "update") {
+            plan = update;
+            leftovers = unneeded;
+        }
     }
 
-    for (const draft of planStickerPackImport(client, parsed, replacing)) {
+    for (const draft of plan ?? planStickerPackImport(client, parsed)) {
         if (!(await openImportEditor(client, draft))) return;
+    }
+    if (latest && leftovers.length > 0 && !(await deleteLeftoverImportedPacks(client, latest, leftovers))) {
+        showStickerToast(_t("telement|stickers|pack_remove_failed"));
     }
 }

@@ -67,6 +67,20 @@ describe("importStickerZip", () => {
     const reviewed = (): Array<[string, number, unknown]> =>
         vi.mocked(openImportEditor).mock.calls.map(([, draft]) => [draft.name, draft.stickers.length, draft.replaces]);
 
+    /** The import IDs and parts the reviewed packs record. */
+    const recorded = (): Array<[unknown, unknown, unknown]> =>
+        vi.mocked(openImportEditor).mock.calls.map(([, { meta }]) => {
+            const from = meta[IMPORTED_FROM];
+            return [from?.import, from?.part, from?.parts];
+        });
+
+    /** The state keys of the packs deleted, by the empty content written under the stable name. */
+    const deleted = (): string[] =>
+        vi
+            .mocked(test.client.sendStateEvent)
+            .mock.calls.filter(([, type, content]) => type === "m.room.image_pack" && Object.keys(content).length === 0)
+            .map(([, , , stateKey]) => stateKey!);
+
     /** Answers the "Update …?" question with one of its buttons, and returns what it was asked with. */
     const answerWith = (button: "update" | "new" | "cancel") => {
         const close = vi.fn();
@@ -92,7 +106,10 @@ describe("importStickerZip", () => {
         vi.mocked(openImportEditor).mockResolvedValue(true);
         makeRoom(test, MINE, {
             type: ImagePackRoomType.Unstable,
-            state: [stateEvent(MINE, EventType.RoomMember, ME, { membership: "join" })],
+            state: [
+                stateEvent(MINE, EventType.RoomMember, ME, { membership: "join" }),
+                stateEvent(MINE, EventType.RoomPowerLevels, "", { users: { [ME]: 100 } }),
+            ],
         });
     });
 
@@ -208,21 +225,32 @@ describe("importStickerZip", () => {
     });
 
     describe("a set imported before", () => {
-        const importedPack = (stateKey: string, name: string): ReturnType<typeof packEvent> =>
-            packEvent(MINE, stateKey, {
-                images: { cat: { url: "mxc://example.org/cat" } },
-                pack: {
-                    display_name: name,
-                    usage: ["sticker"],
-                    [IMPORTED_FROM]: { source: "telegram", name: "cats_by_X" },
+        /** A pack of the user's imported from the Cats set, recording `from` as its import. */
+        const importedPack = (
+            stateKey: string,
+            name: string,
+            from: Record<string, unknown>,
+            ts?: number,
+        ): ReturnType<typeof packEvent> =>
+            packEvent(
+                MINE,
+                stateKey,
+                {
+                    images: { cat: { url: "mxc://example.org/cat" } },
+                    pack: {
+                        display_name: name,
+                        usage: ["sticker"],
+                        [IMPORTED_FROM]: { source: "telegram", name: "cats_by_X", ...from },
+                    },
                 },
-            });
+                { ts },
+            );
 
-        beforeEach(() => {
-            test.rooms.get(MINE)!.currentState.setStateEvents([importedPack("my-cats", "My cats")]);
-        });
+        const setPacks = (...packs: ReturnType<typeof packEvent>[]): void =>
+            test.rooms.get(MINE)!.currentState.setStateEvents(packs);
 
         it("asks whether to update its pack, which Update writes over, named by the pack's own title", async () => {
+            setPacks(importedPack("my-cats", "My cats", { import: "imp", part: 1, parts: 1 }));
             const asked = answerWith("update");
 
             await importStickerZip(test.client, catsZip(12));
@@ -236,17 +264,24 @@ describe("importStickerZip", () => {
                 button: "Update",
             });
             expect(reviewed()).toEqual([["Cats", 12, { roomId: MINE, stateKey: "my-cats" }]]);
+            expect(recorded()).toEqual([["imp", 1, 1]]);
+            expect(deleted()).toEqual([]);
         });
 
-        it("imports it as another pack on Import as new", async () => {
+        it("imports it as another pack, a new import, on Import as new", async () => {
+            setPacks(importedPack("my-cats", "My cats", { import: "imp", part: 1, parts: 1 }));
             answerWith("new");
 
             await importStickerZip(test.client, catsZip(1));
 
             expect(reviewed()).toEqual([["Cats", 1, undefined]]);
+            const [[id]] = recorded();
+            expect(id).toEqual(expect.any(String));
+            expect(id).not.toBe("imp");
         });
 
         it("imports nothing on Cancel", async () => {
+            setPacks(importedPack("my-cats", "My cats", { import: "imp", part: 1, parts: 1 }));
             answerWith("cancel");
 
             await importStickerZip(test.client, catsZip(1));
@@ -254,10 +289,11 @@ describe("importStickerZip", () => {
             expect(openImportEditor).not.toHaveBeenCalled();
         });
 
-        it("updates a split set's packs in the order of their names, creating those past them", async () => {
-            test.rooms
-                .get(MINE)!
-                .currentState.setStateEvents([importedPack("cats-2", "Cats (2)"), importedPack("my-cats", "Cats (1)")]);
+        it("updates a split set's parts in their order, creating those past them in the same import", async () => {
+            setPacks(
+                importedPack("second", "Cats (2)", { import: "imp", part: 2, parts: 2 }),
+                importedPack("first", "Cats (1)", { import: "imp", part: 1, parts: 2 }),
+            );
             const asked = answerWith("update");
 
             await importStickerZip(test.client, catsZip(250));
@@ -265,10 +301,117 @@ describe("importStickerZip", () => {
             // A split set is asked about by the set's title
             expect(asked()).toMatchObject({ title: "Update Cats?" });
             expect(reviewed()).toEqual([
-                ["Cats (1)", 120, { roomId: MINE, stateKey: "my-cats" }],
-                ["Cats (2)", 120, { roomId: MINE, stateKey: "cats-2" }],
+                ["Cats (1)", 120, { roomId: MINE, stateKey: "first" }],
+                ["Cats (2)", 120, { roomId: MINE, stateKey: "second" }],
                 ["Cats (3)", 10, undefined],
             ]);
+            expect(recorded()).toEqual([
+                ["imp", 1, 3],
+                ["imp", 2, 3],
+                ["imp", 3, 3],
+            ]);
+            expect(deleted()).toEqual([]);
+        });
+
+        describe("that now fills fewer packs", () => {
+            beforeEach(() => {
+                setPacks(
+                    importedPack("first", "Cats (1)", { import: "imp", part: 1, parts: 2 }),
+                    importedPack("second", "Cats (2)", { import: "imp", part: 2, parts: 2 }),
+                    // Another import of the set, a pack recorded without an import ID and one the user made, all
+                    // named as the import's parts are
+                    importedPack("as-new", "Cats (2)", { import: "other", part: 1, parts: 1 }, 1),
+                    importedPack("recorded-before", "Cats (2)", {}, 2),
+                    packEvent(MINE, "made", {
+                        images: { cat: { url: "mxc://example.org/cat" } },
+                        pack: { display_name: "Cats (2)", usage: ["sticker"] },
+                    }),
+                );
+            });
+
+            it("says Update deletes the import's parts the set no longer needs, and deletes them once saved", async () => {
+                const asked = answerWith("update");
+
+                await importStickerZip(test.client, catsZip(12));
+
+                expect(asked()).toMatchObject({
+                    title: "Update Cats?",
+                    description:
+                        "You imported this pack from Telegram before. Update replaces its stickers with the 12 in this zip. Stickers you already sent stay in their chats. Cats (2) is no longer part of the set and will be deleted.",
+                });
+                expect(reviewed()).toEqual([["Cats", 12, { roomId: MINE, stateKey: "first" }]]);
+                expect(recorded()).toEqual([["imp", 1, 1]]);
+                expect(deleted()).toEqual(["second"]);
+                expect(test.client.sendStateEvent).toHaveBeenCalledWith(MINE, "im.ponies.room_emotes", {}, "second");
+                expect(toasts()).toEqual([]);
+            });
+
+            it("deletes nothing when the update isn't saved", async () => {
+                answerWith("update");
+                vi.mocked(openImportEditor).mockResolvedValueOnce(false);
+
+                await importStickerZip(test.client, catsZip(12));
+
+                expect(deleted()).toEqual([]);
+            });
+
+            it("deletes nothing on Import as new", async () => {
+                answerWith("new");
+
+                await importStickerZip(test.client, catsZip(12));
+
+                expect(reviewed()).toEqual([["Cats", 12, undefined]]);
+                expect(deleted()).toEqual([]);
+            });
+
+            it("names every part it deletes", async () => {
+                setPacks(
+                    importedPack("first", "Cats (1)", { import: "imp", part: 1, parts: 3 }),
+                    importedPack("second", "Cats (2)", { import: "imp", part: 2, parts: 3 }),
+                    importedPack("third", "Cats (3)", { import: "imp", part: 3, parts: 3 }),
+                );
+                const asked = answerWith("update");
+
+                await importStickerZip(test.client, catsZip(12));
+
+                expect(asked().description).toMatch(
+                    / Cats \(2\) and Cats \(3\) are no longer part of the set and will be deleted\.$/,
+                );
+                expect(deleted()).toEqual(["second", "third"]);
+            });
+
+            it("says when a part couldn't be deleted", async () => {
+                answerWith("update");
+                vi.mocked(test.client.sendStateEvent).mockRejectedValue(new Error("offline"));
+
+                await importStickerZip(test.client, catsZip(12));
+
+                expect(toasts()).toEqual(["Couldn't remove the pack"]);
+            });
+        });
+
+        it("updates the import written last, of two imports of the set", async () => {
+            setPacks(
+                importedPack("older", "Cats", { import: "older", part: 1, parts: 1 }, 100),
+                importedPack("newer", "Cats", { import: "newer", part: 1, parts: 1 }, 200),
+            );
+            answerWith("update");
+
+            await importStickerZip(test.client, catsZip(12));
+
+            expect(reviewed()).toEqual([["Cats", 12, { roomId: MINE, stateKey: "newer" }]]);
+            expect(recorded()).toEqual([["newer", 1, 1]]);
+        });
+
+        it("updates a pack recorded without an import ID on its own, giving it one, and deletes nothing", async () => {
+            setPacks(importedPack("legacy-1", "Cats (1)", {}, 100), importedPack("legacy-2", "Cats (2)", {}, 200));
+            answerWith("update");
+
+            await importStickerZip(test.client, catsZip(12));
+
+            expect(reviewed()).toEqual([["Cats", 12, { roomId: MINE, stateKey: "legacy-2" }]]);
+            expect(recorded()).toEqual([[expect.any(String), 1, 1]]);
+            expect(deleted()).toEqual([]);
         });
     });
 });

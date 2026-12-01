@@ -3281,6 +3281,10 @@
             "image_unreadable": "This image can't be read",
             "image_unsupported": "Not a PNG, WebP or GIF image",
             "import_again_as_new": "Import as new",
+            "import_again_deletes": {
+                "one": "%(names)s is no longer part of the set and will be deleted.",
+                "other": "%(names)s are no longer part of the set and will be deleted."
+            },
             "import_again_description": {
                 "one": "You imported this pack from Telegram before. Update replaces its stickers with the one in this zip. Stickers you already sent stay in their chats.",
                 "other": "You imported this pack from Telegram before. Update replaces its stickers with the %(count)s in this zip. Stickers you already sent stay in their chats."

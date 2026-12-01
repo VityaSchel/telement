@@ -76,11 +76,19 @@ export interface PackSourceReference {
 export const PACK_IMPORT_FIELD = "dev.hloth.telement.imported_from";
 
 /**
- * What {@link PACK_IMPORT_FIELD} holds: the app a pack was imported from, such as `telegram`, and the set's name there.
+ * What {@link PACK_IMPORT_FIELD} holds: the app a pack was imported from, such as `telegram`, the set's name there, and
+ * which import made it, so that the packs of one import, the parts of a set split in several, can be told from those
+ * of another import of the same set.
  */
 export interface PackImportReference {
     source: string;
     name: string;
+    /** A random ID of the import that made the pack, the same on all its parts; absent on packs recorded before. */
+    import?: string;
+    /** Which of the import's parts the pack is, from 1. */
+    part?: number;
+    /** How many parts the import made. */
+    parts?: number;
 }
 
 /**
