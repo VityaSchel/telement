@@ -5,6 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
+import { fileURLToPath } from "node:url";
 import { type Locator, type Page } from "@playwright/test";
 import { populateLocalStorageWithCredentials, routeConfigJson } from "@element-hq/element-web-playwright-common";
 
@@ -13,6 +14,13 @@ import { getSampleFilePath } from "../../sample-files";
 import { getRoomList } from "../left-panel/room-list-panel/utils";
 
 const PACK_ROOM = "Telement stickers";
+
+/**
+ * A zip the telegram-stickers-zip bot's own code made: still 😀 and 👍 stickers, an animated and a video one, and a
+ * still icon.
+ */
+const BOT_ZIP = fileURLToPath(new URL("../../../test/unit-tests/stickers/Telement_fixture.zip", import.meta.url));
+const BOT_SET = 'Telement <fixture> & "friends"';
 
 test.use({ displayName: "Alice" });
 
@@ -131,4 +139,36 @@ test.describe("Stickers", () => {
             await expect(settings.getByText("Test moods")).toHaveCount(0);
         },
     );
+
+    test("imports a set from the Telegram bot's zip in Settings, reviewed in the pack editor", async ({
+        page,
+        app,
+        user,
+    }) => {
+        // The set's uploads, on top of the default budget
+        test.setTimeout(120_000);
+        const settings = await app.settings.openUserSettings("Stickers");
+        await expect(settings.getByRole("link", { name: "@StickerZipBot" })).toHaveAttribute(
+            "href",
+            "https://t.me/StickerZipBot",
+        );
+
+        const chooser = page.waitForEvent("filechooser");
+        await settings.getByRole("button", { name: "Import from Telegram" }).click();
+        await (await chooser).setFiles(BOT_ZIP);
+
+        // The editor opens at once on the set, its stickers with their emoji uploading in their tiles
+        const editor = page.getByRole("dialog", { name: "Import a pack" });
+        await expect(editor.getByRole("textbox", { name: "Name" })).toHaveValue(BOT_SET);
+        await expect(editor.getByRole("note")).toHaveText("1 animated and 1 video stickers can't be imported yet.");
+        await expect(editor.getByRole("button", { name: "Delete pack" })).toHaveCount(0);
+        await expect(editor.getByRole("progressbar")).toHaveCount(0, { timeout: 30_000 });
+        await expect(editor.getByRole("button", { name: "😀", exact: true })).toBeVisible();
+        await expect(editor.getByRole("button", { name: "👍", exact: true })).toBeVisible();
+        await editor.getByRole("button", { name: "Done" }).click();
+
+        await expect(editor).not.toBeVisible();
+        await expect(page.getByText(`${BOT_SET} has been added to your stickers.`)).toBeVisible();
+        await expect(settings.getByRole("listitem").filter({ hasText: BOT_SET })).toContainText("2 stickers");
+    });
 });
