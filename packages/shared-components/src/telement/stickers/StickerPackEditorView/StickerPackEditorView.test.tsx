@@ -390,6 +390,33 @@ describe("StickerPackEditorView", () => {
         );
     });
 
+    it("shows a note between the name and the stickers, 16px from each, in the Stickers tab's notice style", () => {
+        renderEditor({ notice: "12 animated stickers can't be imported yet." });
+
+        const note = screen.getByRole("note");
+        expect(note).toHaveTextContent("12 animated stickers can't be imported yet.");
+        const box = note.getBoundingClientRect();
+        const icon = screen.getByRole("button", { name: "Change the pack's icon" }).getBoundingClientRect();
+        const add = screen.getByRole("button", { name: "Add" }).getBoundingClientRect();
+        expect([box.top - icon.bottom, add.top - box.bottom]).toEqual([16, 16]);
+        expect([box.left, box.right]).toEqual([add.left, icon.left + 592]);
+        const style = getComputedStyle(note);
+        expect([style.fontSize, style.borderRadius]).toEqual(["13px", "12px"]);
+        expect(style.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+        // The info icon centered on the first line, 12px from the note's start, 8px before the text
+        const glyph = note.querySelector("svg")!.getBoundingClientRect();
+        expect([glyph.width, glyph.left - box.left, glyph.top - box.top]).toEqual([16, 12, 10]);
+        const range = document.createRange();
+        range.selectNodeContents(note.lastChild!);
+        expect(range.getBoundingClientRect().left - glyph.right).toBe(8);
+    });
+
+    it("has no note unless there is something to say", () => {
+        renderEditor();
+
+        expect(screen.queryByRole("note")).toBeNull();
+    });
+
     it("has no Delete pack for a pack that doesn't exist yet", () => {
         renderEditor({ canDelete: false, name: "", iconSrc: undefined, stickers: [] });
 

@@ -43,8 +43,8 @@ interface StickerPackEditorDialogProps {
 }
 
 /**
- * The sticker pack editor as a 640px dialog, titled Edit pack for a pack that exists and Create a pack otherwise. Its ×
- * and Escape ask before throwing changes away.
+ * The sticker pack editor as a 640px dialog, titled Edit pack for a pack that exists, Import a pack for an imported one
+ * to review, and Create a pack otherwise. Its × and Escape ask before throwing changes away.
  */
 export function StickerPackEditorDialog({
     client,
@@ -61,8 +61,9 @@ export function StickerPackEditorDialog({
         return () => guard?.attach();
     }, [guard, vm]);
 
-    const title =
-        target?.stateKey !== undefined ? _t("telement|stickers|edit_pack") : _t("telement|stickers|create_pack");
+    let title = _t("telement|stickers|create_pack");
+    if (target?.stateKey !== undefined) title = _t("telement|stickers|edit_pack");
+    else if (draft) title = _t("telement|stickers|import_pack");
     return (
         <BaseDialog
             className="mx_TelementStickerPackEditor"

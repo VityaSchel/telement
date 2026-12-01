@@ -3280,6 +3280,19 @@
             "image_too_large": "Too large to upload",
             "image_unreadable": "This image can't be read",
             "image_unsupported": "Not a PNG, WebP or GIF image",
+            "import_pack": "Import a pack",
+            "import_skipped_animated": {
+                "one": "%(count)s animated sticker can't be imported yet.",
+                "other": "%(count)s animated stickers can't be imported yet."
+            },
+            "import_skipped_animated_video": {
+                "one": "%(animated)s animated and %(video)s video stickers can't be imported yet.",
+                "other": "%(animated)s animated and %(video)s video stickers can't be imported yet."
+            },
+            "import_skipped_video": {
+                "one": "%(count)s video sticker can't be imported yet.",
+                "other": "%(count)s video stickers can't be imported yet."
+            },
             "legacy_pack_copy_name": "My stickers",
             "legacy_pack_move_failed": "Couldn't move the stickers",
             "legacy_pack_moved": "Stickers moved to Telement's packs",

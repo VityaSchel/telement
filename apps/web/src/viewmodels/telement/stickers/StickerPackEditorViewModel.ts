@@ -42,6 +42,7 @@ import {
     preparePackIcon,
     prepareStickerImage,
     showStickerToast,
+    type SkippedStickers,
     stickerAnimation,
     StickerImageError,
     StickerImageProblem,
@@ -106,6 +107,17 @@ function problemText(error: unknown): string {
     }
 }
 
+/** What the editor says of an imported set's stickers left out, the animated and video ones, if any. */
+function skippedNotice(skipped?: SkippedStickers): string | undefined {
+    const { animated = 0, video = 0 } = skipped ?? {};
+    if (animated > 0 && video > 0) {
+        return _t("telement|stickers|import_skipped_animated_video", { count: animated + video, animated, video });
+    }
+    if (animated > 0) return _t("telement|stickers|import_skipped_animated", { count: animated });
+    if (video > 0) return _t("telement|stickers|import_skipped_video", { count: video });
+    return undefined;
+}
+
 /**
  * View model of the sticker pack editor, for a new pack (in the user's own pack room, or in a room for its members), an
  * imported one to review, or one the user may change. It keeps the editor's changes until Done, which writes them in
@@ -156,6 +168,7 @@ export class StickerPackEditorViewModel
             stickers: [],
             maxEmoji: MAX_STICKER_EMOJI,
             recentEmoji: recentEmoji.get(),
+            notice: skippedNotice(draft?.skipped),
             canAdd: true,
             note: { text: "", kind: "default" },
             canDelete: !!pack,

@@ -157,6 +157,29 @@ Please see LICENSE files in the repository root for full details.
     }
 }
 
+/* A note in the Stickers tab's notice style: secondary 13px text on a subtle fill in the bubble radius, after an info
+   icon centered on its first line */
+.notice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--cpd-space-2x);
+    margin: 0;
+    padding: var(--cpd-space-2x) var(--cpd-space-3x);
+    border-radius: var(--tl-radius-bubble);
+    background-color: var(--cpd-color-bg-subtle-secondary);
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-regular);
+    letter-spacing: var(--cpd-font-letter-spacing-body-sm);
+}
+
+.noticeIcon {
+    flex: none;
+    inline-size: var(--cpd-space-4x);
+    block-size: var(--cpd-space-4x);
+    margin-block-start: var(--cpd-space-0-5x);
+    color: var(--cpd-color-icon-secondary);
+}
+
 /* Five square tiles a row, 8px apart, on the dialog's edge */
 .grid {
     display: grid;

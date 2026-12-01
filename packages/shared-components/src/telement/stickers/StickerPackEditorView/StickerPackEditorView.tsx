@@ -22,6 +22,7 @@ import {
     EditIcon,
     ErrorSolidIcon,
     ImageIcon,
+    InfoIcon,
     PlusIcon,
     StickerIcon,
 } from "@vector-im/compound-design-tokens/assets/web/icons";
@@ -75,6 +76,8 @@ export interface StickerPackEditorViewSnapshot {
     stickers: StickerPackEditorSticker[];
     /** The sticker whose emoji popover is open. */
     selectedId?: string;
+    /** A note above the stickers, such as which ones an import left out. */
+    notice?: string;
     /** The most emoji a sticker may have. */
     maxEmoji: number;
     /** The emoji the user used last, offered first in the popover's picker. */
@@ -82,7 +85,7 @@ export interface StickerPackEditorViewSnapshot {
     /** Whether more stickers may be added, below the most a pack holds. */
     canAdd: boolean;
     note: StickerPackEditorNote;
-    /** Whether the pack exists already, and so has Delete pack. */
+    /** Whether the pack exists already, and so has Delete pack; an imported one to review has none. */
     canDelete: boolean;
     /**
      * Whether Done may save: nothing uploads, and the pack has a name, every sticker an emoji, and fits in what a pack
@@ -220,7 +223,7 @@ function EditorTile({
 
 /**
  * The sticker pack editor, in a 640px dialog: the pack's 64px icon, whose menu changes it or goes back to the first
- * sticker, beside its name; a grid of five stickers a row, after an Add tile that, like the whole grid, also takes
+ * sticker, beside its name; an optional note in the Stickers tab's notice style; a grid of five stickers a row, after an Add tile that, like the whole grid, also takes
  * images dropped on it; a line saying how many stickers the pack has, or how close it is to what a pack can hold; and
  * Delete pack and Done at the bottom. Each tile shows its sticker's first emoji in its corner, or a red mark and border
  * while it has none, and a click opens a popover with the sticker's emoji and the emoji picker. Stickers move by
@@ -234,6 +237,7 @@ export function StickerPackEditorView({ vm }: Readonly<StickerPackEditorViewProp
         iconBusy,
         stickers,
         selectedId,
+        notice,
         maxEmoji,
         recentEmoji,
         canAdd,
@@ -369,6 +373,12 @@ export function StickerPackEditorView({ vm }: Readonly<StickerPackEditorViewProp
                     </label>
                 </div>
             </div>
+            {notice && (
+                <p className={styles.notice} role="note">
+                    <InfoIcon className={styles.noticeIcon} aria-hidden />
+                    {notice}
+                </p>
+            )}
             <ul
                 ref={grid}
                 className={styles.grid}

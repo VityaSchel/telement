@@ -161,6 +161,34 @@ export const Uploading: Story = {
     },
 };
 
+/**
+ * An imported Telegram set to review, opened at once: its stickers upload in their tiles, with their emoji already, a
+ * note says which ones the import left out, and there is no Delete pack.
+ */
+export const Imported: Story = {
+    args: {
+        name: "Ocean pals",
+        iconSrc: emojiImage("🐙"),
+        hasOwnIcon: true,
+        notice: "12 animated stickers can't be imported yet.",
+        stickers: emojiStickers(["🐙", "🐳", "🐬", "🐠", "🦀", "🦞", "🐡", "🐟", "🦩"]).map(
+            (sticker, index): StickerPackEditorSticker => ({
+                ...sticker,
+                id: `new-${index}`,
+                emoji: [sticker.label],
+                status: index < 4 ? "ready" : "uploading",
+                progress: index === 4 ? 0.6 : index > 4 ? 0 : undefined,
+            }),
+        ),
+        canDelete: false,
+        canSave: false,
+        note: {
+            text: "9 of 120 stickers. Drop images here to add them, or drag a sticker to move it.",
+            kind: "default",
+        },
+    },
+};
+
 /** A sticker just added without emoji: it is marked, and Done stays off until it has one. */
 export const NeedsEmoji: Story = {
     args: {

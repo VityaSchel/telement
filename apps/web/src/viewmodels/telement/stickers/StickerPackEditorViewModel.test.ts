@@ -599,6 +599,20 @@ describe("StickerPackEditorViewModel", () => {
                 expect(toasts()).toEqual([]);
             });
 
+            it.each([
+                [{ animated: 12, video: 0, invalid: 0 }, "12 animated stickers can't be imported yet."],
+                [{ animated: 1, video: 0, invalid: 2 }, "1 animated sticker can't be imported yet."],
+                [{ animated: 0, video: 3, invalid: 0 }, "3 video stickers can't be imported yet."],
+                [{ animated: 0, video: 1, invalid: 0 }, "1 video sticker can't be imported yet."],
+                [{ animated: 2, video: 1, invalid: 0 }, "2 animated and 1 video stickers can't be imported yet."],
+                [{ animated: 0, video: 0, invalid: 1 }, undefined],
+                [undefined, undefined],
+            ])("notes the animated and video stickers the import left out, %j", (skipped, notice) => {
+                createVm({ draft: { ...draft(), skipped } });
+
+                expect(vm.getSnapshot().notice).toBe(notice);
+            });
+
             it("asks before throwing it away, though nothing was changed", async () => {
                 createVm({ draft: draft() });
                 const createDialog = confirmWith(false);

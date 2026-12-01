@@ -128,6 +128,8 @@ describe("StickerPackEditorDialog", () => {
 
         render(<StickerPackEditorDialog client={test.client} draft={draft} onFinished={vi.fn()} />);
 
+        expect(screen.getByRole("dialog", { name: "Import a pack" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Delete pack" })).toBeNull();
         expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Cats");
         expect(screen.getByRole("button", { name: "🐱" })).toHaveAttribute("aria-busy", "true");
     });
