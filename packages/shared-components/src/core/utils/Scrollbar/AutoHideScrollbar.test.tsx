@@ -8,6 +8,7 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import { AutoHideScrollbar } from "./AutoHideScrollbar";
 
@@ -137,5 +138,42 @@ describe("AutoHideScrollbar", () => {
         await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("armed"));
         expect(probeRef.current?.wrappedRefCalls).toBe(1);
         expect(screen.getByTestId("scrollbar")).toBeInTheDocument();
+    });
+
+    it("draws no focus ring around itself when a key is pressed after a click on its content", async () => {
+        render(
+            <AutoHideScrollbar data-testid="scrollbar">
+                <p>Item 1</p>
+                <button type="button">Open</button>
+            </AutoHideScrollbar>,
+        );
+        const scrollbar = screen.getByTestId("scrollbar");
+
+        await userEvent.click(screen.getByText("Item 1"));
+        await userEvent.keyboard("{ArrowDown}");
+
+        expect(scrollbar).toHaveFocus();
+        expect(scrollbar.matches(":focus-visible")).toBe(true);
+        expect(getComputedStyle(scrollbar).outlineStyle).toBe("none");
+
+        // Its controls still show their ring
+        await userEvent.tab();
+        const button = screen.getByRole("button", { name: "Open" });
+        expect(button).toHaveFocus();
+        expect(getComputedStyle(button).outlineStyle).not.toBe("none");
+    });
+
+    it("keeps its focus ring when it is in the tab order", async () => {
+        render(
+            <AutoHideScrollbar data-testid="scrollbar" tabIndex={0}>
+                <p>Item 1</p>
+            </AutoHideScrollbar>,
+        );
+        const scrollbar = screen.getByTestId("scrollbar");
+
+        await userEvent.tab();
+
+        expect(scrollbar).toHaveFocus();
+        expect(getComputedStyle(scrollbar).outlineStyle).not.toBe("none");
     });
 });

@@ -30,6 +30,12 @@
     }
 }
 
+/* Out of the tab order, the scroll area takes the focus only from a click where no control is, so it draws no focus
+   ring, which browsers would otherwise put around it at the next key press. */
+.scrollbar[tabindex="-1"]:focus {
+    outline: none;
+}
+
 .scrollbar:hover {
     scrollbar-color: rgba(0, 0, 0, 0.2) transparent;
 

@@ -14,11 +14,13 @@ import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-c
 import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
 import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
 import compoundLightSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-semantic.css?raw";
+import sharedComponentsStyles from "@element-hq/web-shared-components/dist/element-web-shared-components.css?raw";
 
 import type ScrollPanelType from "./ScrollPanel";
 import fontSizes from "../../../res/css/_font-sizes.pcss?raw";
 import roomViewStyles from "../../../res/css/structures/_RoomView.pcss?raw";
 import focusRing from "../../../res/css/telement/FocusRing.pcss?raw";
+import editHistoryStyles from "../../../res/css/views/dialogs/_MessageEditHistoryDialog.pcss?raw";
 import lightTheme from "../../../res/themes/light/css/_light.pcss?raw";
 import { toBrowserCss } from "../../test/telement/browserCss";
 
@@ -26,15 +28,15 @@ let ScrollPanel: typeof ScrollPanelType;
 let stylesheet: HTMLStyleElement;
 let root: Root | undefined;
 
-/** A room's timeline with a date and a message that has a reaction, as the room, a thread and the side panels show. */
-function renderTimeline(): HTMLElement {
+/** A scroll panel of the class with a date and a message that has a reaction. */
+function renderScrollPanel(className: string): HTMLElement {
     const container = document.createElement("div");
     container.className = "cpd-theme-light";
     document.body.append(container);
     root = createRoot(container);
     flushSync(() =>
         root!.render(
-            <ScrollPanel className="mx_RoomView_messagePanel" style={{ height: "400px" }}>
+            <ScrollPanel className={className} style={{ height: "400px" }}>
                 <li>
                     <h2>Today</h2>
                 </li>
@@ -45,7 +47,7 @@ function renderTimeline(): HTMLElement {
             </ScrollPanel>,
         ),
     );
-    return container.querySelector<HTMLElement>(".mx_RoomView_messagePanel")!;
+    return container.querySelector<HTMLElement>(`.${className}`)!;
 }
 
 describe("ScrollPanel", () => {
@@ -55,11 +57,15 @@ describe("ScrollPanel", () => {
         ({ default: ScrollPanel } = await import("./ScrollPanel"));
         stylesheet = document.createElement("style");
         stylesheet.textContent = `
-            @layer compound-tokens, app-web;
+            @layer compound-tokens, shared-components, app-web;
             @layer compound-tokens {
                 ${focusRing} ${compoundBase} ${compoundSemantic} ${compoundLightTheme} ${compoundLightSemantic}
             }
-            @layer app-web { ${toBrowserCss(roomViewStyles, fontSizes, lightTheme)} }
+            @layer shared-components { ${sharedComponentsStyles} }
+            @layer app-web {
+                ${toBrowserCss(roomViewStyles, fontSizes, lightTheme)}
+                ${toBrowserCss(editHistoryStyles, fontSizes, lightTheme)}
+            }
         `;
         document.head.append(stylesheet);
     });
@@ -74,19 +80,22 @@ describe("ScrollPanel", () => {
         document.body.innerHTML = "";
     });
 
-    it("draws no focus ring around a timeline when a key is pressed after a click on it", async () => {
-        const timeline = renderTimeline();
+    it.each([
+        ["a timeline, the room's, a thread's or a side panel's", "mx_RoomView_messagePanel"],
+        ["the edit history", "mx_MessageEditHistoryDialog_scrollPanel"],
+    ])("draws no focus ring around %s when a key is pressed after a click on it", async (_, className) => {
+        const panel = renderScrollPanel(className);
 
-        await userEvent.click(timeline.querySelector("h2")!);
+        await userEvent.click(panel.querySelector("h2")!);
         await userEvent.keyboard("{ArrowDown}");
 
-        expect(timeline).toHaveFocus();
-        expect(timeline.matches(":focus-visible")).toBe(true);
-        expect(getComputedStyle(timeline).outlineStyle).toBe("none");
+        expect(panel).toHaveFocus();
+        expect(panel.matches(":focus-visible")).toBe(true);
+        expect(getComputedStyle(panel).outlineStyle).toBe("none");
 
-        // The controls in its messages still show the app's ring
+        // The controls in it still show the app's ring
         await userEvent.tab();
-        const reaction = timeline.querySelector("button")!;
+        const reaction = panel.querySelector("button")!;
         expect(reaction).toHaveFocus();
         expect(getComputedStyle(reaction).outlineStyle).toBe("solid");
     });

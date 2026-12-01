@@ -353,9 +353,11 @@ What Telement changes in Element's behavior, apart from the features described f
   focuses the viewer itself rather than the page, in the picture and video viewers too, so Escape still closes them
   (2026-11-29). In the video viewer a click on the video does the same, so Space, ←/→, M and F keep working after it.
   Focused this way, none of the three draws a focus ring around the whole window at the next key press, as browsers
-  would. Nor does a room's, a thread's or a side panel's timeline after a click on it focuses it (2026-12-01); the
-  controls in it keep their ring. The PDF's frame and its page have the dark viewer's color scheme: browsers paint a
-  frame whose scheme differs from its page's opaque, which showed white around the pages in dark themes.
+  would. Nor does a scroll area out of the tab order after a click on it focuses it (2026-12-01): a room's, a
+  thread's or a side panel's timeline, the edit history, a settings tab, a right panel card, the room and space lists
+  and the emoji, sticker and GIF pickers, all `AutoHideScrollbar`s; the controls in them keep their ring. The PDF's
+  frame and its page have the dark viewer's color scheme: browsers paint a frame whose scheme differs from its page's
+  opaque, which showed white around the pages in dark themes.
 - **Reply preview:** the composer shows "Reply to <name>" in the sender's colour with the quote's vertical line and a
   one-line excerpt, like the reply quote in messages; Element's "Replying" header is gone.
 - **Floating date** (2026-11-23): while the main timeline scrolls, the date of the first message in view floats in
@@ -2291,7 +2293,7 @@ Deferred work:
 | 2026-11-30 | Under reduced motion the GIFs tab shows first frames and Autoplay GIFs is off, so GIFs in chats play while hovered.                             | [GIFs](#gifs)                                                                        |
 | 2026-11-30 | Right-clicking one of the user's GIFs in the GIFs tab, or Shift+F10 on it, opens a menu with Remove from GIFs; GIPHY's GIFs have none.          | [GIFs](#gifs)                                                                        |
 | 2026-11-30 | Switches disabled under reduced motion (Autoplay GIFs, sticker looping, chat effects) say "Off while your system is set to reduce motion."      | [GIFs](#gifs)                                                                        |
-| 2026-12-01 | No focus ring on the timeline itself after a click and a key press.                                                                             | [Behavior changes](#behavior-changes)                                                |
+| 2026-12-01 | No focus ring on the timeline itself, or any other scroll area, after a click and a key press.                                                  | [Behavior changes](#behavior-changes)                                                |
 
 ## Upstream merge log
 
