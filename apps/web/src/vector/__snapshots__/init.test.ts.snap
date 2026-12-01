@@ -159,7 +159,7 @@ exports[`showIncompatibleBrowser > should match snapshot 1`] = `
         class="_button _has-icon"
         data-kind="secondary"
         data-size="lg"
-        href="https://git.hloth.dev/hloth/telement"
+        href="https://git.hloth.dev/valegram/telement"
         role="link"
         tabindex="0"
       >
@@ -183,7 +183,7 @@ exports[`showIncompatibleBrowser > should match snapshot 1`] = `
         class="_button _has-icon"
         data-kind="secondary"
         data-size="lg"
-        href="https://git.hloth.dev/hloth/telement"
+        href="https://git.hloth.dev/valegram/telement"
         role="link"
         tabindex="0"
       >
@@ -205,7 +205,7 @@ exports[`showIncompatibleBrowser > should match snapshot 1`] = `
         class="_button _has-icon"
         data-kind="secondary"
         data-size="lg"
-        href="https://git.hloth.dev/hloth/telement"
+        href="https://git.hloth.dev/valegram/telement"
         role="link"
         tabindex="0"
       >
@@ -227,7 +227,7 @@ exports[`showIncompatibleBrowser > should match snapshot 1`] = `
         class="_button _has-icon"
         data-kind="secondary"
         data-size="lg"
-        href="https://git.hloth.dev/hloth/telement"
+        href="https://git.hloth.dev/valegram/telement"
         role="link"
         tabindex="0"
       >

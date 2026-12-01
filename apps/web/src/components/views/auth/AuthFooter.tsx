@@ -15,7 +15,7 @@ import { _t } from "../../../languageHandler";
 const AuthFooter = (): ReactElement => {
     const brandingConfig = SdkConfig.getObject("branding");
     const links = brandingConfig?.get("auth_footer_links") ?? [
-        { text: _t("telement|auth_footer|source_code"), url: "https://git.hloth.dev/hloth/telement" },
+        { text: _t("telement|auth_footer|source_code"), url: "https://git.hloth.dev/valegram/telement" },
     ];
 
     const authFooterLinks: JSX.Element[] = [];

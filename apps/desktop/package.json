@@ -12,7 +12,7 @@
     "homepage": "https://telement.hloth.dev",
     "repository": {
         "type": "git",
-        "url": "https://git.hloth.dev/hloth/telement"
+        "url": "https://git.hloth.dev/valegram/telement"
     },
     "license": "AGPL-3.0-only",
     "type": "module",

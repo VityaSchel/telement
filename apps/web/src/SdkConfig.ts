@@ -45,7 +45,7 @@ export const DEFAULTS = {
     desktopBuilds: {
         available: true,
         logo: "vector-icons/1024.png",
-        url: "https://git.hloth.dev/hloth/telement",
+        url: "https://git.hloth.dev/valegram/telement",
     },
 
     feedback: {
@@ -57,11 +57,11 @@ export const DEFAULTS = {
     desktop_builds: {
         available: true,
         logo: "vector-icons/1024.png",
-        url: "https://git.hloth.dev/hloth/telement",
-        url_macos: "https://git.hloth.dev/hloth/telement",
-        url_win64: "https://git.hloth.dev/hloth/telement",
-        url_win64arm: "https://git.hloth.dev/hloth/telement",
-        url_linux: "https://git.hloth.dev/hloth/telement",
+        url: "https://git.hloth.dev/valegram/telement",
+        url_macos: "https://git.hloth.dev/valegram/telement",
+        url_win64: "https://git.hloth.dev/valegram/telement",
+        url_win64arm: "https://git.hloth.dev/valegram/telement",
+        url_linux: "https://git.hloth.dev/valegram/telement",
     },
     mobile_builds: {
         ios: "https://apps.apple.com/app/element-x-secure-chat-call/id1631335820",

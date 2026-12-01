@@ -34,7 +34,7 @@ and works with any Matrix homeserver.
 
 ## Download
 
-Get the latest release from the [releases page](https://git.hloth.dev/hloth/telement/releases).
+Get the latest release from the [releases page](https://git.hloth.dev/valegram/telement/releases).
 
 | Platform             | File                                                                                       | Notes                                                                                       |
 | -------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
