@@ -93,11 +93,19 @@ export function stickerMatchesEmoji(stickerEmoji: string[], emoji: string): bool
 }
 
 /**
+ * The emoji in a list of texts as a sticker keeps them: emoji only, without repeats, at most {@link MAX_STICKER_EMOJI}.
+ * Anything but a list of texts has none.
+ */
+export function stickerEmojiList(list: unknown): string[] {
+    return [...new Set(emojiInList(list))].slice(0, MAX_STICKER_EMOJI);
+}
+
+/**
  * A pack image with these emoji: the list in `info` and the first emoji as the body, which other clients show as the
  * sticker's text. Without emoji, the list goes and the body stays.
  */
 export function withStickerEmoji<T extends { body?: string; info?: ImageInfo }>(image: T, emoji: string[]): T {
-    const list = [...new Set(emojiInList(emoji))].slice(0, MAX_STICKER_EMOJI);
+    const list = stickerEmojiList(emoji);
     const info = omit(image.info ?? {}, STICKER_EMOJI_FIELD);
     if (list.length === 0) return { ...image, info };
     return { ...image, body: list[0], info: { ...info, [STICKER_EMOJI_FIELD]: list } };

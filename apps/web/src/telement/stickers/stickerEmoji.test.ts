@@ -7,7 +7,13 @@ Please see LICENSE files in the repository root for full details.
 
 import { describe, expect, it } from "vitest";
 
-import { normalizeEmoji, readStickerEmoji, stickerMatchesEmoji, withStickerEmoji } from "./stickerEmoji";
+import {
+    normalizeEmoji,
+    readStickerEmoji,
+    stickerEmojiList,
+    stickerMatchesEmoji,
+    withStickerEmoji,
+} from "./stickerEmoji";
 
 describe("readStickerEmoji", () => {
     it("reads Telement's own list first, without repeats", () => {
@@ -54,6 +60,17 @@ describe("stickerMatchesEmoji", () => {
         expect(stickerMatchesEmoji(["👍🏽"], "👍")).toBe(true);
         expect(stickerMatchesEmoji(["❤"], "❤️")).toBe(true);
         expect(stickerMatchesEmoji(["😺"], "🐶")).toBe(false);
+    });
+});
+
+describe("stickerEmojiList", () => {
+    it("keeps the emoji of a list of texts, without repeats, 20 at most", () => {
+        const emoji = [..."😀😃😄😁😆😅😂🤣😊😇🙂🙃😉😌😍🥰😘😗😙😚😋"];
+
+        expect(stickerEmojiList(["😺", "cat", "😺", 3, "👍🏽 ❤️"])).toEqual(["😺", "👍🏽", "❤️"]);
+        expect(stickerEmojiList(emoji)).toEqual(emoji.slice(0, 20));
+        expect(stickerEmojiList("😺")).toEqual([]);
+        expect(stickerEmojiList(undefined)).toEqual([]);
     });
 });
 
