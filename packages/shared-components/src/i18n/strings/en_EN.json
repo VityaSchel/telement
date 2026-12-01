@@ -317,6 +317,8 @@
             "empty_description": "Create a pack from your own pictures, or click a sticker in a chat to add its pack.",
             "empty_title": "No sticker packs yet",
             "encryption_notice": "Stickers aren't end-to-end encrypted. Your server can see which ones you send.",
+            "import_from_telegram": "Import from Telegram",
+            "import_from_telegram_description": "Send a sticker to <a>@%(bot)s</a> in Telegram, then import the zip it sends you.",
             "no_results": "No stickers found",
             "open_pack_elsewhere": "Open the pack",
             "pack_name": "Name",

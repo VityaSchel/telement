@@ -252,7 +252,6 @@ function readManifestSticker(value: unknown): ManifestSticker | undefined {
  * later bot may add some. Fields the format may gain within its version are ignored.
  *
  * @throws StickerZipProblem when the zip can't be imported, or holds no sticker Telement can import
- * @knipignore - for the import's entry points, which the user is still picking
  */
 export async function parseStickerZip(file: Blob): Promise<ParsedStickerZip> {
     if (file.size > MAX_STICKER_ZIP_BYTES) throw new StickerZipProblem(StickerZipError.TooLarge);

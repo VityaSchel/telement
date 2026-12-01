@@ -141,3 +141,87 @@ Please see LICENSE files in the repository root for full details.
 .empty {
     color: var(--cpd-color-text-secondary);
 }
+
+/* The Import from Telegram row: a 52px two-line row whose label button takes the whole row's clicks, with the row
+   hover and pressed fills and, from the keyboard, the row's focus ring (SettingsRow.module.css) */
+.importRow {
+    position: relative;
+
+    @media (hover) {
+        &:hover {
+            background-color: var(--cpd-color-bg-action-secondary-hovered);
+
+            --cpd-color-text-secondary: var(--tl-color-text-secondary-on-hovered);
+        }
+    }
+
+    &:has(.importButton:active) {
+        background-color: var(--cpd-color-bg-action-secondary-pressed);
+
+        --cpd-color-text-secondary: var(--tl-color-text-secondary-on-pressed);
+    }
+
+    :root:not([data-whatintent="mouse"]) &:has(.importButton:focus-visible) {
+        outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
+        outline-offset: calc(-1 * var(--cpd-border-width-2));
+        background-color: var(--cpd-color-bg-action-secondary-hovered);
+
+        --cpd-color-text-secondary: var(--tl-color-text-secondary-on-hovered);
+    }
+}
+
+/* In the accent at the Create a pack row's icon size, centered on the two lines */
+.importIcon {
+    flex: none;
+    inline-size: var(--cpd-space-5x);
+    block-size: var(--cpd-space-5x);
+    color: var(--cpd-color-text-action-accent);
+}
+
+/* Semibold in the accent like the Create a pack row's label, stretched over the row */
+.importButton {
+    align-self: flex-start;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--cpd-color-text-action-accent);
+    font: var(--cpd-font-body-md-semibold);
+    letter-spacing: var(--cpd-font-letter-spacing-body-md);
+    text-align: start;
+    cursor: pointer;
+
+    &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+    }
+
+    &:focus-visible {
+        outline: none;
+    }
+}
+
+/* The whole line shows, wrapping where the card is narrow, as it holds the bot's link */
+.importDescription {
+    white-space: normal;
+    font-feature-settings: normal;
+}
+
+/* The bot's name in the accent, over the row's button so that it opens the bot */
+.botLink {
+    position: relative;
+    z-index: 1;
+    border-radius: var(--tl-radius-control);
+    color: var(--cpd-color-text-action-accent);
+    text-decoration: none;
+
+    &:hover {
+        text-decoration: underline;
+    }
+
+    &:focus-visible {
+        outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
+        outline-offset: var(--cpd-border-width-1);
+    }
+}

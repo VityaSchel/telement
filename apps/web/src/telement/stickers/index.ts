@@ -109,18 +109,5 @@ export { stickerMatchesEmoji } from "./stickerEmoji";
 export { type ComposerMessage, emojiOfMessage } from "./messageEmoji";
 /** @knipignore - the rest of the packs' API, for what comes after them */
 export { withStickerEmoji } from "./stickerEmoji";
-/** @knipignore - Telegram import's API, for the entry points the user is still picking */
-export {
-    MAX_STICKER_ZIP_BYTES,
-    parseStickerZip,
-    type ParsedStickerZip,
-    type SkippedStickers,
-    StickerZipError,
-    StickerZipProblem,
-    type TelegramStickerKind,
-    type TelegramStickerType,
-    type ZipSticker,
-} from "./parseStickerZip";
+export { type SkippedStickers } from "./parseStickerZip";
 export { type StickerPackDraft, uploadImportedSticker } from "./importStickerPack";
-/** @knipignore - Telegram import's API, for the entry points the user is still picking */
-export { findImportedPacks, planStickerPackImport } from "./importStickerPack";

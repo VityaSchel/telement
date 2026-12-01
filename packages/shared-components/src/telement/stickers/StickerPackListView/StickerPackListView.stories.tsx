@@ -41,12 +41,13 @@ const PACKS: StickerPackListItem[] = [
 
 const StickerPackListViewWrapperImpl = ({
     createPack,
+    importZip,
     openPack,
     runAction,
     movePack,
     ...snapshot
 }: StickerPackListViewProps): ReactNode => {
-    const vm = useMockedViewModel(snapshot, { createPack, openPack, runAction, movePack });
+    const vm = useMockedViewModel(snapshot, { createPack, importZip, openPack, runAction, movePack });
     return (
         <SettingsStoryCard>
             <StickerPackListView vm={vm} />
@@ -64,6 +65,7 @@ const meta = {
         createLabel: "Create a pack",
         packs: PACKS,
         createPack: fn(),
+        importZip: fn(),
         openPack: fn(),
         runAction: fn(),
         movePack: fn(),
@@ -73,8 +75,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Settings › Stickers: Create a pack, the packs the user made with Delete, and a copy with Remove. */
-export const Default: Story = {};
+/**
+ * Settings › Stickers: Create a pack, Import from Telegram with how to get a zip from the bot, the packs the user made
+ * with Delete, and a copy with Remove.
+ */
+export const Default: Story = {
+    args: { importBot: "StickerZipBot" },
+};
 
 /** A pack in a room the user isn't in, and the legacy personal pack of older apps. */
 export const UnavailableAndLegacy: Story = {

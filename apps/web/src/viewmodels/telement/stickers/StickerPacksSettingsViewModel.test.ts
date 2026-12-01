@@ -18,6 +18,7 @@ import { ImagePackRoomType } from "../../../telement/stickers/imagePackRoom";
 import { ImagePackRoomsEventType, LEGACY_USER_PACK_EVENT_TYPE } from "../../../telement/stickers/imagePackEvents";
 import { moveLegacyPack, removeStickerPack } from "../../../telement/stickers/stickerPackActions";
 import { openPackEditor } from "../../../telement/stickers/openPackEditor";
+import { importStickerZip } from "../../../telement/stickers/importStickerZip";
 import { openStickerPackSheet } from "../../../telement/stickers/StickerPackSheet";
 import {
     makeRoom,
@@ -31,6 +32,10 @@ import {
 import { StickerPacksSettingsViewModel } from "./StickerPacksSettingsViewModel";
 
 vi.mock("../../../telement/stickers/openPackEditor", () => ({ openPackEditor: vi.fn() }));
+vi.mock("../../../telement/stickers/importStickerZip", async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    importStickerZip: vi.fn(() => Promise.resolve()),
+}));
 vi.mock("../../../telement/stickers/StickerPackSheet", () => ({ openStickerPackSheet: vi.fn() }));
 vi.mock("../../../telement/stickers/stickerPackActions", async (importOriginal) => ({
     ...(await importOriginal<object>()),
@@ -177,6 +182,16 @@ describe("StickerPacksSettingsViewModel", () => {
         createVm().createPack();
 
         expect(openPackEditor).toHaveBeenCalledWith(test.client);
+    });
+
+    it("offers to import a pack from the zip the Telegram bot sends, and imports the zip picked", () => {
+        createVm();
+        expect(vm.getSnapshot().importBot).toBe("StickerZipBot");
+        const zip = new File(["PK"], "Cats_by_x.zip");
+
+        vm.importZip(zip);
+
+        expect(importStickerZip).toHaveBeenCalledWith(test.client, zip);
     });
 
     it("removes a copy at once, saying so", async () => {

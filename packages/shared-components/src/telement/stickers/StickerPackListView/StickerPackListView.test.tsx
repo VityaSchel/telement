@@ -10,6 +10,7 @@ import { composeStories } from "@storybook/react-vite";
 import userEvent from "@testing-library/user-event";
 import { act, render, screen } from "@test-utils";
 import { describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
 // The layout assertions need the real spacing tokens and Telement's tokens
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
 import "@vector-im/compound-web/dist/style.css";
@@ -29,6 +30,7 @@ const { Default, UnavailableAndLegacy, RoomPacksReadOnly } = composeStories(stor
 
 class TestListViewModel implements StickerPackListViewModel {
     public readonly createPack = vi.fn();
+    public readonly importZip = vi.fn<NonNullable<StickerPackListViewActions["importZip"]>>();
     public readonly openPack = vi.fn<StickerPackListViewActions["openPack"]>();
     public readonly runAction = vi.fn<StickerPackListViewActions["runAction"]>();
     public readonly movePack = vi.fn<StickerPackListViewActions["movePack"]>();
@@ -78,6 +80,10 @@ function textBox(element: Element): DOMRect {
 /** A pack's row by its name. */
 const row = (name: string): HTMLElement => screen.getByText(name).closest("li")!;
 
+/** The Import from Telegram row. */
+const importRow = (): HTMLElement =>
+    screen.getByRole("button", { name: "Import from Telegram" }).closest<HTMLElement>("[data-settings-row]")!;
+
 /** Dispatches a drag event as the browser does, with a real DataTransfer that keeps what the drag set. */
 function drag(type: string, target: Element, transfer: DataTransfer, init: MouseEventInit = {}): void {
     act(() => {
@@ -98,12 +104,77 @@ describe("StickerPackListView", () => {
         const box = moods.getBoundingClientRect();
         expect(box.height).toBe(52);
         expect([box.left - card.left, card.right - box.right]).toEqual([4, 4]);
-        expect(box.top).toBe(create.getBoundingClientRect().bottom);
+        expect(box.top).toBe(importRow().getBoundingClientRect().bottom);
         const icon = moods.querySelector("img")!.getBoundingClientRect();
         expect([icon.width, icon.height, icon.left - card.left]).toEqual([36, 36, 16]);
         expect(textBox(screen.getByText("Daily moods")).left - icon.right).toBe(12);
         expect(screen.getByText("24 stickers")).toBeVisible();
         expect(card.bottom - row("Party time").getBoundingClientRect().bottom).toBe(4);
+    });
+
+    it("puts Import from Telegram under Create a pack, in its style, over a line whose bot name links to the bot", () => {
+        render(<Default />);
+        const card = screen.getByTestId("card").getBoundingClientRect();
+        const create = screen.getByRole("button", { name: "Create a pack" });
+        const button = screen.getByRole("button", { name: "Import from Telegram" });
+        const box = importRow().getBoundingClientRect();
+
+        expect(box.top).toBe(create.getBoundingClientRect().bottom);
+        expect([box.left - card.left, card.right - box.right]).toEqual([4, 4]);
+        // The icon and the label where Create a pack has its own, the icon centered on the two lines
+        const createIcon = create.querySelector("svg")!.getBoundingClientRect();
+        const icon = importRow().querySelector("svg")!.getBoundingClientRect();
+        expect([icon.width, icon.left]).toEqual([createIcon.width, createIcon.left]);
+        expect(icon.top + icon.height / 2).toBe(box.top + box.height / 2);
+        expect(textBox(button).left).toBe(textBox(screen.getByText("Create a pack")).left);
+        const label = getComputedStyle(button);
+        const createLabel = getComputedStyle(screen.getByText("Create a pack"));
+        expect([label.color, label.fontWeight, label.fontSize]).toEqual([
+            createLabel.color,
+            createLabel.fontWeight,
+            createLabel.fontSize,
+        ]);
+
+        // The line wraps on a narrow card rather than being cut, the row growing past its 52px with 4px under it
+        const description = document.getElementById(button.getAttribute("aria-describedby")!)!;
+        const lines = description.getBoundingClientRect();
+        expect(lines.right).toBeLessThanOrEqual(card.right - 16);
+        expect(box.bottom - lines.bottom).toBe(4);
+        expect(box.height).toBeGreaterThan(52);
+        expect(description).toHaveTextContent(
+            "Send a sticker to @StickerZipBot in Telegram, then import the zip it sends you.",
+        );
+        expect(button).toHaveAccessibleDescription(description.textContent!);
+        expect(getComputedStyle(description).fontSize).toBe("13px");
+        const link = screen.getByRole("link", { name: "@StickerZipBot" });
+        expect(link).toHaveAttribute("href", "https://t.me/StickerZipBot");
+        expect(link).toHaveAttribute("target", "_blank");
+        expect(getComputedStyle(link).color).toBe(createLabel.color);
+        expect(getComputedStyle(description).color).not.toBe(createLabel.color);
+    });
+
+    it("picks a zip from anywhere on the Import from Telegram row but the bot's link, and imports it", async () => {
+        await page.viewport(1024, 768);
+        const { vm } = renderList({ importBot: "StickerZipBot" });
+        const input = importRow().querySelector<HTMLInputElement>("input[type=file]")!;
+        const click = vi.spyOn(input, "click").mockImplementation(() => {});
+        expect(input).toHaveAttribute("accept", ".zip,application/zip");
+
+        // The row's end, past the text, and the link's middle
+        const box = importRow().getBoundingClientRect();
+        const end = document.elementFromPoint(box.right - 8, box.top + box.height / 2);
+        const link = screen.getByRole("link", { name: "@StickerZipBot" }).getBoundingClientRect();
+        expect(end).toBe(screen.getByRole("button", { name: "Import from Telegram" }));
+        expect(document.elementFromPoint(link.left + link.width / 2, link.top + link.height / 2)).toBe(
+            screen.getByRole("link"),
+        );
+        await userEvent.click(end!);
+        expect(click).toHaveBeenCalledTimes(1);
+
+        const zip = new File(["PK"], "Cats.zip", { type: "application/zip" });
+        await userEvent.upload(input, zip);
+        expect(vm.importZip).toHaveBeenCalledWith(zip);
+        expect(input.value).toBe("");
     });
 
     it("ends each row with its action, its label on the card's edge, Delete in red and Remove in the accent", () => {
@@ -139,6 +210,7 @@ describe("StickerPackListView", () => {
 
         render(<RoomPacksReadOnly />);
         expect(screen.getAllByRole("button", { name: "Create a pack" })).toHaveLength(1);
+        expect(screen.queryByRole("button", { name: "Import from Telegram" })).toBeNull();
         expect(screen.getByRole("button", { name: "Add to my stickers Trail days" })).toBeVisible();
     });
 

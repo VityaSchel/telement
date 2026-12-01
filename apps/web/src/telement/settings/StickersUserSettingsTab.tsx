@@ -19,7 +19,8 @@ import { StickerPacksSettingsViewModel } from "../../viewmodels/telement/sticker
 
 /**
  * Settings › Stickers, as Telegram's Stickers and Emoji settings: suggesting stickers by emoji and looping animated
- * stickers, then the user's packs, with "Create a pack" at the top, in the order the Stickers tab shows them.
+ * stickers, then the user's packs, with "Create a pack" and "Import from Telegram" at the top, in the order the
+ * Stickers tab shows them.
  */
 export function StickersUserSettingsTab(): JSX.Element {
     const client = useMatrixClientContext();
