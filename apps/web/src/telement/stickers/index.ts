@@ -40,7 +40,6 @@ export {
     ImagePackWriter,
     MAX_PACK_CONTENT_BYTES,
     MAX_STICKERS_PER_PACK,
-    type NewPack,
     packContentSize,
     PackPermissionError,
     type PackWriteResult,
