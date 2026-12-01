@@ -111,7 +111,10 @@ function problemText(error: unknown): string {
 function skippedNotice(skipped?: SkippedStickers): string | undefined {
     const { animated = 0, video = 0 } = skipped ?? {};
     if (animated > 0 && video > 0) {
-        return _t("telement|stickers|import_skipped_animated_video", { count: animated + video, animated, video });
+        return _t("telement|stickers|import_skipped_animated_video", {
+            animated: _t("telement|stickers|import_count_animated", { count: animated }),
+            video: _t("telement|stickers|import_count_video", { count: video }),
+        });
     }
     if (animated > 0) return _t("telement|stickers|import_skipped_animated", { count: animated });
     if (video > 0) return _t("telement|stickers|import_skipped_video", { count: video });

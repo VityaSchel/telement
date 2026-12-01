@@ -1288,8 +1288,8 @@ Do not repeat:
       packs opens in turn in the editor (`openImportEditor`), the next once the one before is saved; closing one without
       saving stops there. The editor is titled "Import a pack", has no Delete pack, and says above the stickers, in the
       Stickers tab's notice style with an info icon, which stickers were left out: "12 animated stickers can't be
-      imported yet.", "3 video stickers can't be imported yet." or "2 animated and 1 video stickers can't be imported
-      yet." (the first pack of a split set only). Stickers that couldn't be read aren't named there, as each shows as a
+      imported yet.", "3 video stickers can't be imported yet." or "2 animated stickers and 1 video sticker can't be
+      imported yet." (the first pack of a split set only). Stickers that couldn't be read aren't named there, as each shows as a
       failed tile, nor are mask and custom emoji sets, which simply come in as sticker packs.
     - Tests: unit tests of the pack model, `ImagePackStore`, `ImagePackWriter`, the enabled list, pack edits, sending,
       recent and favorite stickers, emoji, sizes, toasts, uploads and the Telegram import with its flow from the zip to

@@ -604,7 +604,14 @@ describe("StickerPackEditorViewModel", () => {
                 [{ animated: 1, video: 0, invalid: 2 }, "1 animated sticker can't be imported yet."],
                 [{ animated: 0, video: 3, invalid: 0 }, "3 video stickers can't be imported yet."],
                 [{ animated: 0, video: 1, invalid: 0 }, "1 video sticker can't be imported yet."],
-                [{ animated: 2, video: 1, invalid: 0 }, "2 animated and 1 video stickers can't be imported yet."],
+                [
+                    { animated: 2, video: 1, invalid: 0 },
+                    "2 animated stickers and 1 video sticker can't be imported yet.",
+                ],
+                [
+                    { animated: 1, video: 3, invalid: 0 },
+                    "1 animated sticker and 3 video stickers can't be imported yet.",
+                ],
                 [{ animated: 0, video: 0, invalid: 1 }, undefined],
                 [undefined, undefined],
             ])("notes the animated and video stickers the import left out, %j", (skipped, notice) => {

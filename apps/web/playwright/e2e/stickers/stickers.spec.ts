@@ -160,7 +160,9 @@ test.describe("Stickers", () => {
         // The editor opens at once on the set, its stickers with their emoji uploading in their tiles
         const editor = page.getByRole("dialog", { name: "Import a pack" });
         await expect(editor.getByRole("textbox", { name: "Name" })).toHaveValue(BOT_SET);
-        await expect(editor.getByRole("note")).toHaveText("1 animated and 1 video stickers can't be imported yet.");
+        await expect(editor.getByRole("note")).toHaveText(
+            "1 animated sticker and 1 video sticker can't be imported yet.",
+        );
         await expect(editor.getByRole("button", { name: "Delete pack" })).toHaveCount(0);
         await expect(editor.getByRole("progressbar")).toHaveCount(0, { timeout: 30_000 });
         await expect(editor.getByRole("button", { name: "😀", exact: true })).toBeVisible();

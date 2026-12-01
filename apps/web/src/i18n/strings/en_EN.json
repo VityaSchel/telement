@@ -3291,6 +3291,14 @@
             },
             "import_again_title": "Update %(name)s?",
             "import_again_update": "Update",
+            "import_count_animated": {
+                "one": "%(count)s animated sticker",
+                "other": "%(count)s animated stickers"
+            },
+            "import_count_video": {
+                "one": "%(count)s video sticker",
+                "other": "%(count)s video stickers"
+            },
             "import_damaged": "This sticker zip is damaged and can't be imported.",
             "import_failed": "Couldn't import the stickers",
             "import_newer_version": "This zip needs a newer version of Telement.",
@@ -3304,10 +3312,7 @@
                 "one": "%(count)s animated sticker can't be imported yet.",
                 "other": "%(count)s animated stickers can't be imported yet."
             },
-            "import_skipped_animated_video": {
-                "one": "%(animated)s animated and %(video)s video stickers can't be imported yet.",
-                "other": "%(animated)s animated and %(video)s video stickers can't be imported yet."
-            },
+            "import_skipped_animated_video": "%(animated)s and %(video)s can't be imported yet.",
             "import_skipped_video": {
                 "one": "%(count)s video sticker can't be imported yet.",
                 "other": "%(count)s video stickers can't be imported yet."
