@@ -176,6 +176,21 @@ describe("ImagePackWriter", () => {
             });
         });
 
+        it("keeps more of the pack part it is given, but not over its name, icon and usage", async () => {
+            packRoom();
+            const source = { source: "telegram", name: "Dogs_by_x" };
+
+            await writer.createPack({
+                name: "Dogs",
+                meta: { "dev.hloth.telement.imported_from": source, "display_name": "Cats", "usage": ["emoticon"] },
+            });
+
+            expect(sent()[0][2]).toEqual({
+                images: {},
+                pack: { "display_name": "Dogs", "usage": ["sticker"], "dev.hloth.telement.imported_from": source },
+            });
+        });
+
         it("creates a room's own pack in that room, enabling nothing and creating no pack room", async () => {
             const hikes = "!hikes:example.org";
             makeRoom(test, hikes, { state: permissions(hikes, { state_default: 50 }) });

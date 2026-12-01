@@ -101,6 +101,10 @@ export interface NewPack {
     name: string;
     avatarUrl?: string;
     stickers?: NewSticker[];
+    /**
+     * More of the pack's `pack` part, such as where it was imported from; its name, icon and usage come from the rest.
+     */
+    meta?: ImagePackMeta;
 }
 
 /**
@@ -192,6 +196,20 @@ function withNewStickers(content: ImagePackContent, stickers: NewSticker[]): Ima
     return { ...content, images };
 }
 
+/**
+ * The content of a new pack, as {@link ImagePackWriter.createPack} writes it: its stickers in order, each named after
+ * its first emoji (see {@link stickerShortcode}).
+ */
+export function newPackContent({ name, avatarUrl, stickers = [], meta }: NewPack): ImagePackContent {
+    const pack: ImagePackMeta = {
+        ...meta,
+        display_name: name,
+        ...(avatarUrl ? { avatar_url: avatarUrl } : {}),
+        usage: ["sticker"],
+    };
+    return withNewStickers({ images: {}, pack }, stickers);
+}
+
 function waitForRoom(client: MatrixClient, roomId: string): Promise<Room> {
     const room = client.getRoom(roomId);
     if (room) return Promise.resolve(room);
@@ -278,17 +296,10 @@ export class ImagePackWriter {
      * @throws PackTooLargeError if the pack is larger than {@link MAX_PACK_CONTENT_BYTES}
      * @throws PackPermissionError if the user may not change the room's packs
      */
-    public async createPack({ name, avatarUrl, stickers = [] }: NewPack, roomId?: string): Promise<PackLocation> {
+    public async createPack(pack: NewPack, roomId?: string): Promise<PackLocation> {
         const target = roomId ?? (await this.getOrCreatePackRoom()).roomId;
-        const stateKey = packStateKey(name);
-        const content = withNewStickers(
-            {
-                images: {},
-                pack: { display_name: name, ...(avatarUrl ? { avatar_url: avatarUrl } : {}), usage: ["sticker"] },
-            },
-            stickers,
-        );
-        await this.writePack(target, stateKey, content);
+        const stateKey = packStateKey(pack.name);
+        await this.writePack(target, stateKey, newPackContent(pack));
         if (roomId === undefined) await this.enablePack(target, stateKey);
         return { roomId: target, stateKey };
     }

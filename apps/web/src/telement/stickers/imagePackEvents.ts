@@ -70,6 +70,20 @@ export interface PackSourceReference {
 }
 
 /**
+ * Where a pack imported from another app says where from, in its `pack` part, so that importing the same set again can
+ * be told.
+ */
+export const PACK_IMPORT_FIELD = "dev.hloth.telement.imported_from";
+
+/**
+ * What {@link PACK_IMPORT_FIELD} holds: the app a pack was imported from, such as `telegram`, and the set's name there.
+ */
+export interface PackImportReference {
+    source: string;
+    name: string;
+}
+
+/**
  * MSC4459: where a sticker says which pack each of its images came from, by `mxc://` URL.
  */
 export const ImageSourcePacksField = {
@@ -116,6 +130,7 @@ export interface ImagePackMeta {
     usage?: ImagePackUsage[];
     attribution?: string;
     [PACK_SOURCE_FIELD]?: PackSourceReference;
+    [PACK_IMPORT_FIELD]?: PackImportReference;
     [key: string]: unknown;
 }
 

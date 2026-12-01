@@ -55,6 +55,7 @@ export {
     ImagePackEventType,
     ImagePackRoomsEventType,
     LEGACY_USER_PACK_EVENT_TYPE,
+    PACK_IMPORT_FIELD,
     PACK_SOURCE_FIELD,
     STICKER_EMOJI_FIELD,
     type ImagePackImage,
@@ -62,6 +63,7 @@ export {
     type ImagePackRoomsContent,
     type ImagePackRoomsEntry,
     type ImagePackUsage,
+    type PackImportReference,
     type PackSourceReference,
 } from "./imagePackEvents";
 /** @knipignore - the rest of the packs' API, for what comes after them */
@@ -118,3 +120,16 @@ export {
     type TelegramStickerType,
     type ZipSticker,
 } from "./parseStickerZip";
+/** @knipignore - Telegram import's API, for the entry points the user is still picking */
+export {
+    findImportedPacks,
+    importStickerPack,
+    PackAlreadyImportedError,
+    type PreparedStickerImport,
+    prepareStickerPackImport,
+    StickerImportNote,
+    type StickerImportOptions,
+    type StickerImportProgress,
+    type StickerImportResult,
+    type StickerPackDraft,
+} from "./importStickerPack";
