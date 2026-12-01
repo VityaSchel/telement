@@ -1182,9 +1182,10 @@ Do not repeat:
     - `prepareStickerImage(file)` takes PNG (APNG too), WebP and GIF, by their first bytes rather than the file's
       claimed type. A still image is scaled, up or down, to 512px on its longest side (the spec wants stickers of at
       least 512×512; Telegram's have one side of 512) and re-encoded as WebP at 0.9 where the browser can (Chromium, so
-      the desktop app; Safari gives PNG), unless it already is a 512px WebP. Browsers can't encode animations, so an
-      animated image stays as it is, within 1024px on its longest side and 1 MB (with a warning above 512 KB), and its
-      first frame is kept as a still of 256px at most. Animation is told by counting frames, as Chromium's decoder
+      the desktop app; Safari gives PNG), unless it already is a 512px WebP. With `{ upscale: false }`, as imports use
+      it, an image smaller than that keeps its size (a WebP then goes up as it is). Browsers can't encode animations,
+      so an animated image stays as it is, within 1024px on its longest side and 1 MB (with a warning above 512 KB),
+      and its first frame is kept as a still of 256px at most. Animation is told by counting frames, as Chromium's decoder
       calls some still GIFs animated. `uploadStickerImage(client, prepared)` uploads with `uploadContent` directly,
       never encrypted (pack images must be readable in every room) and without a file name, within the server's
       upload limit, and returns the pack's `info`: the display size, half the file's and 256px at most (Element then
@@ -1208,7 +1209,11 @@ Do not repeat:
       version, too large, a bad entry, or nothing to import, with what was left out).
     - `importStickerPack(client, parsed, { onProgress, signal, allowDuplicate })` makes each still sticker a sticker as
       the editor does (`prepareStickerImage`, then `uploadStickerImage`), three at a time, with its emoji
-      (`dev.hloth.telement.emoji`, the first as `body`). A sticker whose image can't be read is left out and counted;
+      (`dev.hloth.telement.emoji`, the first as `body`), but never scales one up: a custom emoji set's 100px images go
+      up as they are, Telegram's own files, rather than grow blurred and heavier at 512 (user's pick, 2026-12-01). Their
+      `info` follows the same halving rule as every sticker's, so they show at 50px in apps that size stickers by it,
+      sharp on a 2× screen and close to Telegram's own emoji size; Telement's timeline shows every sticker at 208px
+      whatever its `info`. A sticker whose image can't be read is left out and counted;
       another failed upload is tried once more, after the time a rate-limiting server asks for (else 2 s, 30 s at most),
       before the import fails. The set's still icon becomes the pack's icon (`preparePackIcon`), else the pack shows its
       first sticker. The pack, named after the set, is created in the user's pack room and enabled, and names the set in

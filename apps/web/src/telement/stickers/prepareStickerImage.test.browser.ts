@@ -89,6 +89,29 @@ describe("prepareStickerImage", () => {
         expect(prepared).toMatchObject({ width: 512, height: 300, animated: false });
     });
 
+    it.each([
+        [100, 50, [100, 50]],
+        [1000, 800, [512, 410]],
+    ])(
+        "without upscaling, keeps a still %d×%d PNG below 512 at its size, as WebP, and scales a larger one down",
+        async (width, height, size) => {
+            const prepared = await prepareStickerImage(await drawn(width, height, "image/png"), { upscale: false });
+
+            expect(prepared).toMatchObject({ width: size[0], height: size[1], animated: false });
+            expect(prepared.file.type).toBe("image/webp");
+            await expect(sizeOf(prepared.file)).resolves.toEqual(size);
+        },
+    );
+
+    it("without upscaling, keeps a still WebP below 512 as it is", async () => {
+        const webp = await drawn(100, 100, "image/webp");
+
+        const prepared = await prepareStickerImage(webp, { upscale: false });
+
+        expect(prepared.file).toBe(webp);
+        expect(prepared).toMatchObject({ width: 100, height: 100, animated: false });
+    });
+
     it("re-encodes a still GIF", async () => {
         const prepared = await prepareStickerImage(await fixture("static-logo.gif"));
 

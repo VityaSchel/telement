@@ -178,7 +178,8 @@ async function uploadSticker(
     abortController: AbortController,
 ): Promise<NewSticker | undefined> {
     try {
-        const prepared = await prepareStickerImage(sticker.blob);
+        // Kept at its own size when smaller than 512px, as a custom emoji set's 100px images are made
+        const prepared = await prepareStickerImage(sticker.blob, { upscale: false });
         const upload = (): ReturnType<typeof uploadStickerImage> =>
             uploadStickerImage(client, prepared, { abortController });
         const { url, info } = await upload().catch(async (e) => {

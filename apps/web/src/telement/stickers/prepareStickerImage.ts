@@ -51,7 +51,10 @@ export class StickerImageProblem extends Error {
  * An image made ready to upload as a sticker.
  */
 export interface PreparedStickerImage {
-    /** What to upload: a still image re-encoded to 512px on its longest side, or an animated one as it was. */
+    /**
+     * What to upload: a still image re-encoded to 512px on its longest side (or kept at a smaller size), or an animated
+     * one as it was.
+     */
     file: Blob;
     width: number;
     height: number;
@@ -130,14 +133,31 @@ async function encode(image: ImageBitmap, width: number, height: number): Promis
 }
 
 /**
+ * How to make an image ready to become a sticker.
+ */
+export interface PrepareStickerImageOptions {
+    /**
+     * Whether a still image smaller than 512px is scaled up to it. Off for an imported set, whose small images, such as
+     * a custom emoji set's 100px ones, were made at that size: they stay as they are rather than grow blurred and
+     * heavier.
+     * @default true
+     */
+    upscale?: boolean;
+}
+
+/**
  * Makes an image ready to become a sticker. A still image is scaled, up or down, to 512px on its longest side, as the
- * spec wants stickers of at least 512×512, and re-encoded, unless it already is a 512px WebP. An animated one stays as
- * it is, since browsers can't encode animations, within {@link MAX_ANIMATED_SIDE} and {@link MAX_ANIMATED_BYTES}, and
- * its first frame is kept as a still.
+ * spec wants stickers of at least 512×512, and re-encoded, unless it already is a WebP of that size; without upscaling,
+ * one smaller than that keeps its size, and a WebP then stays as it is. An animated one stays as it is, since browsers
+ * can't encode animations, within {@link MAX_ANIMATED_SIDE} and {@link MAX_ANIMATED_BYTES}, and its first frame is kept
+ * as a still.
  *
  * @throws StickerImageProblem when the image can't become a sticker
  */
-export async function prepareStickerImage(input: Blob): Promise<PreparedStickerImage> {
+export async function prepareStickerImage(
+    input: Blob,
+    { upscale = true }: PrepareStickerImageOptions = {},
+): Promise<PreparedStickerImage> {
     const type = await sniffStickerType(input);
     if (!type) throw new StickerImageProblem(StickerImageError.UnsupportedType);
     const file = input.type === type ? input : new Blob([input], { type });
@@ -164,10 +184,12 @@ export async function prepareStickerImage(input: Blob): Promise<PreparedStickerI
 
     const image = await decode(file);
     try {
-        if (type === WEBP && Math.max(image.width, image.height) === STICKER_FILE_SIDE) {
-            return { file, width: image.width, height: image.height, animated: false, large: false };
+        const { width, height } = upscale
+            ? stickerFileSize(image.width, image.height)
+            : fitWithin(image.width, image.height, STICKER_FILE_SIDE);
+        if (type === WEBP && width === image.width && height === image.height) {
+            return { file, width, height, animated: false, large: false };
         }
-        const { width, height } = stickerFileSize(image.width, image.height);
         return { file: await encode(image, width, height), width, height, animated: false, large: false };
     } finally {
         image.close();

@@ -84,14 +84,16 @@ describe("importing a Telegram sticker zip", () => {
         expect(pack.stickers.map((sticker) => sticker.info.thumbnail_url)).toEqual(pack.stickers.map((s) => s.url));
     });
 
-    it("scales a small sticker, such as a custom emoji, to 512, and leaves out one that doesn't decode", async () => {
+    it("keeps a small sticker, such as a custom emoji, at its own size, and leaves out one that doesn't decode", async () => {
         const { client, uploaded } = uploadingClient();
+        const emoji = await drawnWebp(100, 100);
+        const zipFile = new Blob([emoji as Uint8Array<ArrayBuffer>]);
         const zip = telegramStickersZip(
             telegramManifest({
                 sticker_type: "custom_emoji",
                 stickers: [manifestSticker("001.webp", { width: 100, height: 100 }), manifestSticker("002.webp")],
             }),
-            { "001.webp": await drawnWebp(100, 100), "002.webp": fakeWebp("broken") },
+            { "001.webp": emoji, "002.webp": fakeWebp("broken") },
         );
 
         const prepared = await prepareStickerPackImport(client, await parseStickerZip(zip), { allowDuplicate: true });
@@ -102,7 +104,9 @@ describe("importing a Telegram sticker zip", () => {
         });
         const [sticker] = prepared.packs[0].stickers;
         expect(prepared.packs[0].stickers).toHaveLength(1);
-        expect(sticker.info).toMatchObject({ w: 256, h: 256, mimetype: "image/webp" });
-        await expect(sizeOf(uploaded(sticker.url))).resolves.toEqual([512, 512]);
+        // Shown at half its size, as every sticker is, so that it stays sharp on a 2× screen
+        expect(sticker.info).toMatchObject({ w: 50, h: 50, mimetype: "image/webp" });
+        expect(uploaded(sticker.url).size).toBe(zipFile.size);
+        await expect(sizeOf(uploaded(sticker.url))).resolves.toEqual([100, 100]);
     });
 });
