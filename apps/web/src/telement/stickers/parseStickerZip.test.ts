@@ -227,14 +227,6 @@ describe("parseStickerZip", () => {
             await expect(parseStickerZip(zip)).rejects.toEqual(problem(StickerZipError.BadEntry));
         });
 
-        it.each([
-            ["a sticker", { "002.webp": fakeWebp("2") }, {}],
-            ["an icon", { "icon.webp": fakeWebp("icon") }, { icon: null }],
-            ["another icon than the manifest's", { "icon.webp": fakeWebp("icon") }, { icon: "icon.tgs" }],
-        ])("%s the manifest doesn't name", async (_, files, fields) => {
-            await expect(parseStickerZip(oneSticker(fields, files))).rejects.toEqual(problem(StickerZipError.BadEntry));
-        });
-
         it("a compression the bot doesn't use, and a stored entry whose sizes disagree", async () => {
             const manifest = JSON.stringify(telegramManifest({ stickers: [manifestSticker("001.webp")] }));
             const lzma = zipOf({ name: "manifest.json", data: manifest }, { name: "001.webp", data: "x", method: 14 });
@@ -323,6 +315,19 @@ describe("parseStickerZip", () => {
                 problem(StickerZipError.Empty, { skipped: { animated: 0, video: 0, invalid: 0 } }),
             );
         });
+    });
+
+    it.each([
+        ["a sticker", { "002.webp": fakeWebp("2") }, {}],
+        ["an icon", { "icon.webp": fakeWebp("icon") }, { icon: null }],
+        ["another icon than the manifest's", { "icon.webp": fakeWebp("icon") }, { icon: "icon.tgs" }],
+    ])("ignores %s the manifest doesn't name, as a later bot may add files", async (_, files, fields) => {
+        const parsed = await parseStickerZip(oneSticker(fields, files));
+
+        expect(parsed.stickers).toHaveLength(1);
+        expect(await bytesOf(parsed.stickers[0].blob)).toEqual([...fakeWebp("1")]);
+        expect(parsed.icon).toBeUndefined();
+        expect(parsed.skipped).toEqual({ animated: 0, video: 0, invalid: 0 });
     });
 
     it("counts stickers the manifest describes wrongly, or whose file isn't a WebP, and reads the rest", async () => {

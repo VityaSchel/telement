@@ -40,7 +40,6 @@ const MANIFEST = "manifest.json";
 /** The only names the bot gives entries: the manifest, the set's icon and the stickers' counter names. */
 const ENTRY_NAME = /^(?:manifest\.json|icon\.(?:webp|tgs|webm)|[0-9]{3}\.(?:webp|tgs|webm))$/;
 const STICKER_FILE = /^[0-9]{3}\.(webp|tgs|webm)$/;
-const ICON_FILES: ReadonlySet<unknown> = new Set(["icon.webp", "icon.tgs", "icon.webm"]);
 const STILL_ICON = "icon.webp";
 /** A set's short name, as in `t.me/addstickers/<name>`. */
 const SET_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
@@ -120,10 +119,7 @@ export enum StickerZipError {
     UnsupportedVersion = "unsupported_version",
     /** Above a cap on the zip's size, its number of entries, or their sizes. */
     TooLarge = "too_large",
-    /**
-     * An entry the bot never writes: an odd or repeated name, a folder, a file the manifest doesn't name, or an unknown
-     * compression.
-     */
+    /** An entry the bot never writes: an odd or repeated name, a folder, or an unknown compression. */
     BadEntry = "bad_entry",
     /** No sticker Telement can import, as {@link StickerZipProblem.skipped} tells. */
     Empty = "empty",
@@ -250,10 +246,10 @@ function readManifestSticker(value: unknown): ManifestSticker | undefined {
 /**
  * Reads a Telegram sticker set from the zip the telegram-stickers-zip bot sends. The zip is read into memory once,
  * within {@link MAX_STICKER_ZIP_BYTES}, and every entry is checked before any is extracted: only the bot's names, each
- * once, within the caps on their number and sizes, and each named by the manifest. Only the manifest, the still
- * stickers and a still icon are then extracted; animated and video stickers are counted and left in the zip, as are
- * stickers the manifest describes wrongly or whose file isn't the WebP it claims to be. Fields the format may gain
- * within its version are ignored.
+ * once, within the caps on their number and sizes. Only the manifest, the still stickers and a still icon are then
+ * extracted; animated and video stickers are counted and left in the zip, as are stickers the manifest describes
+ * wrongly or whose file isn't the WebP it claims to be, and files the manifest doesn't name are left there too, as a
+ * later bot may add some. Fields the format may gain within its version are ignored.
  *
  * @throws StickerZipProblem when the zip can't be imported, or holds no sticker Telement can import
  * @knipignore - for the import's entry points, which the user is still picking
@@ -270,11 +266,6 @@ export async function parseStickerZip(file: Blob): Promise<ParsedStickerZip> {
         throw new StickerZipProblem(StickerZipError.BadManifest);
     }
     if (stickers.length > MAX_STICKER_ZIP_ENTRIES) throw new StickerZipProblem(StickerZipError.TooLarge);
-
-    // Every entry must be one the manifest names, even one of a sticker it describes wrongly
-    const named = new Set<unknown>([MANIFEST, ...(ICON_FILES.has(icon) ? [icon] : [])]);
-    for (const sticker of stickers) if (isRecord(sticker)) named.add(sticker.file);
-    for (const entry of sizes.keys()) if (!named.has(entry)) throw new StickerZipProblem(StickerZipError.BadEntry);
 
     const skipped: SkippedStickers = { animated: 0, video: 0, invalid: 0 };
     const used = new Set<string>();

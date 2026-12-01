@@ -1196,8 +1196,9 @@ Do not repeat:
       through Vitest's UI). The zip is read into memory once, 64 MB at most (the bot's are 50 MB at most), and every
       entry is checked before any is extracted: only the bot's names (`manifest.json`, `icon.webp`, `.tgs` or `.webm`,
       and three-digit counters such as `001.webp`), each once, stored as the bot writes them or deflated as an archiver
-      might, 256 at most, each 1 MB at most (Telegram's largest files are 512 KB) and 64 MB together, and each named by
-      the manifest; anything else refuses the whole zip, folders and `../` names included. A manifest of another format or source, or of a version other
+      might, 256 at most, each 1 MB at most (Telegram's largest files are 512 KB) and 64 MB together; anything else
+      refuses the whole zip, folders and `../` names included, while files the manifest doesn't name are left in the
+      zip unread, as a later bot may add some. A manifest of another format or source, or of a version other
       than 1, is refused with its own reason, and fields the format may gain are ignored. Only the manifest, the still
       stickers and a still icon are extracted; animated and video stickers are counted and left in the zip, as are
       stickers the manifest describes wrongly or whose file isn't the WebP it claims to be. The title loses control
