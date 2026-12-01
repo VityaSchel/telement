@@ -977,6 +977,13 @@ Do not repeat:
     - Files the manifest doesn't name are ignored, while odd names, folders, `../` paths, repeats and unknown
       compression still refuse the zip; custom emoji keep their own size; a set over 120 stickers is split in order,
       "Title (1)" with the first 120, reviewed one pack at a time; Done stays off until every sticker has an emoji.
+- Decided (2026-12-01, the user's question "how do we know the leftover 2 is actually the leftover? if we can be sure,
+  then delete"): every imported pack records the import that made it, a random ID its parts share, with its part
+  number and the part count, so that Update tells the parts of one import from another import of the same set ("Import
+  as new"), a pack the user made and a pack recorded before IDs. Update writes over one import, the one written last,
+  and deletes its parts the set no longer fills, only packs carrying that import's ID, once every part is saved; its
+  question names them ("Trail days (2) is no longer part of the set and will be deleted."). Packs recorded before IDs
+  (none were released) are each an import of their own, which Update writes over and never deletes.
 - Progress:
     - Element's sticker picker is deleted: `Stickerpicker.tsx` with its styles and placeholder, the composer's state
       for it, the Ctrl/Cmd+; shortcut, `WidgetUtils`' sticker picker helpers, the `m.stickerpicker` account widget's
@@ -1229,9 +1236,15 @@ Do not repeat:
       set) and 60 000 bytes of content once uploaded. As nothing is uploaded yet, the size is told from what each
       sticker's entry will hold, with media IDs of 32 characters on the user's server (Synapse's are 24) and file sizes
       of seven digits; the editor's own check stays the last word. Only the first pack keeps the set's still icon and
-      the count of stickers left out. Each names the set in its `pack` part as `dev.hloth.telement.imported_from`
-      (`{"source": "telegram", "name": <set name>}`), so that `findImportedPacks` finds a set imported before by its
-      short name, without case. A mask set comes in as regular stickers and a custom emoji set as a sticker pack.
+      the count of stickers left out. Each names the set in its `pack` part as `dev.hloth.telement.imported_from`, with
+      the import's ID, 16 random bytes as unpadded base64url, the same on all its parts, and its part:
+      `{"source": "telegram", "name": <set name>, "import": <ID>, "part": 2, "parts": 2}`. `findImportedPacks` finds a
+      set imported before among the user's own packs by its short name, without case, and groups the packs by import,
+      each group in the order of its parts (then of their names); a pack whose record has no ID is a group of its own.
+      The group whose packs were written last comes first, by the newest `origin_server_ts` of their pack state events:
+      a pack's state event is replaced on every write, so an update or an edit in the editor makes its import the most
+      recent, as much as the import itself. A mask set comes in as regular stickers and a custom emoji set as a sticker
+      pack.
     - `openImportEditor(client, draft)` opens the editor on one such pack and resolves, once it closes, with whether
       Done saved it. The pack's stickers show at once with their emoji and upload from there, three at a time, each
       tile under the ring that fills as it uploads, through `uploadImportedSticker`, which makes a sticker as the editor
@@ -1245,49 +1258,59 @@ Do not repeat:
       icon does (`preparePackIcon`), else the pack shows its first sticker. Done waits for every upload, the icon's
       included, and for every sticker to have an emoji, and saves the pack with its source in the user's pack room,
       enabled; closing asks first. Images added in the editor now upload three at a time too.
-    - Updating a set imported before (user's pick, 2026-12-01): `planStickerPackImport(client, parsed, replacing)`
-      gives each of the set's packs, in order, one of the user's packs to write over, and those past them are created.
-      Done then calls `ImagePackWriter.replacePack`, which writes the new pack's content under the old state key (its
-      stickers, name and icon become the zip's, while its place in the enabled list and in the Stickers tab's order
+    - Updating a set imported before (user's picks, 2026-12-01): `planStickerPackImport(client, parsed, group)` takes
+      the import written last and gives each of the set's packs, in order, that import's pack in its place to write
+      over; those past them are created, and every part keeps the import's ID (a pack recorded without one gets a new
+      ID). Done then calls `ImagePackWriter.replacePack`, which writes the new pack's content under the old state key
+      (its stickers, name and icon become the zip's, while its place in the enabled list and in the Stickers tab's order
       stay, as do other apps' fields in its `pack` part), enables it again if it was disabled, and says "<name> has been
-      updated." Stickers already sent stay in their chats, as their events hold their own copy.
+      updated." The import's packs past the set's (`leftoverImportedPacks`), as when a set split in two now fits in
+      one, are deleted once the last part is saved (`deleteLeftoverImportedPacks`), and not at all when a part is
+      closed without saving: each is read again first and kept unless it is still the user's and its record still
+      carries that import's ID, so packs the user made, other imports and packs recorded without an ID are never
+      deleted. A pack that can't be deleted is told in a toast, "Couldn't remove the pack". Stickers already sent stay
+      in their chats, as their events hold their own copy.
     - The import in the app: Settings › Stickers has an "Import from Telegram" row under "Create a pack", in its style
       (a download icon and the label in the accent, semibold) over a line in secondary text, "Send a sticker to
-      @stickerszipbot in Telegram, then import the zip it sends you.", whose bot name is an accent link to
-      `https://t.me/stickerszipbot`; the line wraps on a narrow card, and the label's button takes the whole row's clicks
-      but the link's. It opens the file picker for a `.zip`, and `importStickerZip(client, file)` takes over. A zip that
-      can't be imported is refused in a toast saying why in one line: not a zip (or damaged), not a sticker set from the
-      bot (no manifest, another format or source), damaged (a bad manifest or entry), a newer format ("This zip needs a
-      newer version of Telement."), too large, or a set of only animated and/or video stickers ("This set has only
-      animated stickers, which can't be imported yet."). For a set imported before, `QuestionDialog` asks "Update
-      <name>?" (named by its title, as the other sticker questions are), with Cancel, Import as new and Update: the
-      pack's own name when there is one pack, else the set's title; packs of a split set are matched to the set's packs
-      in the order of their names. Then each of the set's packs opens in turn in the editor (`openImportEditor`), the
-      next once the one before is saved; closing one without saving stops there. The editor is titled "Import a pack",
-      has no Delete pack, and says above the stickers, in the Stickers tab's notice style with an info icon, which
-      stickers were left out: "12 animated stickers can't be imported yet.", "3 video stickers can't be imported yet."
-      or "2 animated and 1 video stickers can't be imported yet." (the first pack of a split set only). Stickers that
-      couldn't be read aren't named there, as each shows as a failed tile, nor are mask and custom emoji sets, which
-      simply come in as sticker packs.
+      @stickerszipbot in Telegram, then import the zip it sends you.", whose bot name links to
+      `https://t.me/stickerszipbot` as every link that leaves the app does, underlined in the accent and the line's
+      weight with the external icon (shared-components' `ExternalLink`); the line wraps on a narrow card, and the
+      label's button takes the whole row's clicks but the link's. It opens the file picker for a `.zip`, and
+      `importStickerZip(client, file)` takes over. A zip that can't be imported is refused in a toast saying why in one
+      line: not a zip (or damaged), not a sticker set from the bot (no manifest, another format or source), damaged (a
+      bad manifest or entry), a newer format ("This zip needs a newer version of Telement."), too large, or a set of
+      only animated and/or video stickers ("This set has only animated stickers, which can't be imported yet."). For a
+      set imported before, `QuestionDialog` asks "Update <name>?" (named by its title, as the other sticker questions
+      are), with Cancel, Import as new and Update: the name of the import's pack when it made one, else the set's title.
+      When Update would delete parts, the question ends by naming them: "Trail days (2) is no longer part of the set and
+      will be deleted.", or "… (2) and … (3) are no longer part of the set and will be deleted." Then each of the set's
+      packs opens in turn in the editor (`openImportEditor`), the next once the one before is saved; closing one without
+      saving stops there. The editor is titled "Import a pack", has no Delete pack, and says above the stickers, in the
+      Stickers tab's notice style with an info icon, which stickers were left out: "12 animated stickers can't be
+      imported yet.", "3 video stickers can't be imported yet." or "2 animated and 1 video stickers can't be imported
+      yet." (the first pack of a split set only). Stickers that couldn't be read aren't named there, as each shows as a
+      failed tile, nor are mask and custom emoji sets, which simply come in as sticker packs.
     - Tests: unit tests of the pack model, `ImagePackStore`, `ImagePackWriter`, the enabled list, pack edits, sending,
       recent and favorite stickers, emoji, sizes, toasts, uploads and the Telegram import with its flow from the zip to
-      the editors (`apps/web/src/telement/stickers/`, with browser tests of `prepareStickerImage` on real PNG, WebP and
-      GIF images and of the import on real WebP; the import's zips are built in the tests, one holds the bot's golden
-      manifest byte for byte, and `apps/web/test/unit-tests/stickers/Telement_fixture.zip` was made by the bot's own
-      `stickerzip.Build` and `WriteZip`), of each view model (`apps/web/src/viewmodels/telement/stickers/`), and of the
-      timeline sticker, the chat list preview, the message menu, the composer's suggestions (with a browser test of the
-      panel's place over the timeline), room settings and Roles & permissions; view tests, run in a browser with layout
-      checks, and stories of the Stickers tab, the pack preview, the pack editor, the pack list and the suggestions
-      (`packages/shared-components/src/telement/stickers/`). The Playwright happy path
+      the editors and its import groups (two imports of a set, a set that shrank or grew, packs made by hand or recorded
+      without an ID left alone) (`apps/web/src/telement/stickers/`, with browser tests of `prepareStickerImage` on real
+      PNG, WebP and GIF images and of the import on real WebP; the import's zips are built in the tests, one holds the
+      bot's golden manifest byte for byte, and `apps/web/test/unit-tests/stickers/Telement_fixture.zip` was made by the
+      bot's own `stickerzip.Build` and `WriteZip`), of each view model (`apps/web/src/viewmodels/telement/stickers/`),
+      and of the timeline sticker, the chat list preview, the message menu, the composer's suggestions (with a browser
+      test of the panel's place over the timeline), room settings and Roles & permissions; view tests, run in a browser
+      with layout checks, and stories of the Stickers tab, the pack preview, the pack editor, the pack list and the
+      suggestions (`packages/shared-components/src/telement/stickers/`). The Playwright happy path
       (`apps/web/playwright/e2e/stickers/stickers.spec.ts`) creates a pack from two PNGs, giving each an emoji, sends
       its stickers from the Stickers tab, the pack's preview and the suggestions, checks that another member sees them
       and that the pack room is in neither the chat list nor Search, and deletes the pack in Settings, with screenshots
       of the drawer and the pack's preview; a second test imports the bot's fixture zip from Settings, reviews it in the
       editor (the note, no Delete pack, the uploads, the emoji) and saves it. The sticker stories and both screenshots
       have Linux baselines (2026-11-30; the pack list's Default story with the import row and the editor's Imported
-      story 2026-12-01), made in the playwright-server image with `pnpm test:playwright:screenshots` and, kept to the
-      sticker stories, `CI=1 playwright-screenshots vitest --project=storybook --run src/telement/stickers --update=all`
-      in `packages/shared-components`.
+      story 2026-12-01, the Default story again for the bot's external link the same day), made in the playwright-server
+      image with `pnpm test:playwright:screenshots` and, kept to the sticker stories,
+      `CI=1 playwright-screenshots vitest --project=storybook --run src/telement/stickers --update=all` in
+      `packages/shared-components`.
 
 ### GIFs
 
@@ -2033,7 +2056,9 @@ findings: https://claude.ai/artifact/BVZ6pyrzyasmRRAVMFxxB7.
   The 32px icon buttons become 36, the `_sm` kinds and the 156px minimum go, every button uses Compound's disabled
   look, and standalone link buttons lose the underline. Inline links are underlined in the weight of the sentence
   around them, and every link that leaves the app is an `ExternalLink`, underlined, with its external icon (bridges,
-  Labs, key storage help, managing a session on the account's page), which stays on the line of its last word.
+  Labs, key storage help, managing a session on the account's page, the sticker bot in Settings › Stickers), which
+  stays on the line of its last word. Views in shared-components use its counterpart there, `ExternalLink` in
+  `telement/core`, Compound's `Link` drawn the same way, as the app's styles for plain links leave Compound's alone.
 - **Focus** (2026-11-21): one keyboard focus ring for the whole app, Compound's 2px ring in the focus color, 1px
   outside the element and following its corners (`apps/web/res/css/telement/FocusRing.pcss`). It replaces the
   browser's ring, so buttons, links, tabs and avatars without a ring of their own get it, and it sits in the lowest
@@ -2389,6 +2414,7 @@ Deferred work:
 | 2026-12-01 | No focus ring on the timeline itself, or any other scroll area, after a click and a key press.                                                  | [Behavior changes](#behavior-changes)                                                |
 | 2026-12-01 | Telegram packs are imported from the telegram-stickers-zip bot's zip; the bot never converts media; Telement imports still stickers first.      | [Stickers pane](#stickers-pane)                                                      |
 | 2026-12-01 | Import from Telegram is a Settings › Stickers row; the editor reviews a set as it uploads; Update or Import as new; extras ignored; no upscale. | [Stickers pane](#stickers-pane)                                                      |
+| 2026-12-01 | Imported packs record a random import ID and their part; Update writes over the latest import and deletes only that import's leftover parts.    | [Stickers pane](#stickers-pane)                                                      |
 
 ## Upstream merge log
 
