@@ -24,6 +24,7 @@ export * from "./gifs/GifPickerView";
 export * from "./core/DialogFooterView";
 export * from "./core/Avatar";
 export * from "./core/EmptyStateView";
+export * from "./core/ExternalLink";
 export * from "./core/SearchFieldView";
 export * from "./core/icons/DoubleCheckIcon";
 export * from "./core/useOpenOnPress";

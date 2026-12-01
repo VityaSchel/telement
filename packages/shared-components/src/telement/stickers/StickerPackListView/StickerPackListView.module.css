@@ -208,20 +208,8 @@ Please see LICENSE files in the repository root for full details.
     font-feature-settings: normal;
 }
 
-/* The bot's name in the accent, over the row's button so that it opens the bot */
+/* The bot's link, over the row's button so that it opens the bot */
 .botLink {
     position: relative;
     z-index: 1;
-    border-radius: var(--tl-radius-control);
-    color: var(--cpd-color-text-action-accent);
-    text-decoration: none;
-
-    &:hover {
-        text-decoration: underline;
-    }
-
-    &:focus-visible {
-        outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
-        outline-offset: var(--cpd-border-width-1);
-    }
 }

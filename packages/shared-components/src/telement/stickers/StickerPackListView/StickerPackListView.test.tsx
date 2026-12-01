@@ -70,10 +70,10 @@ const renderList = (snapshot: Partial<StickerPackListViewSnapshot> = {}) => {
     return { vm, ...result };
 };
 
-/** Where the text of an element is drawn. */
-function textBox(element: Element): DOMRect {
+/** Where the text of a node is drawn. */
+function textBox(node: Node): DOMRect {
     const range = document.createRange();
-    range.selectNodeContents(element);
+    range.selectNodeContents(node);
     return range.getBoundingClientRect();
 }
 
@@ -141,16 +141,27 @@ describe("StickerPackListView", () => {
         expect(lines.right).toBeLessThanOrEqual(card.right - 16);
         expect(box.bottom - lines.bottom).toBe(4);
         expect(box.height).toBeGreaterThan(52);
+        // The external icon's word joiner aside
         expect(description).toHaveTextContent(
+            "Send a sticker to @StickerZipBot\u2060 in Telegram, then import the zip it sends you.",
+        );
+        expect(button).toHaveAccessibleDescription(
             "Send a sticker to @StickerZipBot in Telegram, then import the zip it sends you.",
         );
-        expect(button).toHaveAccessibleDescription(description.textContent!);
         expect(getComputedStyle(description).fontSize).toBe("13px");
+        expect(getComputedStyle(description).color).not.toBe(createLabel.color);
+
+        // The bot's name leaves the app: in the accent, underlined in the line's weight and size, with the external icon
         const link = screen.getByRole("link", { name: "@StickerZipBot" });
         expect(link).toHaveAttribute("href", "https://t.me/StickerZipBot");
         expect(link).toHaveAttribute("target", "_blank");
-        expect(getComputedStyle(link).color).toBe(createLabel.color);
-        expect(getComputedStyle(description).color).not.toBe(createLabel.color);
+        const linkStyle = getComputedStyle(link);
+        const lineStyle = getComputedStyle(description);
+        expect([linkStyle.color, linkStyle.textDecorationLine]).toEqual([createLabel.color, "underline"]);
+        expect([linkStyle.fontWeight, linkStyle.fontSize]).toEqual([lineStyle.fontWeight, lineStyle.fontSize]);
+        const externalIcon = link.querySelector("svg")!;
+        expect(externalIcon.closest("[aria-hidden]")).not.toBeNull();
+        expect(externalIcon.getBoundingClientRect().left).toBeGreaterThan(textBox(link.firstChild!).right);
     });
 
     it("picks a zip from anywhere on the Import from Telegram row but the bot's link, and imports it", async () => {

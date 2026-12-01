@@ -76,8 +76,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * Settings › Stickers: Create a pack, Import from Telegram with how to get a zip from the bot, the packs the user made
- * with Delete, and a copy with Remove.
+ * Settings › Stickers: Create a pack, Import from Telegram with how to get a zip from the bot, whose name is a link
+ * leaving the app, underlined with the external icon, the packs the user made with Delete, and a copy with Remove.
  */
 export const Default: Story = {
     args: { importBot: "StickerZipBot" },

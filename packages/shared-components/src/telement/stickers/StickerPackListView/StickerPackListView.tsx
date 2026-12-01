@@ -12,6 +12,7 @@ import { DownloadIcon, PlusIcon, StickerIcon } from "@vector-im/compound-design-
 import { type ViewModel, useViewModel } from "../../../core/viewmodel";
 import { _t } from "../../../core/i18n/i18n";
 import { ActionRowView } from "../../settings/ActionRowView";
+import { ExternalLink } from "../../core/ExternalLink";
 import { useReorder } from "../../core/useReorder";
 import rowStyles from "../../settings/SettingsRow.module.css";
 import styles from "./StickerPackListView.module.css";
@@ -88,8 +89,8 @@ interface ImportRowProps {
 
 /**
  * The Import from Telegram row: its label in the accent, as the Create a pack row's, over a line saying to send a
- * sticker to the bot, whose name links to the bot in Telegram. The label is the button that picks the zip, and the
- * whole row takes its clicks but for the link's.
+ * sticker to the bot, whose name links to the bot in Telegram, underlined with the external icon as every link that
+ * leaves the app. The label is the button that picks the zip, and the whole row takes its clicks but for the link's.
  */
 function ImportRow({ bot, onImport }: Readonly<ImportRowProps>): JSX.Element {
     const input = useRef<HTMLInputElement>(null);
@@ -112,14 +113,12 @@ function ImportRow({ bot, onImport }: Readonly<ImportRowProps>): JSX.Element {
                         { bot },
                         {
                             a: (username) => (
-                                <a
+                                <ExternalLink
                                     className={styles.botLink}
                                     href={`https://t.me/${encodeURIComponent(bot)}`}
-                                    target="_blank"
-                                    rel="noreferrer noopener"
                                 >
                                     {username}
-                                </a>
+                                </ExternalLink>
                             ),
                         },
                     )}
