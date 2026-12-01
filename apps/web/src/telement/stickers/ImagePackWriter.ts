@@ -394,6 +394,23 @@ export class ImagePackWriter {
     }
 
     /**
+     * Writes a new pack's content over a pack, as updating a set imported before does: its stickers, name and icon
+     * become the new ones, while the pack keeps its place, under the same state key, and what else its `pack` part holds
+     * that the new content doesn't name, such as another app's fields. It is enabled again if it was disabled meanwhile,
+     * so that the user sees the update.
+     */
+    public async replacePack(roomId: string, stateKey: string, pack: NewPack): Promise<PackWriteResult> {
+        const result = await this.updatePack(roomId, stateKey, (content) =>
+            newPackContent({
+                ...pack,
+                meta: { ...omit(content.pack, "display_name", "avatar_url", "usage"), ...pack.meta },
+            }),
+        );
+        await this.enablePack(roomId, stateKey);
+        return result;
+    }
+
+    /**
      * Adds stickers at the end of a pack.
      */
     public addStickers(roomId: string, stateKey: string, stickers: NewSticker[]): Promise<PackWriteResult> {

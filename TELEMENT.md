@@ -1230,6 +1230,12 @@ Do not repeat:
       icon does (`preparePackIcon`), else the pack shows its first sticker. Done waits for every upload, the icon's
       included, and for every sticker to have an emoji, and saves the pack with its source in the user's pack room,
       enabled; closing asks first. Images added in the editor now upload three at a time too.
+    - Updating a set imported before (user's pick, 2026-12-01): `planStickerPackImport(client, parsed, replacing)`
+      gives each of the set's packs, in order, one of the user's packs to write over, and those past them are created.
+      Done then calls `ImagePackWriter.replacePack`, which writes the new pack's content under the old state key (its
+      stickers, name and icon become the zip's, while its place in the enabled list and in the Stickers tab's order
+      stay, as do other apps' fields in its `pack` part), enables it again if it was disabled, and says "<name> has been
+      updated." Stickers already sent stay in their chats, as their events hold their own copy.
     - Tests: unit tests of the pack model, `ImagePackStore`, `ImagePackWriter`, the enabled list, pack edits, sending,
       recent and favorite stickers, emoji, sizes, toasts, uploads and the Telegram import
       (`apps/web/src/telement/stickers/`, with browser tests of `prepareStickerImage` on real PNG, WebP and GIF images

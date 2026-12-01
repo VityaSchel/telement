@@ -3303,6 +3303,7 @@
             "pack_save_failed": "Couldn't save the pack",
             "pack_saved_partly": "Saved, but some apps won't see the change: you may change only one of the pack's two copies.",
             "pack_too_large": "This pack is too large to add",
+            "pack_updated": "%(name)s has been updated.",
             "packs": "Sticker packs",
             "packs_description": "Drag a pack to change its place in the Stickers tab.",
             "recent": "Recent",

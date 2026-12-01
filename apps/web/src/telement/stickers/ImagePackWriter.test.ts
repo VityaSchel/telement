@@ -366,6 +366,52 @@ describe("ImagePackWriter", () => {
             expect(added[1]).toEqual({ "url": "mxc://example.org/c", "info": {}, "fi.mau.msc4389.order": 3 });
         });
 
+        it("writes a new pack over one, keeping its state key and the pack part's other fields, and enables it", async () => {
+            roomWithCats();
+
+            const result = await writer.replacePack(PACK_ROOM, "cats", {
+                name: "Kittens",
+                avatarUrl: "mxc://example.org/icon",
+                stickers: [{ url: "mxc://example.org/k", info: {}, emoji: ["🐱"] }],
+                meta: { "dev.hloth.telement.imported_from": { source: "telegram", name: "Kittens_by_x" } },
+            });
+
+            expect(result).toEqual({ stable: true, unstable: true });
+            const [roomId, , content, stateKey] = sent()[0];
+            expect([roomId, stateKey]).toEqual([PACK_ROOM, "cats"]);
+            expect(content).toEqual({
+                images: {
+                    cat: {
+                        "url": "mxc://example.org/k",
+                        "body": "🐱",
+                        "info": expect.any(Object),
+                        "fi.mau.msc4389.order": 0,
+                    },
+                },
+                pack: {
+                    "display_name": "Kittens",
+                    "avatar_url": "mxc://example.org/icon",
+                    "usage": ["sticker"],
+                    "org.example.pack": "kept",
+                    "dev.hloth.telement.imported_from": { source: "telegram", name: "Kittens_by_x" },
+                },
+            });
+            expect(accountData(ImagePackRoomsEventType.Stable)).toEqual({ rooms: { [PACK_ROOM]: { cats: {} } } });
+        });
+
+        it("drops the old icon when the new pack has none", async () => {
+            packRoom(
+                packEvent(PACK_ROOM, "cats", {
+                    images: {},
+                    pack: { display_name: "Cats", avatar_url: "mxc://example.org/old", usage: ["sticker"] },
+                }),
+            );
+
+            await writer.replacePack(PACK_ROOM, "cats", { name: "Cats", stickers: [] });
+
+            expect((sent()[0][2] as { pack: object }).pack).toEqual({ display_name: "Cats", usage: ["sticker"] });
+        });
+
         it("renames a pack, keeping the rest of it", async () => {
             roomWithCats();
 

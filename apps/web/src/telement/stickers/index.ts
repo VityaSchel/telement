@@ -82,8 +82,9 @@ export { type EnabledPack, imagePackKey } from "./ImagePackStore";
 /** @knipignore - the rest of the packs' API, for what comes after them */
 export { type StickerPackReference } from "./ImagePackStore";
 export { canEditPacks } from "./ImagePackWriter";
+export { type PackLocation } from "./ImagePackWriter";
 /** @knipignore - the rest of the packs' API, for what comes after them */
-export { type NewSticker, type PackLocation } from "./ImagePackWriter";
+export { type NewSticker } from "./ImagePackWriter";
 /** @knipignore - the rest of the packs' API, for what comes after them */
 export {
     LARGE_ANIMATED_BYTES,

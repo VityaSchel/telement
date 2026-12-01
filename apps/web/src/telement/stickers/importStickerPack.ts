@@ -17,6 +17,7 @@ import {
     newPackContent,
     type NewSticker,
     packContentSize,
+    type PackLocation,
 } from "./ImagePackWriter";
 import type { ParsedStickerZip, SkippedStickers, ZipSticker } from "./parseStickerZip";
 import { prepareStickerImage, StickerImageProblem } from "./prepareStickerImage";
@@ -54,6 +55,8 @@ export interface StickerPackDraft {
     meta: ImagePackMeta;
     /** The set's stickers left out of the import, on its first pack only, for the editor to name. */
     skipped?: SkippedStickers;
+    /** The user's pack that saving writes over, keeping its place, for an update of a set imported before. */
+    replaces?: PackLocation;
 }
 
 /**
@@ -96,8 +99,15 @@ function expectedSticker(url: string, sticker: ZipSticker): NewSticker {
  * expected, since nothing is uploaded yet), named "Title (1)", "Title (2)" and so on. Only the first keeps the set's
  * icon and says which stickers were left out. Each names the set as its source, so that importing it again can be
  * told.
+ *
+ * @param replacing - The packs an update of a set imported before writes over, in order: each of the set's packs
+ *     replaces the one in its place, and those past them are created.
  */
-export function planStickerPackImport(client: MatrixClient, parsed: ParsedStickerZip): StickerPackDraft[] {
+export function planStickerPackImport(
+    client: MatrixClient,
+    parsed: ParsedStickerZip,
+    replacing: PackLocation[] = [],
+): StickerPackDraft[] {
     const meta: ImagePackMeta = { [PACK_IMPORT_FIELD]: { source: TELEGRAM, name: parsed.name } };
     // An upload's URL as long as one is expected to be, on the user's server
     const url = `mxc://${client.getDomain() ?? ""}/${"x".repeat(EXPECTED_MEDIA_ID_LENGTH)}`;
@@ -128,6 +138,7 @@ export function planStickerPackImport(client: MatrixClient, parsed: ParsedSticke
         stickers,
         meta,
         skipped: index === 0 ? parsed.skipped : undefined,
+        replaces: replacing[index],
     }));
 }
 

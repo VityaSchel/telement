@@ -123,6 +123,17 @@ describe("planStickerPackImport", () => {
         expect(packs.every((pack) => pack.meta[IMPORTED_FROM])).toBe(true);
     });
 
+    it("has each pack of an update write over the user's pack in its place, and those past them created", () => {
+        const replacing = [{ roomId: MINE, stateKey: "cats-1" }];
+
+        const packs = planStickerPackImport(test.client, telegramSet({ stickers: manyStickers(130) }), replacing);
+
+        expect(packs.map((pack) => [pack.name, pack.replaces])).toEqual([
+            ["Cats (1)", { roomId: MINE, stateKey: "cats-1" }],
+            ["Cats (2)", undefined],
+        ]);
+    });
+
     it("splits by the room the stickers will take once uploaded too, so that each pack can be saved", () => {
         // 20 emoji of four code points each, as many as a sticker keeps, make each take about 1 KB of its pack
         const emoji = ["🚀", "🔬", "🎨", "🍳", "🌾", "🎓", "🏫", "💻", "🎤", "🔧"].flatMap((job) => [

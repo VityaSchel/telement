@@ -95,6 +95,9 @@ describe("StickerPackEditorViewModel", () => {
             return renderToast().props.children;
         });
 
+    const sentCall = () =>
+        vi.mocked(test.client.sendStateEvent).mock.calls.find(([, type]) => type === ImagePackEventType.Stable)!;
+
     const sentContent = (): ImagePackContent => {
         const call = vi
             .mocked(test.client.sendStateEvent)
@@ -527,6 +530,30 @@ describe("StickerPackEditorViewModel", () => {
                 });
                 expect(ImagePackStore.of(test.client).isPackEnabled(MINE, stateKey!)).toBe(true);
                 expect(toasts()).toEqual(["Cats has been added to your stickers."]);
+            });
+
+            it("writes an update over the pack it replaces, keeping its place, and says so", async () => {
+                createVm({
+                    draft: { ...draft([zipSticker("cat", ["🐱"])]), replaces: { roomId: MINE, stateKey: "moods" } },
+                });
+                (await upload(0)).resolve({ url: "mxc://example.org/cat", info: { w: 256, h: 256 } });
+                await vi.waitFor(() => expect(vm.getSnapshot().canSave).toBe(true));
+
+                vm.save();
+
+                await vi.waitFor(() => expect(onFinished).toHaveBeenCalledWith(true));
+                const [roomId, , content, stateKey] = sentCall();
+                expect([roomId, stateKey]).toEqual([MINE, "moods"]);
+                expect(content).toEqual({
+                    images: { cat: expect.objectContaining({ url: "mxc://example.org/cat", body: "🐱" }) },
+                    pack: {
+                        "display_name": "Cats",
+                        "avatar_url": "mxc://example.org/icon",
+                        "usage": ["sticker"],
+                        "dev.hloth.telement.imported_from": source,
+                    },
+                });
+                expect(toasts()).toEqual(["Cats has been updated."]);
             });
 
             it("uploads three stickers at once, and skips one taken out while it waited", async () => {

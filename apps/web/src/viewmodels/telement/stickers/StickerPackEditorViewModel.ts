@@ -35,6 +35,7 @@ import {
     MAX_STICKERS_PER_PACK,
     packContentSize,
     type PackEdits,
+    type PackLocation,
     PackPermissionError,
     PackTooLargeError,
     type PackWriteResult,
@@ -65,7 +66,8 @@ export interface StickerPackEditorViewModelProps {
     target?: PackEditorTarget;
     /**
      * An imported pack to review before saving: its name, and its icon and stickers, which upload as the editor opens,
-     * and more of its `pack` part to save with it. Ignored when editing a pack.
+     * more of its `pack` part to save with it, and the pack Done writes it over, for an update. Ignored when editing a
+     * pack.
      */
     draft?: StickerPackDraft;
     /** Closes the editor, saying whether Done saved the pack. */
@@ -123,6 +125,8 @@ export class StickerPackEditorViewModel
     private readonly originalOrder: string[];
     /** More of a new pack's `pack` part, from its draft. */
     private readonly meta?: ImagePackMeta;
+    /** The pack an imported one is saved over, for an update of a set imported before. */
+    private readonly replaces?: PackLocation;
     private name: string;
     private avatarUrl?: string;
     private iconPreview?: string;
@@ -162,6 +166,7 @@ export class StickerPackEditorViewModel
         this.writer = ImagePackWriter.of(client);
         this.pack = pack;
         this.meta = draft?.meta;
+        this.replaces = draft?.replaces;
         this.name = name;
         this.avatarUrl = avatarUrl;
         const packStickers = (pack?.stickers ?? []).map((image): EditorSticker => ({
@@ -496,6 +501,19 @@ export class StickerPackEditorViewModel
                         applyPackEdits(content, edits),
                     );
                     this.tellIfPartlySaved(result);
+                } else if (this.replaces) {
+                    const { roomId, stateKey } = this.replaces;
+                    const result = await this.writer.replacePack(roomId, stateKey, {
+                        name: edits.name,
+                        avatarUrl: edits.avatarUrl,
+                        stickers: edits.stickers,
+                        meta: this.meta,
+                    });
+                    if (result.stable && result.unstable) {
+                        showStickerToast(_t("telement|stickers|pack_updated", { name: edits.name }));
+                    } else {
+                        this.tellIfPartlySaved(result);
+                    }
                 } else {
                     const ownRoom = this.inOwnPackRoom();
                     await this.writer.createPack(
