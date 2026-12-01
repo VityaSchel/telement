@@ -1089,8 +1089,8 @@ Do not repeat:
     - Settings › Stickers (`StickersUserSettingsTab`, after Appearance, D2 a) is in Telement's settings style: the
       group Suggestions with the switch "Suggest stickers by emoji" (`Stickers.suggestByEmoji`, an account setting, on
       by default, see the suggestions below) and "Shows your matching stickers above the composer while you type
-      emoji." under its card; Animation with "Loop animated stickers" and "Animated stickers stay still when your
-      system is set to reduce motion." (under reduced motion the switch is off and disabled, and says so under its
+      emoji." under its card; Animation with the switch "Loop animated stickers" and no line under its card (under
+      reduced motion the switch is off and disabled, with "Off while your system is set to reduce motion." under its
       label, see [GIFs](#gifs)); and Sticker packs (`StickerPackListView`, `StickerPacksSettingsViewModel`),
       whose card starts with "Create a pack" in the accent and lists the packs the Stickers tab offers from the user's
       own, in its order: the packs they made, their copies ("10 stickers · From <room>") and packs other clients
@@ -1255,8 +1255,8 @@ Do not repeat:
       tab; past 50 the oldest drops off.
     - Reduced motion (D15 a): the tab shows first frames, and "Autoplay GIFs" follows reduced motion, so GIFs in chats
       stay still and play while hovered. The disabled switch says why (2026-11-30, the user's follow-up): "Off while
-      your system is set to reduce motion." under its label, worded as the sticker looping card's line; "Show chat
-      effects" and "Loop animated stickers", disabled under reduced motion too, say the same.
+      your system is set to reduce motion." under its label; "Show chat effects" and "Loop animated stickers",
+      disabled under reduced motion too, say the same, in place of the line Settings › Stickers' Animation card had.
 - What the GIFs tab builds on (2026-11-30, `apps/web/src/telement/gifs/`):
     - `GiphyClient` asks GIPHY's trending and search endpoints for 50 GIFs at a time, rated up to R, searches in the
       app's language when GIPHY has it, and names in `fields` only what Telement reads. Requests are plain GETs
