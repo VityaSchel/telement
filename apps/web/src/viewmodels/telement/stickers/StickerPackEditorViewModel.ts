@@ -27,11 +27,13 @@ import {
     type EditedSticker,
     type ImagePack,
     type ImagePackContent,
+    type ImagePackMeta,
     ImagePackStore,
     ImagePackWriter,
     MAX_PACK_CONTENT_BYTES,
     MAX_STICKER_EMOJI,
     MAX_STICKERS_PER_PACK,
+    type NewPack,
     packContentSize,
     type PackEdits,
     PackPermissionError,
@@ -58,6 +60,11 @@ export interface StickerPackEditorViewModelProps {
     client: MatrixClient;
     /** The pack to edit, or the room to create a pack in; without it, a new pack in the user's own pack room. */
     target?: PackEditorTarget;
+    /**
+     * What a new pack opens with, such as an imported set to review before saving: its name, icon and stickers, already
+     * uploaded, and more of its `pack` part to save with it. Ignored when editing a pack.
+     */
+    draft?: NewPack;
     /** Closes the editor. */
     onFinished: () => void;
 }
@@ -110,6 +117,8 @@ export class StickerPackEditorViewModel
     private readonly pack?: ImagePack;
     private readonly before: PackEdits["before"];
     private readonly originalOrder: string[];
+    /** More of a new pack's `pack` part, from its draft. */
+    private readonly meta?: ImagePackMeta;
     private name: string;
     private avatarUrl?: string;
     private iconPreview?: string;
@@ -126,8 +135,9 @@ export class StickerPackEditorViewModel
             target?.stateKey !== undefined
                 ? ImagePackStore.of(client).getPack(target.roomId, target.stateKey)
                 : undefined;
-        const name = pack?.name ?? "";
-        const avatarUrl = pack?.content.pack?.avatar_url;
+        const draft = target?.stateKey === undefined ? props.draft : undefined;
+        const name = pack?.name ?? draft?.name ?? "";
+        const avatarUrl = pack?.content.pack?.avatar_url ?? draft?.avatarUrl;
         super(props, {
             name,
             hasOwnIcon: !!avatarUrl,
@@ -144,9 +154,10 @@ export class StickerPackEditorViewModel
         });
         this.writer = ImagePackWriter.of(client);
         this.pack = pack;
+        this.meta = draft?.meta;
         this.name = name;
         this.avatarUrl = avatarUrl;
-        this.stickers = (pack?.stickers ?? []).map((image) => ({
+        const packStickers = (pack?.stickers ?? []).map((image): EditorSticker => ({
             id: image.shortcode,
             shortcode: image.shortcode,
             url: image.url,
@@ -155,11 +166,20 @@ export class StickerPackEditorViewModel
             emoji: image.emoji,
             status: "ready",
         }));
-        this.originalOrder = this.stickers.map((sticker) => sticker.id);
+        // A draft's stickers are new to the pack, so that closing asks before throwing them away
+        const draftStickers = (draft?.stickers ?? []).map(({ url, info, emoji }): EditorSticker => ({
+            id: `new-${this.nextId++}`,
+            url,
+            info,
+            emoji,
+            status: "ready",
+        }));
+        this.stickers = [...packStickers, ...draftStickers];
+        this.originalOrder = packStickers.map((sticker) => sticker.id);
         this.before = {
-            name,
-            avatarUrl,
-            emoji: Object.fromEntries(this.stickers.map((sticker) => [sticker.shortcode!, sticker.emoji])),
+            name: pack?.name ?? "",
+            avatarUrl: pack?.content.pack?.avatar_url,
+            emoji: Object.fromEntries(packStickers.map((sticker) => [sticker.shortcode!, sticker.emoji])),
         };
         this.refresh();
 
@@ -187,7 +207,7 @@ export class StickerPackEditorViewModel
 
     /** The content a save would write, from the pack as it opened, to tell how much room it takes. */
     private contentToSave(): ImagePackContent {
-        const base: ImagePackContent = this.pack?.content ?? { images: {}, pack: { usage: ["sticker"] } };
+        const base: ImagePackContent = this.pack?.content ?? { images: {}, pack: { ...this.meta, usage: ["sticker"] } };
         return applyPackEdits(base, this.edits());
     }
 
@@ -422,7 +442,7 @@ export class StickerPackEditorViewModel
                 } else {
                     const ownRoom = this.inOwnPackRoom();
                     await this.writer.createPack(
-                        { name: edits.name, avatarUrl: edits.avatarUrl, stickers: edits.stickers },
+                        { name: edits.name, avatarUrl: edits.avatarUrl, stickers: edits.stickers, meta: this.meta },
                         ownRoom ? undefined : target?.roomId,
                     );
                     if (ownRoom) showStickerToast(_t("telement|stickers|pack_added", { name: edits.name }));

@@ -40,11 +40,12 @@ export {
     ImagePackWriter,
     MAX_PACK_CONTENT_BYTES,
     MAX_STICKERS_PER_PACK,
+    type NewPack,
     packContentSize,
     PackPermissionError,
     type PackWriteResult,
 } from "./ImagePackWriter";
-export { type ImagePackContent } from "./imagePackEvents";
+export { type ImagePackContent, type ImagePackMeta } from "./imagePackEvents";
 export { applyPackEdits, type EditedSticker, type PackEdits } from "./packEdits";
 export { preparePackIcon, prepareStickerImage, StickerImageError, StickerImageProblem } from "./prepareStickerImage";
 export { uploadStickerImage } from "./uploadStickerImage";
@@ -59,7 +60,6 @@ export {
     PACK_SOURCE_FIELD,
     STICKER_EMOJI_FIELD,
     type ImagePackImage,
-    type ImagePackMeta,
     type ImagePackRoomsContent,
     type ImagePackRoomsEntry,
     type ImagePackUsage,
@@ -83,7 +83,7 @@ export { type EnabledPack, imagePackKey } from "./ImagePackStore";
 export { type StickerPackReference } from "./ImagePackStore";
 export { canEditPacks } from "./ImagePackWriter";
 /** @knipignore - the rest of the packs' API, for what comes after them */
-export { type NewPack, type NewSticker, type PackLocation } from "./ImagePackWriter";
+export { type NewSticker, type PackLocation } from "./ImagePackWriter";
 /** @knipignore - the rest of the packs' API, for what comes after them */
 export {
     LARGE_ANIMATED_BYTES,

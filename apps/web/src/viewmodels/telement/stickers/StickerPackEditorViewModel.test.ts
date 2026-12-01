@@ -435,6 +435,71 @@ describe("StickerPackEditorViewModel", () => {
             expect(toasts()).toEqual(["Cats has been added to your stickers."]);
         });
 
+        describe("from a draft, such as an imported set", () => {
+            const source = { source: "telegram", name: "Cats_by_x" };
+            const draft = {
+                name: "Cats",
+                avatarUrl: "mxc://example.org/icon",
+                stickers: [
+                    { url: "mxc://example.org/cat", info: { w: 256, h: 256 }, emoji: ["🐱"] },
+                    { url: "mxc://example.org/dog", info: { w: 256, h: 192 }, emoji: [] },
+                ],
+                meta: { "dev.hloth.telement.imported_from": source },
+            };
+
+            it("opens with its name, icon and stickers, and saves it with the rest of its pack part", async () => {
+                createVm({ draft });
+                expect(vm.getSnapshot()).toMatchObject({
+                    name: "Cats",
+                    hasOwnIcon: true,
+                    canDelete: false,
+                    canSave: false,
+                    note: { text: "Give every sticker an emoji to save the pack." },
+                });
+                expect(vm.getSnapshot().stickers.map(({ id, status, needsEmoji }) => [id, status, needsEmoji])).toEqual(
+                    [
+                        ["new-0", "ready", false],
+                        ["new-1", "ready", true],
+                    ],
+                );
+
+                vm.addEmoji("new-1", "🐶");
+                vm.save();
+
+                await vi.waitFor(() => expect(onFinished).toHaveBeenCalled());
+                const [roomId, , content, stateKey] = vi.mocked(test.client.sendStateEvent).mock.calls[0];
+                expect(roomId).toBe(MINE);
+                expect(content).toMatchObject({
+                    images: {
+                        cat: { url: "mxc://example.org/cat", body: "🐱" },
+                        dog: { url: "mxc://example.org/dog", body: "🐶" },
+                    },
+                    pack: {
+                        "display_name": "Cats",
+                        "avatar_url": "mxc://example.org/icon",
+                        "dev.hloth.telement.imported_from": source,
+                    },
+                });
+                expect(ImagePackStore.of(test.client).isPackEnabled(MINE, stateKey!)).toBe(true);
+                expect(toasts()).toEqual(["Cats has been added to your stickers."]);
+            });
+
+            it("asks before throwing it away, though nothing was changed", async () => {
+                createVm({ draft });
+                const createDialog = confirmWith(false);
+
+                await expect(vm.confirmClose()).resolves.toBe(false);
+                expect(createDialog).toHaveBeenCalled();
+            });
+
+            it("is left out when editing a pack", () => {
+                createVm({ target: { roomId: MINE, stateKey: "moods" }, draft });
+
+                expect(vm.getSnapshot().name).toBe("Work moods");
+                expect(labels()).toEqual(["😀", "😂", "😭"]);
+            });
+        });
+
         it("is created in a room for its members, without enabling it", async () => {
             makeRoom(test, HIKES, {
                 state: member(HIKES, 50),

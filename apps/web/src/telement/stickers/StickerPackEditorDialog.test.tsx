@@ -112,6 +112,20 @@ describe("StickerPackEditorDialog", () => {
         expect(await screen.findByRole("dialog", { name: "Discard your changes?" })).toBeInTheDocument();
     });
 
+    it("opens on a draft of a new pack, such as an imported set", () => {
+        const draft = { name: "Cats", stickers: [{ url: "mxc://example.org/cat", info: {}, emoji: ["🐱"] }] };
+        const createDialog = vi.spyOn(Modal, "createDialog").mockReturnValue({} as never);
+        openPackEditor(test.client, undefined, draft);
+        expect(createDialog.mock.calls[0][1]).toMatchObject({ client: test.client, target: undefined, draft });
+        createDialog.mockRestore();
+
+        render(<StickerPackEditorDialog client={test.client} draft={draft} onFinished={vi.fn()} />);
+
+        expect(screen.getByRole("dialog", { name: "Create a pack" })).toBeInTheDocument();
+        expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Cats");
+        expect(screen.getByRole("button", { name: "🐱" })).toBeInTheDocument();
+    });
+
     it("opens as a dialog that asks the editor before a click beside it closes it", async () => {
         const createDialog = vi.spyOn(Modal, "createDialog").mockReturnValue({} as never);
 
