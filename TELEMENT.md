@@ -965,8 +965,8 @@ Do not repeat:
     - Import starts only from an "Import from Telegram" row under "Create a pack" in Settings › Stickers; the
       Stickers tab's "+" keeps opening the editor, without a menu (1 b).
     - The bot is explained only in that row's line, "Send a sticker to @<bot> in Telegram, then import the zip it sends
-      you.", the bot's name linking to `t.me/<bot>` (3 b). Its username isn't chosen yet: `StickerZipBot` is a
-      placeholder, one constant (`STICKER_ZIP_BOT` in `importStickerZip.tsx`).
+      you.", the bot's name linking to `t.me/<bot>` (3 b). The bot is @stickerszipbot, one constant (`STICKER_ZIP_BOT`
+      in `importStickerZip.tsx`).
     - After the zip is picked, the pack editor opens on the set, titled "Import a pack", without Delete pack, for
       review; Done saves it (2 a). It opens at once, each tile showing its own upload ring (6 a).
     - Animated and video stickers left out are named in the editor, in the Stickers tab's notice style: "12 animated
@@ -1253,8 +1253,8 @@ Do not repeat:
       updated." Stickers already sent stay in their chats, as their events hold their own copy.
     - The import in the app: Settings › Stickers has an "Import from Telegram" row under "Create a pack", in its style
       (a download icon and the label in the accent, semibold) over a line in secondary text, "Send a sticker to
-      @StickerZipBot in Telegram, then import the zip it sends you.", whose bot name is an accent link to
-      `https://t.me/StickerZipBot`; the line wraps on a narrow card, and the label's button takes the whole row's clicks
+      @stickerszipbot in Telegram, then import the zip it sends you.", whose bot name is an accent link to
+      `https://t.me/stickerszipbot`; the line wraps on a narrow card, and the label's button takes the whole row's clicks
       but the link's. It opens the file picker for a `.zip`, and `importStickerZip(client, file)` takes over. A zip that
       can't be imported is refused in a toast saying why in one line: not a zip (or damaged), not a sticker set from the
       bot (no manifest, another format or source), damaged (a bad manifest or entry), a newer format ("This zip needs a

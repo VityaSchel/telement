@@ -148,9 +148,9 @@ test.describe("Stickers", () => {
         // The set's uploads, on top of the default budget
         test.setTimeout(120_000);
         const settings = await app.settings.openUserSettings("Stickers");
-        await expect(settings.getByRole("link", { name: "@StickerZipBot" })).toHaveAttribute(
+        await expect(settings.getByRole("link", { name: "@stickerszipbot" })).toHaveAttribute(
             "href",
-            "https://t.me/StickerZipBot",
+            "https://t.me/stickerszipbot",
         );
 
         const chooser = page.waitForEvent("filechooser");

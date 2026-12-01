@@ -24,7 +24,7 @@ import { showStickerToast } from "./stickerToast";
  * The username of the telegram-stickers-zip bot, which sends a Telegram sticker set as the zip Telement imports. A
  * placeholder until the bot's username is chosen.
  */
-export const STICKER_ZIP_BOT = "StickerZipBot";
+export const STICKER_ZIP_BOT = "stickerszipbot";
 
 /** What the user is told about a zip that can't be imported, in one line. */
 function problemText(error: unknown): string {

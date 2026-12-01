@@ -186,7 +186,7 @@ describe("StickerPacksSettingsViewModel", () => {
 
     it("offers to import a pack from the zip the Telegram bot sends, and imports the zip picked", () => {
         createVm();
-        expect(vm.getSnapshot().importBot).toBe("StickerZipBot");
+        expect(vm.getSnapshot().importBot).toBe("stickerszipbot");
         const zip = new File(["PK"], "Cats_by_x.zip");
 
         vm.importZip(zip);
