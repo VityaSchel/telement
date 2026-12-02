@@ -56,6 +56,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     { tab: UserTab.Notifications, label: "notifications|mark_all_read" },
 
     { tab: UserTab.Appearance, group: "common|theme" },
+    { tab: UserTab.Appearance, group: "telement|settings|chat_wallpaper" },
     { tab: UserTab.Appearance, group: "common|message_layout" },
     { tab: UserTab.Appearance, label: "settings|appearance|font_size" },
     { tab: UserTab.Appearance, group: "settings|appearance|timeline_image_size" },

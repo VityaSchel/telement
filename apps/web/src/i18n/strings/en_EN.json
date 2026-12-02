@@ -3225,6 +3225,8 @@
         },
         "settings": {
             "camera_description": "The camera chosen here is used for legacy calls.",
+            "chat_wallpaper": "Chat wallpaper",
+            "chat_wallpaper_description": "Behind the messages in every chat, in the message bubbles layout. Each one has a light and a dark version.",
             "notification_exceptions": "Rooms with their own setting",
             "notification_silent": "Silent",
             "off_for_reduced_motion": "Off while your system is set to reduce motion.",

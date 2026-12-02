@@ -16,3 +16,4 @@ export {
     isChatWallpaperPresetId,
 } from "./presets";
 export * from "./ChatWallpaperView";
+export * from "./ChatWallpaperPickerView";

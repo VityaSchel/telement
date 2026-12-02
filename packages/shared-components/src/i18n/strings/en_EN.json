@@ -357,6 +357,15 @@
             "unmute": "Unmute",
             "view_profile": "View profile",
             "volume": "Volume"
+        },
+        "wallpaper": {
+            "blue": "Blue",
+            "lavender": "Lavender",
+            "meadow": "Meadow",
+            "none": "None",
+            "pattern": "Pattern only",
+            "peach": "Peach",
+            "picker_label": "Chat wallpaper"
         }
     },
     "terms": {
