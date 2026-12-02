@@ -36,7 +36,10 @@ import { StickerEmojiPopover } from "./StickerEmojiPopover";
 import styles from "./StickerPackEditorView.module.css";
 
 /** The image types a sticker or a pack's icon can be made from. */
-const ACCEPTED_TYPES = "image/png,image/webp,image/gif";
+/** What a pack's icon is made from: an image. */
+const ICON_TYPES = "image/png,image/webp,image/gif";
+/** What stickers are made from: an image, a WebM video, or a Telegram animation (TGS), which browsers know by name. */
+const STICKER_TYPES = "image/png,image/webp,image/gif,video/webm,.webm,.tgs";
 /** How many tiles a row of the grid holds. */
 const COLUMNS = 5;
 
@@ -353,7 +356,7 @@ export function StickerPackEditorView({ vm }: Readonly<StickerPackEditorViewProp
                 <input
                     ref={iconInput}
                     type="file"
-                    accept={ACCEPTED_TYPES}
+                    accept={ICON_TYPES}
                     hidden
                     onChange={(event) => {
                         const file = event.currentTarget.files?.[0];
@@ -405,7 +408,7 @@ export function StickerPackEditorView({ vm }: Readonly<StickerPackEditorViewProp
                     <input
                         ref={stickerInput}
                         type="file"
-                        accept={ACCEPTED_TYPES}
+                        accept={STICKER_TYPES}
                         multiple
                         hidden
                         onChange={(event) => {

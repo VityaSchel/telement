@@ -154,7 +154,7 @@ export const Uploading: Story = {
                 label: "Sticker",
                 emoji: [],
                 status: "failed",
-                error: "Not a PNG, WebP or GIF image",
+                error: "Not a PNG, WebP, GIF, WebM or TGS file",
             },
         ],
         canSave: false,

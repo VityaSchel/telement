@@ -183,7 +183,7 @@ describe("StickerPackEditorView", () => {
         ];
 
         const [input] = container.querySelectorAll<HTMLInputElement>("input[type=file][multiple]");
-        expect(input).toHaveAttribute("accept", "image/png,image/webp,image/gif");
+        expect(input).toHaveAttribute("accept", "image/png,image/webp,image/gif,video/webm,.webm,.tgs");
         await userEvent.upload(input, files);
         expect(vm.addFiles).toHaveBeenLastCalledWith(files);
 
