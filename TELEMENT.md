@@ -851,10 +851,52 @@ Do not repeat:
   licence for its assets, so Telement uses them under GPL-3.0-or-later. GPL-3.0 section 13 allows combining them with
   Telement's AGPL-3.0 code; the image files themselves stay GPL-3.0-or-later. The packages already ship
   LICENSE-GPL-3.0, in `THIRD-PARTY-LICENSES` (2026-11-24).
-- When adding them, give them their own directory with a notice file naming the source repository, commit, path and
-  licence and pointing to [LICENSE-GPL-3.0](./LICENSE-GPL-3.0). List any changes made to the images (GPL-3.0 section
-  5a). Prefer the current `pattern.svg`: the SVG is its own source form and can be recolored and scaled.
-- The GPL covers copyright, not trademarks: no Telegram name or logos in Telement's branding.
+- The GPL covers copyright, not trademarks: no Telegram name or logos in Telement's branding. The UI says "wallpaper".
+- Shipped (2026-12-02): `pattern.svg` from master `f67802b364` (added in `195fce1865`, unchanged since), unmodified, in
+  `apps/web/res/img/telement/wallpaper/` with `NOTICE.md` (source, commits, SHA-256, licence, no changes). Webpack
+  emits it as `img/telement/wallpaper/pattern.<hash>.svg` (507 KB, 181 KB gzipped). The desktop notices generator
+  doesn't find vector images by itself, so `overrides.ts` names it: a "Chat wallpaper pattern" entry in
+  `VENDORED_WORKS` (GPL-3.0-or-later, `texts/chat-wallpaper-pattern.txt` and the GPL) and an `origins` pattern.
+- Built (2026-12-02), as picked on the picks page (`.telement-picks/wallpapers/`, ids `wp-*`):
+    - **Choosing:** Settings › Appearance has a "Chat wallpaper" group under Theme: six tiles, Blue, Meadow, Lavender,
+      Peach, Pattern only and None, each a preview in the current theme (`ChatWallpaperPickerView`), a radio group for
+      the keyboard. The device-level setting `ChatWallpaper.preset` starts at `none`, so nothing changes until a
+      wallpaper is chosen. Settings search finds the group.
+    - **Presets** (`packages/shared-components/src/telement/wallpaper/presets.ts`): light versions blend the pattern
+      in black into a four-color gradient at 50% (soft light): Blue `#d9e8f7 #9fc3ea #c9def3 #b4cbe9`, Meadow,
+      Telegram's `#dbddbb #6ba587 #d5d88d #88b884`, Lavender and Peach. Dark versions cut the doodles out of the page's
+      color over the gradient dimmed to 70% (Blue `#1c3a5c #2b5784 #12263d #3d6a97`, Lavender, Peach); Meadow's is
+      Telegram Web A's purple-pink gradient through black at 50%. Pattern only draws the doodles over the page's
+      color, black at 7% or white at 5%.
+    - **Where:** behind the room's timeline, its search results and the thread panel, whose messages lose their card
+      color. Not behind the header, the composer, the room list or the right panel's other cards. Only in the bubble
+      layout: modern and IRC messages have no bubbles to stay readable on it (the group's description says so).
+    - **Drawing:** `ChatWallpaperView` is the timeline container's first child, under its content (the container is
+      isolated by `:has()`), so messages scroll over a still wallpaper. The gradient is Telegram's four-point blend
+      (weights `(0.92 − distance)³` after a slight swirl, eight places the colors step around) painted into a 64 × 64
+      canvas and stretched; the light and dark versions are both painted and the theme's class picks one, so a theme
+      switch costs nothing. The pattern is a CSS mask, a fixed 760px tile repeated from the middle, rasterized once per
+      screen density.
+    - **Readability** on the colored presets: dates (and the floating date), informational rows, collapsed event
+      summaries and their "Collapse", the typing notice, the new room's intro text and the end of search results sit
+      on frosted pills: the page's color at 60% (55% in dark themes) over `blur(12px) saturate(160%)`. Pills are 24px
+      tall for 13px text (4px above and below the line, 8px at the end; a 14px avatar is 5px from the start, top and
+      bottom), rounded by half that, start on the bubble column and are 4px apart. Text is the primary color, times
+      `gray-1100` and links underlined in the text's color, 4.5:1 or more over each preset's darkest color under a
+      doodle (its brightest in dark themes). The typing notice keeps its avatars in the avatar column. Other people's
+      bubbles are white in light themes. Pattern only keeps the plain page's look.
+    - **Motion:** sending a message, sticker or poll in a timeline moves its gradient one step over 0.5 s (ease-out,
+      repainted only while it moves); reactions, edits and redactions don't, and reduced motion keeps it still.
+    - **Accessibility:** high contrast themes and forced colors draw no wallpaper and keep today's pills and bubbles;
+      Reduce transparency keeps the wallpaper and makes the pills opaque (the page's color, the raised gray in dark
+      themes).
+    - **Tests:** presets, gradient math and both views (shared-components, with stories), the view models (unit),
+      `ChatWallpaper.test.browser.ts` (pills' geometry, contrast, themes, high contrast, forced colors, Reduce
+      transparency) and `playwright/e2e/wallpapers/wallpapers.spec.ts` (choosing Blue, room and thread, one step on
+      send).
+- Later: sender names sit on the wallpaper above the bubbles (Telegram draws them inside); the right panel's timeline
+  of video rooms and the labs timeline have no wallpaper; per-chat wallpapers would need an account data event of
+  Telement's own; dark pills are nearly the canvas's color, as picked; the mention band is opaque over the wallpaper.
 
 ### Video messages (round video notes)
 
@@ -2631,6 +2673,13 @@ Deferred work:
 | 2026-12-02 | After a voice or video message ends, the next one plays; there is no unplayed mark.                                                             | [Video messages](#video-messages-round-video-notes)                                  |
 | 2026-12-02 | Video messages read "Video message" in the room list and summaries, and replies quote them with a small round still.                            | [Video messages](#video-messages-round-video-notes)                                  |
 | 2026-12-02 | Video messages are sent with the body "Video message.mp4", the file name other apps show.                                                       | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-02 | Chat wallpaper: Blue, Meadow, Lavender, Peach, Pattern only or None in Settings › Appearance; None until chosen, kept per device.               | [Chat wallpapers](#chat-wallpapers)                                                  |
+| 2026-12-02 | The wallpaper's pattern is a fixed 760px tile at 50%, still while messages scroll; dark themes cut the doodles out over a 70% gradient.         | [Chat wallpapers](#chat-wallpapers)                                                  |
+| 2026-12-02 | On a colored wallpaper dates, informational rows and the typing notice sit on frosted pills; others' bubbles are white in light themes.         | [Chat wallpapers](#chat-wallpapers)                                                  |
+| 2026-12-02 | Wallpapers go behind the room, its search results and the thread panel, in the bubble layout only; none in high contrast or forced colors.      | [Chat wallpapers](#chat-wallpapers)                                                  |
+| 2026-12-02 | A wallpaper's gradient moves one step over 0.5 s when you send a message in its timeline; reduced motion keeps it still.                        | [Chat wallpapers](#chat-wallpapers)                                                  |
+| 2026-12-02 | With Reduce transparency the wallpaper's pills are opaque and the wallpaper stays.                                                              | [Chat wallpapers](#chat-wallpapers)                                                  |
+| 2026-12-02 | Telegram Web A's pattern.svg ships unmodified under GPL-3.0-or-later with a NOTICE.md and a desktop notices entry.                              | [Chat wallpapers](#chat-wallpapers)                                                  |
 
 ## Upstream merge log
 
