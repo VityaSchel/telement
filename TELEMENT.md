@@ -339,8 +339,9 @@ What Telement changes in Element's behavior, apart from the features described f
   left and the time at the bottom right, and open in a full-window viewer (`VideoLightboxView`) with play/pause, a seek
   bar, volume, speed (0.5–2×), full screen (the whole page), Save as…, Forward, and keys Space, ←/→, M, F and Escape.
   The controls float in a bar up to 640px wide at the bottom and hide, with the pointer, after 3 s of playback without
-  input; they stay while paused, loading or hovered. Round video notes still play inline. The `autoplayVideo` setting
-  only affects video notes.
+  input; they stay while paused, loading or hovered. Round video notes still play inline (see
+  [Video messages](#video-messages-round-video-notes)), and the `autoplayVideo` setting, "Autoplay video messages",
+  only affects them.
 - **Documents** (2026-11-27): PDF and Markdown files open in a full-window viewer like pictures'
   (`DocumentLightboxView`), not in the right pane, which has no document page anymore: from Open PDF or Open Markdown
   on a file in the timeline, a thread, the Files card or search results, and from a module's document preview, whose
@@ -471,10 +472,15 @@ What Telement changes in Element's behavior, apart from the features described f
   tab's list of the user's GIFs or take it out; in that list, right-clicking a GIF, or Shift+F10 or the context menu
   key on it, opens a menu with Remove from GIFs too. When one of several uploads ends, the upload bar drops that one;
   Element dropped the first one listed.
-- **Defaults:** GIFs autoplay, and the message layout is bubbles. With reduced motion, "Autoplay GIFs" is off and
-  can't be turned on, as "Show chat effects" and the sticker looping switch: GIFs in chats show their first frame and
-  play while hovered (2026-11-30). Each of the three then says "Off while your system is set to reduce motion." under
-  its label, where Element said nothing.
+- **Defaults:** GIFs and video messages autoplay (video messages since 2026-12-02), and the message layout is bubbles.
+  With reduced motion, "Autoplay GIFs" is off and can't be turned on, as "Autoplay video messages", "Show chat effects"
+  and the sticker looping switch: GIFs and video messages in chats show their first frame and play while hovered
+  (2026-11-30). Each of the four then says "Off while your system is set to reduce motion." under its label, where
+  Element said nothing.
+- **Voice messages** (2026-12-02) are recorded by holding the composer's record button, as video messages are (see
+  [Video messages](#video-messages-round-video-notes)): letting go sends, dragging left cancels and dragging up locks.
+  A locked recording's Stop shows it in Element's player for review, with Delete and Send. Element's click to start and
+  its live waveform while recording are gone.
 - **Settings tabs** (2026-11-23): the user settings keep Element's tab names in a new order: Account, Notifications,
   Appearance (with a theme icon), Sidebar, Preferences, Voice & video, Security & privacy, Encryption, Devices,
   Keyboard, Labs, Ignored users (a lab) and Help & about. Within Preferences, the five desktop toggles moved to the
@@ -707,6 +713,13 @@ electron-builder with `VARIANT_PATH=telement/release/build.json`. Extra argument
   build before upstream's `afterPack` removes other platforms' (it keeps both Mac ones for universal apps), and
   `pkcs11js` from apps for another platform than the building system's. The deb depends on
   `libasound2t64 | libasound2`: apt would otherwise take OSS's emulation on Ubuntu 24.04 and the app would not start.
+- macOS asks for the camera and the microphone in Telement's words (2026-12-02): `packaging.ts` sets the app's
+  `NSCameraUsageDescription`, "Telement uses the camera for video messages and calls.", and
+  `NSMicrophoneUsageDescription`, "Telement uses the microphone for voice and video messages and calls.", which
+  replace Electron's "This app needs access to the camera". The entitlements were already there for calls. Two
+  `ipcCall`s let the web app explain a refused camera: `getMediaAccessStatus` (macOS and Windows, from
+  `systemPreferences`; "unknown" on Linux) and `openMediaPrivacySettings`, which opens System Settings › Privacy &
+  Security › Camera or Microphone on macOS (see [video messages](#video-messages-round-video-notes)).
 - The deb's synopsis is "Telegram-style Matrix client based on Element", with two sentences under it (2026-11-29).
   electron-builder takes the deb's description from the variant's, which is also the desktop file's `Comment`, so the
   longer one goes to fpm as a second `--description`, the one fpm keeps.
@@ -849,27 +862,94 @@ Do not repeat:
   received notes as ordinary videos.
 - [MSC4546 "Circles"](https://github.com/matrix-org/matrix-spec-proposals/pull/4546), open since 2026-09-17, marks an
   `m.video` with `"org.interferolog.circle": true` (stable key `m.circle`). The video must be 1:1, 512×512
-  recommended. Clients without support show a normal video.
+  recommended. Clients without support show a normal video. No other shipping client reads or sends either key
+  (2026-12-02): Element X, Cinny, FluffyChat and gomuks show a note as an ordinary video, and the Telegram bridge
+  sends it to Telegram as one.
 - mautrix-telegram marks bridged Telegram round videos with `info["fi.mau.telegram.round_message"]: true`.
-- Decided (2026-11-11):
-    - Telement sends `"org.interferolog.circle": true` and renders a video as a circle when it carries either MSC4546
-      key. The mautrix-telegram flag is ignored, so bridged Telegram notes stay ordinary videos.
-    - Recording works like Telegram: the composer's voice button toggles between microphone and camera on click.
-      Pressing and holding records, dragging up locks hands-free recording, dragging left cancels, and releasing
-      sends. Recordings stop at 60 seconds.
-- Recording can sit next to voice messages (`apps/web/src/audio/`, `VoiceRecordComposerTile.tsx`). Playback can reuse
-  the MVVM audio player pieces (`AudioPlayerViewModel`, shared `SeekBar`, `PlayPauseButton`, `Clock`) and
-  `MVideoBodyView`.
-- Status:
-    - Received notes render as circles (`VideoNoteBodyView`, `VideoNoteBodyViewModel`, hooked into
-      `MessageEvent.tsx`). They loop silently when videos may autoplay, play with sound on click with a progress
-      ring, and only one plays with sound at a time. Reply quotes keep showing an ordinary video.
-    - Recording (`VideoNoteRecorder`) and sending (`sendVideoNote`) are built and tested on the
-      `feature/video-notes` branch. They merge into `main` together with the composer's record button.
-    - Decided (2026-11-11): the mic/camera record button lands with the composer redesign, not in today's composer.
-    - Not built yet: the record button and recording overlay, a playback hook so voice messages pause video notes,
-      and a Playwright test.
-- Rough size: 30–50 hours.
+- Decided (2026-11-11): Telement sends `"org.interferolog.circle": true` and renders a video as a circle when it carries
+  either MSC4546 key. The mautrix-telegram flag is ignored, so bridged Telegram notes stay ordinary videos. Recording
+  works like Telegram: the composer's voice button toggles between microphone and camera on click, pressing and
+  holding records, dragging up locks, dragging left cancels and releasing sends, up to 60 seconds.
+- Decided (2026-12-02, the user's picks on https://claude.ai/artifact/2SPg7H6WwATJEvyEjVbG9Z, see the decision log):
+  Telegram for macOS's interface where it has one, except that cancelling stays Telegram mobile's drag to the left
+  (Telegram for macOS cancels by letting go outside the round button) and a locked recording has no preview (Telegram
+  for iOS and Android show one). A note playing with sound grows, as on Telegram for iOS.
+- Built (2026-12-02):
+    - **The record button** (`ComposerRecorderViewModel`, with the shared `RecordButtonView`, `RecordingRowView` and
+      `VideoNoteCameraView`, hosted by `telement/composer/ComposerRecorder.tsx`) takes the send slot while the field is
+      empty. A click switches between voice and video, which each device remembers (`VideoNotes.recordVideo`, voice
+      first), and shows "Hold to record video. Click to switch to voice." (or the voice twin) for 3 seconds. Holding
+      it 0.35s, without moving more than 4px, records: an 80px accent disc in a 120px area takes its place, its centre
+      18px up and left of the button's, 43px from the window's edges as in Telegram, with a ring growing with the
+      microphone's level and a lock capsule 135px above it. Letting go sends. Dragging left moves the disc and the
+      composer row's "‹ Slide to cancel", fading it, and cancels at 120px; dragging up shrinks the capsule and locks
+      at 100px. A locked recording's disc is Send, and a click anywhere else asks "Discard this video message?" with
+      Discard. Escape cancels and Enter sends a locked recording; Enter or Space on the focused button starts a locked
+      recording. A recording under half a second is thrown away. At 60 seconds a video message stops and waits, as if
+      locked, for Send or a discard; nothing is sent by itself.
+    - **While recording** the composer's row shows Telegram's 14px accent dot, pulsing (steady with reduced motion
+      and once stopped), the length as `0:05,42` and the hint in the middle; screen readers hear what is recorded
+      and, every 10 seconds, its length. A video message shows the camera centred over the timeline (not the
+      composer), without dimming the chat: a 264px circle on a soft shadow with a 4px accent ring 4.5px outside it,
+      filling clockwise from the top over the 60 seconds, mirrored like a mirror while the recording isn't.
+    - **Voice messages** use the same button, row, disc and lock, with the microphone. A locked one has Stop in the
+      lock's place, which hands it to Element's voice tile for review (waveform, Delete, Send); Element's recorder
+      still records, uploads and sends it, and its 15-minute limit also ends in the review.
+    - **Recording** (`VideoNoteRecorder`) uses the camera and microphone, with their automatic volume, echo
+      cancellation and noise suppression, chosen in Settings › Voice & video. It asks the camera for a 512px square
+      (`resizeMode: "crop-and-scale"`), and scales each frame's centre square to 512px itself through Chromium's
+      breakout box (`MediaStreamTrackProcessor`, `MediaStreamTrackGenerator`, an `OffscreenCanvas`): Chromium's own
+      crop only marks the square, and its encoder records the camera's size (720×720 from a 1280×720 camera). The
+      frames flow without the page drawing, so a recording goes on in a hidden window; a browser without the breakout
+      box gets a canvas drawn on each video frame. Recording starts after the camera's first 10 frames, which are
+      often dark (at most a second). `MediaRecorder` encodes H.264 at 1 Mbit/s with a key frame every second, and AAC
+      at 64 kbit/s, or Opus where Chromium has no AAC encoder (Linux), in MP4; WebM, which Apple's players can't play,
+      is never recorded. The note's thumbnail is its first frame as a 512px JPEG, with a blurhash.
+    - **Chromium's MP4 is fragmented**, with lengths that only it reads right: Firefox, Media3 (Element X Android) and
+      others take the first fragment's length for the whole and can't seek. `flattenMp4` rewrites it, without
+      re-encoding, into `ftyp moov mdat` with each track's sample tables and lengths taken from the fragments (about
+      2ms for a minute; a few hundred bytes larger). AVFoundation, Firefox and ffprobe play and seek the rewritten
+      files with their exact length. The event's duration comes from its samples.
+    - **Can't record**: a refused camera or microphone shows "Allow the camera and microphone" with where to allow
+      them: in Telement for macOS, System Settings › Privacy & Security, with Open System Settings (macOS asks only
+      once), on Windows the switch for desktop apps, in a browser the site's settings; something other than the user
+      restricting them gets "Ask whoever manages it". No camera or microphone, a browser without MP4 recording and a
+      busy camera have their own messages. Telement for macOS asks with its own words (see
+      [what makes it Telement](#what-makes-it-telement)). Voice messages keep Element's dialogs.
+    - **Sending** (`sendVideoNote`, `VideoNoteUpload`): an `m.video` with body "Video message.mp4" (a file name, which
+      Element and Telement need to show a video), `info` with `video/mp4`, the size, 512×512, the duration in
+      milliseconds, the thumbnail and its blurhash, and `"org.interferolog.circle": true`; replies and threads as
+      for any message, and `file`/`thumbnail_file` in encrypted rooms. The note shows in the chat at once as a local
+      echo playing the recording from memory, with Telegram's 48px ring filling as it uploads and a cross, "Cancel
+      sending", which stops the upload and removes it. A failed upload leaves it unsent, with Telement's failed mark;
+      Resend uploads it again. One left unsent by an earlier session has no recording any more, and Resend removes it.
+      A direct message not created yet gets the note once it exists, without an echo.
+    - **In the chat** (`VideoNoteBodyView`, `VideoNoteBodyViewModel`) a note is a 280px circle without a bubble in
+      every layout and whatever the size of pictures (narrower timelines shrink it). Its length is in a pill at its
+      bottom left, the time and checks at its bottom right, and a 30px muted mark at its top while it loops. It loops
+      silently while it is in the part of the timeline that shows and the window is visible, when "Autoplay video
+      messages" is on (the default); otherwise, and under reduced motion, it shows its first frame and loops while
+      hovered or focused. A click plays it with sound from the start: it grows to 360px, a thin white ring (3px, 80%)
+      fills from the top, and its pill counts up; another click pauses it. Other audio, a voice message included,
+      pauses it, and it pauses them; when it ends, the next voice or video message in the room or thread plays, until
+      a message of another kind. There is no unplayed mark. Scrolled out of the timeline while it plays, it floats as
+      a 200px circle 16px inside the timeline's top right corner and keeps playing; a click pauses it, dragging it drops
+      it in the nearest corner, which the next floating note takes too, and a cross on hover stops it. The circle's
+      element moves to the page while it floats, as the timeline holds anything fixed in it (`container-type`) and a
+      new element would start the video again.
+    - **Elsewhere**: the room list, notifications, thread summaries, the pinned banner and the threads activity say
+      "Video message" ("Leo: Video message" in groups); a reply quotes a note with a 30px round still and "Video
+      message", in the timeline and in the composer's "Reply to" bar (a plain circle while media is hidden). Search
+      results, the Forward dialog and the pinned messages card show the whole circle; export keeps the attachment.
+- Measured (2026-12-02, Chromium's fake camera playing a drawn scene): a 16-second note is 302 KB (about 150 kbit/s);
+  a real camera's noise pushes it towards the 1 Mbit/s cap, about 7.5 MB a minute. Not checked by hand yet: playback in
+  Element X iOS and Android and FluffyChat, the macOS permission prompt's words and the Open System Settings button
+  in a signed build, and recording on Linux (Opus) and Windows.
+- Tests: unit tests for the recorder, the MP4 rewrite (with two Chromium recordings in
+  `test/unit-tests/video-notes`), sending, the view models and the dialogs; browser tests recording from Chromium's fake
+  camera and microphone and playing the rewritten files; shared-component view tests with real pointer drags; and
+  `playwright/e2e/video-notes/video-notes.spec.ts` (record by holding, lock, cancel, keyboard; another user sees and
+  plays the note). Element's voice message e2e tests hold the button.
 
 ### Stickers pane
 
@@ -1636,17 +1716,16 @@ Do not repeat:
       back when such a menu was opened from the keyboard, which focuses its first item, and the menu pulled it back in
       turn, forever, freezing the app (the Stickers tab's menu with the context menu key did, before GIFs had one).
     - The composer asks "Write a message…" in every state (the encryption state is in the room header). While the
-      field is empty, the send slot holds a microphone that starts Element's voice message recorder (not in narrow
-      composers, where its controls don't fit); once there is something to send it becomes Send, a bare paper plane in
-      the accent, mirrored in RTL (2026-11-18). The recorder's and player's box is never taller than the field's one
-      line (46px, 36px in the rich text composer) and has no margin above or below, so the composer keeps its height
-      while a voice message is recorded, played back and sent (2026-11-29). The video note record button still lands
-      with the redesign.
+      field is empty, the send slot holds the record button, a microphone or a camera that a click switches and holding
+      records with (2026-12-02, see [Video messages](#video-messages-round-video-notes); not in narrow composers, where
+      its controls don't fit); once there is something to send it becomes Send, a bare paper plane in the accent,
+      mirrored in RTL (2026-11-18). The voice player's box is never taller than the field's one line (46px, 36px in
+      the rich text composer) and has no margin above or below, so the composer keeps its height while a voice message
+      is played back and sent (2026-11-29).
     - A message of emoji alone gets the stickers carrying them suggested in a panel docked on the composer's top line
       (2026-11-30, see [Stickers pane](#stickers-pane)). While it shows, the arrow keys, Enter and Escape typed in the
       text field go to it first (`onKeyDownCapture` on `MessageComposer`'s region), in the plain composer and the
       rich text lab alike.
-    - Next: the record button with the video note overlay.
 
 ### Radius and spacing
 
@@ -2276,6 +2355,12 @@ Answered on 2026-11-16 (see the decision log):
   the list of [upstream pull requests](#upstream-pull-requests), not into Telement.
 - The identity server, integration manager and Jitsi defaults keep Element's services for now.
 
+Raised on 2026-12-02 by [video messages](#video-messages-round-video-notes), not decided yet:
+
+- The keyboard can't switch the record button between voice and video, as Enter and Space start a recording; assistive
+  technology's click switches it. A shortcut, or an arrow key on the button, could.
+- The pinned messages card shows a video message at its full 280px, where pictures there are at most 150px.
+
 Deferred work:
 
 - [Authenticated key backup (MSC4048)](#authenticated-key-backup-msc4048), so history restored from key backup stops
@@ -2531,6 +2616,20 @@ Deferred work:
 | 2026-12-02 | Video stickers stay WebM, sent as `m.sticker` with a WebP still as thumbnail; other apps show a file or a broken image.                         | [Stickers pane](#stickers-pane)                                                      |
 | 2026-12-02 | Animated TGS stickers become VP9 WebM with alpha in Telement: lottie-web's light player, two WebCodecs encoders, 512px, 30 fps.                 | [Stickers pane](#stickers-pane)                                                      |
 | 2026-12-02 | Imports take animated and video stickers; a failed conversion is a failed tile; the editor's note counts unreadable ones.                       | [Stickers pane](#stickers-pane)                                                      |
+| 2026-12-02 | Video and voice messages record while the record button is held; a click switches the two, as each device remembers, with a hint.               | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-02 | Dragging left past 120px cancels a recording, "‹ Slide to cancel" following the pointer; dragging up 100px locks it.                            | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-02 | A locked recording's round button sends it and a click elsewhere asks to discard it; no preview, as in Telegram for macOS.                      | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-02 | At 60 seconds a video message stops and waits for Send or a discard; nothing is sent by itself.                                                 | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-02 | Voice messages use the same hold, row and lock; a locked one's Stop shows it in Element's player for review.                                    | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-02 | The camera shows as a 264px circle over the chat, a 4px accent ring filling over the 60 seconds; only the preview is mirrored.                  | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-02 | Video messages are 512px H.264 at up to 1 Mbit/s with AAC (Opus on Linux), in an MP4 rewritten flat before upload; no WebM.                     | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-02 | A refused camera says how to allow it, with Open System Settings on macOS; macOS asks for it in Telement's words.                               | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-02 | A video message being sent shows in the chat at once, from memory, with a ring that fills as it uploads and a cross that stops it.              | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-02 | Video messages are 280px in every layout, the length at the bottom left and a muted mark on top, looping silently on screen.                    | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-02 | A clicked video message plays with sound and grows to 360px; scrolled away it floats as a 200px circle, dragged to a corner.                    | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-02 | After a voice or video message ends, the next one plays; there is no unplayed mark.                                                             | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-02 | Video messages read "Video message" in the room list and summaries, and replies quote them with a small round still.                            | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-02 | Video messages are sent with the body "Video message.mp4", the file name other apps show.                                                       | [Video messages](#video-messages-round-video-notes)                                  |
 
 ## Upstream merge log
 
