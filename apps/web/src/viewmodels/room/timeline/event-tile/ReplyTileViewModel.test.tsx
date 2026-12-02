@@ -16,6 +16,7 @@ import { FileBodyFactory, ReplyVideoBodyFactory } from "../../../../components/v
 import { type IBodyProps } from "../../../../components/views/messages/IBodyProps";
 import MImageReplyBody from "../../../../components/views/messages/MImageReplyBody";
 import MVoiceMessageBody from "../../../../components/views/messages/MVoiceMessageBody";
+import { VideoNoteQuoteFactory } from "../../../../telement/video-notes/VideoNoteQuoteFactory";
 import { renderReplyTile } from "../../../../events/EventTileFactory";
 import { getEventDisplayInfo } from "../../../../utils/EventRenderingUtils";
 import { ReplyTileViewModel } from "./ReplyTileViewModel";
@@ -186,6 +187,32 @@ describe("ReplyTileViewModel", () => {
             inline: false,
             info: false,
         });
+    });
+
+    it.each(["org.interferolog.circle", "m.circle"])(
+        "quotes a round video note marked with %s with the video note quote",
+        (key) => {
+            const mxEvent = createEvent({
+                msgtype: MsgType.Video,
+                body: "Video message.mp4",
+                content: { url: "mxc://server/note", [key]: true },
+            });
+
+            tearDownAfterTest(new ReplyTileViewModel({ mxEvent, cli }));
+
+            expect(getReplyTileOverrides().overrideBodyTypes[MsgType.Video]).toBe(VideoNoteQuoteFactory);
+        },
+    );
+
+    it.each([
+        ["a video with the flag false", MsgType.Video, { "org.interferolog.circle": false, "m.circle": false }],
+        ["a picture with the flag, which isn't a note", MsgType.Image, { "org.interferolog.circle": true }],
+    ])("quotes %s as before", (_name, msgtype, content) => {
+        tearDownAfterTest(new ReplyTileViewModel({ mxEvent: createEvent({ msgtype, content }), cli }));
+
+        const { overrideBodyTypes } = getReplyTileOverrides();
+        expect(overrideBodyTypes[MsgType.Video]).toBe(ReplyVideoBodyFactory);
+        expect(overrideBodyTypes[MsgType.Image]).toBe(MImageReplyBody);
     });
 
     it("renders media replies with reply-specific body overrides", () => {

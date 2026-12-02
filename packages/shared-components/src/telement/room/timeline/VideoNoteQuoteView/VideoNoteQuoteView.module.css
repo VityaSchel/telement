@@ -1,0 +1,52 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+.quote {
+    min-width: 0;
+}
+
+/* Telegram's quote: the still, then the label 8px after it, centered on the still. The label takes the quote's own
+   font and color and ends in an ellipsis where the quote is too narrow for it. */
+.row {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+    min-width: 0;
+}
+
+/* Telegram's 30px circle. Without a still it stays a plain circle, one step from the gray of the bubble or the
+   composer around it, so the quote keeps its height and shape whether media is shown or not. */
+.thumbnail {
+    flex-shrink: 0;
+    inline-size: 30px;
+    block-size: 30px;
+    border-radius: 50%;
+    overflow: hidden;
+    background-color: var(--cpd-color-bg-subtle-primary);
+}
+
+.image {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+}
+
+.label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Forced colors drop the plain circle's fill, so it is outlined instead, inside its 30px */
+@media (forced-colors: active) {
+    .thumbnail {
+        box-sizing: border-box;
+        border: 1px solid CanvasText;
+    }
+}

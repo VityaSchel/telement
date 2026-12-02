@@ -8,6 +8,7 @@ Please see LICENSE files in the repository root for full details.
 import "./tokens.css";
 
 export * from "./room/timeline/VideoNoteBodyView";
+export * from "./room/timeline/VideoNoteQuoteView";
 export * from "./room/timeline/MessageStatusView";
 export * from "./room/timeline/FailedMessageMarkView";
 export * from "./room/timeline/PinnedMarkView";

@@ -47,6 +47,8 @@ import {
     type MemberInfo,
 } from "./DisambiguatedProfileViewModel";
 import { roomMemberToMemberInfo } from "../../../../hooks/room/useRoomMemberProfile";
+import { isVideoNote } from "../../../../telement/video-notes/isVideoNote";
+import { VideoNoteQuoteFactory } from "../../../../telement/video-notes/VideoNoteQuoteFactory";
 
 export interface ReplyTileViewModelProps {
     /**
@@ -156,7 +158,8 @@ export class ReplyTileViewModel
      *
      * Media bodies are swapped for compact reply variants: images and stickers use
      * {@link MImageReplyBody}, audio attachments use the file body (voice messages keep
-     * their player) and URL previews are disabled.
+     * their player), round video notes use {@link VideoNoteQuoteFactory} and URL previews
+     * are disabled.
      */
     private static readonly renderBody = (
         props: ReplyTileViewModelProps,
@@ -169,7 +172,8 @@ export class ReplyTileViewModel
             [MsgType.Image]: MImageReplyBody,
             // Audio attachments render as a file body, voice messages keep their player.
             [MsgType.Audio]: isVoiceMessage(mxEvent) ? MVoiceMessageBody : ReplyTileFileBody,
-            [MsgType.Video]: ReplyVideoBodyFactory,
+            // Telement: a round video note is quoted as Telegram quotes it, a small round still and "Video message"
+            [MsgType.Video]: isVideoNote(mxEvent.getContent()) ? VideoNoteQuoteFactory : ReplyVideoBodyFactory,
         };
         const evOverrides: Record<string, ComponentType<IBodyProps>> = {
             // Use the image reply body so the sticker does not take up a lot of space.
