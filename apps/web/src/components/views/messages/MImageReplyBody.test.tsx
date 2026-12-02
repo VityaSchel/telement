@@ -23,7 +23,7 @@ import {
 import Modal from "../../../Modal";
 import SettingsStore from "../../../settings/SettingsStore";
 import { ImageSize } from "../../../settings/enums/ImageSize";
-import { mediaFromContent } from "../../../customisations/Media";
+import { mediaFromContent, mediaFromMxc } from "../../../customisations/Media";
 import { BLURHASH_FIELD, createThumbnail } from "../../../utils/image-media";
 import { blobIsAnimated } from "../../../utils/Image";
 import { DecryptError, DownloadError } from "../../../utils/DecryptFile";
@@ -35,6 +35,7 @@ import { useMediaVisible } from "../../../hooks/useMediaVisible";
 
 vi.mock("../../../customisations/Media", () => ({
     mediaFromContent: vi.fn(),
+    mediaFromMxc: vi.fn(),
 }));
 
 vi.mock("../../../utils/Image", async () => ({
@@ -181,6 +182,9 @@ describe("<MImageReplyBody />", () => {
         vi.spyOn(URL, "createObjectURL").mockReturnValue("blob");
         vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
         mockedMediaFromContent.mockImplementation((content: Record<string, any>) => createMockMedia(content) as any);
+        vi.mocked(mediaFromMxc).mockImplementation(
+            (mxc) => ({ srcHttp: `https://server/${mxc!.split("/").pop()}.webp` }) as any,
+        );
         mockedUseMediaVisible.mockReturnValue([true, vi.fn()]);
         mockedBlobIsAnimated.mockResolvedValue(true);
         mockedCreateThumbnail.mockResolvedValue({ thumbnail: new Blob(["thumbnail"], { type: "image/jpeg" }) } as any);
@@ -605,6 +609,40 @@ describe("<MImageReplyBody />", () => {
 
         await waitFor(() => expect(container.querySelector(".mx_MImageReplyBody")).not.toBeNull());
         expect(screen.getByRole("img", { name: "demo image" })).toBeInTheDocument();
+    });
+
+    // Telement: a video sticker quoted in a reply shows the still it carries, and plays as a video while hovered
+    it("quotes a video sticker by its still, playing its video while hovered", async () => {
+        const mxEvent = new MatrixEvent({
+            type: EventType.Sticker,
+            room_id: "!room:server",
+            event_id: "$sticker:server",
+            sender: userId,
+            content: {
+                body: "💃",
+                url: "mxc://server/dance",
+                info: {
+                    "w": 256,
+                    "h": 150,
+                    "mimetype": "video/webm",
+                    "org.matrix.msc4230.is_animated": true,
+                    "thumbnail_url": "mxc://server/dance-still",
+                    "thumbnail_info": { w: 256, h: 150, mimetype: "image/webp" },
+                },
+            },
+        });
+
+        const { container } = render(<MImageReplyBody {...props} mxEvent={mxEvent} />);
+
+        const still = (await screen.findByRole("img", { name: "💃" })) as HTMLImageElement;
+        expect(still.src).toBe("https://server/dance-still.webp");
+        // The still isn't made from the video in an image, which can't show one
+        expect(mockedCreateThumbnail).not.toHaveBeenCalled();
+        fireEvent.load(still);
+        fireEvent.mouseEnter(still);
+        const video = container.querySelector<HTMLVideoElement>("video.mx_MImageBody_thumbnail")!;
+        expect(video.src).toBe("https://server/full.png");
+        expect(video.getAttribute("poster")).toBe("https://server/dance-still.webp");
     });
 
     it("cleans up settings watchers, listeners and generated animated thumbnails on unmount", async () => {

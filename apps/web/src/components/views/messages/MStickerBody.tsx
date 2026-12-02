@@ -6,6 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React, { type JSX, type ReactNode } from "react";
+import classNames from "classnames";
 
 import { ImageBodyBaseInner } from "./MImageReplyBody";
 import { BLURHASH_FIELD } from "../../../utils/image-media";
@@ -84,14 +85,18 @@ class MStickerBodyInner extends ImageBodyBaseInner {
     // which is added by mx_MStickerBody_wrapper
     protected wrapImage(contentUrl: string, children: React.ReactNode): JSX.Element {
         const content = <> {children} </>;
+        // Telement: a video sticker's still is part of its video, which the message menu doesn't copy as a picture, and
+        // its video has no text, so the button is named by the sticker's, as an image sticker is by its image's
+        const className = classNames("mx_MStickerBody_wrapper", { mx_MStickerBody_video: this.isVideoSticker });
+        const label = this.isVideoSticker ? this.props.mxEvent.getContent().body : undefined;
         if (this.props.mediaVisible) {
             return (
-                <AccessibleButton className="mx_MStickerBody_wrapper" onClick={this.onClick}>
+                <AccessibleButton className={className} onClick={this.onClick} aria-label={label}>
                     {content}
                 </AccessibleButton>
             );
         }
-        return <div className="mx_MStickerBody_wrapper">{content}</div>;
+        return <div className={className}>{content}</div>;
     }
 
     // Placeholder to show in place of the sticker image if img onLoad hasn't fired yet.

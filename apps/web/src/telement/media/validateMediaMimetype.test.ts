@@ -45,12 +45,23 @@ describe("validateStickerMimetype", () => {
     it.each([
         { name: "a sticker without a mimetype", content: { body: "cat" } },
         { name: "a picture sticker", content: { body: "cat", info: { mimetype: "image/webp" } } },
+        {
+            name: "a video sticker with a picture as thumbnail",
+            content: { body: "cat", info: { mimetype: "video/webm", thumbnail_info: { mimetype: "image/webp" } } },
+        },
     ])("accepts $name", ({ content }) => {
         expect(validateStickerMimetype(content)).toBe(true);
     });
 
     it.each([
-        { name: "a sticker that is not a picture", content: { body: "cat", info: { mimetype: "video/mp4" } } },
+        {
+            name: "a sticker that is neither a picture nor a video",
+            content: { body: "cat", info: { mimetype: "text/html" } },
+        },
+        {
+            name: "a video sticker whose thumbnail is not a picture",
+            content: { body: "cat", info: { mimetype: "video/webm", thumbnail_info: { mimetype: "video/webm" } } },
+        },
         {
             name: "a thumbnail that is not a picture",
             content: { body: "cat", info: { thumbnail_info: { mimetype: "text/html" } } },

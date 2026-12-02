@@ -15,13 +15,13 @@ import { ClientEvent } from "matrix-js-sdk/src/matrix";
 import { type ImageContent } from "matrix-js-sdk/src/types";
 import { Tooltip } from "@vector-im/compound-web";
 import { ImageErrorIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
-import { HiddenMediaPlaceholder } from "@element-hq/web-shared-components";
+import { HiddenMediaPlaceholder, StickerVideo } from "@element-hq/web-shared-components";
 
 import Modal from "../../../Modal";
 import { _t } from "../../../languageHandler";
 import SettingsStore from "../../../settings/SettingsStore";
 import Spinner from "../elements/Spinner";
-import { type Media, mediaFromContent } from "../../../customisations/Media";
+import { type Media, mediaFromContent, mediaFromMxc } from "../../../customisations/Media";
 import { BLURHASH_FIELD, createThumbnail } from "../../../utils/image-media";
 import ImageView from "../elements/ImageView";
 import { type IBodyProps } from "./IBodyProps";
@@ -34,6 +34,7 @@ import { DecryptError, DownloadError } from "../../../utils/DecryptFile";
 import { useMediaVisible } from "../../../hooks/useMediaVisible";
 import { isMimeTypeAllowed } from "../../../utils/blobs.ts";
 import { FileBodyFactory, renderMBody } from "./MBodyFactory";
+import { isVideoStickerEvent } from "../../../telement/stickers";
 
 enum Placeholder {
     NoImage,
@@ -150,6 +151,14 @@ export class ImageBodyBaseInner extends React.Component<ImageBodyBaseProps, ISta
         return false;
     }
 
+    /**
+     * Telement: whether the event is a sticker whose file is a video, such as a Telegram one, which plays in a video
+     * element, and whose still is the one it carries, as the server can't make one of a video.
+     */
+    protected get isVideoSticker(): boolean {
+        return isVideoStickerEvent(this.props.mxEvent);
+    }
+
     /** Telement: whether an animated image that doesn't move by itself is labelled "GIF". */
     protected get labelsAnimation(): boolean {
         return true;
@@ -235,6 +244,12 @@ export class ImageBodyBaseInner extends React.Component<ImageBodyBaseProps, ISta
         const media = mediaFromContent(content);
         const info = content.info;
 
+        // Telement: a video sticker's still, else its video, which shows its first frame when it doesn't play
+        if (this.isVideoSticker) {
+            const still = info?.thumbnail_url;
+            return still && still !== content.url ? mediaFromMxc(still).srcHttp : media.srcHttp;
+        }
+
         if (info?.mimetype === "image/svg+xml" && media.hasThumbnail) {
             return media.getThumbnailHttp(thumbWidth, thumbHeight, "scale");
         }
@@ -284,11 +299,15 @@ export class ImageBodyBaseInner extends React.Component<ImageBodyBaseProps, ISta
         }
 
         const content = this.props.mxEvent.getContent<ImageContent>();
-        let isAnimated = content.info?.["org.matrix.msc4230.is_animated"] ?? mayBeAnimated(content.info?.mimetype);
+        // Telement: a video sticker moves whatever its flags say
+        let isAnimated =
+            this.isVideoSticker ||
+            (content.info?.["org.matrix.msc4230.is_animated"] ?? mayBeAnimated(content.info?.mimetype));
 
         if (isAnimated && !this.autoplaysAnimation) {
             if (
                 !this.thumbnailIsStill &&
+                !this.isVideoSticker &&
                 (!thumbUrl || !content?.info?.thumbnail_info || mayBeAnimated(content.info.thumbnail_info.mimetype))
             ) {
                 const img = document.createElement("img");
@@ -459,18 +478,31 @@ export class ImageBodyBaseInner extends React.Component<ImageBodyBaseProps, ISta
                 url = this.state.contentUrl!;
             }
 
-            img = (
-                <img
-                    className="mx_MImageBody_thumbnail"
-                    src={url}
-                    ref={this.image}
-                    alt={content.body}
-                    onError={this.onImageError}
-                    onLoad={this.onImageLoad}
-                    onMouseEnter={this.onImageEnter}
-                    onMouseLeave={this.onImageLeave}
-                />
-            );
+            // Telement: a video sticker's file plays in a video element, or shows its first frame when it has no still
+            img =
+                this.isVideoSticker && url === contentUrl ? (
+                    <StickerVideo
+                        className="mx_MImageBody_thumbnail"
+                        src={url}
+                        poster={this.state.thumbUrl !== contentUrl ? (this.state.thumbUrl ?? undefined) : undefined}
+                        playing={this.autoplaysAnimation || (hoverOrFocus && this.shouldAutoplay)}
+                        onLoadedData={this.onImageLoad}
+                        onError={this.onImageError}
+                        onMouseEnter={this.onImageEnter}
+                        onMouseLeave={this.onImageLeave}
+                    />
+                ) : (
+                    <img
+                        className="mx_MImageBody_thumbnail"
+                        src={url}
+                        ref={this.image}
+                        alt={content.body}
+                        onError={this.onImageError}
+                        onLoad={this.onImageLoad}
+                        onMouseEnter={this.onImageEnter}
+                        onMouseLeave={this.onImageLeave}
+                    />
+                );
         }
 
         if (!this.props.mediaVisible) {

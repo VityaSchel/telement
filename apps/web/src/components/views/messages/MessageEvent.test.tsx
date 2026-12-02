@@ -247,6 +247,12 @@ describe("MessageEvent", () => {
             expect(renderMessageEvent().getByTestId("sticker-body")).toBeInTheDocument();
         });
 
+        // Telement: a video sticker, as Telegram's are, plays in the sticker's body
+        it("should render a StickerBody for a video", () => {
+            event = createSticker("video/webm");
+            expect(renderMessageEvent().getByTestId("sticker-body")).toBeInTheDocument();
+        });
+
         it("should render a FileBody when the mimetype is not a picture's", () => {
             event = createSticker("application/octet-stream");
             const result = renderMessageEvent();

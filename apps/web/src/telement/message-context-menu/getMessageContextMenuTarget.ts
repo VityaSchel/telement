@@ -18,9 +18,11 @@ const EDITABLE_SELECTOR = "input, textarea, select, [contenteditable]:not([conte
 
 /**
  * Avatars draw their picture inside an element that is itself the image, custom reactions sit in the reactions
- * toolbar, replies quote another message, and a video's poster is part of the video, which the menu saves instead.
+ * toolbar, replies quote another message, and a video's poster, as a video sticker's still, is part of the video,
+ * which the menu saves instead.
  */
-const NOT_A_MESSAGE_PICTURE_SELECTOR = "[role='img'], [role='toolbar'], .mx_ReplyChain, .mx_MVideoBody";
+const NOT_A_MESSAGE_PICTURE_SELECTOR =
+    "[role='img'], [role='toolbar'], .mx_ReplyChain, .mx_MVideoBody, .mx_MStickerBody_video";
 
 /** Media download addresses that only work inside this page or with the user's access token. */
 const MEDIA_PATH_PREFIXES = ["/_matrix/media/", "/_matrix/client/v1/media/"];

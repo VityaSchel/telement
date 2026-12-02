@@ -107,6 +107,16 @@ describe("getMessageContextMenuTarget", () => {
         expect(getMessageContextMenuTarget(container.querySelector("img"))).toEqual({});
     });
 
+    it("does not offer to copy a video sticker's still, which is part of its video", () => {
+        const container = mount(
+            "<div class='mx_MStickerBody_wrapper mx_MStickerBody_video'>" +
+                "<div><img src='https://example.org/still.webp' alt='' /></div>" +
+                "</div>",
+        );
+
+        expect(getMessageContextMenuTarget(container.querySelector("img"))).toEqual({});
+    });
+
     it("does not offer to copy a picture in a quoted reply", () => {
         const container = mount(
             "<blockquote class='mx_ReplyChain'><img src='https://example.org/cat.png' /></blockquote>",

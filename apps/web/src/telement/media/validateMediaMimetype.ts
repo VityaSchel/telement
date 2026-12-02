@@ -90,7 +90,7 @@ export function validateImageOrVideoMimetype(content: IContent): boolean {
 
 /**
  *  Validates that the advertised mimetype of the sticker content
- *  is an image.
+ *  is an image, or a video, as Telegram's video stickers are (WebM), which Telement plays.
  *  For stickers with a thumbnail it also validates the mimetype is an image.
  * @param content The mxEvent content of the message
  * @returns A boolean indicating whether the validation passed
@@ -104,7 +104,7 @@ export function validateStickerMimetype(content: IContent): boolean {
     }
     // Validate mimetype of the content info is valid if it is set
     const contentMimetype = content.info?.mimetype;
-    if (contentMimetype && !validateAllowedMimetype(contentMimetype, ["image"])) {
+    if (contentMimetype && !validateAllowedMimetype(contentMimetype, ["image", "video"])) {
         logger.log("Failed to validate image/video content, invalid or missing mimetype/extensions");
         return false;
     }
