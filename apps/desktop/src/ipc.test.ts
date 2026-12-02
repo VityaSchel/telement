@@ -6,7 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { expect, describe, it, beforeEach, afterEach, vi } from "vitest";
-import { desktopCapturer, nativeImage, TouchBar } from "electron";
+import { desktopCapturer, nativeImage, shell, systemPreferences, TouchBar } from "electron";
 
 import { getConfig } from "./config.js";
 import { consumeDisplayMediaCallback } from "./displayMediaCallback.js";
@@ -54,6 +54,8 @@ vi.mock("electron", () => ({
     },
     nativeImage: { createFromBuffer: vi.fn() },
     session: { defaultSession },
+    shell: { openExternal: vi.fn() },
+    systemPreferences: { getMediaAccessStatus: vi.fn() },
 }));
 
 vi.mock("./store.js", () => ({
@@ -348,5 +350,96 @@ describe("ipcCall: spellchecker", () => {
         await callIpc("getAvailableSpellCheckLanguages", 22, []);
 
         expect(send).toHaveBeenCalledWith("ipcReply", { id: 22, reply: ["en-GB", "en-US"], error: undefined });
+    });
+});
+
+describe("ipcCall: camera and microphone access", () => {
+    const cameraSettings = "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera";
+    const microphoneSettings = "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone";
+
+    function mockPlatform(platform: NodeJS.Platform): void {
+        vi.spyOn(process, "platform", "get").mockReturnValue(platform);
+    }
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        (global as unknown as { mainWindow: unknown }).mainWindow = { webContents: { send } };
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    describe("getMediaAccessStatus", () => {
+        it.each(["darwin", "win32"] as const)("replies with what the system allows on %s", async (platform) => {
+            mockPlatform(platform);
+            vi.mocked(systemPreferences.getMediaAccessStatus).mockReturnValue("denied");
+
+            await callIpc("getMediaAccessStatus", 23, ["microphone"]);
+
+            expect(systemPreferences.getMediaAccessStatus).toHaveBeenCalledExactlyOnceWith("microphone");
+            expect(send).toHaveBeenCalledWith("ipcReply", { id: 23, reply: "denied", error: undefined });
+        });
+
+        it("replies unknown on Linux, which has no such setting", async () => {
+            mockPlatform("linux");
+
+            await callIpc("getMediaAccessStatus", 24, ["camera"]);
+
+            expect(systemPreferences.getMediaAccessStatus).not.toHaveBeenCalled();
+            expect(send).toHaveBeenCalledWith("ipcReply", { id: 24, reply: "unknown", error: undefined });
+        });
+
+        it("replies with an error for anything but the camera or the microphone", async () => {
+            mockPlatform("darwin");
+
+            await callIpc("getMediaAccessStatus", 25, ["screen"]);
+
+            expect(systemPreferences.getMediaAccessStatus).not.toHaveBeenCalled();
+            expect(send).toHaveBeenCalledWith("ipcReply", { id: 25, reply: undefined, error: "Unknown media kind" });
+        });
+    });
+
+    describe("openMediaPrivacySettings", () => {
+        it.each([
+            ["camera", cameraSettings],
+            ["microphone", microphoneSettings],
+        ])("opens the pane of System Settings that allows the %s on macOS", async (kind, url) => {
+            mockPlatform("darwin");
+            vi.mocked(shell.openExternal).mockResolvedValue();
+
+            await callIpc("openMediaPrivacySettings", 26, [kind]);
+
+            expect(shell.openExternal).toHaveBeenCalledExactlyOnceWith(url);
+            expect(send).toHaveBeenCalledWith("ipcReply", { id: 26, reply: true, error: undefined });
+        });
+
+        it.each(["win32", "linux"] as const)("opens nothing on %s", async (platform) => {
+            mockPlatform(platform);
+
+            await callIpc("openMediaPrivacySettings", 27, ["camera"]);
+
+            expect(shell.openExternal).not.toHaveBeenCalled();
+            expect(send).toHaveBeenCalledWith("ipcReply", { id: 27, reply: false, error: undefined });
+        });
+
+        it("opens nothing for anything but the camera or the microphone, such as a URL", async () => {
+            mockPlatform("darwin");
+
+            await callIpc("openMediaPrivacySettings", 28, ["https://example.org"]);
+
+            expect(shell.openExternal).not.toHaveBeenCalled();
+            expect(send).toHaveBeenCalledWith("ipcReply", { id: 28, reply: undefined, error: "Unknown media kind" });
+        });
+
+        it("still replies when System Settings can't be opened", async () => {
+            mockPlatform("darwin");
+            vi.spyOn(console, "error").mockImplementation(() => {});
+            vi.mocked(shell.openExternal).mockRejectedValue(new Error("No application"));
+
+            await callIpc("openMediaPrivacySettings", 29, ["microphone"]);
+
+            expect(send).toHaveBeenCalledWith("ipcReply", { id: 29, reply: false, error: undefined });
+        });
     });
 });

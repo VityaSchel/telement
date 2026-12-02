@@ -317,6 +317,15 @@ describe("WebPlatform", () => {
         expect(spy).toHaveBeenCalledWith(expect.anything(), { bgColor: "#f00" });
     });
 
+    // The browser asks to allow the camera and microphone itself, and has settings of its own for them
+    it("doesn't know whether the system allows the camera or the microphone, and can't open its settings", async () => {
+        const platform = tearDownAfterTest(new WebPlatform());
+        await expect(platform.getMediaAccessStatus("camera")).resolves.toEqual("unknown");
+        await expect(platform.getMediaAccessStatus("microphone")).resolves.toEqual("unknown");
+        expect(platform.canOpenMediaPrivacySettings()).toBe(false);
+        await expect(platform.openMediaPrivacySettings("camera")).resolves.toBeUndefined();
+    });
+
     it("should not clear sessionStorage when clearing its storage", async () => {
         // Logging out has already cleared it, and a new login may have started using it since
         sessionStorage.setItem("mx_oidc_test", "value");

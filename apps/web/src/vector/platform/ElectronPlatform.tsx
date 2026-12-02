@@ -20,7 +20,12 @@ import React from "react";
 import { logger } from "matrix-js-sdk/src/logger";
 import { uniqueId } from "lodash";
 
-import BasePlatform, { UpdateCheckStatus, type UpdateStatus } from "../../BasePlatform";
+import BasePlatform, {
+    type MediaAccessKind,
+    type MediaAccessStatus,
+    UpdateCheckStatus,
+    type UpdateStatus,
+} from "../../BasePlatform";
 import type BaseEventIndexManager from "../../indexing/BaseEventIndexManager";
 import dis from "../../dispatcher/dispatcher";
 import SdkConfig from "../../SdkConfig";
@@ -461,6 +466,29 @@ export default class ElectronPlatform extends BasePlatform {
     public supportsJitsiScreensharing(): boolean {
         // See https://github.com/element-hq/element-web/issues/4880
         return false;
+    }
+
+    // Telement: for the dialog that asks to allow the camera and microphone once the system has denied them
+    public async getMediaAccessStatus(kind: MediaAccessKind): Promise<MediaAccessStatus> {
+        try {
+            return await this.ipc.call("getMediaAccessStatus", kind);
+        } catch (e) {
+            logger.warn(`Failed to get whether the system allows the ${kind}`, e);
+            return "unknown";
+        }
+    }
+
+    // The desktop app opens them only on macOS
+    public canOpenMediaPrivacySettings(): boolean {
+        return platformFriendlyName() === "macOS";
+    }
+
+    public async openMediaPrivacySettings(kind: MediaAccessKind): Promise<void> {
+        try {
+            await this.ipc.call("openMediaPrivacySettings", kind);
+        } catch (e) {
+            logger.warn(`Failed to open the system's settings for the ${kind}`, e);
+        }
     }
 
     public async getAvailableSpellCheckLanguages(): Promise<string[]> {

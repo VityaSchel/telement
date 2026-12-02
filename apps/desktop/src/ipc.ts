@@ -5,13 +5,36 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import { app, autoUpdater, desktopCapturer, ipcMain, powerSaveBlocker, TouchBar, nativeImage, session } from "electron";
+import {
+    app,
+    autoUpdater,
+    desktopCapturer,
+    ipcMain,
+    powerSaveBlocker,
+    TouchBar,
+    nativeImage,
+    session,
+    shell,
+    systemPreferences,
+} from "electron";
 
 import IpcMainEvent = Electron.IpcMainEvent;
 import { randomArray } from "./utils.js";
 import { consumeDisplayMediaCallback } from "./displayMediaCallback.js";
 import Store, { clearData } from "./store.js";
 import { getConfig } from "./config.js";
+
+// Telement: the panes of System Settings that allow the app to use the camera or the microphone
+const MAC_MEDIA_PRIVACY_SETTINGS = {
+    camera: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera",
+    microphone: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
+} as const;
+
+type MediaAccessKind = keyof typeof MAC_MEDIA_PRIVACY_SETTINGS;
+
+function isMediaAccessKind(kind: unknown): kind is MediaAccessKind {
+    return kind === "camera" || kind === "microphone";
+}
 
 let focusHandlerAttached = false;
 ipcMain.on("loudNotification", function (): void {
@@ -175,6 +198,33 @@ ipcMain.on("ipcCall", async function (_ev: IpcMainEvent, payload) {
         case "clearStorage":
             await clearData(global.mainWindow.webContents.session);
             ret = null;
+            break;
+
+        // Telement: once the user denies the camera or microphone, macOS doesn't ask again and only System Settings can
+        // allow them. Windows has a switch for all desktop apps.
+        case "getMediaAccessStatus":
+            if (!isMediaAccessKind(args[0])) {
+                error = "Unknown media kind";
+            } else if (process.platform === "darwin" || process.platform === "win32") {
+                ret = systemPreferences.getMediaAccessStatus(args[0]);
+            } else {
+                ret = "unknown";
+            }
+            break;
+        case "openMediaPrivacySettings":
+            if (!isMediaAccessKind(args[0])) {
+                error = "Unknown media kind";
+            } else if (process.platform === "darwin") {
+                try {
+                    await shell.openExternal(MAC_MEDIA_PRIVACY_SETTINGS[args[0]]);
+                    ret = true;
+                } catch (e) {
+                    console.error("Failed to open the privacy settings", e);
+                    ret = false;
+                }
+            } else {
+                ret = false;
+            }
             break;
 
         case "breadcrumbs": {

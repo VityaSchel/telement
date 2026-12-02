@@ -58,6 +58,18 @@ export interface UpdateStatus {
     detail?: string;
 }
 
+/**
+ * A device whose use the system can allow or deny the app.
+ */
+export type MediaAccessKind = "camera" | "microphone";
+
+/**
+ * Whether the system lets the app use a device, as Electron's `systemPreferences.getMediaAccessStatus` reports it.
+ * `not-determined` means the system will ask the user the next time the app uses the device. `restricted` means
+ * something other than the user denies it, such as parental controls. `unknown` means the platform can't tell.
+ */
+export type MediaAccessStatus = "not-determined" | "granted" | "denied" | "restricted" | "unknown";
+
 const UPDATE_DEFER_KEY = "mx_defer_update";
 
 /**
@@ -312,6 +324,30 @@ export default abstract class BasePlatform {
     public supportsJitsiScreensharing(): boolean {
         return true;
     }
+
+    // Telement: for the dialog that asks to allow the camera and microphone once the system has denied them
+
+    /**
+     * Whether the system lets the app use the camera or the microphone. A browser can't tell, as it asks itself.
+     * @param kind - the device to check
+     */
+    public async getMediaAccessStatus(kind: MediaAccessKind): Promise<MediaAccessStatus> {
+        return "unknown";
+    }
+
+    /**
+     * Whether {@link openMediaPrivacySettings} can open the system's settings that allow the camera and microphone.
+     */
+    public canOpenMediaPrivacySettings(): boolean {
+        return false;
+    }
+
+    /**
+     * Opens the system's settings that allow the app to use the camera or the microphone, where
+     * {@link canOpenMediaPrivacySettings} says it can.
+     * @param kind - the device whose settings to open
+     */
+    public async openMediaPrivacySettings(kind: MediaAccessKind): Promise<void> {}
 
     public overrideBrowserShortcuts(): boolean {
         return false;

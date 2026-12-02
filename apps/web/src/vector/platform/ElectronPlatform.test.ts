@@ -343,6 +343,81 @@ describe("ElectronPlatform", () => {
         });
     });
 
+    describe("camera and microphone access", () => {
+        beforeEach(() => {
+            vi.spyOn(logger, "warn").mockImplementation(() => {});
+        });
+
+        afterEach(() => {
+            vi.mocked(logger.warn).mockRestore();
+        });
+
+        function replyToIpcCall(reply: { reply?: unknown; error?: string }): void {
+            const [, { id }] = mockElectron.send.mock.calls[0];
+            const [, onIpcReply] = getElectronEventHandlerCall("ipcReply")!;
+            onIpcReply({}, { id, ...reply });
+        }
+
+        it("gets whether the system allows the camera over ipc", async () => {
+            const platform = tearDownAfterTest(new ElectronPlatform());
+            mockElectron.send.mockClear();
+            const promise = platform.getMediaAccessStatus("camera");
+
+            const [channel, { name, args }] = mockElectron.send.mock.calls[0];
+            expect(channel).toEqual("ipcCall");
+            expect(name).toEqual("getMediaAccessStatus");
+            expect(args).toEqual(["camera"]);
+            replyToIpcCall({ reply: "denied" });
+
+            await expect(promise).resolves.toEqual("denied");
+        });
+
+        it("reports that it doesn't know whether the system allows the microphone when the ipc call fails", async () => {
+            const platform = tearDownAfterTest(new ElectronPlatform());
+            mockElectron.send.mockClear();
+            const promise = platform.getMediaAccessStatus("microphone");
+
+            replyToIpcCall({ error: "Unknown IPC Call: getMediaAccessStatus" });
+
+            await expect(promise).resolves.toEqual("unknown");
+            expect(logger.warn).toHaveBeenCalled();
+        });
+
+        it.each([
+            ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36", true],
+            ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", false],
+            ["Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36", false],
+        ])("can open the system's privacy settings for %s: %s", (userAgent, canOpen) => {
+            Object.defineProperty(window, "navigator", { value: { userAgent }, writable: true });
+            const platform = tearDownAfterTest(new ElectronPlatform());
+            expect(platform.canOpenMediaPrivacySettings()).toBe(canOpen);
+        });
+
+        it("opens the system's privacy settings for the microphone over ipc", async () => {
+            const platform = tearDownAfterTest(new ElectronPlatform());
+            mockElectron.send.mockClear();
+            const promise = platform.openMediaPrivacySettings("microphone");
+
+            const [, { name, args }] = mockElectron.send.mock.calls[0];
+            expect(name).toEqual("openMediaPrivacySettings");
+            expect(args).toEqual(["microphone"]);
+            replyToIpcCall({ reply: true });
+
+            await expect(promise).resolves.toBeUndefined();
+        });
+
+        it("resolves when the ipc call to open the system's privacy settings fails", async () => {
+            const platform = tearDownAfterTest(new ElectronPlatform());
+            mockElectron.send.mockClear();
+            const promise = platform.openMediaPrivacySettings("camera");
+
+            replyToIpcCall({ error: "Unknown media kind" });
+
+            await expect(promise).resolves.toBeUndefined();
+            expect(logger.warn).toHaveBeenCalled();
+        });
+    });
+
     describe("versions", () => {
         it("calls install update", () => {
             const platform = tearDownAfterTest(new ElectronPlatform());
