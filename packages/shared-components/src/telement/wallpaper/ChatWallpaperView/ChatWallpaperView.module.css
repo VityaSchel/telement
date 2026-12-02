@@ -1,0 +1,23 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* Under the timeline's content, within the container's own stacking context */
+.wallpaper {
+    z-index: -1;
+}
+
+/* High contrast themes are for the strongest contrast, which nothing behind the text should lower */
+:global(.cpd-theme-light-hc) .wallpaper,
+:global(.cpd-theme-dark-hc) .wallpaper {
+    display: none;
+}
+
+@media (forced-colors: active) {
+    .wallpaper {
+        display: none;
+    }
+}

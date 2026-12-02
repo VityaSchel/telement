@@ -41,3 +41,4 @@ export * from "./settings/SliderRowView";
 export * from "./settings/ProfileHeaderView";
 export * from "./media/MediaDownloadProgressView";
 export * from "./settings/SettingsSearchView";
+export * from "./wallpaper";

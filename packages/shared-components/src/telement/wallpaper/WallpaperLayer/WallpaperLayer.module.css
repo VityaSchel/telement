@@ -1,0 +1,77 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* Fills the positioned container it is in. It is only a picture, which the pointer passes through. */
+.layer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+/* Each version is a group of its own, so that the pattern blends only with the gradient under it */
+.look {
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+}
+
+/* The version of the current theme's color scheme. High contrast themes use their scheme's. */
+.look[data-scheme="dark"] {
+    display: none;
+}
+
+:global(.cpd-theme-dark) .look[data-scheme="dark"],
+:global(.cpd-theme-dark-hc) .look[data-scheme="dark"] {
+    display: block;
+}
+
+:global(.cpd-theme-dark) .look[data-scheme="light"],
+:global(.cpd-theme-dark-hc) .look[data-scheme="light"] {
+    display: none;
+}
+
+/* The gradient is painted small and stretched: it is smooth, so the browser's scaling doesn't show */
+.gradient {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+}
+
+.pattern,
+.cover {
+    position: absolute;
+    inset: 0;
+    mask-size: auto var(--wallpaper-pattern-size);
+    mask-repeat: repeat;
+    mask-position: center;
+}
+
+/* Light versions: the doodles darken the gradient, as Telegram's soft light blend does */
+.blend .pattern {
+    background-color: #000;
+    mix-blend-mode: soft-light;
+}
+
+/* Dark versions: the gradient is dimmed towards black, and only shows through the doodles cut out of the cover */
+.cutout {
+    background-color: #000;
+}
+
+.cover {
+    mask-size:
+        auto var(--wallpaper-pattern-size),
+        100% 100%;
+    mask-repeat: repeat, no-repeat;
+    mask-position: center, center;
+    mask-composite: exclude;
+}
+
+.ink {
+    background-color: var(--cpd-color-bg-canvas-default);
+}
