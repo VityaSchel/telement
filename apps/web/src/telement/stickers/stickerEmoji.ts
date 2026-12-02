@@ -37,10 +37,26 @@ function emojiPattern(): RegExp {
 }
 
 /**
+ * Pictographs that default to text presentation, written without U+FE0F, as Telegram sends some sticker emoji (✌ for
+ * ✌️, 👁 for 👁️). Not before a skin tone, whose sequence takes no selector.
+ */
+const UNQUALIFIED_PICTOGRAPH = /(?=\P{Emoji_Presentation})(\p{Extended_Pictographic})(?![︎️])(?![\u{1F3FB}-\u{1F3FF}])/gu;
+
+/** A keycap's base without U+FE0F: 1⃣ for 1️⃣. */
+const UNQUALIFIED_KEYCAP = /([0-9#*])(?=⃣)/gu;
+
+/**
+ * A text with its emoji in their fully qualified form, the one the emoji pattern matches.
+ */
+function qualifyEmoji(text: string): string {
+    return text.replace(UNQUALIFIED_PICTOGRAPH, "$1️").replace(UNQUALIFIED_KEYCAP, "$1️");
+}
+
+/**
  * The emoji in a text, in order.
  */
 function emojiIn(text: unknown): string[] {
-    return typeof text === "string" ? (text.match(emojiPattern()) ?? []) : [];
+    return typeof text === "string" ? (qualifyEmoji(text).match(emojiPattern()) ?? []) : [];
 }
 
 function emojiInList(list: unknown): string[] {
@@ -51,7 +67,7 @@ function emojiInList(list: unknown): string[] {
  * The emoji of a text made of emoji alone, else none.
  */
 function emojiOnlyIn(text: unknown): string[] {
-    if (typeof text !== "string" || text.replace(emojiPattern(), "").trim() !== "") return [];
+    if (typeof text !== "string" || qualifyEmoji(text).replace(emojiPattern(), "").trim() !== "") return [];
     return emojiIn(text);
 }
 

@@ -72,6 +72,16 @@ describe("stickerEmojiList", () => {
         expect(stickerEmojiList("😺")).toEqual([]);
         expect(stickerEmojiList(undefined)).toEqual([]);
     });
+
+    it("keeps emoji written without their emoji presentation selector, as Telegram sends some, in the qualified form", () => {
+        expect(stickerEmojiList(["✌", "👁", "❤"])).toEqual(["✌️", "👁️", "❤️"]);
+        expect(stickerEmojiList(["✌️", "👁️"])).toEqual(["✌️", "👁️"]);
+        expect(stickerEmojiList(["✌🏽"])).toEqual(["✌🏽"]);
+        expect(stickerEmojiList(["👁‍🗨"])).toEqual(["👁️‍🗨️"]);
+        expect(stickerEmojiList(["1⃣"])).toEqual(["1️⃣"]);
+        expect(stickerEmojiList(["1", "#", "*"])).toEqual([]);
+        expect(stickerEmojiList(["☺︎"])).toEqual([]);
+    });
 });
 
 describe("withStickerEmoji", () => {
