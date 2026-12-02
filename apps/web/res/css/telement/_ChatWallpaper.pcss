@@ -14,12 +14,115 @@ Please see LICENSE files in the repository root for full details.
     isolation: isolate;
 }
 
+/*
+ * A frosted pill on a colored wallpaper (tokens.css), as the date pills and informational rows are drawn on it: a line
+ * of text 4px from its top and bottom, so 24px tall as a date pill is for 13px text, rounded by half that height, which
+ * a pill that wraps keeps, and the primary text color.
+ */
+@define-mixin wallpaperPill {
+    inline-size: fit-content;
+    box-sizing: border-box;
+    padding-block: var(--cpd-space-1x);
+    border-radius: calc(1lh / 2 + var(--cpd-space-1x));
+    background-color: var(--tl-color-bg-wallpaper-pill);
+    backdrop-filter: var(--tl-wallpaper-pill-backdrop-filter);
+    color: var(--cpd-color-text-primary);
+    line-height: normal;
+}
+
 /* High contrast themes and forced colors draw no wallpaper, so the timeline stays as it is on the plain page */
 @media (forced-colors: none) {
     :is(.cpd-theme-light, .cpd-theme-dark) .mx_ThreadView_timelinePanelWrapper:has(> [data-tl-wallpaper]) {
         /* The thread's messages are on the card's color, which would hide the wallpaper */
         .mx_AutoHideScrollbar {
             background-color: transparent;
+        }
+    }
+
+    /* Other people's bubbles are white on a colored wallpaper in light themes, as Telegram's are */
+    .cpd-theme-light
+        :is(.mx_RoomView_timeline, .mx_ThreadView_timelinePanelWrapper):has(> [data-tl-wallpaper="gradient"])
+        .mx_EventTile {
+        --event-tile-bubble-other-background: var(--cpd-color-bg-canvas-default);
+    }
+
+    :is(.cpd-theme-light, .cpd-theme-dark)
+        :is(.mx_RoomView_timeline, .mx_ThreadView_timelinePanelWrapper):has(> [data-tl-wallpaper="gradient"]) {
+        /* The rows of an event summary are informational rows on pills, which the summary would otherwise space as
+           rows on the page (_EventBubbleTile.pcss) */
+        .mx_GenericEventListSummary[data-layout="bubble"]
+            .mx_EventTile:has(> .mx_EventTile_line :is(.mx_TextualEvent, .mx_ViewSourceEvent)) {
+            padding-block: var(--cpd-space-1x);
+        }
+
+        /* A collapsed summary is a pill, as an informational row is, 4px from the pills around it (the timeline's rows
+           are flex items, whose margins add up): in its text's size,
+           so that its line and the avatars beside it are as tall as a row's, its 14px avatars as far from its start as
+           from its top and bottom, its text in the primary color, and "Expand" in it at the same weight as the date */
+        .mx_GenericEventListSummary[data-layout="bubble"][data-expanded="false"] {
+            margin-block: var(--cpd-space-0-5x);
+        }
+
+        .mx_GenericEventListSummary[data-layout="bubble"][data-expanded="false"] > .mx_EventTile_line {
+            @mixin wallpaperPill;
+            padding-inline: calc((var(--cpd-space-6x) - 14px) / 2) var(--cpd-space-2x);
+            font-size: var(--cpd-font-size-body-sm);
+
+            .mx_EventTile_info,
+            .mx_GenericEventListSummary_toggle {
+                line-height: normal;
+            }
+
+            .mx_GenericEventListSummary_summary,
+            .mx_GenericEventListSummary_toggle {
+                color: var(--cpd-color-text-primary);
+            }
+
+            .mx_GenericEventListSummary_toggle {
+                font-weight: var(--cpd-font-weight-medium);
+            }
+        }
+
+        /* "Collapse", over the summary's expanded rows, is a pill of its own */
+        .mx_GenericEventListSummary[data-layout="bubble"] .mx_GenericEventListSummary_toggle[aria-expanded="true"] {
+            @mixin wallpaperPill;
+            padding-inline: var(--cpd-space-2x);
+            font-weight: var(--cpd-font-weight-medium);
+        }
+
+        /* The typing notice: the avatars stay in the avatar column, and the label is a pill at the start of the bubble
+           column, as another person's message would be */
+        .mx_WhoIsTypingTile_avatars {
+            --WhoIsTypingTile_bubble-label-inset: calc(49px - 9px);
+        }
+
+        .mx_WhoIsTypingTile_label {
+            @mixin wallpaperPill;
+            flex: 0 1 auto;
+            padding-inline: var(--cpd-space-2x);
+        }
+
+        /* The new room's intro: its lines of text are pills, as informational rows are, and its link ("Edit" the topic)
+           is in the text's color, underlined, as the accent doesn't keep 4.5:1 on a pill */
+        .mx_NewRoomIntro > p {
+            @mixin wallpaperPill;
+            padding-inline: var(--cpd-space-2x);
+
+            & + p {
+                margin-block-start: var(--cpd-space-1x);
+            }
+
+            .mx_AccessibleButton_kind_link_inline {
+                color: inherit;
+                text-decoration: underline;
+            }
+        }
+
+        /* The end of search results, "No more results", is a pill centered over the results, as their dates are */
+        .mx_RoomView_searchResultsPanel .mx_RoomView_MessageList h2.mx_RoomView_topMarker {
+            @mixin wallpaperPill;
+            margin-inline: auto;
+            padding-inline: var(--cpd-space-2x);
         }
     }
 }

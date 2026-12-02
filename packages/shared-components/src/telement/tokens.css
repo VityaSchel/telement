@@ -519,3 +519,46 @@ Please see LICENSE files in the repository root for full details.
 .cpd-theme-dark-hc.cpd-theme-dark-hc {
     --tl-color-border-radio-checked: var(--cpd-color-border-accent-primary);
 }
+
+/*
+ * Chat wallpapers (ChatWallpaperView): over a colored wallpaper, the timeline's dates, informational rows and typing
+ * notice sit on frosted pills, the page's color made translucent over a blur of the wallpaper, as Telegram's service
+ * messages do, and other people's bubbles are white in light themes. Text on a pill is the primary text color, and its
+ * times take a step deeper gray than secondary text (a step lighter in dark themes), which keeps them at 4.5:1 or more
+ * where the pill is over the wallpaper's darkest color (its brightest in dark themes). With Reduce transparency the pills
+ * are opaque: the page's color, and the raised gray in dark themes, where the page's color is the wallpaper's own.
+ */
+:root,
+[class*="cpd-theme-"] {
+    --tl-color-bg-wallpaper-pill: color-mix(in srgb, var(--cpd-color-bg-canvas-default) 60%, transparent);
+    --tl-color-text-wallpaper-pill-secondary: var(--cpd-color-gray-1100);
+    --tl-wallpaper-pill-backdrop-filter: blur(12px) saturate(160%);
+}
+
+.cpd-theme-dark.cpd-theme-dark {
+    --tl-color-bg-wallpaper-pill: color-mix(in srgb, var(--cpd-color-bg-canvas-default) 55%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --tl-color-bg-wallpaper-pill: color-mix(in srgb, var(--cpd-color-bg-canvas-default) 55%, transparent);
+    }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    :root,
+    [class*="cpd-theme-"] {
+        --tl-color-bg-wallpaper-pill: var(--cpd-color-bg-canvas-default);
+        --tl-wallpaper-pill-backdrop-filter: none;
+    }
+
+    .cpd-theme-dark.cpd-theme-dark {
+        --tl-color-bg-wallpaper-pill: var(--cpd-color-bg-canvas-default-level-1);
+    }
+}
+
+@media (prefers-reduced-transparency: reduce) and (prefers-color-scheme: dark) {
+    :root {
+        --tl-color-bg-wallpaper-pill: var(--cpd-color-bg-canvas-default-level-1);
+    }
+}

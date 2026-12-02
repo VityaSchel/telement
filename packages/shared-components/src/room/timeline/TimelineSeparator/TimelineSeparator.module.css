@@ -19,10 +19,19 @@
     padding: var(--cpd-space-1x) var(--cpd-space-2x);
     /* Half the height of one line, not full: a long text that wraps becomes a rounded box rather than a stadium */
     border-radius: calc(var(--cpd-space-6x) / 2);
-    /* Opaque, so it reads on the plain timeline and on a wallpaper alike */
+    /* Opaque, so it reads on the plain timeline and over the messages it floats on; a colored wallpaper frosts it */
     background-color: var(--cpd-color-bg-badge-secondary);
     /* No leading: the browser rounds the leading above the text down to a whole pixel, which lifts the text off the
        middle of the pill */
     line-height: normal;
     text-align: center;
+}
+
+/* Telement: over a colored chat wallpaper (ChatWallpaperView), a frosted pill (tokens.css), as Telegram draws dates */
+@media (forced-colors: none) {
+    :global(.cpd-theme-light) :has(> [data-tl-wallpaper="gradient"]) .pill,
+    :global(.cpd-theme-dark) :has(> [data-tl-wallpaper="gradient"]) .pill {
+        background-color: var(--tl-color-bg-wallpaper-pill);
+        backdrop-filter: var(--tl-wallpaper-pill-backdrop-filter);
+    }
 }

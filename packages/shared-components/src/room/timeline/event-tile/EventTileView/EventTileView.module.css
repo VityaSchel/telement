@@ -2428,6 +2428,49 @@
 }
 
 /*
+ * Telement: over a colored chat wallpaper (ChatWallpaperView), an informational row is a frosted pill (tokens.css), as
+ * tall as a date pill, at the start of the bubble column: its 16px line 4px from the pill's top and bottom, as a date
+ * pill's text is. Its 14px avatar is as far from the pill's start as from its top and bottom, and its text ends 8px
+ * before the pill's end, as a date pill's does. Its text is the primary color, a link in it underlined in that color as
+ * the accent doesn't keep 4.5:1 on a pill, and its time is the pill's secondary color. Pills that follow each other are
+ * 4px apart, 2px each, as the timeline's rows are flex items whose margins add up. The band of a row being acted on still reaches the timeline's content edge (100cqi, the message list's
+ * width).
+ */
+@media (forced-colors: none) {
+    :global(.cpd-theme-light) :has(> [data-tl-wallpaper="gradient"]) .root.layoutBubble.stateInfo,
+    :global(.cpd-theme-dark) :has(> [data-tl-wallpaper="gradient"]) .root.layoutBubble.stateInfo {
+        --event-tile-info-pill-height: var(--cpd-space-6x);
+
+        inline-size: fit-content;
+        box-sizing: border-box;
+        margin-block: var(--cpd-space-0-5x);
+        padding-block: var(--cpd-space-1x);
+        padding-inline: calc((var(--event-tile-info-pill-height) - 14px) / 2) var(--cpd-space-2x);
+        border-radius: calc(var(--event-tile-info-pill-height) / 2);
+        background-color: var(--tl-color-bg-wallpaper-pill);
+        backdrop-filter: var(--tl-wallpaper-pill-backdrop-filter);
+
+        .slotBody {
+            --cpd-color-text-secondary: var(--cpd-color-text-primary);
+            --cpd-color-text-action-accent: var(--cpd-color-text-primary);
+
+            a {
+                text-decoration: underline;
+            }
+        }
+
+        .slotTimestamp {
+            --cpd-color-text-secondary: var(--tl-color-text-wallpaper-pill-secondary);
+        }
+
+        &::before {
+            inset-inline-end: auto;
+            inline-size: calc(100cqi + var(--event-tile-bubble-avatar-gap));
+        }
+    }
+}
+
+/*
  * The message the keyboard is on, when focus is inside it from the keyboard or the composer's keys chose it to reply to
  * (.stateKeyboardTarget), takes the selected band, a tint of the accent, as Telegram marks the message being acted on,
  * while the focused link, chip or button keeps its ring. The tint stands apart from the page, from other people's gray
