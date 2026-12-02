@@ -10,6 +10,7 @@ import { type MatrixEvent, EventStatus, type Room, type MatrixClient } from "mat
 import { logger } from "matrix-js-sdk/src/logger";
 
 import dis from "./dispatcher/dispatcher";
+import { resendVideoNote } from "./telement/video-notes/VideoNoteUpload";
 
 // oxlint-disable-next-line typescript/no-extraneous-class
 export default class Resend {
@@ -37,6 +38,10 @@ export default class Resend {
     }
 
     public static resend(client: MatrixClient, event: MatrixEvent): Promise<void> {
+        // Telement: a video note whose files failed to upload uploads them again first
+        const videoNote = resendVideoNote(client, event);
+        if (videoNote) return videoNote;
+
         const room = client.getRoom(event.getRoomId())!;
         return client.resendEvent(event, room).then(
             function (res) {
