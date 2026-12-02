@@ -27,6 +27,7 @@ import { attachMentions } from "../../utils/messages";
 import { doMaybeLocalRoomAction } from "../../utils/local-room";
 import { type ImageSourcePackReference, ImageSourcePacksField } from "./imagePackEvents";
 import { addRecentSticker, type StickerEntry } from "./stickerCollections";
+import { isVideoSticker } from "./stickerAnimation";
 import { stickerDisplaySize } from "./stickerSize";
 
 /** How many servers a pack reference names to join its room through, as a permalink does. */
@@ -75,8 +76,8 @@ function stickerInfo(sticker: StickerEntry, loadedSize?: SendStickerOptions["loa
         Object.assign(info, stickerDisplaySize(loadedSize.width, loadedSize.height));
     }
 
-    // The stable flag and MSC4230's, which is all Element reads
-    const animated = info.is_animated ?? info["org.matrix.msc4230.is_animated"];
+    // The stable flag and MSC4230's, which is all Element reads; a video sticker moves whatever it says
+    const animated = info.is_animated ?? info["org.matrix.msc4230.is_animated"] ?? (isVideoSticker(info) || undefined);
     if (animated !== undefined) {
         info.is_animated = animated;
         info["org.matrix.msc4230.is_animated"] = animated;

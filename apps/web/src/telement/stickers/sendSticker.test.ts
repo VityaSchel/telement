@@ -131,6 +131,50 @@ describe("sendSticker", () => {
         });
     });
 
+    it("sends a video sticker as an m.sticker of its WebM, both animated flags and its still as thumb", async () => {
+        const video: StickerEntry = {
+            url: "mxc://example.org/dance",
+            body: "💃",
+            info: {
+                "w": 256,
+                "h": 150,
+                "mimetype": "video/webm",
+                "size": 120_000,
+                "is_animated": true,
+                "org.matrix.msc4230.is_animated": true,
+                "thumbnail_url": "mxc://example.org/dance-still",
+                "thumbnail_info": { w: 256, h: 150, mimetype: "image/webp", size: 9000 },
+                "dev.hloth.telement.emoji": ["💃"],
+            },
+        };
+
+        await sendSticker(room, video, { replyTo: message() });
+
+        expect(test.client.sendEvent).toHaveBeenCalledWith(ROOM, null, EventType.Sticker, {
+            "body": "💃",
+            "url": "mxc://example.org/dance",
+            "info": video.info,
+            "m.mentions": { user_ids: [ALICE] },
+            "m.relates_to": { "m.in_reply_to": { event_id: "$message" } },
+        });
+    });
+
+    it("marks a video sticker from another app as animated, and never makes the video its own thumbnail", () => {
+        const content = buildStickerContent(room, {
+            url: "mxc://example.org/clip",
+            body: "",
+            info: { w: 256, h: 256, mimetype: "video/webm" },
+        });
+
+        expect(content.info).toEqual({
+            "w": 256,
+            "h": 256,
+            "mimetype": "video/webm",
+            "is_animated": true,
+            "org.matrix.msc4230.is_animated": true,
+        });
+    });
+
     it("sends in a thread, scrolling the thread when the setting asks", async () => {
         vi.mocked(SettingsStore.getValue).mockImplementation((name) => name === "scrollToBottomOnMessageSent");
 
