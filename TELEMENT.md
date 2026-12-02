@@ -891,7 +891,8 @@ Do not repeat:
 - Pack images, pack events and account data are not end-to-end encrypted, and `m.sticker` has no encrypted-file field.
   Stickers sent in encrypted rooms are unencrypted media, as they were with Element's sticker widget.
 - Telegram's animated stickers (TGS/Lottie and WebM) render in no Matrix client. Importing them means converting to
-  animated WebP or GIF, which Element already plays.
+  animated WebP or GIF, which Element already plays, or keeping video, which only Telement plays (decided 2026-12-02,
+  below).
 - Options, with estimates that include tests and assume the emoji/stickers/GIF drawer exists:
 
     | Option                                                                         | Estimate | Sync and sharing                                                                                     | Trade-offs                                                                                                                                                   |
@@ -985,6 +986,24 @@ Do not repeat:
   and deletes its parts the set no longer fills, only packs carrying that import's ID, once every part is saved; its
   question names them ("Trail days (2) is no longer part of the set and will be deleted."). Packs recorded before IDs
   (none were released) are each an import of their own, which Update writes over and never deletes.
+- Decided (2026-12-02, the user's decisions on animated and video stickers):
+    - Video stickers stay WebM, not converted to WebP: they are sent as `m.sticker` whose file is the WebM
+      (`info.mimetype` `video/webm`, `w`/`h` as for every sticker, both animated flags) with the still of its first
+      frame, a WebP, as `thumbnail_url` and `thumbnail_info`, so that pickers and still modes have an image. The cost,
+      accepted: other Matrix apps may show them as broken images; Element Web 1.12.36 shows them as a file to download
+      (see Video stickers under Progress).
+    - Animated TGS stickers are converted to WebM inside Telement, then treated exactly as video stickers: their frames
+      drawn by lottie-web's light canvas player and encoded as VP9 with transparency by the browser's own encoder
+      through WebCodecs, 512px on the long side like Telegram, 30 frames a second (Telegram's often play at 60), 3
+      seconds at most, aiming at 256 KB and lowering the bitrate before giving up.
+    - Video stickers play in a muted, looping, inline video wherever a sticker shows, following "Loop animated stickers"
+      and reduced motion as animated images do; in grids only the stickers on screen play. The chat list keeps
+      "<emoji> Sticker".
+    - Imports take animated and video stickers too, each tile showing its progress (a conversion that fails shows as a
+      failed tile), and the editor's note now only counts the stickers the zip held that couldn't be read. The pack
+      editor takes WebM and TGS files added by hand, through the same checks.
+    - Every file of a zip is treated as hostile: the Lottie player never runs expressions or code and never fetches
+      anything, with caps on each file, its JSON, its frames, its size and its conversion time (see Video stickers).
 - Progress:
     - Element's sticker picker is deleted: `Stickerpicker.tsx` with its styles and placeholder, the composer's state
       for it, the Ctrl/Cmd+; shortcut, `WidgetUtils`' sticker picker helpers, the `m.stickerpicker` account widget's
@@ -1082,8 +1101,9 @@ Do not repeat:
       from Telegram "This sticker comes from a pack outside Matrix." with Open the pack) and Add to favorites (D8 a).
       Toasts are Element's non-urgent toasts, at the bottom of the window for three seconds.
     - In the timeline (`MStickerBody`, with hooks in Element's `ImageBodyBaseInner` for the box, the animation and
-      the still), every sticker is fitted into Telegram's 208px box on its longest side, at least 40px on its
-      shortest, whatever its `info.w/h` say (D5 a; Element showed `info.w/h` up to 324px), with no rounded corners
+      the still, and since 2026-12-02 a video sticker's video, see Video stickers), every sticker is fitted into
+      Telegram's 208px box on its longest side, at least 40px on its shortest, whatever its `info.w/h` say (D5 a;
+      Element showed `info.w/h` up to 324px), with no rounded corners
       from the bubble and the sticker fitted rather than stretched; the time badge stays over its bottom end, and a
       sticker that replies keeps the quote above it, as pictures do (D15 b). Animated stickers follow the same
       setting as in the tab: they loop, or show the still they carry as their thumbnail (else a still made from
@@ -1102,9 +1122,11 @@ Do not repeat:
       picks an image (its first frame, 128px at most, as WebP, `preparePackIcon`), and Use first sticker, which drops
       the pack's own icon so that it shows its first sticker and is disabled while it has none (9 a); beside it the name
       in the app's 36px field; then five 112px tiles a row, 8px apart, after a dashed Add tile that picks PNG, WebP and
-      GIF images, which can also be dropped anywhere on the grid. Each image is made a sticker and uploaded at once
-      (`prepareStickerImage`, `uploadStickerImage`), its tile showing the image under a ring that fills as it uploads,
-      or why it failed in red ("Not a PNG, WebP or GIF image", "Too large to upload", …) with × to drop it. A tile shows
+      GIF images, and since 2026-12-02 WebM videos and TGS animations (the icon's picker keeps to images), which can
+      also be dropped anywhere on the grid. Each file is made a sticker and uploaded at once (`prepareStickerImage`,
+      `uploadStickerImage`), its tile showing the image, or the video once made ready, under a ring that fills as it
+      uploads, or why it failed in red ("Not a PNG, WebP, GIF, WebM or TGS file", "Too large to upload", …) with × to
+      drop it. A tile shows
       its first emoji on a 24px circle in its bottom end corner (D4 a); a click opens a 340px popover beside it with the
       sticker, its emoji as chips with ×, "N of 20 emoji", Delete sticker, and the emoji picker, where clicking an emoji
       adds it or, if the sticker has it, removes it, 20 at most as in Telegram; Escape or a click outside closes it.
@@ -1202,18 +1224,91 @@ Do not repeat:
       (`{url, body, info, source: {room_id, state_key, shortcode}}`), so it stays usable after the pack goes. Not
       `m.recent_emoji`, where other clients would show stickers among recent emoji. A sent sticker goes first among
       the recent ones; a new favorite beyond 20 replaces the oldest, which is returned so the user can be told.
-    - `prepareStickerImage(file)` takes PNG (APNG too), WebP and GIF, by their first bytes rather than the file's
-      claimed type. A still image is scaled, up or down, to 512px on its longest side (the spec wants stickers of at
-      least 512×512; Telegram's have one side of 512) and re-encoded as WebP at 0.9 where the browser can (Chromium, so
-      the desktop app; Safari gives PNG), unless it already is a 512px WebP. With `{ upscale: false }`, as imports use
-      it, an image smaller than that keeps its size (a WebP then goes up as it is). Browsers can't encode animations, so
-      an animated image stays as it is, within 1024px on its longest side and 1 MB (with a warning above 512 KB), and
-      its first frame is kept as a still of 256px at most. Animation is told by counting frames, as Chromium's decoder
-      calls some still GIFs animated. `uploadStickerImage(client, prepared)` uploads with `uploadContent` directly,
-      never encrypted (pack images must be readable in every room) and without a file name, within the server's upload
-      limit, and returns the pack's `info`: the display size, half the file's and 256px at most (Element then shows a
-      512px sticker at 256), the type and size, both animated flags, and as thumbnail the sticker itself when still or
-      its uploaded first frame when animated.
+    - `prepareStickerImage(file)` takes PNG (APNG too), WebP and GIF, and since 2026-12-02 WebM videos and TGS
+      animations (see Video stickers, below), by their first bytes rather than the file's claimed type. A still image is
+      scaled, up or down, to 512px on its longest side (the spec wants stickers of at least 512×512; Telegram's have one
+      side of 512) and re-encoded as WebP at 0.9 where the browser can (Chromium, so the desktop app; Safari gives PNG),
+      unless it already is a 512px WebP. With `{ upscale: false }`, as imports use it, an image smaller than that keeps
+      its size (a WebP then goes up as it is). Browsers can't encode animations, so an animated image stays as it is,
+      within 1024px on its longest side and 1 MB (with a warning above 512 KB), and its first frame is kept as a still
+      of 256px at most. Animation is told by counting frames, as Chromium's decoder calls some still GIFs animated.
+      `uploadStickerImage(client, prepared)` uploads with `uploadContent` directly, never encrypted (pack images must be
+      readable in every room) and without a file name, within the server's upload limit, and returns the pack's `info`:
+      the display size, half the file's and 256px at most (Element then shows a 512px sticker at 256), the type and
+      size, both animated flags, and as thumbnail the sticker itself when still or its uploaded first frame when
+      animated.
+    - Video stickers (2026-12-02): a sticker whose file is a video (`isVideoSticker`, by `info.mimetype`), Telegram's
+      WebM or an animation Telement converted, is sent as `m.sticker` of the WebM with both animated flags and the WebP
+      still of its first frame as `thumbnail_url`, as `uploadStickerImage` makes it.
+        - A WebM (`prepareStickerImage`, `loadStickerVideo`) is refused above 512 KB, twice Telegram's 256 KB
+          (`MAX_VIDEO_BYTES`, "Too large: video stickers can be 512 KB at most"), before it is read; its EBML header
+          must name the document type `webm`, so a Matroska file is refused as unsupported; it is played in a muted,
+          inline video element outside the page, 10 s at most ("This video can't be played" otherwise), sought to its
+          end when its header has no length, as recorders write them, so that the browser finds it; above 512px on
+          its longest side ("Too big: video stickers can be 512px at most") or longer than 3 s and a twentieth
+          ("Too long: video stickers can be 3 seconds at most") it is refused. It uploads as it is, never encoded again
+          or scaled, and its first frame, sought to and drawn into a canvas, becomes the still, a WebP of 256px at most
+          that keeps its transparency.
+        - A TGS animation is converted (`convertTgs.ts`, loaded with lottie-web only when an animation is converted,
+          in the chunk `tgs-converter`) after `readTgs` (`tgs.ts`) checks it: 128 KB at most (twice Telegram's 64 KB),
+          gzip, ungzipped in 1 KB steps and stopped past 2 MB of JSON, strict UTF-8 JSON nested 64 levels at most
+          (walked without recursion), whole `w` and `h` up to 512, `fr` up to 60 and `op − ip` within 3 s and a frame.
+          Its layers may only be shapes, solids, empty parents and compositions, in its compositions too (images, text,
+          sound, video, cameras and data are refused), and its assets only compositions (an image or data file is
+          refused); `fonts`, `chars` and `segments`, which make lottie-web load fonts, scripts and JSON, are dropped,
+          as are expressions (string `x`), though lottie-web's light canvas player has no expression engine and no
+          `eval` or `Function` (checked in 5.13.0's `lottie_light_canvas.js`). The player draws into a detached
+          canvas's context, without a container, so it never touches the page; the page-wide scan it runs as it loads,
+          for elements of the class `lottie` or `bodymovin`, finds none, as Element's sanitizer keeps no classes but
+          code languages. Frames are drawn at 512px on the longest side (without upscaling, as imports do, at the
+          animation's own size up to 512, so a custom emoji set's 100px), with even sides, at 30 frames a second or the
+          animation's own rate when lower, as long as the animation (3 s at most).
+        - The encoder: Chromium's WebCodecs refuses `alpha: "keep"` ("Alpha encoding is not currently supported.", in
+          Playwright's Chromium 158 and Electron 44's Chromium 152 alike), so each frame's pixels go to one VP9 encoder
+          (`vp09.00.31.08`) as RGBX, and its alpha, as the luma of an I420 picture, to a second one, with the same key
+          frames, which is how libvpx and FFmpeg keep VP9's alpha: as a second picture in each block's
+          `BlockAdditional`. No MediaRecorder: it records in real time and writes WebM without a length. The alpha
+          encoder is tuned for screen content and gets more bits than the picture, 600 kbit/s against 500 (scaled by
+          the area against 512×512's, a quarter at least): below that Chromium's real-time encoder leaves trails of
+          moving shapes and blocks of haze in the transparent background, which show on a light chat, while its fixed
+          quantizer mode avoids them but makes files four to seven times larger. A file above 256 KB is encoded again
+          at 350/420 then 250/320 kbit/s, keeping the last. Conversions run one at a time, 20 s at most each ("This
+          animation can't be converted", as for a file the checks refuse; "This browser can't convert animated
+          stickers" without VP9 in WebCodecs), and the WebM then goes through the checks above.
+        - The muxer is Telement's own (`webmWriter.ts`, about 230 lines): the EBML header (`webm`, version 4), the
+          length, one VP9 track with its frame duration and, with alpha, `AlphaMode` 1 and `MaxBlockAdditionID` 1,
+          clusters from each key frame, block groups with the alpha as `BlockAdditional` 1 and a `ReferenceBlock` for
+          frames that aren't key frames (simple blocks without alpha), every size known, no cues. Chosen over a
+          library: webm-muxer (MIT) is deprecated in favour of Mediabunny, which is MPL-2.0 and 12 MB unpacked. Unit
+          tests read its output back, and browser tests play it.
+        - Measured (2026-12-02, Electron 44 on Apple silicon): two real Telegram TGS of 3 and 2.9 s at 60 frames a
+          second (15 and 26 KB) became 512px WebM of 222 and 220 KB at the first bitrates, in 1.7 and 1.4 s;
+          Telement's hand-made test animation, a ball bouncing over its shadow inside a stroke running around them,
+          gives 152 KB for 2 s and 232 KB for 3 s, each in 0.6 s, and 20 KB for a second at 100×100, in 0.15 s. The
+          stills are 2 to 6 KB.
+        - Playback: `StickerItem.video` makes `StickerImage` play the sticker in `StickerVideo` (shared-components): a
+          muted, looping, inline video without controls, picture-in-picture or remote playback, hidden from assistive
+          technologies (its cell names the sticker), with its still as poster, that plays only while an intersection
+          observer says it is on screen (paused once scrolled out of any scroll area) and shows its first frame when it
+          isn't to move. With looping off the still image shows and the video plays while hovered or focused; under
+          reduced motion the still stays. A video sticker without a still shows its paused first frame, as the server
+          can't make a thumbnail of a video. `validateStickerMimetype`, which shows stickers of other types as files,
+          lets a sticker be a video when its thumbnail is an image. In the timeline and reply quotes,
+          `ImageBodyBaseInner` (`isVideoSticker`) takes a video sticker's still from its `thumbnail_url` rather than the
+          server, never makes a still of it in an image, counts it as animated whatever its flags say, and shows its
+          file in `StickerVideo` where an animated image would show its file; the message menu offers no Copy image for
+          its still (`.mx_MStickerBody_video`), as for a video's poster, Save as saves the WebM, and the sticker's
+          button is named by its text, as its video has none. A pack's icon is never a video: a pack without an icon or
+          room avatar takes its first sticker's still (`stickerImageUrl`), and the editor's icon its first video tile's
+          still. `sendSticker` marks a video sticker from another app as animated in both flags when it says nothing,
+          and never makes the video its own thumbnail.
+        - Elsewhere: Element Web 1.12.36's `MessageEvent` shows a sticker whose `info.mimetype` isn't an image as a
+          file (`validateStickerMimetype`), so a video sticker is a file tile with its emoji as name, its size and a
+          download button, the same as Telement showed before it allowed videos there (seen in the running app). Had it
+          reached `MStickerBody`, it would have shown "Unable to show image due to error" ("Autoplay GIFs" off, its
+          default) or the sticker placeholder's glyph, as `ImageBodyBaseInner` loads the file into an image (read from
+          its code). Cinny, FluffyChat and Nheko weren't checked; as they show stickers as images, a broken or empty
+          image is likely.
     - Telegram import: `parseStickerZip(file)` reads the bot's zip with fflate, added for it (jszip, which the chat
       export uses, merges entries of the same name and keeps entries' sizes and compression private, which the checks
       need before anything is extracted; fflate 0.8.3 was in the lockfile already, through Vitest's UI). The zip is read
@@ -1223,29 +1318,31 @@ Do not repeat:
       most (Telegram's largest files are 512 KB) and 64 MB together; anything else refuses the whole zip, folders and
       `../` names included, while files the manifest doesn't name are left in the zip unread, as a later bot may add
       some. A manifest of another format or source, or of a version other than 1, is refused with its own reason, and
-      fields the format may gain are ignored. Only the manifest, the still stickers and a still icon are extracted;
-      animated and video stickers are counted and left in the zip, as are stickers the manifest describes wrongly or
-      whose file isn't the WebP it claims to be. The title loses control characters and direction overrides and keeps
+      fields the format may gain are ignored. Only the manifest, the stickers it names and its icon are extracted, each
+      file checked by its first bytes against the kind it claims (WebP, TGS's gzip or WebM's EBML; what is inside is
+      checked as it becomes a sticker); stickers the manifest describes wrongly, or whose file isn't what it claims, are
+      counted and left out (before 2026-12-02 only still stickers and a still icon were extracted, and animated and video
+      ones counted and left in the zip). The title loses control characters and direction overrides and keeps
       Telegram's 64 characters, else the set's short name names the pack, and a sticker's emoji are kept as the editor
       keeps them (emoji only, without repeats, 20 at most). Each refusal has its reason (`StickerZipError`: not a zip,
-      no manifest, a bad manifest, an unknown format, an unsupported version, too large, a bad entry, or nothing to
-      import, with what was left out).
+      no manifest, a bad manifest, an unknown format, an unsupported version, too large, a bad entry, or no sticker that
+      can be read).
     - The import streams into the editor rather than uploading first (user's pick, 2026-12-01: each tile shows its own
       upload): `planStickerPackImport(client, parsed)` makes the set into the packs to review, uploading and saving
-      nothing. Its still stickers go in one pack named after the set when they fit, else are split in order into as many
-      packs as they fill, "Title (1)", "Title (2)" and so on, each up to 120 stickers (as many as 200 in a custom emoji
-      set) and 60 000 bytes of content once uploaded. As nothing is uploaded yet, the size is told from what each
-      sticker's entry will hold, with media IDs of 32 characters on the user's server (Synapse's are 24) and file sizes
-      of seven digits; the editor's own check stays the last word. Only the first pack keeps the set's still icon and
-      the count of stickers left out. Each names the set in its `pack` part as `dev.hloth.telement.imported_from`, with
-      the import's ID, 16 random bytes as unpadded base64url, the same on all its parts, and its part:
-      `{"source": "telegram", "name": <set name>, "import": <ID>, "part": 2, "parts": 2}`. `findImportedPacks` finds a
-      set imported before among the user's own packs by its short name, without case, and groups the packs by import,
-      each group in the order of its parts (then of their names); a pack whose record has no ID is a group of its own.
-      The group whose packs were written last comes first, by the newest `origin_server_ts` of their pack state events:
-      a pack's state event is replaced on every write, so an update or an edit in the editor makes its import the most
-      recent, as much as the import itself. A mask set comes in as regular stickers and a custom emoji set as a sticker
-      pack.
+      nothing. Its stickers go in one pack named after the set when they fit, else are split in order into as many packs
+      as they fill, "Title (1)", "Title (2)" and so on, each up to 120 stickers (as many as 200 in a custom emoji set)
+      and 60 000 bytes of content once uploaded. As nothing is uploaded yet, the size is told from what each sticker's
+      entry will hold, with media IDs of 32 characters on the user's server (Synapse's are 24) and file sizes of seven
+      digits (an animated or video sticker's entry takes no more than a still one's); the editor's own check stays the
+      last word. Only the first pack keeps the set's icon and the count of stickers that couldn't be read. Each names
+      the set in its `pack` part as `dev.hloth.telement.imported_from`, with the import's ID, 16 random bytes as
+      unpadded base64url, the same on all its parts, and its part: `{"source": "telegram", "name": <set name>, "import":
+      <ID>, "part": 2, "parts": 2}`. `findImportedPacks` finds a set imported before among the user's own packs by its
+      short name, without case, and groups the packs by import, each group in the order of its parts (then of their
+      names); a pack whose record has no ID is a group of its own. The group whose packs were written last comes first,
+      by the newest `origin_server_ts` of their pack state events: a pack's state event is replaced on every write, so
+      an update or an edit in the editor makes its import the most recent, as much as the import itself. A mask set
+      comes in as regular stickers and a custom emoji set as a sticker pack.
     - `openImportEditor(client, draft)` opens the editor on one such pack and resolves, once it closes, with whether
       Done saved it. The pack's stickers show at once with their emoji and upload from there, three at a time, each
       tile under the ring that fills as it uploads, through `uploadImportedSticker`, which makes a sticker as the editor
@@ -1254,9 +1351,12 @@ Do not repeat:
       thus go up as they are, Telegram's own files, rather than grow blurred and heavier at 512 (user's pick,
       2026-12-01). Their `info` follows the same halving rule as every sticker's, so they show at 50px in apps that size
       stickers by it, sharp on a 2× screen and close to Telegram's own emoji size; Telement's timeline shows every
-      sticker at 208px whatever its `info`. A sticker whose image can't be read, or whose upload failed twice, shows as
-      a failed tile saying why, which Done leaves out. The set's icon shows at once and uploads as the editor's Change
-      icon does (`preparePackIcon`), else the pack shows its first sticker. Done waits for every upload, the icon's
+      sticker at 208px whatever its `info`. A video sticker shows its video at once; an animated one shows nothing but
+      its ring until it is converted (`uploadImportedSticker` tells once a sticker is ready, `onPrepared`), then its
+      video. A sticker whose file can't be read or converted, or whose upload failed twice, shows as a failed tile saying
+      why, which Done leaves out. The set's icon shows at once when it is an image and uploads as the editor's Change
+      icon does (`preparePackIcon`, which takes a video's or an animation's first frame), else the pack shows its first
+      sticker (a video sticker's still). Done waits for every upload, the icon's
       included, and for every sticker to have an emoji, and saves the pack with its source in the user's pack room,
       enabled; closing asks first. Images added in the editor now upload three at a time too.
     - Updating a set imported before (user's picks, 2026-12-01): `planStickerPackImport(client, parsed, group)` takes
@@ -1279,38 +1379,49 @@ Do not repeat:
       label's button takes the whole row's clicks but the link's. It opens the file picker for a `.zip`, and
       `importStickerZip(client, file)` takes over. A zip that can't be imported is refused in a toast saying why in one
       line: not a zip (or damaged), not a sticker set from the bot (no manifest, another format or source), damaged (a
-      bad manifest or entry), a newer format ("This zip needs a newer version of Telement."), too large, or a set of
-      only animated and/or video stickers ("This set has only animated stickers, which can't be imported yet."). For a
+      bad manifest or entry), a newer format ("This zip needs a newer version of Telement."), too large, or a set none
+      of whose stickers can be read ("None of this set's stickers can be read."; until 2026-12-02 a set of only
+      animated and/or video stickers was refused too). For a
       set imported before, `QuestionDialog` asks "Update <name>?" (named by its title, as the other sticker questions
       are), with Cancel, Import as new and Update: the name of the import's pack when it made one, else the set's title.
       When Update would delete parts, the question ends by naming them: "Trail days (2) is no longer part of the set and
       will be deleted.", or "… (2) and … (3) are no longer part of the set and will be deleted." Then each of the set's
       packs opens in turn in the editor (`openImportEditor`), the next once the one before is saved; closing one without
       saving stops there. The editor is titled "Import a pack", has no Delete pack, and says above the stickers, in the
-      Stickers tab's notice style with an info icon, which stickers were left out: "12 animated stickers can't be
-      imported yet.", "3 video stickers can't be imported yet." or "2 animated stickers and 1 video sticker can't be
-      imported yet." (the first pack of a split set only). Stickers that couldn't be read aren't named there, as each shows as a
-      failed tile, nor are mask and custom emoji sets, which simply come in as sticker packs.
+      Stickers tab's notice style with an info icon, how many stickers the zip held that couldn't be read and were left
+      out ("1 sticker couldn't be read and was left out.", "3 stickers couldn't be read and were left out.", the first
+      pack of a split set only; 2026-12-02, replacing "12 animated stickers can't be imported yet." and its kin).
+      Stickers that fail later, as an animation that can't be converted, aren't counted there, as each shows as a failed
+      tile, nor are mask and custom emoji sets, which simply come in as sticker packs.
     - Tests: unit tests of the pack model, `ImagePackStore`, `ImagePackWriter`, the enabled list, pack edits, sending,
       recent and favorite stickers, emoji, sizes, toasts, uploads and the Telegram import with its flow from the zip to
       the editors and its import groups (two imports of a set, a set that shrank or grew, packs made by hand or recorded
       without an ID left alone) (`apps/web/src/telement/stickers/`, with browser tests of `prepareStickerImage` on real
-      PNG, WebP and GIF images and of the import on real WebP; the import's zips are built in the tests, one holds the
-      bot's golden manifest byte for byte, and `apps/web/test/unit-tests/stickers/Telement_fixture.zip` was made by the
-      bot's own `stickerzip.Build` and `WriteZip`), of each view model (`apps/web/src/viewmodels/telement/stickers/`),
-      and of the timeline sticker, the chat list preview, the message menu, the composer's suggestions (with a browser
-      test of the panel's place over the timeline), room settings and Roles & permissions; view tests, run in a browser
-      with layout checks, and stories of the Stickers tab, the pack preview, the pack editor, the pack list and the
-      suggestions (`packages/shared-components/src/telement/stickers/`). The Playwright happy path
-      (`apps/web/playwright/e2e/stickers/stickers.spec.ts`) creates a pack from two PNGs, giving each an emoji, sends
-      its stickers from the Stickers tab, the pack's preview and the suggestions, checks that another member sees them
-      and that the pack room is in neither the chat list nor Search, and deletes the pack in Settings, with screenshots
-      of the drawer and the pack's preview; a second test imports the bot's fixture zip from Settings, reviews it in the
-      editor (the note, no Delete pack, the uploads, the emoji) and saves it. The sticker stories and both screenshots
-      have Linux baselines (2026-11-30; the pack list's Default story with the import row and the editor's Imported
-      story 2026-12-01, the Default story again for the bot's external link the same day), made in the playwright-server
-      image with `pnpm test:playwright:screenshots` and, kept to the sticker stories,
-      `CI=1 playwright-screenshots vitest --project=storybook --run src/telement/stickers --update=all` in
+      PNG, WebP, GIF and WebM files and TGS animations and of the import on real WebP, TGS and WebM; the import's zips
+      are built in the tests, one holds the bot's golden manifest byte for byte, and
+      `apps/web/test/unit-tests/stickers/Telement_fixture.zip` was made by the bot's own `stickerzip.Build` and
+      `WriteZip`, again on 2026-12-02 with a real TGS and WebM in place of stand-ins), of the TGS checks and caps, the
+      WebM writer (read back) and the EBML header, of the conversion in a browser (a hand-made Lottie animation,
+      `__mocks__/handmadeLottie.ts`, gzipped as TGS, converted and played in a video element for its length, size,
+      frames and transparency, drawn into a canvas; the refusals; stopping), of each view model
+      (`apps/web/src/viewmodels/telement/stickers/`), and of the timeline sticker and reply quote (video stickers too),
+      the chat list preview, the message menu, the composer's suggestions (with a browser test of the panel's place over
+      the timeline), room settings and Roles & permissions; view tests, run in a browser with layout checks, and stories
+      of the Stickers tab, the pack preview, the pack editor, the pack list and the suggestions, each with video
+      stickers (`packages/shared-components/src/telement/stickers/`; `StickerImage`'s tests play a real WebM and pause
+      it when scrolled out of view; the stories' WebM, `static/videoSticker.webm`, is the hand-made animation as
+      Telement converts it). The Playwright happy path (`apps/web/playwright/e2e/stickers/stickers.spec.ts`) creates a
+      pack from two PNGs, giving each an emoji, sends its stickers from the Stickers tab, the pack's preview and the
+      suggestions, checks that another member sees them and that the pack room is in neither the chat list nor Search,
+      and deletes the pack in Settings, with screenshots of the drawer and the pack's preview; a second test imports the
+      bot's fixture zip from Settings, reviews it in the editor (no note, no Delete pack, the uploads and the TGS
+      converted to a video, the emoji, giving the video one), saves it, sends the video sticker and checks that it loops
+      in the chat and what its event carries. The sticker stories and both screenshots have Linux baselines (2026-11-30;
+      the pack list's Default story with the import row and the editor's Imported story 2026-12-01, the Default story
+      again for the bot's external link the same day; on 2026-12-02 the VideoStickers stories of the Stickers tab, the
+      pack preview and the suggestions, and the editor's Imported and Uploading stories again), made in the
+      playwright-server image with `pnpm test:playwright:screenshots` and, kept to the sticker stories, `CI=1
+      playwright-screenshots vitest --project=storybook --run src/telement/stickers --update=all` in
       `packages/shared-components`.
 
 ### GIFs
@@ -2416,6 +2527,9 @@ Deferred work:
 | 2026-12-01 | Telegram packs are imported from the telegram-stickers-zip bot's zip; the bot never converts media; Telement imports still stickers first.      | [Stickers pane](#stickers-pane)                                                      |
 | 2026-12-01 | Import from Telegram is a Settings › Stickers row; the editor reviews a set as it uploads; Update or Import as new; extras ignored; no upscale. | [Stickers pane](#stickers-pane)                                                      |
 | 2026-12-01 | Imported packs record a random import ID and their part; Update writes over the latest import and deletes only that import's leftover parts.    | [Stickers pane](#stickers-pane)                                                      |
+| 2026-12-02 | Video stickers stay WebM, sent as `m.sticker` with a WebP still as thumbnail; other apps show a file or a broken image.                         | [Stickers pane](#stickers-pane)                                                      |
+| 2026-12-02 | Animated TGS stickers become VP9 WebM with alpha in Telement: lottie-web's light player, two WebCodecs encoders, 512px, 30 fps.                 | [Stickers pane](#stickers-pane)                                                      |
+| 2026-12-02 | Imports take animated and video stickers; a failed conversion is a failed tile; the editor's note counts unreadable ones.                       | [Stickers pane](#stickers-pane)                                                      |
 
 ## Upstream merge log
 
