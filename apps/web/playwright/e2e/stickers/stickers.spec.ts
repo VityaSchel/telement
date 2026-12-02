@@ -16,8 +16,8 @@ import { getRoomList } from "../left-panel/room-list-panel/utils";
 const PACK_ROOM = "Telement stickers";
 
 /**
- * A zip the telegram-stickers-zip bot's own code made: still 😀 and 👍 stickers, an animated and a video one, and a
- * still icon.
+ * A zip the telegram-stickers-zip bot's own code made: still 😀 and 👍 stickers, an animated one (🐱, Telement's
+ * hand-made test animation, as TGS) and a video one without emoji (that animation as WebM), and a still icon.
  */
 const BOT_ZIP = fileURLToPath(new URL("../../../test/unit-tests/stickers/Telement_fixture.zip", import.meta.url));
 const BOT_SET = 'Telement <fixture> & "friends"';
@@ -140,13 +140,15 @@ test.describe("Stickers", () => {
         },
     );
 
-    test("imports a set from the Telegram bot's zip in Settings, reviewed in the pack editor", async ({
+    test("imports the Telegram bot's zip from Settings, reviews it in the editor, and sends its video sticker", async ({
         page,
         app,
         user,
     }) => {
-        // The set's uploads, on top of the default budget
-        test.setTimeout(120_000);
+        // The set's conversion and uploads, on top of the default budget
+        test.setTimeout(150_000);
+        const roomId = await app.client.createRoom({ name: "Video sticker room" });
+        await app.viewRoomById(roomId);
         const settings = await app.settings.openUserSettings("Stickers");
         await expect(settings.getByRole("link", { name: "@stickerszipbot" })).toHaveAttribute(
             "href",
@@ -157,20 +159,55 @@ test.describe("Stickers", () => {
         await settings.getByRole("button", { name: "Import from Telegram" }).click();
         await (await chooser).setFiles(BOT_ZIP);
 
-        // The editor opens at once on the set, its stickers with their emoji uploading in their tiles
+        // The editor opens at once on the set, its stickers with their emoji uploading in their tiles, the animated
+        // one once converted to video; nothing was left out
         const editor = page.getByRole("dialog", { name: "Import a pack" });
         await expect(editor.getByRole("textbox", { name: "Name" })).toHaveValue(BOT_SET);
-        await expect(editor.getByRole("note")).toHaveText(
-            "1 animated sticker and 1 video sticker can't be imported yet.",
-        );
+        await expect(editor.getByRole("note")).toHaveCount(0);
         await expect(editor.getByRole("button", { name: "Delete pack" })).toHaveCount(0);
-        await expect(editor.getByRole("progressbar")).toHaveCount(0, { timeout: 30_000 });
-        await expect(editor.getByRole("button", { name: "😀", exact: true })).toBeVisible();
-        await expect(editor.getByRole("button", { name: "👍", exact: true })).toBeVisible();
+        await expect(editor.getByRole("progressbar")).toHaveCount(0, { timeout: 60_000 });
+        for (const emoji of ["😀", "🐱", "👍"]) {
+            await expect(editor.getByRole("button", { name: emoji, exact: true })).toBeVisible();
+        }
+        await expect(editor.getByRole("button", { name: "🐱", exact: true }).locator("video")).toHaveCount(1);
+        // The video sticker came without emoji, which it needs before the pack can be saved
+        await expect(editor.getByRole("button", { name: "Done" })).toBeDisabled();
+        await giveEmoji(page, editor.getByRole("button", { name: "Sticker", exact: true }), "rocket", "🚀");
         await editor.getByRole("button", { name: "Done" }).click();
 
         await expect(editor).not.toBeVisible();
         await expect(page.getByText(`${BOT_SET} has been added to your stickers.`)).toBeVisible();
-        await expect(settings.getByRole("listitem").filter({ hasText: BOT_SET })).toContainText("2 stickers");
+        await expect(settings.getByRole("listitem").filter({ hasText: BOT_SET })).toContainText("4 stickers");
+        await page.keyboard.press("Escape");
+
+        // The video sticker goes as an m.sticker of its WebM, with its still, and loops in the chat
+        await app.getComposer().getByRole("button", { name: "Emoji" }).click();
+        await page.getByRole("tab", { name: "Stickers" }).click();
+        await page.getByRole("region", { name: "Stickers" }).getByRole("button", { name: "🚀", exact: true }).click();
+        const sticker = timelineSticker(page, "🚀");
+        await expect(sticker.locator("video")).toHaveCount(1);
+        await expect
+            .poll(() => sticker.locator("video").evaluate((video: HTMLVideoElement) => !video.paused))
+            .toBe(true);
+        // Once the server has it, as the timeline shows the sticker while it is being sent
+        const sentContent = () =>
+            app.client.evaluate((client, roomId) => {
+                const events = client.getRoom(roomId)!.getLiveTimeline().getEvents();
+                return events.findLast((event) => event.getType() === "m.sticker")?.getContent() ?? null;
+            }, roomId);
+        await expect.poll(sentContent).not.toBeNull();
+        const content = (await sentContent())!;
+        expect(content).toMatchObject({
+            body: "🚀",
+            info: {
+                "w": 256,
+                "h": 150,
+                "mimetype": "video/webm",
+                "is_animated": true,
+                "org.matrix.msc4230.is_animated": true,
+                "thumbnail_info": { w: 256, h: 150, mimetype: "image/webp" },
+            },
+        });
+        expect(content.info.thumbnail_url).not.toBe(content.url);
     });
 });
