@@ -1027,14 +1027,17 @@ test.describe("Timeline", () => {
             await expect(eventTileLine.getByText(reply)).toHaveCount(1);
         });
 
-        test("can send a voice message from the composer's microphone", async ({ page, app, room }) => {
+        test("can send a voice message by holding the composer's record button", async ({ page, app, room }) => {
             await app.viewRoomById(room.roomId);
             const composer = app.getComposer();
 
-            await composer.getByRole("button", { name: "Voice message" }).click();
+            // Telement: holding the record button records, and letting go sends
+            const button = await composer.getByRole("button", { name: "Voice message" }).boundingBox();
+            await page.mouse.move(button!.x + button!.width / 2, button!.y + button!.height / 2);
+            await page.mouse.down();
             // Record an empty message
-            await expect(composer.getByText(/^0?0:0[2-9]$/)).toBeVisible();
-            await composer.getByRole("button", { name: "Send voice message" }).click();
+            await expect(composer.getByText(/^0:0[2-9],\d\d$/)).toBeVisible();
+            await page.mouse.up();
 
             await expect(page.locator(".mx_RoomView_body .mx_MVoiceMessageBody")).toHaveCount(1);
             await expect(composer.getByRole("button", { name: "Voice message" })).toBeVisible();
@@ -1044,10 +1047,13 @@ test.describe("Timeline", () => {
             await viewRoomSendMessageAndSetupReply(page, app, room.roomId);
             const composer = app.getComposer();
 
-            await composer.getByRole("button", { name: "Voice message" }).click();
+            // Telement: holding the record button records, and letting go sends
+            const button = await composer.getByRole("button", { name: "Voice message" }).boundingBox();
+            await page.mouse.move(button!.x + button!.width / 2, button!.y + button!.height / 2);
+            await page.mouse.down();
             // Record an empty message
-            await expect(composer.getByText(/^0?0:0[3-9]$/)).toBeVisible();
-            await composer.getByRole("button", { name: "Send voice message" }).click();
+            await expect(composer.getByText(/^0:0[3-9],\d\d$/)).toBeVisible();
+            await page.mouse.up();
 
             const lastEventTileLine = page
                 .locator(".mx_RoomView_body .mx_EventTile")
