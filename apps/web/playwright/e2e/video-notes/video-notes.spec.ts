@@ -10,7 +10,7 @@ import { type Locator, type Page } from "@playwright/test";
 import { populateLocalStorageWithCredentials, routeConfigJson } from "@element-hq/element-web-playwright-common";
 
 import { test, expect } from "../../element-web-test";
-import { getSampleFilePath } from "../../sample-files";
+import { getSampleFilePath, readSampleFile } from "../../sample-files";
 import { getRoomList } from "../left-panel/room-list-panel/utils";
 
 /**
@@ -283,5 +283,53 @@ test.describe("Video messages", () => {
         await expect(pinned).toBeVisible();
         expect(await width(pinned)).toBe(150);
         await expect(pinned.getByText("0:03")).toBeVisible();
+    });
+
+    test("plays a note faster from the speed pill beside its length, at the speed voice messages share", async ({
+        page,
+        app,
+        user,
+    }) => {
+        const roomId = await app.client.createRoom({ name: "Notes" });
+        await app.viewRoomById(roomId);
+        const file = await readSampleFile("5secvid.webm", null);
+        const upload = await app.client.uploadContent(file, { name: "Video message.webm", type: "video/webm" });
+        await app.client.sendEvent(roomId, null, "m.room.message", {
+            "msgtype": "m.video",
+            "body": "Video message.webm",
+            "url": upload.content_uri,
+            "info": { mimetype: "video/webm", w: 512, h: 512, duration: 5000, size: file.byteLength },
+            "org.interferolog.circle": true,
+        });
+        const note = notes(page);
+        await expect(note).toHaveCount(1);
+
+        // Only a note playing with sound shows the pill, beside its length
+        await expect(note.getByRole("button", { name: /^Playback speed/ })).toHaveCount(0);
+        await note.getByRole("button", { name: "Play video message" }).click();
+        const pill = note.getByRole("button", { name: /^Playback speed/ });
+        await expect(pill).toHaveAccessibleName("Playback speed: 1×");
+
+        await pill.click();
+        await expect(pill).toHaveText("1.5×");
+        const video = note.locator("video");
+        expect(
+            await video.evaluate((element: HTMLVideoElement) => [element.playbackRate, element.preservesPitch]),
+        ).toEqual([1.5, true]);
+        const speed = await video.evaluate(async (element: HTMLVideoElement) => {
+            while (element.currentTime < 0.3) await new Promise((resolve) => setTimeout(resolve, 20));
+            const start = { position: element.currentTime, at: performance.now() };
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+            return (element.currentTime - start.position) / ((performance.now() - start.at) / 1000);
+        });
+        expect(speed).toBeGreaterThan(1.25);
+        expect(speed).toBeLessThan(1.8);
+
+        // Voice messages play at it too, as this device remembers
+        expect(
+            await page.evaluate(
+                () => JSON.parse(localStorage.getItem("mx_local_settings")!)["VoiceMessages.playbackSpeed"],
+            ),
+        ).toBe(1.5);
     });
 });
