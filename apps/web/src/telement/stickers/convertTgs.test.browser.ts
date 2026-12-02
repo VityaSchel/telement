@@ -1,0 +1,132 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+import { describe, expect, it } from "vitest";
+
+import { convertTgsToWebm, TARGET_VIDEO_BYTES } from "./convertTgs";
+import { StickerImageError } from "./prepareStickerImage";
+import { BALL_COLOR, handmadeLottie, handmadeTgs, SHADOW_OPACITY } from "./__mocks__/handmadeLottie";
+import { findElement, findElements, readEbml, readFloat, readText, readUint } from "./__mocks__/readWebm";
+
+/** A video as a muted video element plays it: its length and size, and a frame drawn into a canvas. */
+async function play(
+    webm: Blob,
+    seconds: number,
+): Promise<{ duration: number; width: number; height: number; frame: ImageData }> {
+    const url = URL.createObjectURL(webm);
+    const video = document.createElement("video");
+    video.muted = true;
+    video.src = url;
+    try {
+        await new Promise((resolve, reject) => {
+            video.onloadeddata = resolve;
+            video.onerror = () => reject(new Error(`The video doesn't play: ${video.error?.message}`));
+        });
+        await new Promise((resolve) => {
+            video.onseeked = resolve;
+            video.currentTime = seconds;
+        });
+        const canvas = Object.assign(document.createElement("canvas"), {
+            width: video.videoWidth,
+            height: video.videoHeight,
+        });
+        const context = canvas.getContext("2d")!;
+        context.drawImage(video, 0, 0);
+        const frame = context.getImageData(0, 0, canvas.width, canvas.height);
+        return { duration: video.duration, width: video.videoWidth, height: video.videoHeight, frame };
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+}
+
+function pixel(frame: ImageData, x: number, y: number): number[] {
+    const offset = (Math.round(y) * frame.width + Math.round(x)) * 4;
+    return Array.from(frame.data.subarray(offset, offset + 4));
+}
+
+describe("convertTgsToWebm", () => {
+    it("converts a hand-made animation to a transparent WebM of half its frame rate that plays", async () => {
+        const webm = await convertTgsToWebm(handmadeTgs(), { upscale: true });
+
+        expect(webm.type).toBe("video/webm");
+        expect(webm.size).toBeLessThanOrEqual(TARGET_VIDEO_BYTES);
+        const file = readEbml(new Uint8Array(await webm.arrayBuffer()));
+        expect(readText(findElement(file, 0x4282)!)).toBe("webm");
+        expect(readText(findElement(file, 0x86)!)).toBe("V_VP9");
+        expect(readUint(findElement(file, 0x53c0)!)).toBe(1);
+        // 2 seconds at 60 frames a second become 60 frames at 30, each with its alpha
+        expect(findElements(file, 0xa1)).toHaveLength(60);
+        expect(findElements(file, 0xa5)).toHaveLength(60);
+        expect(readFloat(findElement(file, 0x4489)!)).toBeCloseTo(2000, -1);
+
+        const { duration, width, height, frame } = await play(webm, 0);
+        expect(duration).toBeCloseTo(2, 1);
+        expect([width, height]).toEqual([512, 512]);
+        // Transparent around the shapes, the ball opaque in its blue, and its shadow half transparent
+        expect(pixel(frame, 4, 4)[3]).toBe(0);
+        const ball = pixel(frame, 256, 256 + 512 * 0.3 - 512 * 0.15);
+        expect(ball[3]).toBeGreaterThan(250);
+        expect(ball[2]).toBeGreaterThan(ball[0]);
+        expect(Math.abs(ball[2] - BALL_COLOR[2] * 255)).toBeLessThan(24);
+        const shadow = pixel(frame, 256 - 512 * 0.3 * 0.45, 256 + 512 * 0.3);
+        expect(shadow[3]).toBeGreaterThan(255 * (SHADOW_OPACITY / 100) - 40);
+        expect(shadow[3]).toBeLessThan(255 * (SHADOW_OPACITY / 100) + 40);
+    });
+
+    it("moves the ball as the animation does", async () => {
+        const webm = await convertTgsToWebm(handmadeTgs(), { upscale: true });
+        // Halfway, the ball is at its highest, so its resting place is clear
+        const { frame } = await play(webm, 1);
+        expect(pixel(frame, 256, 256 + 512 * 0.3 - 512 * 0.15)[2]).toBeLessThan(200);
+        expect(pixel(frame, 256, 256 + 512 * 0.3 - 512 * 0.15 - 512 * 0.35)[3]).toBeGreaterThan(250);
+    });
+
+    it("keeps a small animation at its own size unless asked to scale it up", async () => {
+        const small = handmadeTgs({ width: 100, height: 100, seconds: 1 });
+
+        await expect(play(await convertTgsToWebm(small, { upscale: false }), 0)).resolves.toMatchObject({
+            width: 100,
+            height: 100,
+        });
+        await expect(play(await convertTgsToWebm(small, { upscale: true }), 0)).resolves.toMatchObject({
+            width: 512,
+            height: 512,
+        });
+    });
+
+    it("draws an animation of another shape at 512px on its longest side, with even sides", async () => {
+        const wide = handmadeTgs({ width: 300, height: 175, frameRate: 30, seconds: 1 });
+
+        const { width, height } = await play(await convertTgsToWebm(wide, { upscale: true }), 0);
+
+        expect([width, height]).toEqual([512, 298]);
+    });
+
+    it("refuses an animation with an image, or longer or larger than Telegram's", async () => {
+        const withImage = handmadeLottie();
+        withImage.assets = [{ id: "image_0", w: 10, h: 10, u: "https://example.org/", p: "a.png", e: 0 }];
+
+        await expect(convertTgsToWebm(handmadeTgs(undefined, withImage), { upscale: true })).rejects.toMatchObject({
+            reason: StickerImageError.Unconvertible,
+        });
+        await expect(convertTgsToWebm(handmadeTgs({ seconds: 4 }), { upscale: true })).rejects.toMatchObject({
+            reason: StickerImageError.VideoTooLong,
+        });
+        await expect(
+            convertTgsToWebm(handmadeTgs({ width: 1024, height: 1024 }), { upscale: true }),
+        ).rejects.toMatchObject({ reason: StickerImageError.VideoTooBig });
+    });
+
+    it("stops when asked to", async () => {
+        const controller = new AbortController();
+        controller.abort(new Error("Removed"));
+
+        await expect(convertTgsToWebm(handmadeTgs(), { upscale: true, signal: controller.signal })).rejects.toThrow(
+            "Removed",
+        );
+    });
+});

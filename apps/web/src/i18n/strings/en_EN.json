@@ -3239,6 +3239,8 @@
             "add_to_favorites": "Add to favorites",
             "add_to_my_stickers": "Add to my stickers",
             "animation": "Animation",
+            "animation_no_encoder": "This browser can't convert animated stickers",
+            "animation_unconvertible": "This animation can't be converted",
             "change_packs_permission": "Change sticker packs",
             "copy_note": "Saved to your own packs. Later changes in %(room)s won't reach your copy.",
             "create_pack": "Create a pack",
@@ -3279,7 +3281,7 @@
             "image_too_big": "Too big: animated stickers can be 1024px at most",
             "image_too_large": "Too large to upload",
             "image_unreadable": "This image can't be read",
-            "image_unsupported": "Not a PNG, WebP or GIF image",
+            "image_unsupported": "Not a PNG, WebP, GIF, WebM or TGS file",
             "import_again_as_new": "Import as new",
             "import_again_deletes": {
                 "one": "%(names)s is no longer part of the set and will be deleted.",
@@ -3373,6 +3375,10 @@
             "title": "Stickers",
             "unavailable_pack": "Unavailable pack",
             "upload_failed": "Couldn't upload",
+            "video_too_big": "Too big: video stickers can be 512px at most",
+            "video_too_large": "Too large: video stickers can be 512 KB at most",
+            "video_too_long": "Too long: video stickers can be 3 seconds at most",
+            "video_unreadable": "This video can't be played",
             "view_pack": "View pack"
         },
         "threads": {

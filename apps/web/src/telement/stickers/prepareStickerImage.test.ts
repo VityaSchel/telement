@@ -10,9 +10,14 @@ Please see LICENSE files in the repository root for full details.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { MAX_VIDEO_BYTES } from "./loadStickerVideo";
 import { MAX_ANIMATED_BYTES, prepareStickerImage, sniffStickerType, StickerImageError } from "./prepareStickerImage";
+import { convertTgsToWebm } from "./convertTgs";
+import { fakeTgs, fakeWebm } from "./__mocks__/telegramStickersZip";
+
+vi.mock("./convertTgs", () => ({ convertTgsToWebm: vi.fn() }));
 
 const imagesDir = fileURLToPath(import.meta.resolve("../../../test/unit-tests/images"));
 const fixture = (name: string, type = ""): Blob =>
@@ -30,6 +35,11 @@ describe("sniffStickerType", () => {
         ["animated-logo.webp", "image/webp"],
     ])("reads %s as %s, whatever its file claims", async (name, type) => {
         await expect(sniffStickerType(fixture(name, "application/octet-stream"))).resolves.toBe(type);
+    });
+
+    it("reads WebM, as any file of EBML, and TGS, as any gzip, to be told apart once read", async () => {
+        await expect(sniffStickerType(new Blob([fakeWebm("clip")]))).resolves.toBe("video/webm");
+        await expect(sniffStickerType(new Blob([fakeTgs("lottie")]))).resolves.toBe("application/x-tgsticker");
     });
 
     it("reads no type from a JPEG or from text", async () => {
@@ -50,6 +60,47 @@ describe("prepareStickerImage", () => {
         const padded = new Blob([gif, new Uint8Array(MAX_ANIMATED_BYTES)], { type: "image/gif" });
 
         await expect(prepareStickerImage(padded)).rejects.toEqual(problem(StickerImageError.TooLarge));
+    });
+
+    it("refuses a video above 512 KB before reading it", async () => {
+        const video = new Blob([fakeWebm("clip"), new Uint8Array(MAX_VIDEO_BYTES)]);
+
+        await expect(prepareStickerImage(video)).rejects.toEqual(problem(StickerImageError.VideoTooLarge));
+    });
+
+    it("refuses an EBML file that isn't WebM, such as a Matroska video", async () => {
+        // An EBML header holding only its document type
+        const name = new TextEncoder().encode("matroska");
+        const header = new Uint8Array([
+            0x1a,
+            0x45,
+            0xdf,
+            0xa3,
+            0x80 | (3 + name.length),
+            0x42,
+            0x82,
+            0x80 | name.length,
+            ...name,
+        ]);
+
+        await expect(prepareStickerImage(new Blob([header]))).rejects.toEqual(
+            problem(StickerImageError.UnsupportedType),
+        );
+    });
+
+    it("converts a TGS animation before reading it as a video, loading the converter only then", async () => {
+        vi.mocked(convertTgsToWebm).mockResolvedValue(new Blob(["not a WebM"]));
+        const tgs = new Blob([fakeTgs("lottie")]);
+        const signal = new AbortController().signal;
+
+        // The converted file is checked as a video sticker is
+        await expect(prepareStickerImage(tgs, { upscale: false, signal })).rejects.toEqual(
+            problem(StickerImageError.UnsupportedType),
+        );
+        expect(convertTgsToWebm).toHaveBeenCalledWith(expect.objectContaining({ type: "application/x-tgsticker" }), {
+            upscale: false,
+            signal,
+        });
     });
 
     it("tells when the browser can't read the image", async () => {

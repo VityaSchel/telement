@@ -102,6 +102,16 @@ export function fakeWebp(tag: string): Uint8Array {
     return bytes(`RIFF\x20\x00\x00\x00WEBPVP8L${tag}`);
 }
 
+/** The first bytes of a TGS file (gzip's), then a tag. Enough for Telement to take it for TGS until it ungzips it. */
+export function fakeTgs(tag: string): Uint8Array<ArrayBuffer> {
+    return new Uint8Array([0x1f, 0x8b, 0x08, 0x00, ...bytes(tag)]);
+}
+
+/** The first bytes of a WebM file (EBML's), then a tag. Enough for Telement to take it for WebM until it plays it. */
+export function fakeWebm(tag: string): Uint8Array<ArrayBuffer> {
+    return new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, ...bytes(tag)]);
+}
+
 /**
  * A manifest as the bot writes it, for a regular set named Cats with the stickers given.
  */

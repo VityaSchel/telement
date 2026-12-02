@@ -9,10 +9,59 @@ import { describe, expect, it } from "vitest";
 
 import { blobIsAnimated } from "../../utils/Image";
 import { preparePackIcon, prepareStickerImage, StickerImageError } from "./prepareStickerImage";
+import { writeWebm, type WebmFrame } from "./webmWriter";
+import { handmadeTgs } from "./__mocks__/handmadeLottie";
 
 async function fixture(name: string): Promise<Blob> {
     const response = await fetch(new URL(`../../../test/unit-tests/images/${name}`, import.meta.url));
     return response.blob();
+}
+
+/** Telement's hand-made test animation, 512×300 and a second long, as Telement converts it to WebM. */
+async function ballWebm(): Promise<Blob> {
+    const response = await fetch(new URL("../../../test/unit-tests/stickers/ball.webm", import.meta.url));
+    return new Blob([await response.arrayBuffer()], { type: "video/webm" });
+}
+
+/** A WebM of `count` grey frames of this size, each lasting `frameMs`, encoded by the browser without alpha. */
+async function encodedWebm(width: number, height: number, count: number, frameMs: number): Promise<Blob> {
+    const chunks: EncodedVideoChunk[] = [];
+    const encoder = new VideoEncoder({ output: (chunk) => chunks.push(chunk), error: (e) => fail(e) });
+    encoder.configure({ codec: "vp09.00.31.08", width, height, bitrate: 100_000 });
+    const pixels = new Uint8Array(width * height * 4).fill(128);
+    for (let index = 0; index < count; index++) {
+        const frame = new VideoFrame(pixels, {
+            format: "RGBX",
+            codedWidth: width,
+            codedHeight: height,
+            timestamp: index * frameMs * 1000,
+        });
+        encoder.encode(frame, { keyFrame: index === 0 });
+        frame.close();
+    }
+    await encoder.flush();
+    encoder.close();
+    const frames: WebmFrame[] = chunks.map((chunk) => {
+        const data = new Uint8Array(chunk.byteLength);
+        chunk.copyTo(data);
+        return { data, keyFrame: chunk.type === "key", timestamp: chunk.timestamp };
+    });
+    const webm = writeWebm({ codec: "V_VP9", width, height, frameDuration: frameMs * 1000, frames });
+    return new Blob([webm], { type: "video/webm" });
+}
+
+function fail(error: unknown): never {
+    throw error;
+}
+
+/** The alpha of a picture's pixel at a share of its width and height. */
+async function alphaAt(blob: Blob, x: number, y: number): Promise<number> {
+    const image = await createImageBitmap(blob);
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    image.close();
+    return context.getImageData(Math.floor(canvas.width * x), Math.floor(canvas.height * y), 1, 1).data[3];
 }
 
 /** A still image of this size, drawn in the browser. */
@@ -154,6 +203,58 @@ describe("prepareStickerImage", () => {
         });
     });
 
+    it("keeps a WebM video as it is, with its first frame, transparency and all, as a still", async () => {
+        const webm = await ballWebm();
+
+        const prepared = await prepareStickerImage(webm);
+
+        expect(prepared).toMatchObject({ width: 512, height: 300, animated: true, large: false });
+        expect(prepared.file).toBe(webm);
+        const still = prepared.still!;
+        expect([still.file.type, still.width, still.height]).toEqual(["image/webp", 256, 150]);
+        await expect(sizeOf(still.file)).resolves.toEqual([256, 150]);
+        // Transparent in its corner, and opaque in the ball resting at the bottom
+        await expect(alphaAt(still.file, 0.02, 0.02)).resolves.toBe(0);
+        await expect(alphaAt(still.file, 0.5, 0.62)).resolves.toBeGreaterThan(250);
+    });
+
+    it("converts a TGS animation to WebM, 512px on its longest side, or its own size without upscaling", async () => {
+        const prepared = await prepareStickerImage(handmadeTgs({ width: 200, height: 100, seconds: 1 }));
+
+        expect(prepared).toMatchObject({ width: 512, height: 256, animated: true });
+        expect(prepared.file.type).toBe("video/webm");
+        expect(prepared.still).toMatchObject({ width: 256, height: 128 });
+
+        await expect(
+            prepareStickerImage(handmadeTgs({ width: 100, height: 100, seconds: 1 }), { upscale: false }),
+        ).resolves.toMatchObject({ width: 100, height: 100, still: { width: 100, height: 100 } });
+    });
+
+    it.each([
+        ["longer than 3 seconds", 64, 64, 40, 100, StickerImageError.VideoTooLong],
+        ["larger than 512px", 640, 360, 3, 100, StickerImageError.VideoTooBig],
+    ])("refuses a WebM video %s", async (_, width, height, count, frameMs, reason) => {
+        await expect(prepareStickerImage(await encodedWebm(width, height, count, frameMs))).rejects.toMatchObject({
+            reason,
+        });
+    });
+
+    it("takes a WebM video of 3 seconds", async () => {
+        await expect(prepareStickerImage(await encodedWebm(64, 64, 30, 100))).resolves.toMatchObject({
+            width: 64,
+            height: 64,
+            animated: true,
+        });
+    });
+
+    it("tells when a WebM video can't be played", async () => {
+        // A whole WebM file, whose one frame isn't VP9
+        const frames = [{ data: new Uint8Array(64).fill(0xa5), keyFrame: true, timestamp: 0 }];
+        const broken = new Blob([writeWebm({ codec: "V_VP9", width: 64, height: 64, frameDuration: 33_333, frames })]);
+
+        await expect(prepareStickerImage(broken)).rejects.toMatchObject({ reason: StickerImageError.VideoUnreadable });
+    });
+
     it("tells when an image can't be read", async () => {
         const broken = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])], {
             type: "image/png",
@@ -178,7 +279,16 @@ describe("preparePackIcon", () => {
         await expect(blobIsAnimated(icon)).resolves.toBe(false);
     });
 
-    it("refuses what isn't a PNG, WebP or GIF image", async () => {
+    it("takes a video's or an animation's first frame", async () => {
+        const fromVideo = await preparePackIcon(await ballWebm());
+        const fromAnimation = await preparePackIcon(handmadeTgs({ seconds: 1 }));
+
+        await expect(sizeOf(fromVideo)).resolves.toEqual([128, 75]);
+        await expect(sizeOf(fromAnimation)).resolves.toEqual([128, 128]);
+        await expect(blobIsAnimated(fromAnimation)).resolves.toBe(false);
+    });
+
+    it("refuses what isn't a PNG, WebP or GIF image, a WebM video or a TGS animation", async () => {
         await expect(preparePackIcon(await drawn(10, 10, "image/jpeg"))).rejects.toMatchObject({
             reason: StickerImageError.UnsupportedType,
         });

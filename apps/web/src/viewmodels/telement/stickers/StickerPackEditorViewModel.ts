@@ -104,6 +104,18 @@ function problemText(error: unknown): string {
             return _t("telement|stickers|image_too_large");
         case StickerImageError.TooBig:
             return _t("telement|stickers|image_too_big");
+        case StickerImageError.VideoUnreadable:
+            return _t("telement|stickers|video_unreadable");
+        case StickerImageError.VideoTooLarge:
+            return _t("telement|stickers|video_too_large");
+        case StickerImageError.VideoTooBig:
+            return _t("telement|stickers|video_too_big");
+        case StickerImageError.VideoTooLong:
+            return _t("telement|stickers|video_too_long");
+        case StickerImageError.Unconvertible:
+            return _t("telement|stickers|animation_unconvertible");
+        case StickerImageError.NoEncoder:
+            return _t("telement|stickers|animation_no_encoder");
     }
 }
 

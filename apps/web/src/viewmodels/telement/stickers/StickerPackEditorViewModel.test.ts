@@ -250,7 +250,7 @@ describe("StickerPackEditorViewModel", () => {
         await vi.waitFor(() =>
             expect(vm.getSnapshot().stickers[3]).toMatchObject({
                 status: "failed",
-                error: "Not a PNG, WebP or GIF image",
+                error: "Not a PNG, WebP, GIF, WebM or TGS file",
             }),
         );
         await vi.waitFor(() => expect(uploads).toHaveLength(1));
@@ -263,6 +263,22 @@ describe("StickerPackEditorViewModel", () => {
 
         vm.removeSticker("new-0");
         expect(vm.getSnapshot().stickers.map((sticker) => sticker.id)).toEqual(["grinning", "joy", "sob", "new-1"]);
+    });
+
+    it.each([
+        [StickerImageError.VideoUnreadable, "This video can't be played"],
+        [StickerImageError.VideoTooLarge, "Too large: video stickers can be 512 KB at most"],
+        [StickerImageError.VideoTooBig, "Too big: video stickers can be 512px at most"],
+        [StickerImageError.VideoTooLong, "Too long: video stickers can be 3 seconds at most"],
+        [StickerImageError.Unconvertible, "This animation can't be converted"],
+        [StickerImageError.NoEncoder, "This browser can't convert animated stickers"],
+    ])("says why a video or an animation couldn't become a sticker: %s", async (reason, text) => {
+        editMoods();
+        vi.mocked(prepareStickerImage).mockRejectedValueOnce(new StickerImageProblem(reason));
+
+        vm.addFiles([new File(["clip"], "clip.webm", { type: "video/webm" })]);
+
+        await vi.waitFor(() => expect(vm.getSnapshot().stickers[3]).toMatchObject({ status: "failed", error: text }));
     });
 
     it("won't save until every sticker has an emoji, marking those without and saying so", async () => {
