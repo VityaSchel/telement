@@ -5,7 +5,15 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { type Room } from "matrix-js-sdk/src/matrix";
+import {
+    EventStatus,
+    EventType,
+    M_POLL_START,
+    type MatrixEvent,
+    RelationType,
+    type Room,
+    RoomEvent,
+} from "matrix-js-sdk/src/matrix";
 import {
     BaseViewModel,
     type ChatWallpaperPresetId,
@@ -35,7 +43,21 @@ function getPreset(): ChatWallpaperPresetId {
     return preset;
 }
 
-/** View model of the wallpaper behind a room's or a thread's timeline. */
+/** Whether a new local echo is a message you sent: not a reaction, a redaction, an edit or anything else. */
+function isNewMessage(event: MatrixEvent): boolean {
+    const type = event.getType();
+    const isMessage = type === EventType.RoomMessage || type === EventType.Sticker || M_POLL_START.matches(type);
+    return isMessage && !event.isRelation(RelationType.Replace);
+}
+
+function prefersReducedMotion(): boolean {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * View model of the wallpaper behind a room's or a thread's timeline. Its gradient moves one step each time you send a
+ * message in that timeline, as Telegram's does, unless motion is reduced.
+ */
 export class ChatWallpaperViewModel
     extends BaseViewModel<ChatWallpaperViewSnapshot, ChatWallpaperViewModelProps>
     implements ChatWallpaperViewModelInterface
@@ -47,9 +69,24 @@ export class ChatWallpaperViewModel
             const watcher = SettingsStore.watchSetting(setting, null, this.onSettingChange);
             this.disposables.track(() => SettingsStore.unwatchSetting(watcher));
         }
+        props.room.on(RoomEvent.LocalEchoUpdated, this.onLocalEchoUpdated);
+        this.disposables.track(() => props.room.off(RoomEvent.LocalEchoUpdated, this.onLocalEchoUpdated));
     }
 
     private onSettingChange = (): void => {
         this.snapshot.merge({ preset: getPreset() });
+    };
+
+    /** A local echo is new when it has no former ID or status: later updates are its sending going on. */
+    private onLocalEchoUpdated = (
+        event: MatrixEvent,
+        _room: Room,
+        oldEventId?: string,
+        oldStatus?: EventStatus | null,
+    ): void => {
+        if (oldEventId !== undefined || oldStatus !== undefined) return;
+        if (event.status !== EventStatus.SENDING || !isNewMessage(event)) return;
+        if (event.threadRootId !== this.props.threadId || prefersReducedMotion()) return;
+        this.snapshot.merge({ step: this.snapshot.current.step + 1 });
     };
 }

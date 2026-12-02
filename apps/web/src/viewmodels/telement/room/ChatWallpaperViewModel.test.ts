@@ -7,8 +7,16 @@ Please see LICENSE files in the repository root for full details.
 
 // @vitest-environment happy-dom
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type Room, TypedEventEmitter } from "matrix-js-sdk/src/matrix";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+    EventStatus,
+    EventType,
+    MatrixEvent,
+    RelationType,
+    type Room,
+    RoomEvent,
+    TypedEventEmitter,
+} from "matrix-js-sdk/src/matrix";
 
 import SettingsStore from "../../../settings/SettingsStore";
 import { SETTINGS } from "../../../settings/Settings";
@@ -20,15 +28,36 @@ import { ChatWallpaperViewModel } from "./ChatWallpaperViewModel";
 describe("ChatWallpaperViewModel", () => {
     const roomId = "!room:server.org";
     let room: TypedEventEmitter<string, Record<string, (...args: unknown[]) => void>> & Room;
+    let reducedMotion: boolean;
     let vm: ChatWallpaperViewModel | undefined;
+
+    function message(content: Record<string, unknown> = {}, type: string = EventType.RoomMessage): MatrixEvent {
+        const event = new MatrixEvent({
+            type,
+            room_id: roomId,
+            sender: "@me:server.org",
+            content: { msgtype: "m.text", body: "Hello", ...content },
+        });
+        event.setStatus(EventStatus.SENDING);
+        return event;
+    }
 
     function create(threadId?: string): ChatWallpaperViewModel {
         vm = new ChatWallpaperViewModel({ room, threadId });
         return vm;
     }
 
+    /** Sends a new local echo, as the client does when a message is sent. */
+    function send(event: MatrixEvent): void {
+        room.emit(RoomEvent.LocalEchoUpdated, event, room);
+    }
+
     beforeEach(async () => {
         room = Object.assign(new TypedEventEmitter(), { roomId }) as unknown as typeof room;
+        reducedMotion = false;
+        vi.spyOn(window, "matchMedia").mockImplementation(
+            (query: string) => ({ matches: query.includes("reduced-motion") && reducedMotion }) as MediaQueryList,
+        );
         await SettingsStore.setValue("layout", null, SettingLevel.DEVICE, Layout.Bubble);
         await SettingsStore.setValue("ChatWallpaper.preset", null, SettingLevel.DEVICE, "blue");
     });
@@ -36,6 +65,7 @@ describe("ChatWallpaperViewModel", () => {
     afterEach(async () => {
         vm?.dispose();
         vm = undefined;
+        vi.restoreAllMocks();
         await SettingsStore.setValue("ChatWallpaper.preset", null, SettingLevel.DEVICE, null);
         await SettingsStore.setValue("layout", null, SettingLevel.DEVICE, null);
     });
@@ -69,5 +99,67 @@ describe("ChatWallpaperViewModel", () => {
     it("draws no wallpaper for a value that names none, such as one of a later version", async () => {
         await SettingsStore.setValue("ChatWallpaper.preset", null, SettingLevel.DEVICE, "aurora" as "blue");
         expect(create().getSnapshot().preset).toBe("none");
+    });
+
+    it("moves the gradient one step for each message you send in the room's timeline", () => {
+        create();
+        send(message());
+        expect(vm!.getSnapshot().step).toBe(1);
+
+        send(message({}, EventType.Sticker));
+        expect(vm!.getSnapshot().step).toBe(2);
+    });
+
+    it("moves it for a poll you start", () => {
+        create();
+        const poll = new MatrixEvent({ type: "org.matrix.msc3381.poll.start", room_id: roomId, content: {} });
+        poll.setStatus(EventStatus.SENDING);
+        send(poll);
+        expect(vm!.getSnapshot().step).toBe(1);
+    });
+
+    it("leaves it for reactions, redactions, edits and later updates of a message being sent", () => {
+        create();
+        send(message({}, EventType.Reaction));
+        send(message({}, EventType.RoomRedaction));
+        send(message({ "m.relates_to": { rel_type: RelationType.Replace, event_id: "$edited" } }));
+
+        const sent = message();
+        sent.setStatus(EventStatus.SENT);
+        room.emit(RoomEvent.LocalEchoUpdated, sent, room, "~local", EventStatus.SENDING);
+
+        const queued = message();
+        queued.setStatus(EventStatus.NOT_SENT);
+        send(queued);
+
+        expect(vm!.getSnapshot().step).toBe(0);
+    });
+
+    it("moves only the gradient of the timeline the message was sent in", () => {
+        const roomTimeline = create();
+        const thread = new ChatWallpaperViewModel({ room, threadId: "$root" });
+        const reply = message({ "m.relates_to": { rel_type: RelationType.Thread, event_id: "$root" } });
+
+        send(reply);
+        expect(thread.getSnapshot().step).toBe(1);
+        expect(roomTimeline.getSnapshot().step).toBe(0);
+
+        send(message());
+        expect(thread.getSnapshot().step).toBe(1);
+        expect(roomTimeline.getSnapshot().step).toBe(1);
+        thread.dispose();
+    });
+
+    it("keeps the gradient still when motion is reduced", () => {
+        reducedMotion = true;
+        create();
+        send(message());
+        expect(vm!.getSnapshot().step).toBe(0);
+    });
+
+    it("stops listening once disposed", () => {
+        create().dispose();
+        expect(room.listenerCount(RoomEvent.LocalEchoUpdated)).toBe(0);
+        vm = undefined;
     });
 });
