@@ -140,6 +140,9 @@ export default defineProject({
                                     "--font-render-hinting=none",
                                     "--disable-font-subpixel-positioning",
                                     "--disable-lcd-text",
+                                    // Telement: video notes record from Chromium's fake camera and microphone
+                                    "--use-fake-device-for-media-stream",
+                                    "--use-fake-ui-for-media-stream",
                                 ],
                             },
                             connectOptions: wsEndpoint ? { wsEndpoint, exposeNetwork: "<loopback>" } : undefined,
