@@ -847,9 +847,10 @@ Do not repeat:
 - Matrogram's images are byte-identical to `src/assets/chat-bg-pattern-light.png`, `chat-bg-pattern-dark.png` and
   `chat-bg-br.png` in Telegram Web A ([Ajaxy/telegram-tt](https://github.com/Ajaxy/telegram-tt)) at commit
   `dc69997bd3` (2022-05-30). Telegram Web A replaced them on 2026-01-13 with `src/assets/pattern.svg`.
-- That repository is GPL-3.0 and names no separate licence for its assets, so Telement uses them under GPL-3.0.
-  GPL-3.0 section 13 allows combining them with Telement's AGPL-3.0 code; the image files themselves stay GPL-3.0. The
-  packages already ship LICENSE-GPL-3.0, in `THIRD-PARTY-LICENSES` (2026-11-24).
+- That repository is GPL-3.0-or-later (its `package.json`; its LICENSE file is the GPL-3.0 text) and names no separate
+  licence for its assets, so Telement uses them under GPL-3.0-or-later. GPL-3.0 section 13 allows combining them with
+  Telement's AGPL-3.0 code; the image files themselves stay GPL-3.0-or-later. The packages already ship
+  LICENSE-GPL-3.0, in `THIRD-PARTY-LICENSES` (2026-11-24).
 - When adding them, give them their own directory with a notice file naming the source repository, commit, path and
   licence and pointing to [LICENSE-GPL-3.0](./LICENSE-GPL-3.0). List any changes made to the images (GPL-3.0 section
   5a). Prefer the current `pattern.svg`: the SVG is its own source form and can be recolored and scaled.

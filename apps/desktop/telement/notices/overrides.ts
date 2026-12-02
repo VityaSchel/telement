@@ -176,6 +176,7 @@ const CONTENTS: Record<string, Override> = {
 
 /** Files kept in the repository, or code in its own files, that aren't from packages. */
 const VENDORED_WORKS: Record<string, Override> = {
+    "Chat wallpaper pattern": { license: "GPL-3.0-or-later", texts: ["texts/chat-wallpaper-pattern.txt", GPL] },
     "Default cover photo": { license: "CC-BY-SA-4.0", texts: ["texts/cover-photo.txt"] },
     "favico.js": {
         license: "MIT",
@@ -322,6 +323,7 @@ export const overrides: Overrides = {
         "^fonts/KaTeX/": "katex",
         "^fonts/Nunito/": "Nunito",
         "^fonts/Twemoji_Mozilla/": "Twemoji Mozilla",
+        "^img/telement/wallpaper/pattern\\.": "Chat wallpaper pattern",
         "^jitsi_external_api\\.min\\.js$": "Jitsi Meet external API",
         "^opus-(de|en)coderWorker\\.min\\.": "opus-recorder",
         "^themes/element/img/backgrounds/lake\\.jpg$": "Default cover photo",

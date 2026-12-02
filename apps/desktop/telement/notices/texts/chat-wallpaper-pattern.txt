@@ -1,0 +1,5 @@
+The chat wallpaper pattern (img/telement/wallpaper/pattern.*.svg) is
+src/assets/pattern.svg of Telegram Web A (https://github.com/Ajaxy/telegram-tt)
+by Alexander Zinchuk and contributors, taken unmodified from commit
+f67802b364a51aa74f2dce30efeaeb648b8a4862 and used under the terms of the GNU
+General Public License, version 3 or (at your option) any later version.
