@@ -52,7 +52,14 @@ export {
 } from "./ImagePackWriter";
 export { type ImagePackContent, type ImagePackMeta } from "./imagePackEvents";
 export { applyPackEdits, type EditedSticker, type PackEdits } from "./packEdits";
-export { preparePackIcon, prepareStickerImage, StickerImageError, StickerImageProblem } from "./prepareStickerImage";
+export {
+    preparePackIcon,
+    prepareStickerImage,
+    StickerImageError,
+    StickerImageProblem,
+    TGS,
+    type PreparedStickerImage,
+} from "./prepareStickerImage";
 export { uploadStickerImage } from "./uploadStickerImage";
 export { confirmPackDeletion } from "./confirmPackDeletion";
 
@@ -91,12 +98,7 @@ export { type PackLocation } from "./ImagePackWriter";
 /** @knipignore - the rest of the packs' API, for what comes after them */
 export { type NewSticker } from "./ImagePackWriter";
 /** @knipignore - the rest of the packs' API, for what comes after them */
-export {
-    LARGE_ANIMATED_BYTES,
-    MAX_ANIMATED_BYTES,
-    MAX_ANIMATED_SIDE,
-    type PreparedStickerImage,
-} from "./prepareStickerImage";
+export { LARGE_ANIMATED_BYTES, MAX_ANIMATED_BYTES, MAX_ANIMATED_SIDE } from "./prepareStickerImage";
 /** @knipignore - the rest of the packs' API, for what comes after them */
 export { buildStickerContent, type SendStickerOptions } from "./sendSticker";
 /** @knipignore - the rest of the packs' API, for what comes after them */
@@ -114,5 +116,4 @@ export { stickerMatchesEmoji } from "./stickerEmoji";
 export { type ComposerMessage, emojiOfMessage } from "./messageEmoji";
 /** @knipignore - the rest of the packs' API, for what comes after them */
 export { withStickerEmoji } from "./stickerEmoji";
-export { type SkippedStickers } from "./parseStickerZip";
 export { type StickerPackDraft, uploadImportedSticker } from "./importStickerPack";

@@ -20,7 +20,14 @@ import { ImagePackRoomType } from "./imagePackRoom";
 import { ImagePackStore } from "./ImagePackStore";
 import { importStickerZip, STICKER_ZIP_BOT } from "./importStickerZip";
 import { openImportEditor } from "./openPackEditor";
-import { fakeWebp, manifestSticker, telegramManifest, telegramStickersZip } from "./__mocks__/telegramStickersZip";
+import {
+    fakeTgs,
+    fakeWebm,
+    fakeWebp,
+    manifestSticker,
+    telegramManifest,
+    telegramStickersZip,
+} from "./__mocks__/telegramStickersZip";
 import {
     makeRoom,
     ME,
@@ -35,8 +42,11 @@ vi.mock("./openPackEditor", () => ({ openImportEditor: vi.fn() }));
 const MINE = "!mine:example.org";
 const IMPORTED_FROM = "dev.hloth.telement.imported_from";
 
-/** A zip of the Cats set from the bot, of `count` still stickers, and an animated and a video one if asked. */
-function catsZip(count = 2, { animated = 0, video = 0 } = {}): File {
+/**
+ * A zip of the Cats set from the bot, of `count` still stickers, and animated and video ones if asked, whose files are
+ * only right in their first bytes, or not even there when asked.
+ */
+function catsZip(count = 2, { animated = 0, video = 0, damaged = false } = {}): File {
     const name = (index: number, extension: string): string => `${String(index + 1).padStart(3, "0")}.${extension}`;
     const stickers = [
         ...Array.from({ length: count }, (_, index) => manifestSticker(name(index, "webp"))),
@@ -47,8 +57,12 @@ function catsZip(count = 2, { animated = 0, video = 0 } = {}): File {
             manifestSticker(name(count + animated + index, "webm"), { kind: "video" }),
         ),
     ];
+    const fake = { still: fakeWebp, animated: fakeTgs, video: fakeWebm };
     const files = Object.fromEntries(
-        stickers.map(({ file, kind }) => [file as string, kind === "still" ? fakeWebp(file as string) : "media"]),
+        stickers.map(({ file, kind }) => [
+            file as string,
+            damaged ? "media" : fake[kind as keyof typeof fake](file as string),
+        ]),
     );
     const zip = telegramStickersZip(telegramManifest({ name: "Cats_by_x", title: "Cats", stickers }), files);
     return new File([zip], "Cats_by_x.zip", { type: "application/zip" });
@@ -132,11 +146,26 @@ describe("importStickerZip", () => {
             name: 'Telement <fixture> & "friends"',
             icon: expect.any(Blob),
             meta: { [IMPORTED_FROM]: { source: "telegram", name: "Telement_fixture" } },
-            skipped: { animated: 1, video: 1, invalid: 0 },
+            skipped: 0,
             replaces: undefined,
         });
-        expect(draft.stickers.map((sticker) => sticker.emoji)).toEqual([["😀"], ["👍"]]);
+        expect(draft.stickers.map((sticker) => [sticker.kind, sticker.emoji])).toEqual([
+            ["still", ["😀"]],
+            ["animated", ["🐱"]],
+            ["video", []],
+            ["still", ["👍"]],
+        ]);
         expect(toasts()).toEqual([]);
+    });
+
+    it("imports a set of animated and video stickers only, as they come in like still ones", async () => {
+        await importStickerZip(test.client, catsZip(0, { animated: 1, video: 1 }));
+
+        expect(toasts()).toEqual([]);
+        expect(vi.mocked(openImportEditor).mock.calls[0][1].stickers.map((sticker) => sticker.kind)).toEqual([
+            "animated",
+            "video",
+        ]);
     });
 
     it("reviews a set split in two one pack at a time, the second once the first is saved", async () => {
@@ -193,19 +222,9 @@ describe("importStickerZip", () => {
                 "This sticker zip is damaged and can't be imported.",
             ],
             [
-                "a set of animated stickers only",
-                catsZip(0, { animated: 2 }),
-                "This set has only animated stickers, which can't be imported yet.",
-            ],
-            [
-                "a set of video stickers only",
-                catsZip(0, { video: 1 }),
-                "This set has only video stickers, which can't be imported yet.",
-            ],
-            [
-                "a set of animated and video stickers only",
-                catsZip(0, { animated: 1, video: 1 }),
-                "This set has only animated and video stickers, which can't be imported yet.",
+                "a set whose stickers can't be read",
+                catsZip(1, { animated: 1, video: 1, damaged: true }),
+                "None of this set's stickers can be read.",
             ],
         ])("%s", async (_, file, text) => {
             await importStickerZip(test.client, file);

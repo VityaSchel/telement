@@ -21,7 +21,8 @@ let parseStickerZip: typeof parseStickerZipType;
 
 /**
  * A zip made by the telegram-stickers-zip bot's own code: a still 100×100 icon, still 512×512 (😀) and 512×384 (👍)
- * stickers, an animated one and a video one.
+ * stickers, an animated one (🐱, Telement's hand-made test animation) and a video one (that animation at 512×300, as
+ * Telement converts it).
  */
 async function botFixture(): Promise<Blob> {
     const response = await fetch(new URL("../../../test/unit-tests/stickers/Telement_fixture.zip", import.meta.url));
@@ -66,7 +67,7 @@ describe("importing a Telegram sticker zip", () => {
         ({ parseStickerZip } = await import("./parseStickerZip"));
     });
 
-    it("decodes the WebP stickers of a zip the bot made, and uploads them as they are", async () => {
+    it("imports a zip the bot made: still and video stickers as they are, animated ones converted", async () => {
         const { client, uploaded } = uploadingClient();
         const parsed = await parseStickerZip(await botFixture());
         const [pack] = planStickerPackImport(client, parsed);
@@ -81,11 +82,29 @@ describe("importing a Telegram sticker zip", () => {
 
         expect(stickers.map(({ info }) => [info.w, info.h, info.mimetype, info.is_animated])).toEqual([
             [256, 256, "image/webp", false],
+            [256, 256, "video/webm", true],
+            [256, 150, "video/webm", true],
             [256, 192, "image/webp", false],
         ]);
-        // Telegram's still stickers are 512px WebP already, so the files go up untouched
-        expect(stickers.map((sticker) => uploaded(sticker.url))).toEqual(parsed.stickers.map((s) => s.blob));
-        expect(stickers.map((sticker) => sticker.info.thumbnail_url)).toEqual(stickers.map((s) => s.url));
+        // Telegram's still stickers are 512px WebP already, and its video stickers WebM, so their files go up untouched
+        const [still, animated, video, otherStill] = stickers.map((sticker) => uploaded(sticker.url));
+        expect([still, video, otherStill]).toEqual([
+            parsed.stickers[0].blob,
+            parsed.stickers[2].blob,
+            parsed.stickers[3].blob,
+        ]);
+        expect(animated.type).toBe("video/webm");
+        expect([stickers[0].info.thumbnail_url, stickers[3].info.thumbnail_url]).toEqual([
+            stickers[0].url,
+            stickers[3].url,
+        ]);
+        // Animated and video stickers carry the still of their first frame
+        for (const sticker of [stickers[1], stickers[2]]) {
+            expect(sticker.info.thumbnail_url).not.toBe(sticker.url);
+            expect(sticker.info.is_animated).toBe(true);
+            expect(uploaded(sticker.info.thumbnail_url!).type).toBe("image/webp");
+        }
+        await expect(sizeOf(uploaded(stickers[2].info.thumbnail_url!))).resolves.toEqual([256, 150]);
     });
 
     it("keeps a small sticker, such as a custom emoji, at its own size, and refuses one that doesn't decode", async () => {

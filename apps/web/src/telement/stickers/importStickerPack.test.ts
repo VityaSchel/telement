@@ -103,7 +103,7 @@ const telegramSet = (fields: Partial<ParsedStickerZip> = {}): ParsedStickerZip =
     stickerType: "regular",
     icon: new Blob(["icon"], { type: "image/webp" }),
     stickers: [sticker("a", ["😺"]), sticker("b", ["👋", "🐱"])],
-    skipped: { animated: 1, video: 2, invalid: 0 },
+    skipped: 3,
     ...fields,
 });
 
@@ -130,7 +130,7 @@ describe("planStickerPackImport", () => {
                 icon: parsed.icon,
                 stickers: parsed.stickers,
                 meta: importRecord(expect.stringMatching(IMPORT_ID), 1, 1),
-                skipped: { animated: 1, video: 2, invalid: 0 },
+                skipped: 3,
                 replaces: undefined,
             },
         ]);
@@ -159,11 +159,13 @@ describe("planStickerPackImport", () => {
             name: 'Telement <fixture> & "friends"',
             icon: expect.objectContaining({ size: 962 }),
             meta: { [IMPORTED_FROM]: { source: "telegram", name: "Telement_fixture" } },
-            skipped: { animated: 1, video: 1, invalid: 0 },
+            skipped: 0,
         });
-        expect(pack.stickers.map((s) => [s.blob.size, s.emoji])).toEqual([
-            [4838, ["😀"]],
-            [2004, ["👍"]],
+        expect(pack.stickers.map((s) => [s.kind, s.blob.size, s.emoji])).toEqual([
+            ["still", 4838, ["😀"]],
+            ["animated", 509, ["🐱"]],
+            ["video", 48154, []],
+            ["still", 2004, ["👍"]],
         ]);
     });
 
@@ -275,13 +277,19 @@ describe("uploadImportedSticker", () => {
         vi.clearAllMocks();
     });
 
-    it("makes the sticker ready without scaling it up, uploads it and tells its progress", async () => {
+    it("makes the sticker ready without scaling it up, says so, uploads it and tells its progress", async () => {
         const progressHandler = vi.fn();
+        const onPrepared = vi.fn();
         const file = new Blob(["a"], { type: "image/webp" });
 
-        const uploaded = await uploadImportedSticker(test.client, file, { abortController, progressHandler });
+        const uploaded = await uploadImportedSticker(test.client, file, {
+            abortController,
+            progressHandler,
+            onPrepared,
+        });
 
-        expect(prepareStickerImage).toHaveBeenCalledWith(file, { upscale: false });
+        expect(prepareStickerImage).toHaveBeenCalledWith(file, { upscale: false, signal: abortController.signal });
+        expect(onPrepared).toHaveBeenCalledWith(expect.objectContaining({ file, width: 100, animated: false }));
         expect(uploaded).toEqual({
             url: "mxc://example.org/a",
             info: expect.objectContaining({
@@ -328,6 +336,46 @@ describe("uploadImportedSticker", () => {
 
         await expect(uploading).rejects.toMatchObject({ name: "AbortError" });
         expect(test.client.uploadContent).toHaveBeenCalledTimes(1);
+    });
+
+    it("uploads a video sticker, and the still of its first frame as its thumbnail", async () => {
+        const video = new Blob(["v"], { type: "video/webm" });
+        vi.mocked(prepareStickerImage).mockResolvedValue({
+            file: video,
+            width: 512,
+            height: 300,
+            animated: true,
+            still: { file: new Blob(["s"], { type: "image/webp" }), width: 256, height: 150 },
+            large: false,
+        });
+
+        const uploaded = await uploadImportedSticker(test.client, video, { abortController });
+
+        expect(uploaded).toEqual({
+            url: "mxc://example.org/v",
+            info: {
+                "w": 256,
+                "h": 150,
+                "mimetype": "video/webm",
+                "size": 1,
+                "is_animated": true,
+                "org.matrix.msc4230.is_animated": true,
+                "thumbnail_url": "mxc://example.org/s",
+                "thumbnail_info": { w: 256, h: 150, mimetype: "image/webp", size: 1 },
+            },
+        });
+    });
+
+    it("doesn't upload a sticker removed while it was made ready, such as an animation being converted", async () => {
+        vi.mocked(prepareStickerImage).mockImplementation(async (file) => {
+            abortController.abort(new DOMException("Aborted", "AbortError"));
+            return { file, width: 512, height: 512, animated: true, large: false };
+        });
+
+        await expect(uploadImportedSticker(test.client, new Blob(["a"]), { abortController })).rejects.toMatchObject({
+            name: "AbortError",
+        });
+        expect(test.client.uploadContent).not.toHaveBeenCalled();
     });
 
     it("doesn't try again an image that can't become a sticker", async () => {

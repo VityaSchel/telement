@@ -20,6 +20,8 @@ import {
 } from "./parseStickerZip";
 import {
     buildZip,
+    fakeTgs,
+    fakeWebm,
     fakeWebp,
     manifestSticker,
     telegramManifest,
@@ -32,7 +34,8 @@ const problem = (reason: StickerZipError, fields: object = {}): object =>
 /**
  * A zip made by the telegram-stickers-zip bot's own code (its `stickerzip.Build` and `WriteZip`): the set
  * Telement_fixture, titled `Telement <fixture> & "friends"`, with a still icon, still 512×512 (😀) and 512×384 (👍)
- * stickers, an animated one (🐱) and a video one without emoji.
+ * stickers, an animated one (🐱, Telement's hand-made test animation) and a video one without emoji (that animation
+ * at 512×300, as Telement converts it).
  */
 const botFixture = (): Blob =>
     new Blob([
@@ -53,20 +56,22 @@ const oneSticker = (fields: Record<string, unknown> = {}, files: Record<string, 
     });
 
 describe("parseStickerZip", () => {
-    it("reads a zip the bot made: the set, its still icon and still stickers, counting the others", async () => {
+    it("reads a zip the bot made: the set, its icon and its still, animated and video stickers", async () => {
         const parsed = await parseStickerZip(botFixture());
 
         expect(parsed).toMatchObject({
             title: 'Telement <fixture> & "friends"',
             name: "Telement_fixture",
             stickerType: "regular",
-            skipped: { animated: 1, video: 1, invalid: 0 },
+            skipped: 0,
         });
         expect(parsed.stickers.map(({ blob, ...sticker }) => [blob.type, sticker])).toEqual([
             ["image/webp", { emoji: ["😀"], kind: "still", width: 512, height: 512 }],
+            ["application/x-tgsticker", { emoji: ["🐱"], kind: "animated", width: 512, height: 512 }],
+            ["video/webm", { emoji: [], kind: "video", width: 512, height: 300 }],
             ["image/webp", { emoji: ["👍"], kind: "still", width: 512, height: 384 }],
         ]);
-        expect(parsed.stickers.map((sticker) => sticker.blob.size)).toEqual([4838, 2004]);
+        expect(parsed.stickers.map((sticker) => sticker.blob.size)).toEqual([4838, 509, 48154, 2004]);
         expect(parsed.icon).toMatchObject({ type: "image/webp", size: 962 });
     });
 
@@ -102,7 +107,7 @@ describe("parseStickerZip", () => {
 `;
 
         const parsed = await parseStickerZip(
-            telegramStickersZip(golden, { "001.tgs": "lottie", "002.webp": fakeWebp("2") }),
+            telegramStickersZip(golden, { "001.tgs": fakeTgs("1"), "002.webp": fakeWebp("2") }),
         );
 
         expect(parsed).toMatchObject({
@@ -110,10 +115,14 @@ describe("parseStickerZip", () => {
             name: "Tiny",
             stickerType: "custom_emoji",
             icon: undefined,
-            stickers: [{ emoji: [], kind: "still", width: 100, height: 100 }],
-            skipped: { animated: 1, video: 0, invalid: 0 },
+            stickers: [
+                { emoji: ["🎉"], kind: "animated", width: 100, height: 100 },
+                { emoji: [], kind: "still", width: 100, height: 100 },
+            ],
+            skipped: 0,
         });
-        expect(await bytesOf(parsed.stickers[0].blob)).toEqual([...fakeWebp("2")]);
+        expect(await bytesOf(parsed.stickers[0].blob)).toEqual([...fakeTgs("1")]);
+        expect(await bytesOf(parsed.stickers[1].blob)).toEqual([...fakeWebp("2")]);
     });
 
     it("ignores fields it doesn't know, as the format may gain them within its version", async () => {
@@ -295,24 +304,21 @@ describe("parseStickerZip", () => {
             await expect(parseStickerZip(tooManyStickers)).rejects.toEqual(problem(StickerZipError.TooLarge));
         });
 
-        it("a set without a sticker it can import, saying what was left out", async () => {
-            const onlyMoving = telegramStickersZip(
+        it("a set without a sticker that can be read", async () => {
+            const unreadable = telegramStickersZip(
                 telegramManifest({
                     stickers: [
                         manifestSticker("001.tgs", { kind: "animated" }),
                         manifestSticker("002.webm", { kind: "video" }),
-                        manifestSticker("003.webm", { kind: "video" }),
-                        manifestSticker("004.webp", { width: 0 }),
+                        manifestSticker("003.webp", { width: 0 }),
                     ],
                 }),
-                { "001.tgs": "lottie", "002.webm": "video", "003.webm": "video", "004.webp": fakeWebp("4") },
+                { "001.tgs": "lottie", "002.webm": "video", "003.webp": fakeWebp("3") },
             );
 
-            await expect(parseStickerZip(onlyMoving)).rejects.toEqual(
-                problem(StickerZipError.Empty, { skipped: { animated: 1, video: 2, invalid: 1 } }),
-            );
+            await expect(parseStickerZip(unreadable)).rejects.toEqual(problem(StickerZipError.Empty));
             await expect(parseStickerZip(telegramStickersZip(telegramManifest({ stickers: [] })))).rejects.toEqual(
-                problem(StickerZipError.Empty, { skipped: { animated: 0, video: 0, invalid: 0 } }),
+                problem(StickerZipError.Empty),
             );
         });
     });
@@ -327,10 +333,10 @@ describe("parseStickerZip", () => {
         expect(parsed.stickers).toHaveLength(1);
         expect(await bytesOf(parsed.stickers[0].blob)).toEqual([...fakeWebp("1")]);
         expect(parsed.icon).toBeUndefined();
-        expect(parsed.skipped).toEqual({ animated: 0, video: 0, invalid: 0 });
+        expect(parsed.skipped).toBe(0);
     });
 
-    it("counts stickers the manifest describes wrongly, or whose file isn't a WebP, and reads the rest", async () => {
+    it("counts stickers described wrongly, or whose file isn't what it claims, and reads the rest", async () => {
         const stickers = [
             manifestSticker("001.webp"),
             manifestSticker("002.webp", { kind: "animated" }),
@@ -349,15 +355,34 @@ describe("parseStickerZip", () => {
             ["001", "002", "003", "004", "005", "006", "008"].map((counter) => [`${counter}.webp`, fakeWebp(counter)]),
         );
         files["009.webp"] = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+        stickers.push(
+            manifestSticker("012.tgs", { kind: "animated" }),
+            manifestSticker("013.tgs", { kind: "animated" }),
+            manifestSticker("014.webm", { kind: "video" }),
+            manifestSticker("015.webm", { kind: "video" }),
+        );
+        files["012.tgs"] = fakeTgs("012");
+        files["013.tgs"] = fakeWebp("013");
+        files["014.webm"] = fakeWebm("014");
+        files["015.webm"] = fakeTgs("015");
 
         const parsed = await parseStickerZip(telegramStickersZip(telegramManifest({ stickers }), files));
 
         expect(await Promise.all(parsed.stickers.map((sticker) => bytesOf(sticker.blob)))).toEqual([
             [...fakeWebp("001")],
             [...fakeWebp("008")],
+            [...fakeTgs("012")],
+            [...fakeWebm("014")],
         ]);
-        // 002 to 006 are described wrongly, 007 is missing, 001 comes twice, 009 is a PNG, and two aren't stickers
-        expect(parsed.skipped).toEqual({ animated: 0, video: 0, invalid: 10 });
+        expect(parsed.stickers.map((sticker) => sticker.blob.type)).toEqual([
+            "image/webp",
+            "image/webp",
+            "application/x-tgsticker",
+            "video/webm",
+        ]);
+        // 002 to 006 are described wrongly, 007 is missing, 001 comes twice, 009 is a PNG, two aren't stickers, and
+        // 013 and 015 aren't the kind they claim
+        expect(parsed.skipped).toBe(12);
     });
 
     it("keeps emoji alone, without repeats, 20 at most", async () => {
@@ -392,7 +417,7 @@ describe("parseStickerZip", () => {
         });
     });
 
-    it("leaves out an icon that is animated, missing or not a WebP", async () => {
+    it("reads the icon of each kind, and leaves out one that is missing or not what it claims", async () => {
         const icon = async (
             fields: Record<string, unknown>,
             files: Record<string, Uint8Array | string>,
@@ -406,5 +431,11 @@ describe("parseStickerZip", () => {
         expect(await bytesOf((await icon({ icon: "icon.webp" }, { "icon.webp": fakeWebp("icon") }))!)).toEqual([
             ...fakeWebp("icon"),
         ]);
+        await expect(icon({ icon: "icon.tgs" }, { "icon.tgs": fakeTgs("icon") })).resolves.toMatchObject({
+            type: "application/x-tgsticker",
+        });
+        await expect(icon({ icon: "icon.webm" }, { "icon.webm": fakeWebm("icon") })).resolves.toMatchObject({
+            type: "video/webm",
+        });
     });
 });

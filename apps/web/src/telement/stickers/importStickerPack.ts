@@ -25,8 +25,8 @@ import {
     packContentSize,
     type PackLocation,
 } from "./ImagePackWriter";
-import type { ParsedStickerZip, SkippedStickers, ZipSticker } from "./parseStickerZip";
-import { prepareStickerImage, StickerImageProblem } from "./prepareStickerImage";
+import type { ParsedStickerZip, ZipSticker } from "./parseStickerZip";
+import { type PreparedStickerImage, prepareStickerImage, StickerImageProblem } from "./prepareStickerImage";
 import { stickerDisplaySize } from "./stickerSize";
 import { uploadStickerImage } from "./uploadStickerImage";
 
@@ -62,8 +62,8 @@ export interface StickerPackDraft {
     stickers: ZipSticker[];
     /** Where the pack came from, as {@link PACK_IMPORT_FIELD}, so that importing the set again can be told. */
     meta: ImagePackMeta;
-    /** The set's stickers left out of the import, on its first pack only, for the editor to name. */
-    skipped?: SkippedStickers;
+    /** How many of the set's stickers couldn't be read from the zip, on its first pack only, for the editor to say. */
+    skipped?: number;
     /** The user's pack that saving writes over, keeping its place, for an update of a set imported before. */
     replaces?: PackLocation;
 }
@@ -150,7 +150,8 @@ function locationOf(pack: ImagePack | undefined): PackLocation | undefined {
  */
 function expectedSticker(url: string, sticker: ZipSticker): NewSticker {
     const display = stickerDisplaySize(sticker.width, sticker.height);
-    // As uploadStickerImage describes a still sticker, which is its own thumbnail
+    // As uploadStickerImage describes a still sticker, which is its own thumbnail. An animated or video one takes no
+    // more: its type is as long, its still is another upload's URL of the same length, and its flags are shorter.
     const info: ImageInfo = {
         ...display,
         "mimetype": "image/webp",
@@ -279,20 +280,30 @@ function delay(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /**
- * Makes an imported sticker ready and uploads it, as the editor does with an image added (`prepareStickerImage`, then
- * `uploadStickerImage`), but keeps it at its own size when smaller than 512px, as a custom emoji set's 100px images
- * are made, and, as an import uploads many stickers, tries a failed upload once more, after the time a rate-limiting
- * server asks for.
+ * Makes an imported sticker ready and uploads it, as the editor does with a file added (`prepareStickerImage`, then
+ * `uploadStickerImage`), which converts an animated one to video, but keeps it at its own size when smaller than
+ * 512px, as a custom emoji set's 100px images are made, and, as an import uploads many stickers, tries a failed upload
+ * once more, after the time a rate-limiting server asks for.
  *
- * @throws StickerImageProblem when its image can't become a sticker
+ * @param onPrepared - Called once the sticker is ready to upload, such as an animated one once converted.
+ * @throws StickerImageProblem when its file can't become a sticker
  * @throws the upload's error when it fails twice, or the signal's reason once it fires
  */
 export async function uploadImportedSticker(
     client: MatrixClient,
     file: Blob,
-    { abortController, progressHandler }: Pick<UploadOpts, "progressHandler"> & { abortController: AbortController },
+    {
+        abortController,
+        progressHandler,
+        onPrepared,
+    }: Pick<UploadOpts, "progressHandler"> & {
+        abortController: AbortController;
+        onPrepared?: (prepared: PreparedStickerImage) => void;
+    },
 ): Promise<{ url: string; info: ImageInfo }> {
-    const prepared = await prepareStickerImage(file, { upscale: false });
+    const prepared = await prepareStickerImage(file, { upscale: false, signal: abortController.signal });
+    abortController.signal.throwIfAborted();
+    onPrepared?.(prepared);
     const upload = (): ReturnType<typeof uploadStickerImage> =>
         uploadStickerImage(client, prepared, { abortController, progressHandler });
     return upload().catch(async (e) => {

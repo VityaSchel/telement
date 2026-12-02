@@ -40,13 +40,14 @@ import {
     PackTooLargeError,
     type PackWriteResult,
     preparePackIcon,
+    type PreparedStickerImage,
     prepareStickerImage,
     showStickerToast,
-    type SkippedStickers,
     stickerAnimation,
     StickerImageError,
     StickerImageProblem,
     type StickerPackDraft,
+    TGS,
     uploadImportedSticker,
     uploadStickerImage,
     watchStickerAnimation,
@@ -128,18 +129,9 @@ function problemText(error: unknown): string {
     }
 }
 
-/** What the editor says of an imported set's stickers left out, the animated and video ones, if any. */
-function skippedNotice(skipped?: SkippedStickers): string | undefined {
-    const { animated = 0, video = 0 } = skipped ?? {};
-    if (animated > 0 && video > 0) {
-        return _t("telement|stickers|import_skipped_animated_video", {
-            animated: _t("telement|stickers|import_count_animated", { count: animated }),
-            video: _t("telement|stickers|import_count_video", { count: video }),
-        });
-    }
-    if (animated > 0) return _t("telement|stickers|import_skipped_animated", { count: animated });
-    if (video > 0) return _t("telement|stickers|import_skipped_video", { count: video });
-    return undefined;
+/** What the editor says of an imported set's stickers that couldn't be read from the zip and were left out, if any. */
+function skippedNotice(skipped = 0): string | undefined {
+    return skipped > 0 ? _t("telement|stickers|import_skipped", { count: skipped }) : undefined;
 }
 
 /**
@@ -222,7 +214,7 @@ export class StickerPackEditorViewModel
                 emoji,
                 status: "uploading",
                 progress: 0,
-                preview: { src: this.objectUrl(blob) },
+                preview: this.pickedPreview(blob),
                 abort: new AbortController(),
             },
             blob,
@@ -234,8 +226,8 @@ export class StickerPackEditorViewModel
             avatarUrl: pack?.content.pack?.avatar_url,
             emoji: Object.fromEntries(packStickers.map((sticker) => [sticker.shortcode!, sticker.emoji])),
         };
-        // The set's icon shows at once, and goes back to the first sticker if it can't be uploaded
-        if (draft?.icon) this.iconPreview = this.objectUrl(draft.icon);
+        // The set's icon shows at once when it is an image, and goes back to the first sticker if it can't be uploaded
+        if (draft?.icon?.type.startsWith("image/")) this.iconPreview = this.objectUrl(draft.icon);
         this.refresh();
 
         this.disposables.track(watchStickerAnimation(() => this.snapshot.merge({ animation: stickerAnimation() })));
@@ -251,6 +243,15 @@ export class StickerPackEditorViewModel
             });
         }
         for (const [sticker, blob] of draftStickers) this.queueUpload(sticker.id, blob, true);
+    }
+
+    /**
+     * How a file shows as it is picked, before it is made ready: as the image or the video it is, while an animation
+     * (TGS), which the browser can't show, shows once it is converted.
+     */
+    private pickedPreview(file: Blob): EditorSticker["preview"] {
+        if (file.type === TGS || (file instanceof File && /\.tgs$/i.test(file.name))) return undefined;
+        return { src: this.objectUrl(file), video: file.type.startsWith("video/") };
     }
 
     private objectUrl(blob: Blob): string {
@@ -403,7 +404,7 @@ export class StickerPackEditorViewModel
                 emoji: [],
                 status: "uploading",
                 progress: 0,
-                preview: { src: this.objectUrl(file) },
+                preview: this.pickedPreview(file),
                 abort: new AbortController(),
             },
             file,
@@ -438,8 +439,24 @@ export class StickerPackEditorViewModel
     }
 
     /**
-     * Makes an image a sticker and uploads it, showing its progress. An imported sticker keeps its own size and is
-     * tried twice (see `uploadImportedSticker`).
+     * Shows a sticker as it was made ready, when that changed what shows: an animated image's still, and a video's
+     * still, or for an animation the video it was converted to. A file kept as it was picked keeps showing as it did,
+     * so that a playing video doesn't load again.
+     */
+    private showPrepared(id: string, prepared: PreparedStickerImage, picked: Blob): void {
+        if (!prepared.still) return;
+        const shown = this.stickers.find((sticker) => sticker.id === id)?.preview;
+        const preview = {
+            src: prepared.file === picked && shown ? shown.src : this.objectUrl(prepared.file),
+            stillSrc: this.objectUrl(prepared.still.file),
+            video: prepared.file.type.startsWith("video/"),
+        };
+        this.changeSticker(id, { preview });
+    }
+
+    /**
+     * Makes an image, a video or an animation a sticker and uploads it, showing its progress. An imported sticker keeps
+     * its own size and is tried twice (see `uploadImportedSticker`).
      */
     private async upload(id: string, file: Blob, imported: boolean): Promise<void> {
         const abortController = this.stickers.find((sticker) => sticker.id === id)?.abort;
@@ -448,19 +465,15 @@ export class StickerPackEditorViewModel
         const { client } = this.props;
         const progressHandler = ({ loaded, total }: { loaded: number; total: number }): void =>
             this.changeSticker(id, { progress: total ? loaded / total : 0 });
+        const onPrepared = (prepared: PreparedStickerImage): void => this.showPrepared(id, prepared, file);
         try {
             let uploaded: { url: string; info: ImageInfo };
             if (imported) {
-                uploaded = await uploadImportedSticker(client, file, { abortController, progressHandler });
+                uploaded = await uploadImportedSticker(client, file, { abortController, progressHandler, onPrepared });
             } else {
-                const prepared = await prepareStickerImage(file);
-                if (prepared.still) {
-                    const preview = {
-                        src: this.objectUrl(prepared.file),
-                        stillSrc: this.objectUrl(prepared.still.file),
-                    };
-                    this.changeSticker(id, { preview });
-                }
+                const prepared = await prepareStickerImage(file, { signal: abortController.signal });
+                abortController.signal.throwIfAborted();
+                onPrepared(prepared);
                 uploaded = await uploadStickerImage(client, prepared, { abortController, progressHandler });
             }
             this.changeSticker(id, { ...uploaded, status: "ready", progress: undefined, abort: undefined });

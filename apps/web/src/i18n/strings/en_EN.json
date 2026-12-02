@@ -3293,31 +3293,15 @@
             },
             "import_again_title": "Update %(name)s?",
             "import_again_update": "Update",
-            "import_count_animated": {
-                "one": "%(count)s animated sticker",
-                "other": "%(count)s animated stickers"
-            },
-            "import_count_video": {
-                "one": "%(count)s video sticker",
-                "other": "%(count)s video stickers"
-            },
             "import_damaged": "This sticker zip is damaged and can't be imported.",
             "import_failed": "Couldn't import the stickers",
             "import_newer_version": "This zip needs a newer version of Telement.",
             "import_not_sticker_set": "This zip isn't a sticker set from @%(bot)s.",
             "import_not_zip": "This file isn't a zip, or it's damaged.",
-            "import_only_animated": "This set has only animated stickers, which can't be imported yet.",
-            "import_only_animated_video": "This set has only animated and video stickers, which can't be imported yet.",
-            "import_only_video": "This set has only video stickers, which can't be imported yet.",
             "import_pack": "Import a pack",
-            "import_skipped_animated": {
-                "one": "%(count)s animated sticker can't be imported yet.",
-                "other": "%(count)s animated stickers can't be imported yet."
-            },
-            "import_skipped_animated_video": "%(animated)s and %(video)s can't be imported yet.",
-            "import_skipped_video": {
-                "one": "%(count)s video sticker can't be imported yet.",
-                "other": "%(count)s video stickers can't be imported yet."
+            "import_skipped": {
+                "one": "%(count)s sticker couldn't be read and was left out.",
+                "other": "%(count)s stickers couldn't be read and were left out."
             },
             "import_too_large": "This zip is too large to be a sticker set.",
             "import_unreadable": "None of this set's stickers can be read.",

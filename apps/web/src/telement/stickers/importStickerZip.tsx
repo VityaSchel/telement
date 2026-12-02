@@ -49,13 +49,8 @@ function problemText(error: unknown): string {
             return _t("telement|stickers|import_newer_version");
         case StickerZipError.TooLarge:
             return _t("telement|stickers|import_too_large");
-        case StickerZipError.Empty: {
-            const { animated = 0, video = 0 } = error.skipped ?? {};
-            if (animated > 0 && video > 0) return _t("telement|stickers|import_only_animated_video");
-            if (animated > 0) return _t("telement|stickers|import_only_animated");
-            if (video > 0) return _t("telement|stickers|import_only_video");
+        case StickerZipError.Empty:
             return _t("telement|stickers|import_unreadable");
-        }
     }
 }
 

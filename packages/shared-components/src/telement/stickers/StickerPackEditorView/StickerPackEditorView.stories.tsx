@@ -17,7 +17,7 @@ import {
 } from "./StickerPackEditorView";
 import { useMockedViewModel } from "../../../core/viewmodel/useMockedViewModel";
 import { withViewDocs } from "../../../../.storybook/withViewDocs";
-import { emojiImage, emojiStickers } from "../stickers-mock";
+import { ballVideoSticker, emojiImage, emojiStickers } from "../stickers-mock";
 
 type StickerPackEditorViewProps = StickerPackEditorViewSnapshot & StickerPackEditorViewActions;
 
@@ -163,23 +163,34 @@ export const Uploading: Story = {
 
 /**
  * An imported Telegram set to review, opened at once: its stickers upload in their tiles, with their emoji already, a
- * note says which ones the import left out, and there is no Delete pack.
+ * video one shows its still (looping is off here), an animated one shows once converted, a note says how many the zip
+ * held that couldn't be read, and there is no Delete pack.
  */
 export const Imported: Story = {
     args: {
         name: "Ocean pals",
         iconSrc: emojiImage("🐙"),
         hasOwnIcon: true,
-        notice: "12 animated stickers can't be imported yet.",
-        stickers: emojiStickers(["🐙", "🐳", "🐬", "🐠", "🦀", "🦞", "🐡", "🐟", "🦩"]).map(
-            (sticker, index): StickerPackEditorSticker => ({
+        notice: "2 stickers couldn't be read and were left out.",
+        animation: "hover",
+        stickers: [
+            ...emojiStickers(["🐙", "🐳", "🐬", "🐠"]).map((sticker, index): StickerPackEditorSticker => ({
                 ...sticker,
                 id: `new-${index}`,
                 emoji: [sticker.label],
-                status: index < 4 ? "ready" : "uploading",
-                progress: index === 4 ? 0.6 : index > 4 ? 0 : undefined,
-            }),
-        ),
+                status: "ready",
+            })),
+            { ...ballVideoSticker("new-4", "🐡"), emoji: ["🐡"], status: "ready" },
+            { ...ballVideoSticker("new-5", "🦀"), emoji: ["🦀"], status: "uploading", progress: 0.6 },
+            { id: "new-6", src: "", label: "🦞", emoji: ["🦞"], status: "uploading", progress: 0 },
+            ...emojiStickers(["🐟", "🦩"]).map((sticker, index): StickerPackEditorSticker => ({
+                ...sticker,
+                id: `new-${index + 7}`,
+                emoji: [sticker.label],
+                status: "uploading",
+                progress: 0,
+            })),
+        ],
         canDelete: false,
         canSave: false,
         note: {

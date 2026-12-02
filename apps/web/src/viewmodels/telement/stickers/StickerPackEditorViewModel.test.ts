@@ -20,6 +20,7 @@ import {
     ImagePackRoomsEventType,
 } from "../../../telement/stickers/imagePackEvents";
 import { MAX_STICKERS_PER_PACK } from "../../../telement/stickers/ImagePackWriter";
+import type { ZipSticker } from "../../../telement/stickers/parseStickerZip";
 import {
     preparePackIcon,
     prepareStickerImage,
@@ -238,6 +239,54 @@ describe("StickerPackEditorViewModel", () => {
         (await upload(0)).resolve({ url: "mxc://example.org/cat", info: {} });
         await vi.waitFor(() => expect(vm.getSnapshot().stickers[3].status).toBe("ready"));
         expect(vm.getSnapshot().stickers[3].src).toBe("blob:cat.png");
+    });
+
+    it("shows a video added by hand as a video with its still, and sends it to be uploaded as it is", async () => {
+        editMoods();
+        const clip = new File(["clip"], "clip.webm", { type: "video/webm" });
+        vi.mocked(prepareStickerImage).mockResolvedValueOnce({
+            file: clip,
+            width: 512,
+            height: 512,
+            animated: true,
+            still: { file: new File(["s"], "clip-still.webp"), width: 256, height: 256 },
+            large: false,
+        });
+
+        vm.addFiles([clip]);
+
+        await vi.waitFor(() =>
+            expect(vm.getSnapshot().stickers[3]).toMatchObject({
+                src: "blob:clip.webm",
+                stillSrc: "blob:clip-still.webp",
+                video: true,
+            }),
+        );
+        // The video kept as it was picked isn't loaded again
+        expect(vi.mocked(URL.createObjectURL).mock.calls.filter(([blob]) => blob === clip)).toHaveLength(1);
+        expect(prepareStickerImage).toHaveBeenCalledWith(clip, { signal: expect.any(AbortSignal) });
+        expect(vi.mocked(uploadStickerImage).mock.calls[0][1]).toMatchObject({ file: clip, animated: true });
+    });
+
+    it("shows an animation added by hand only once it is converted, as the browser can't show its file", async () => {
+        editMoods();
+        let converted: (value: Awaited<ReturnType<typeof prepareStickerImage>>) => void = () => {};
+        vi.mocked(prepareStickerImage).mockReturnValueOnce(new Promise((resolve) => (converted = resolve)));
+
+        vm.addFiles([new File(["lottie"], "dance.tgs")]);
+
+        expect(vm.getSnapshot().stickers[3]).toMatchObject({ src: "", status: "uploading" });
+        converted({
+            file: new File(["webm"], "dance.webm", { type: "video/webm" }),
+            width: 512,
+            height: 512,
+            animated: true,
+            still: { file: new File(["s"], "dance-still.webp"), width: 256, height: 256 },
+            large: false,
+        });
+        await vi.waitFor(() =>
+            expect(vm.getSnapshot().stickers[3]).toMatchObject({ src: "blob:dance.webm", video: true }),
+        );
     });
 
     it("says why an image couldn't become a sticker, and drops it when asked", async () => {
@@ -459,10 +508,10 @@ describe("StickerPackEditorViewModel", () => {
 
         describe("from an imported set's draft", () => {
             const source = { source: "telegram", name: "Cats_by_x" };
-            const zipSticker = (name: string, emoji: string[]) => ({
+            const zipSticker = (name: string, emoji: string[]): ZipSticker => ({
                 blob: new File([name], `${name}.webp`, { type: "image/webp" }),
                 emoji,
-                kind: "still" as const,
+                kind: "still",
                 width: 512,
                 height: 512,
             });
@@ -498,8 +547,8 @@ describe("StickerPackEditorViewModel", () => {
                 expect(
                     vi.mocked(prepareStickerImage).mock.calls.map(([file, options]) => [(file as File).name, options]),
                 ).toEqual([
-                    ["cat.webp", { upscale: false }],
-                    ["dog.webp", { upscale: false }],
+                    ["cat.webp", { upscale: false, signal: expect.any(AbortSignal) }],
+                    ["dog.webp", { upscale: false, signal: expect.any(AbortSignal) }],
                 ]);
 
                 (await upload(0)).resolve({ url: "mxc://example.org/cat", info: { w: 256, h: 256 } });
@@ -616,24 +665,75 @@ describe("StickerPackEditorViewModel", () => {
             });
 
             it.each([
-                [{ animated: 12, video: 0, invalid: 0 }, "12 animated stickers can't be imported yet."],
-                [{ animated: 1, video: 0, invalid: 2 }, "1 animated sticker can't be imported yet."],
-                [{ animated: 0, video: 3, invalid: 0 }, "3 video stickers can't be imported yet."],
-                [{ animated: 0, video: 1, invalid: 0 }, "1 video sticker can't be imported yet."],
-                [
-                    { animated: 2, video: 1, invalid: 0 },
-                    "2 animated stickers and 1 video sticker can't be imported yet.",
-                ],
-                [
-                    { animated: 1, video: 3, invalid: 0 },
-                    "1 animated sticker and 3 video stickers can't be imported yet.",
-                ],
-                [{ animated: 0, video: 0, invalid: 1 }, undefined],
+                [12, "12 stickers couldn't be read and were left out."],
+                [1, "1 sticker couldn't be read and was left out."],
+                [0, undefined],
                 [undefined, undefined],
-            ])("notes the animated and video stickers the import left out, %j", (skipped, notice) => {
+            ])("notes the stickers the zip held that couldn't be read, %j", (skipped, notice) => {
                 createVm({ draft: { ...draft(), skipped } });
 
                 expect(vm.getSnapshot().notice).toBe(notice);
+            });
+
+            it("shows a video sticker as a video at once, and an animated one once converted", async () => {
+                const video: ZipSticker = {
+                    ...zipSticker("clip", ["🎬"]),
+                    kind: "video",
+                    blob: new File(["clip"], "clip.webm", { type: "video/webm" }),
+                };
+                const animated: ZipSticker = {
+                    ...zipSticker("dance", ["💃"]),
+                    kind: "animated",
+                    blob: new File(["dance"], "dance.tgs", { type: "application/x-tgsticker" }),
+                };
+                let converted: (value: Awaited<ReturnType<typeof prepareStickerImage>>) => void = () => {};
+                vi.mocked(prepareStickerImage).mockImplementation(async (file) =>
+                    (file as File).name === "dance.tgs"
+                        ? new Promise((resolve) => (converted = resolve))
+                        : {
+                              file,
+                              width: 512,
+                              height: 512,
+                              animated: true,
+                              still: { file: new File(["s"], "clip-still.webp"), width: 256, height: 256 },
+                              large: false,
+                          },
+                );
+                createVm({ draft: { ...draft([video, animated]), icon: undefined } });
+
+                expect(vm.getSnapshot().stickers.map(({ src, stillSrc, video }) => ({ src, stillSrc, video }))).toEqual(
+                    [
+                        { src: "blob:clip.webm", stillSrc: undefined, video: true },
+                        { src: "", stillSrc: undefined, video: undefined },
+                    ],
+                );
+                await vi.waitFor(() => expect(vm.getSnapshot().stickers[0].stillSrc).toBe("blob:clip-still.webp"));
+                // The pack shows its first sticker's still, as a video can't be an icon
+                expect(vm.getSnapshot().iconSrc).toBe("blob:clip-still.webp");
+
+                converted({
+                    file: new File(["webm"], "dance.webm", { type: "video/webm" }),
+                    width: 512,
+                    height: 512,
+                    animated: true,
+                    still: { file: new File(["s"], "dance-still.webp"), width: 256, height: 256 },
+                    large: false,
+                });
+                await vi.waitFor(() =>
+                    expect(vm.getSnapshot().stickers[1]).toMatchObject({
+                        src: "blob:dance.webm",
+                        stillSrc: "blob:dance-still.webp",
+                        video: true,
+                        status: "uploading",
+                    }),
+                );
+            });
+
+            it("shows a set's icon that is a video or an animation only once it is made a still", () => {
+                createVm({ draft: { ...draft(), icon: new File(["i"], "icon.webm", { type: "video/webm" }) } });
+
+                expect(vm.getSnapshot()).toMatchObject({ iconBusy: true, iconSrc: "blob:cat.webp" });
+                expect(preparePackIcon).toHaveBeenCalledWith(expect.objectContaining({ name: "icon.webm" }));
             });
 
             it("asks before throwing it away, though nothing was changed", async () => {

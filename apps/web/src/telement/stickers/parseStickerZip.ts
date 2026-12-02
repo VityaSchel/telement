@@ -7,14 +7,14 @@ Please see LICENSE files in the repository root for full details.
 
 import { type UnzipFileInfo, unzipSync } from "fflate";
 
-import { sniffStickerType } from "./prepareStickerImage";
+import { sniffStickerType, TGS, WEBM } from "./prepareStickerImage";
 import { stickerEmojiList } from "./stickerEmoji";
 
 /*
  * Reads the zip the telegram-stickers-zip bot sends for a Telegram sticker set: Telegram's original files, named by a
  * counter, and a manifest.json describing them (FORMAT.md in the bot's repository). The bot converts nothing, so the
- * zip holds WebP still stickers, TGS (gzipped Lottie) animated ones and WebM video ones; Telement imports the still
- * ones for now and counts the others. Everything in the zip is untrusted.
+ * zip holds WebP still stickers, TGS (gzipped Lottie) animated ones and WebM video ones, which Telement imports as they
+ * are, converting the animated ones to WebM as they upload. Everything in the zip is untrusted.
  */
 
 /** The biggest zip read: the bot's are at most 50 MB, the Bot API's upload limit. */
@@ -40,7 +40,7 @@ const MANIFEST = "manifest.json";
 /** The only names the bot gives entries: the manifest, the set's icon and the stickers' counter names. */
 const ENTRY_NAME = /^(?:manifest\.json|icon\.(?:webp|tgs|webm)|[0-9]{3}\.(?:webp|tgs|webm))$/;
 const STICKER_FILE = /^[0-9]{3}\.(webp|tgs|webm)$/;
-const STILL_ICON = "icon.webp";
+const ICON_FILE = /^icon\.(webp|tgs|webm)$/;
 /** A set's short name, as in `t.me/addstickers/<name>`. */
 const SET_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 /** Control characters and the marks that override the text's direction, which have no place in a title. */
@@ -56,6 +56,9 @@ export type TelegramStickerKind = "still" | "animated" | "video";
 
 const EXTENSIONS: Record<TelegramStickerKind, string> = { still: "webp", animated: "tgs", video: "webm" };
 
+/** The type of each kind's file, which its first bytes must show. */
+const TYPES: Record<TelegramStickerKind, string> = { still: "image/webp", animated: TGS, video: WEBM };
+
 /**
  * What a Telegram set holds: stickers, masks (stickers placed on faces in photos) or custom emoji.
  */
@@ -65,7 +68,7 @@ export type TelegramStickerType = "regular" | "mask" | "custom_emoji";
  * A sticker read from the zip.
  */
 export interface ZipSticker {
-    /** Telegram's original file. */
+    /** Telegram's original file, with the type of its kind. */
     blob: Blob;
     /** Its emoji, as a sticker keeps them: emoji only, without repeats, 20 at most. Possibly none. */
     emoji: string[];
@@ -73,18 +76,6 @@ export interface ZipSticker {
     /** Its size in pixels, as Telegram reports it. */
     width: number;
     height: number;
-}
-
-/**
- * How many of a set's stickers were left out, by why.
- */
-export interface SkippedStickers {
-    /** TGS animations, which Telement doesn't import yet. */
-    animated: number;
-    /** WebM videos, which Telement doesn't import yet. */
-    video: number;
-    /** Stickers the manifest describes wrongly, whose file is missing, or whose image can't be read. */
-    invalid: number;
 }
 
 /**
@@ -96,11 +87,15 @@ export interface ParsedStickerZip {
     /** The set's short name, as in `t.me/addstickers/<name>`, which tells the set again on a later import. */
     name: string;
     stickerType: TelegramStickerType;
-    /** The set's icon, when it is a still WebP. */
+    /** The set's icon, a WebP, TGS or WebM file with the type of its kind. */
     icon?: Blob;
-    /** The stickers Telement can import, in the set's order: its still ones, for now. */
+    /** The stickers, in the set's order. */
     stickers: ZipSticker[];
-    skipped: SkippedStickers;
+    /**
+     * How many stickers were left out: described wrongly by the manifest, missing, or not the file their kind
+     * says.
+     */
+    skipped: number;
 }
 
 /**
@@ -121,7 +116,7 @@ export enum StickerZipError {
     TooLarge = "too_large",
     /** An entry the bot never writes: an odd or repeated name, a folder, or an unknown compression. */
     BadEntry = "bad_entry",
-    /** No sticker Telement can import, as {@link StickerZipProblem.skipped} tells. */
+    /** No sticker that can be read. */
     Empty = "empty",
 }
 
@@ -131,17 +126,14 @@ export enum StickerZipError {
 export class StickerZipProblem extends Error {
     /** For {@link StickerZipError.UnsupportedVersion}, the manifest's version when it is a number. */
     public readonly version?: number;
-    /** For {@link StickerZipError.Empty}, the stickers left out. */
-    public readonly skipped?: SkippedStickers;
 
     public constructor(
         public readonly reason: StickerZipError,
-        { version, skipped }: { version?: number; skipped?: SkippedStickers } = {},
+        { version }: { version?: number } = {},
     ) {
         super(`The sticker zip can't be imported: ${reason}`);
         this.name = "StickerZipProblem";
         this.version = version;
-        this.skipped = skipped;
     }
 }
 
@@ -223,6 +215,12 @@ function cleanTitle(title: string, name: string): string {
     return Array.from(text).slice(0, MAX_TITLE_LENGTH).join("").trim() || name;
 }
 
+/** The kind of the set's icon by its name, for one of the bot's names. */
+function iconFileKind(name: string): TelegramStickerKind | undefined {
+    const extension = ICON_FILE.exec(name)?.[1];
+    return (Object.keys(EXTENSIONS) as TelegramStickerKind[]).find((kind) => EXTENSIONS[kind] === extension);
+}
+
 function stickerType(value: unknown): TelegramStickerType {
     return value === "mask" || value === "custom_emoji" ? value : "regular";
 }
@@ -246,12 +244,13 @@ function readManifestSticker(value: unknown): ManifestSticker | undefined {
 /**
  * Reads a Telegram sticker set from the zip the telegram-stickers-zip bot sends. The zip is read into memory once,
  * within {@link MAX_STICKER_ZIP_BYTES}, and every entry is checked before any is extracted: only the bot's names, each
- * once, within the caps on their number and sizes. Only the manifest, the still stickers and a still icon are then
- * extracted; animated and video stickers are counted and left in the zip, as are stickers the manifest describes
- * wrongly or whose file isn't the WebP it claims to be, and files the manifest doesn't name are left there too, as a
- * later bot may add some. Fields the format may gain within its version are ignored.
+ * once, within the caps on their number and sizes. Only the manifest, the stickers it names and the icon are then
+ * extracted, each file checked by its first bytes against the kind it claims (WebP, TGS or WebM; what is inside is
+ * checked as it is made a sticker). Stickers the manifest describes wrongly, or whose file isn't what it claims, are
+ * counted and left out, and files the manifest doesn't name are left in the zip, as a later bot may add some. Fields
+ * the format may gain within its version are ignored.
  *
- * @throws StickerZipProblem when the zip can't be imported, or holds no sticker Telement can import
+ * @throws StickerZipProblem when the zip can't be imported, or holds no sticker that can be read
  */
 export async function parseStickerZip(file: Blob): Promise<ParsedStickerZip> {
     if (file.size > MAX_STICKER_ZIP_BYTES) throw new StickerZipProblem(StickerZipError.TooLarge);
@@ -266,45 +265,44 @@ export async function parseStickerZip(file: Blob): Promise<ParsedStickerZip> {
     }
     if (stickers.length > MAX_STICKER_ZIP_ENTRIES) throw new StickerZipProblem(StickerZipError.TooLarge);
 
-    const skipped: SkippedStickers = { animated: 0, video: 0, invalid: 0 };
+    let skipped = 0;
     const used = new Set<string>();
-    const still: ManifestSticker[] = [];
+    const listed: ManifestSticker[] = [];
     for (const value of stickers) {
         const sticker = readManifestSticker(value);
         if (!sticker || !sizes.has(sticker.file) || used.has(sticker.file)) {
-            skipped.invalid++;
+            skipped++;
             continue;
         }
         used.add(sticker.file);
-        if (sticker.kind === "animated") skipped.animated++;
-        else if (sticker.kind === "video") skipped.video++;
-        else still.push(sticker);
+        listed.push(sticker);
     }
 
-    const wanted = new Set(still.map((sticker) => sticker.file));
-    if (icon === STILL_ICON && sizes.has(STILL_ICON)) wanted.add(STILL_ICON);
+    const iconKind = typeof icon === "string" && sizes.has(icon) ? iconFileKind(icon) : undefined;
+    const wanted = new Set(listed.map((sticker) => sticker.file));
+    if (iconKind) wanted.add(icon as string);
     const files = unzip(data, ({ name }) => wanted.has(name));
-    /** An extracted file as a WebP image, if it is whole and is one. */
-    const webp = async (entry: string): Promise<Blob | undefined> => {
+    /** An extracted file as the kind it claims to be, if it is whole and starts as one does. */
+    const extracted = async (entry: string, kind: TelegramStickerKind): Promise<Blob | undefined> => {
         const bytes = files[entry];
         if (bytes?.length !== sizes.get(entry)) return undefined;
-        const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "image/webp" });
-        return (await sniffStickerType(blob)) === "image/webp" ? blob : undefined;
+        const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: TYPES[kind] });
+        return (await sniffStickerType(blob)) === TYPES[kind] ? blob : undefined;
     };
 
     const parsed: ZipSticker[] = [];
-    for (const { file: entry, ...sticker } of still) {
-        const blob = await webp(entry);
+    for (const { file: entry, ...sticker } of listed) {
+        const blob = await extracted(entry, sticker.kind);
         if (blob) parsed.push({ blob, ...sticker });
-        else skipped.invalid++;
+        else skipped++;
     }
-    if (parsed.length === 0) throw new StickerZipProblem(StickerZipError.Empty, { skipped });
+    if (parsed.length === 0) throw new StickerZipProblem(StickerZipError.Empty);
 
     return {
         title: cleanTitle(title, name),
         name,
         stickerType: stickerType(manifest.sticker_type),
-        icon: wanted.has(STILL_ICON) ? await webp(STILL_ICON) : undefined,
+        icon: iconKind ? await extracted(icon as string, iconKind) : undefined,
         stickers: parsed,
         skipped,
     };
