@@ -6,6 +6,8 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import type { StickerItem } from "./StickerImage";
+import videoSticker from "../../../static/videoSticker.webm";
+import videoStickerStill from "../../../static/videoStickerStill.webp";
 
 /** An emoji drawn as an image, standing in for a sticker in stories and tests. */
 export function emojiImage(emoji: string): string {
@@ -16,4 +18,12 @@ export function emojiImage(emoji: string): string {
 /** Stickers drawing these emoji, each its own ID. */
 export function emojiStickers(emoji: string[]): StickerItem[] {
     return emoji.map((glyph, index) => ({ id: `${index}-${glyph}`, src: emojiImage(glyph), label: glyph }));
+}
+
+/**
+ * Telement's hand-made test animation (a ball bouncing over its shadow) as a video sticker, a transparent WebM as
+ * Telement converts Telegram's animated stickers, with its first frame as its still.
+ */
+export function ballVideoSticker(id = "ball", label = "⚽"): StickerItem {
+    return { id, src: videoSticker, stillSrc: videoStickerStill, video: true, label };
 }

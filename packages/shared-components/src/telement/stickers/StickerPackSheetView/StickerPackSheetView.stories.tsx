@@ -16,7 +16,7 @@ import {
 } from "./StickerPackSheetView";
 import { useMockedViewModel } from "../../../core/viewmodel/useMockedViewModel";
 import { withViewDocs } from "../../../../.storybook/withViewDocs";
-import { emojiStickers } from "../stickers-mock";
+import { ballVideoSticker, emojiStickers } from "../stickers-mock";
 
 type StickerPackSheetViewProps = StickerPackSheetViewSnapshot & StickerPackSheetViewActions;
 
@@ -109,5 +109,18 @@ export const PackElsewhere: Story = {
         },
         action: undefined,
         note: undefined,
+    },
+};
+
+/** A pack of video stickers, which show their still until hovered with looping off, as here. */
+export const VideoStickers: Story = {
+    args: {
+        title: "Bouncing",
+        animation: "hover",
+        stickers: [
+            ...["⚽", "🏀", "🎾", "🏐"].map((emoji) => ballVideoSticker(emoji, emoji)),
+            ...emojiStickers(["🥳", "😎"]),
+        ],
+        action: { kind: "add", label: "Add 6 stickers" },
     },
 };

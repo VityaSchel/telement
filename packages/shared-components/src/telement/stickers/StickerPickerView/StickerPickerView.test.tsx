@@ -21,7 +21,7 @@ import {
     type StickerPickerViewModel,
     type StickerPickerViewSnapshot,
 } from "./StickerPickerView";
-import { emojiImage, emojiStickers } from "../stickers-mock";
+import { ballVideoSticker, emojiImage, emojiStickers } from "../stickers-mock";
 
 const stickers = (emoji: string[], favorites: string[] = []) =>
     emojiStickers(emoji).map((sticker) => ({ ...sticker, favorite: favorites.includes(sticker.label) }));
@@ -268,6 +268,22 @@ describe("StickerPickerView", () => {
         vm.update({ animation: "still" });
         await userEvent.hover(image);
         expect(image).toHaveAttribute("src", animated.stillSrc);
+    });
+
+    it("plays a video sticker in a video while it moves, and shows its still otherwise", async () => {
+        const ball = { ...ballVideoSticker(), favorite: false };
+        const { vm } = renderPicker({ sections: [{ id: "balls", kind: "pack", title: "Balls", stickers: [ball] }] });
+        const button = await screen.findByRole("button", { name: "⚽" });
+        expect(button.querySelector("video")).toHaveAttribute("src", ball.src);
+
+        vm.update({ animation: "hover" });
+        expect(button.querySelector("video")).toBeNull();
+        expect(button.querySelector("img")).toHaveAttribute("src", ball.stillSrc);
+        await userEvent.hover(button);
+        expect(button.querySelector("video")).toHaveAttribute("src", ball.src);
+
+        vm.update({ animation: "still" });
+        expect(button.querySelector("video")).toBeNull();
     });
 
     it("says stickers aren't end-to-end encrypted when told to, until dismissed", async () => {

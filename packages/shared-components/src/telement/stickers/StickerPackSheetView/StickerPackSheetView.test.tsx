@@ -20,7 +20,7 @@ import {
     type StickerPackSheetViewModel,
     type StickerPackSheetViewSnapshot,
 } from "./StickerPackSheetView";
-import { emojiImage, emojiStickers } from "../stickers-mock";
+import { ballVideoSticker, emojiImage, emojiStickers } from "../stickers-mock";
 
 const SNAPSHOT: StickerPackSheetViewSnapshot = {
     title: "Party time",
@@ -170,6 +170,18 @@ describe("StickerPackSheetView", () => {
         expect(vm.toggleFavorite).toHaveBeenCalled();
         vm.update({ single: { emoji: "🦊", explanation: "", favorite: true } });
         expect(screen.getByRole("button", { name: "Remove from favorites" })).toBeVisible();
+    });
+
+    it("plays a video sticker in a video while it moves, and shows its still otherwise", async () => {
+        const ball = ballVideoSticker();
+        const { vm } = renderSheet({ stickers: [ball] });
+        const button = screen.getByRole("button", { name: "⚽" });
+        expect(button.querySelector("video")).toHaveAttribute("src", ball.src);
+
+        vm.update({ animation: "hover" });
+        expect(button.querySelector("img")).toHaveAttribute("src", ball.stillSrc);
+        await userEvent.hover(button);
+        expect(button.querySelector("video")).toHaveAttribute("src", ball.src);
     });
 
     it("links to a pack outside Matrix", () => {

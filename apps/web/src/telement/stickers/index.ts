@@ -31,7 +31,13 @@ export {
     stickerEntryFromContent,
 } from "./stickerCollections";
 export { normalizeEmoji, readStickerEmoji } from "./stickerEmoji";
-export { isAnimatedSticker, stickerAnimation, watchStickerAnimation } from "./stickerAnimation";
+export {
+    isAnimatedSticker,
+    isVideoSticker,
+    isVideoStickerEvent,
+    stickerAnimation,
+    watchStickerAnimation,
+} from "./stickerAnimation";
 export { stickerTimelineSize } from "./stickerSize";
 export { showStickerToast } from "./stickerToast";
 export { toggleFavoriteSticker } from "./toggleFavoriteSticker";

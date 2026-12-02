@@ -22,7 +22,7 @@ import {
     type StickerPackEditorViewModel,
     type StickerPackEditorViewSnapshot,
 } from "./StickerPackEditorView";
-import { emojiImage, emojiStickers } from "../stickers-mock";
+import { ballVideoSticker, emojiImage, emojiStickers } from "../stickers-mock";
 
 const STICKERS: StickerPackEditorSticker[] = emojiStickers(["😀", "😂", "🤣", "😭", "😉", "🤔", "😴"]).map(
     (sticker) => ({ ...sticker, emoji: [sticker.label], status: "ready" }),
@@ -369,6 +369,28 @@ describe("StickerPackEditorView", () => {
         expect(screen.getByText("Too large to upload")).toBeVisible();
         await userEvent.click(screen.getByRole("button", { name: "Remove" }));
         expect(vm.removeSticker).toHaveBeenCalledWith("new-1");
+    });
+
+    it("plays a video sticker's tile while it moves, and shows nothing of an animation being converted", async () => {
+        const ball = { ...ballVideoSticker(), emoji: ["⚽"], status: "ready" as const };
+        const converting = { id: "new-0", src: "", label: "Sticker", emoji: [], status: "uploading" as const };
+        const { vm } = renderEditor({ stickers: [ball, converting] });
+
+        expect(tile("⚽").querySelector("video")).toHaveAttribute("src", ball.src);
+        expect(tile("Sticker").querySelector("img, video")).toBeNull();
+        expect(within(tile("Sticker")).getByRole("progressbar")).toBeVisible();
+
+        vm.update({ animation: "hover" });
+        expect(tile("⚽").querySelector("img")).toHaveAttribute("src", ball.stillSrc);
+    });
+
+    it("takes only images as the pack's icon", () => {
+        const { container } = renderEditor();
+
+        expect(container.querySelector("input[type=file]:not([multiple])")).toHaveAttribute(
+            "accept",
+            "image/png,image/webp,image/gif",
+        );
     });
 
     it("ends with Delete pack in red and Done, which is off while the pack can't be saved", async () => {

@@ -6,6 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import type { StickerAnimation } from "@element-hq/web-shared-components";
+import { EventType, type MatrixEvent } from "matrix-js-sdk/src/matrix";
 import type { ImageInfo } from "matrix-js-sdk/src/types";
 
 import SettingsStore from "../../settings/SettingsStore";
@@ -42,4 +43,27 @@ export function watchStickerAnimation(onChange: () => void): () => void {
  */
 export function isAnimatedSticker(info: ImageInfo): boolean {
     return info.is_animated ?? info["org.matrix.msc4230.is_animated"] ?? mayBeAnimated(info.mimetype);
+}
+
+/**
+ * Whether a sticker's file is a video, such as the WebM of a Telegram video sticker or of an animated one Telement
+ * converted, which plays in a video element rather than an image.
+ */
+export function isVideoSticker(info?: ImageInfo): boolean {
+    return info?.mimetype?.startsWith("video/") ?? false;
+}
+
+/** Whether an event is a sticker whose file is a video (see {@link isVideoSticker}). */
+export function isVideoStickerEvent(event: MatrixEvent): boolean {
+    return event.getType() === EventType.Sticker && isVideoSticker(event.getContent().info);
+}
+
+/**
+ * The image that stands for a sticker where only an image fits, such as a pack's icon: the sticker itself, or for a
+ * video sticker the still it carries as its thumbnail, if any.
+ */
+export function stickerImageUrl(sticker: { url: string; info: ImageInfo }): string | undefined {
+    if (!isVideoSticker(sticker.info)) return sticker.url;
+    const still = sticker.info.thumbnail_url;
+    return still && still !== sticker.url ? still : undefined;
 }

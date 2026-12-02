@@ -20,7 +20,7 @@ import {
     type StickerSuggestionsViewModel,
     type StickerSuggestionsViewSnapshot,
 } from "./StickerSuggestionsView";
-import { emojiStickers } from "../stickers-mock";
+import { ballVideoSticker, emojiStickers } from "../stickers-mock";
 
 const STICKERS = emojiStickers(["😂", "🤣", "😹", "😭", "🙈", "🤪", "😆"]);
 
@@ -221,6 +221,18 @@ describe("StickerSuggestionsView", () => {
         expect(handle.current!.handleKeyDown({ ...key, key: "a" })).toBe(false);
         expect(vm.send).not.toHaveBeenCalled();
         expect(vm.select).not.toHaveBeenCalled();
+    });
+
+    it("plays a video sticker in a video while it moves, and shows its still otherwise", async () => {
+        const ball = ballVideoSticker();
+        const { vm } = renderSuggestions({ stickers: [ball] });
+        const option = screen.getByRole("option", { name: "⚽" });
+        expect(option.querySelector("video")).toHaveAttribute("src", ball.src);
+
+        vm.update({ animation: "hover" });
+        expect(option.querySelector("img")).toHaveAttribute("src", ball.stillSrc);
+        await userEvent.hover(option);
+        expect(option.querySelector("video")).toHaveAttribute("src", ball.src);
     });
 
     it("scrolls the picked sticker into view", async () => {

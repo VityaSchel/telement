@@ -17,7 +17,7 @@ import {
 } from "./StickerSuggestionsView";
 import { useMockedViewModel } from "../../../core/viewmodel/useMockedViewModel";
 import { withViewDocs } from "../../../../.storybook/withViewDocs";
-import { emojiStickers } from "../stickers-mock";
+import { ballVideoSticker, emojiStickers } from "../stickers-mock";
 
 type StickerSuggestionsViewProps = StickerSuggestionsViewSnapshot & StickerSuggestionsViewActions;
 
@@ -125,5 +125,13 @@ export const Keys: Story = {
         await userEvent.keyboard("{Escape}");
         await waitFor(() => expect(canvas.queryByRole("listbox")).not.toBeInTheDocument());
         await expect(field).toHaveFocus();
+    },
+};
+
+/** Video stickers among the suggestions, showing their still until hovered with looping off, as here. */
+export const VideoStickers: Story = {
+    args: {
+        animation: "hover",
+        stickers: [ballVideoSticker("ball-1", "😂"), ballVideoSticker("ball-2", "😂"), ...LAUGHING.slice(0, 3)],
     },
 };

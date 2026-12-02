@@ -87,9 +87,18 @@ interface EditorSticker {
     status: StickerPackEditorSticker["status"];
     progress?: number;
     error?: string;
-    /** The image and the still of an animated one as picked, shown while and after they upload. */
-    preview?: { src: string; stillSrc?: string };
+    /**
+     * The image and the still of an animated one as picked, or the video (converted, for an animation) and its still,
+     * shown while and after they upload.
+     */
+    preview?: { src: string; stillSrc?: string; video?: boolean };
     abort?: AbortController;
+}
+
+/** The image of the first sticker that isn't failed, which stands for a pack without an icon: a video's still. */
+function firstStickerImage(stickers: StickerPackEditorSticker[]): string | undefined {
+    const first = stickers.find((sticker) => sticker.status !== "failed");
+    return (first?.video ? first.stillSrc : first?.src) || undefined;
 }
 
 /** What the user sees for an image that can't become a sticker. */
@@ -309,6 +318,7 @@ export class StickerPackEditorViewModel
                 id: sticker.id,
                 src: sticker.preview?.src ?? item?.src ?? "",
                 stillSrc: sticker.preview ? sticker.preview.stillSrc : item?.stillSrc,
+                video: (sticker.preview ? sticker.preview.video : item?.video) || undefined,
                 label: emoji.length > 0 ? emoji.join(" ") : (item?.label ?? _t("telement|stickers|sticker")),
                 emoji,
                 status: sticker.status,
@@ -328,7 +338,7 @@ export class StickerPackEditorViewModel
                 mediaFromMxc(this.avatarUrl, client).getThumbnailOfSourceHttp(ICON_SIZE, ICON_SIZE, "scale"));
         this.snapshot.merge({
             stickers,
-            iconSrc: icon || stickers.find((sticker) => sticker.status !== "failed")?.src || undefined,
+            iconSrc: icon || firstStickerImage(stickers),
             hasOwnIcon: !!this.avatarUrl,
             canAdd: count < MAX_STICKERS_PER_PACK,
             note: this.note(count, size, uploading, needsEmoji),

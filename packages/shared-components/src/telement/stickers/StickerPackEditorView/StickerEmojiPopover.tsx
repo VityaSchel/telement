@@ -112,7 +112,12 @@ export function StickerEmojiPopover({
             onKeyDown={onKeyDown}
         >
             <div className={styles.popoverHeader}>
-                <StickerImage sticker={sticker} animation={animation} className={styles.popoverSticker} />
+                {sticker.src ? (
+                    <StickerImage sticker={sticker} animation={animation} className={styles.popoverSticker} />
+                ) : (
+                    // An animation still being converted
+                    <span className={styles.popoverSticker} />
+                )}
                 <div className={styles.popoverEmoji}>
                     {sticker.emoji.length > 0 && (
                         <ul className={styles.chips}>

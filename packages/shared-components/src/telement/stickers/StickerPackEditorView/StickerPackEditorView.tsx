@@ -194,7 +194,10 @@ function EditorTile({
                 if (!event.defaultPrevented) onArrowKey(event);
             }}
         >
-            <StickerImage sticker={sticker} animation={animation} active={active} className={styles.tileImage} />
+            {/* An animation shows once it is converted */}
+            {sticker.src && (
+                <StickerImage sticker={sticker} animation={animation} active={active} className={styles.tileImage} />
+            )}
             {uploading && (
                 <span
                     className={styles.progress}

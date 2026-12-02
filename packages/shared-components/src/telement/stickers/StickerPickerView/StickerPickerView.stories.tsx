@@ -18,7 +18,7 @@ import {
 } from "./StickerPickerView";
 import { useMockedViewModel } from "../../../core/viewmodel/useMockedViewModel";
 import { withViewDocs } from "../../../../.storybook/withViewDocs";
-import { emojiImage, emojiStickers } from "../stickers-mock";
+import { ballVideoSticker, emojiImage, emojiStickers } from "../stickers-mock";
 
 type StickerPickerViewProps = StickerPickerViewSnapshot & StickerPickerViewActions;
 
@@ -159,4 +159,26 @@ export const NoResults: Story = {
 /** No packs, favorites or recent stickers yet: what to do next, and Create a pack. */
 export const Empty: Story = {
     args: { empty: true, tabs: [], sections: [] },
+};
+
+/**
+ * Video stickers, as Telegram's are and as Telement converts its animated ones: transparent WebM that loops while on
+ * screen, or, as here with looping off, shows its still and plays while hovered.
+ */
+export const VideoStickers: Story = {
+    args: {
+        animation: "hover",
+        tabs: [{ id: "balls", kind: "pack", label: "Bouncing", iconSrc: ballVideoSticker().stillSrc }],
+        sections: [
+            {
+                id: "balls",
+                kind: "pack",
+                title: "Bouncing",
+                stickers: [
+                    ...["⚽", "🏀", "🎾"].map((emoji) => ({ ...ballVideoSticker(emoji, emoji), favorite: false })),
+                    ...stickers(["🥳", "😎"]),
+                ],
+            },
+        ],
+    },
 };

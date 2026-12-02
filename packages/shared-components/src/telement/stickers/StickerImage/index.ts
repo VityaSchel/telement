@@ -6,3 +6,4 @@ Please see LICENSE files in the repository root for full details.
 */
 
 export { StickerImage, type StickerAnimation, type StickerItem } from "./StickerImage";
+export { StickerVideo, type StickerVideoProps } from "./StickerVideo";

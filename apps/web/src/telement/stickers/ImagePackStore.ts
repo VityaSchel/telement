@@ -43,6 +43,7 @@ import {
     parseImagePackEvent,
     pickPackCopy,
 } from "./parseImagePack";
+import { stickerImageUrl } from "./stickerAnimation";
 
 /**
  * Where a pack was found, in the order the spec lists its sources.
@@ -91,7 +92,7 @@ export interface ImagePack {
     own: boolean;
     /** The pack's name, else its room's; absent only for a legacy pack without one. */
     name?: string;
-    /** The pack's icon, else its room's avatar, else its first sticker. */
+    /** The pack's icon, else its room's avatar, else its first sticker (a video sticker's still). */
     avatarUrl?: string;
     attribution?: string;
     /** For the user's copy of a pack from elsewhere, the pack it was copied from. */
@@ -502,7 +503,7 @@ export class ImagePackStore extends TypedEventEmitter<ImagePackStoreEvent, Image
 
         const pack = this.buildPack(parsed, event, { key, source, roomId: room.roomId, stateKey, own });
         pack.name ??= roomName;
-        pack.avatarUrl = parsed.avatarUrl ?? roomAvatarUrl ?? pack.stickers[0]?.url;
+        pack.avatarUrl = parsed.avatarUrl ?? roomAvatarUrl ?? (pack.stickers[0] && stickerImageUrl(pack.stickers[0]));
         this.builtPacks.set(cacheKey, { pack, roomName, roomAvatarUrl });
         return pack;
     }
@@ -516,7 +517,7 @@ export class ImagePackStore extends TypedEventEmitter<ImagePackStoreEvent, Image
         return {
             ...where,
             name: parsed.displayName,
-            avatarUrl: parsed.avatarUrl ?? stickers[0]?.url,
+            avatarUrl: parsed.avatarUrl ?? (stickers[0] && stickerImageUrl(stickers[0])),
             attribution: parsed.attribution,
             copiedFrom: parsed.copiedFrom,
             stickers,

@@ -217,6 +217,23 @@ describe("ImagePackStore", () => {
             expect(store.getStickerPacks(room.roomId)[0].avatarUrl).toBe("mxc://example.org/pets");
         });
 
+        it("pictures a pack whose first sticker is a video by its still, as a video can't be an icon", () => {
+            const video = (still?: string): object => ({
+                images: {
+                    dance: {
+                        url: "mxc://example.org/dance",
+                        info: { mimetype: "video/webm", thumbnail_url: still },
+                    },
+                },
+                pack: { display_name: "Dances" },
+            });
+            roomWithPacks("!room:example.org", { dances: video("mxc://example.org/dance-still") });
+            roomWithPacks("!other:example.org", { dances: video() });
+
+            expect(store.getStickerPacks("!room:example.org")[0].avatarUrl).toBe("mxc://example.org/dance-still");
+            expect(store.getStickerPacks("!other:example.org")[0].avatarUrl).toBeUndefined();
+        });
+
         it("reads the newer of a pack's two copies and follows its updates", () => {
             const roomId = "!room:example.org";
             const room = roomWithPacks(roomId, { cats: stickerPack("Cats", "cat") });
