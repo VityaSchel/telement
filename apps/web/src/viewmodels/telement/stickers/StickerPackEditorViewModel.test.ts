@@ -155,7 +155,7 @@ describe("StickerPackEditorViewModel", () => {
             canSave: true,
             maxEmoji: 20,
             note: {
-                text: "3 of 120 stickers. Drop images here to add them, or drag a sticker to move it.",
+                text: "3 of 120 stickers. Drop images or animations here, or drag a sticker to move it.",
                 kind: "default",
             },
         });
@@ -346,7 +346,7 @@ describe("StickerPackEditorViewModel", () => {
         vm.addFiles([png("hedgehog")]);
         expect(vm.getSnapshot().stickers[3].needsEmoji).toBe(false);
         expect(vm.getSnapshot().note.text).toBe(
-            "4 of 120 stickers. Drop images here to add them, or drag a sticker to move it.",
+            "4 of 120 stickers. Drop images or animations here, or drag a sticker to move it.",
         );
 
         (await upload(0)).resolve({ url: "mxc://example.org/hedgehog", info: {} });
@@ -482,7 +482,7 @@ describe("StickerPackEditorViewModel", () => {
                 name: "",
                 canDelete: false,
                 canSave: false,
-                note: { text: "Add PNG, WebP or GIF images, or drop them here." },
+                note: { text: "Add PNG, WebP, GIF, WebM or TGS files, or drop them here." },
             });
 
             vm.addFiles([png("cat")]);

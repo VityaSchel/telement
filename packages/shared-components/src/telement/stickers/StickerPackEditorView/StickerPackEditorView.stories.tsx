@@ -78,7 +78,7 @@ const meta = {
         recentEmoji: ["😂", "👍", "❤️"],
         canAdd: true,
         note: {
-            text: "7 of 120 stickers. Drop images here to add them, or drag a sticker to move it.",
+            text: "7 of 120 stickers. Drop images or animations here, or drag a sticker to move it.",
             kind: "default",
         },
         canDelete: true,
@@ -114,7 +114,7 @@ export const NewPack: Story = {
         stickers: [],
         canDelete: false,
         canSave: false,
-        note: { text: "Add PNG, WebP or GIF images, or drop them here.", kind: "default" },
+        note: { text: "Add PNG, WebP, GIF, WebM or TGS files, or drop them here.", kind: "default" },
     },
 };
 
@@ -195,7 +195,7 @@ export const Imported: Story = {
         canDelete: false,
         canSave: false,
         note: {
-            text: "9 of 120 stickers. Drop images here to add them, or drag a sticker to move it.",
+            text: "9 of 120 stickers. Drop images or animations here, or drag a sticker to move it.",
             kind: "default",
         },
     },

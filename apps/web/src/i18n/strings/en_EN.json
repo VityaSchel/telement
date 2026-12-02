@@ -3260,10 +3260,10 @@
             "discard_title": "Discard your changes?",
             "edit_pack": "Edit pack",
             "editor_count": {
-                "one": "%(count)s of %(max)s stickers. Drop images here to add them, or drag a sticker to move it.",
-                "other": "%(count)s of %(max)s stickers. Drop images here to add them, or drag a sticker to move it."
+                "one": "%(count)s of %(max)s stickers. Drop images or animations here, or drag a sticker to move it.",
+                "other": "%(count)s of %(max)s stickers. Drop images or animations here, or drag a sticker to move it."
             },
-            "editor_empty": "Add PNG, WebP or GIF images, or drop them here.",
+            "editor_empty": "Add PNG, WebP, GIF, WebM or TGS files, or drop them here.",
             "editor_full": "%(max)s of %(max)s stickers: a pack holds no more.",
             "editor_nearly_full": {
                 "one": "%(count)s sticker. The pack is nearly full, with room for only a few more.",

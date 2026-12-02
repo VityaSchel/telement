@@ -38,7 +38,7 @@ const SNAPSHOT: StickerPackEditorViewSnapshot = {
     maxEmoji: 20,
     recentEmoji: [],
     canAdd: true,
-    note: { text: "7 of 120 stickers. Drop images here to add them, or drag a sticker to move it.", kind: "default" },
+    note: { text: "7 of 120 stickers. Drop images or animations here, or drag a sticker to move it.", kind: "default" },
     canDelete: true,
     canSave: true,
     busy: false,
