@@ -481,6 +481,23 @@ What Telement changes in Element's behavior, apart from the features described f
   [Video messages](#video-messages-round-video-notes)): letting go sends, dragging left cancels and dragging up locks.
   A locked recording's Stop shows it in Element's player for review, with Delete and Send. Element's click to start and
   its live waveform while recording are gone.
+- **Playback speed** (2026-12-02), as on Telegram's phones: every voice message has a 20px pill after its length, "1×",
+  which a click, or Enter or Space on it, moves to 1.5×, 2×, 3× and back to 1×. There is one speed for voice and video
+  messages (`telement/media/playbackSpeed.ts`), which every pill on screen follows and the device remembers (the
+  `VoiceMessages.playbackSpeed` device setting); the next voice or video message that plays after one ends keeps it.
+  The pill is named "Playback speed: 1.5×", and only the clicked one reads the new speed out. It is 36px at every
+  speed, in the color of the length on a translucent fill of it, in every layout, thread and the Files card; the player
+  grows by the pill and its 6px gap (243px to 285px), so the waveform keeps its 39 bars. A video message playing with
+  sound shows the same pill after its length (see [Video messages](#video-messages-round-video-notes)). Audio files and
+  the composer's review of a recording play at their own speed, without a pill. `playwright/e2e/voice-messages` and
+  the video messages spec click the pills and time the progress.
+- **Voice messages keep their pitch at any speed** (2026-12-02). Element played them from a decoded buffer through an
+  `AudioContext`, which can only play faster by sounding higher, so every voice message and audio file now plays
+  through an `<audio>` element with `preservesPitch` (`audio/Playback.ts`); files up to 5 MB are still decoded for
+  their waveform. The clock, the waveform's progress, the seek bar and the length shown follow the element's position,
+  so they move at the speed (`audio/PlaybackClock.ts`). As the element is the browser's media, the keyboard's media
+  keys and the browser's or the system's media controls can pause and play it, and the player follows them. Checked in
+  Chromium, where a browser test hears a 440 Hz tone at 2× stay at 440 Hz; not yet by hand in Firefox or Safari.
 - **Settings tabs** (2026-11-23): the user settings keep Element's tab names in a new order: Account, Notifications,
   Appearance (with a theme icon), Sidebar, Preferences, Voice & video, Security & privacy, Encryption, Devices,
   Keyboard, Labs, Ignored users (a lab) and Help & about. Within Preferences, the five desktop toggles moved to the
@@ -886,9 +903,11 @@ Do not repeat:
       doodle (its brightest in dark themes). The typing notice keeps its avatars in the avatar column. Other people's
       bubbles are white in light themes. Pattern only keeps the plain page's look.
     - **Marks on the wallpaper** (2026-12-02): the times that sit on it, beside a video message, under a sticker and
-      under large emoji, and a video message's length, are the same pills in place of the dark badges (black at 55%,
-      which nearly vanished on dark Blue): 24px tall, the text 4px from the top and bottom and 8px from the ends, in
-      the primary color, opaque with Reduce transparency. A picture's time stays a dark badge over the picture.
+      under large emoji, and a video message's length and the speed pill after it while it plays, are the same pills
+      in place of the dark badges (black at 55%, which nearly vanished on dark Blue): 24px tall, the text 4px from the
+      top and bottom and 8px from the ends, in the primary color, opaque with Reduce transparency. The speed pill takes
+      a gray tint under the pointer and the focus color for its ring. A picture's time stays a dark badge over the
+      picture.
     - **Motion:** sending a message, sticker or poll in a timeline moves its gradient one step over 0.5 s (ease-out,
       repainted only while it moves); reactions, edits and redactions don't, and reduced motion keeps it still.
     - **Accessibility:** high contrast themes and forced colors draw no wallpaper and keep today's pills and bubbles;
@@ -994,13 +1013,15 @@ Do not repeat:
       silently while it is in the part of the timeline that shows and the window is visible, when "Autoplay video
       messages" is on (the default); otherwise, and under reduced motion, it shows its first frame and loops while
       hovered or focused. A click plays it with sound from the start: it grows to 360px, a thin white ring (3px, 80%)
-      fills from the top, and its pill counts up; another click pauses it. Other audio, a voice message included,
-      pauses it, and it pauses them; when it ends, the next voice or video message in the room or thread plays, until
-      a message of another kind. There is no unplayed mark. Scrolled out of the timeline while it plays, it floats as
-      a 200px circle 16px inside the timeline's top right corner and keeps playing; a click pauses it, dragging it drops
-      it in the nearest corner, which the next floating note takes too, and a cross on hover stops it. The circle's
-      element moves to the page while it floats, as the timeline holds anything fixed in it (`container-type`) and a
-      new element would start the video again.
+      fills from the top, and its pill counts up, with the playback speed pill of voice messages after it (see
+      [Behavior changes](#behavior-changes)), at whose speed it plays with its pitch kept, as Telegram shows the speed
+      on a playing round video; it loops silently at its own speed. Another click pauses it. Other audio, a voice
+      message included, pauses it, and it pauses them; when it ends, the next voice or video message in the room or
+      thread plays, at the same speed, until a message of another kind. There is no unplayed mark. Scrolled out of the
+      timeline while it plays, it floats as a 200px circle 16px inside the timeline's top right corner and keeps
+      playing; a click pauses it, dragging it drops it in the nearest corner, which the next floating note takes too,
+      and a cross on hover stops it. The circle's element moves to the page while it floats, as the timeline holds
+      anything fixed in it (`container-type`) and a new element would start the video again.
     - **Elsewhere**: the room list, notifications, thread summaries, the pinned banner and the threads activity say
       "Video message" ("Leo: Video message" in groups); a reply quotes a note with a 30px round still and "Video
       message", in the timeline and in the composer's "Reply to" bar (a plain circle while media is hidden). Search
@@ -2707,6 +2728,9 @@ Deferred work:
 | 2026-12-02 | Letting go of the record button before anything was recorded says "Hold longer to record" in one toast, however often it happens.               | [Video messages](#video-messages-round-video-notes)                                  |
 | 2026-12-02 | Video messages in the pinned messages card are 150px, as pictures there are, with a 24px muted mark and the length nearer the corner.           | [Video messages](#video-messages-round-video-notes)                                  |
 | 2026-12-02 | On a colored wallpaper the times beside video messages and under stickers and large emoji, and a note's length, are frosted pills like dates.   | [Chat wallpapers](#chat-wallpapers)                                                  |
+| 2026-12-02 | Voice messages have a speed pill after their length: 1×, 1.5×, 2×, 3×; one speed for voice and video messages, kept per device.                 | [Behavior changes](#behavior-changes)                                                |
+| 2026-12-02 | A video message playing with sound shows the same speed pill after its length, frosted on a wallpaper; it loops silently at its own speed.      | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-02 | Voice messages and audio files play through an audio element, which keeps their pitch at any speed; the clock follows it.                       | [Behavior changes](#behavior-changes)                                                |
 
 ## Upstream merge log
 
