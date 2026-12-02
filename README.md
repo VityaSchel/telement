@@ -19,7 +19,7 @@ and works with any Matrix homeserver.
 - **Search:** search a room from its header and step through the results in the timeline.
 - **Stickers:** a Stickers tab with your packs, favorites and recent stickers, a pack editor, and stickers suggested
   as you type an emoji. Packs are Matrix image packs, which Cinny, FluffyChat and Nheko read too. Telegram sticker
-  sets import from the zip that [@stickerszipbot](https://t.me/stickerszipbot) sends (still stickers for now).
+  sets, animated and video ones too, import from the zip that [@stickerszipbot](https://t.me/stickerszipbot) sends.
 - **GIFs:** a GIFs tab with GIPHY's trending GIFs and search, and your GIFs, saved from any chat.
 - **Settings:** grouped cards with search, value rows in place of dropdowns, and a font size slider.
 - **Keyboard:** arrow keys in menus, room info and filters, and one focus ring everywhere.
