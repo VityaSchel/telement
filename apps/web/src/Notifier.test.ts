@@ -533,6 +533,73 @@ describe("Notifier", () => {
             );
         });
 
+        describe("round video notes", () => {
+            const mkVideo = (content: Record<string, unknown>): MatrixEvent =>
+                mkEvent({
+                    event: true,
+                    type: EventType.RoomMessage,
+                    user: mockClient.getSafeUserId(),
+                    room: testRoom.roomId,
+                    content: {
+                        msgtype: MsgType.Video,
+                        body: "Video message.mp4",
+                        url: "mxc://server/note",
+                        ...content,
+                    },
+                });
+
+            it.each(["org.interferolog.circle", "m.circle"])(
+                "names a note marked with %s a video message, under its sender and room",
+                (key) => {
+                    const note = mkVideo({ [key]: true });
+                    notifier.displayPopupNotification(note, testRoom);
+                    expect(MockPlatform.displayNotification).toHaveBeenCalledWith(
+                        "@bob:example.org (!room1:server)",
+                        "Video message",
+                        expect.any(String),
+                        testRoom,
+                        note,
+                    );
+                },
+            );
+
+            it("names a note a video message under the name of a chat named after its sender", () => {
+                testRoom.name = "@bob:example.org";
+                const note = mkVideo({ "m.circle": true });
+                notifier.displayPopupNotification(note, testRoom);
+                expect(MockPlatform.displayNotification).toHaveBeenCalledWith(
+                    "@bob:example.org",
+                    "Video message",
+                    expect.any(String),
+                    testRoom,
+                    note,
+                );
+            });
+
+            it.each([
+                [
+                    "a video with the flag false",
+                    { "org.interferolog.circle": false, "m.circle": false },
+                    "Video message.mp4",
+                ],
+                [
+                    "a picture with the flag, which isn't a note",
+                    { "msgtype": MsgType.Image, "body": "photo.jpg", "org.interferolog.circle": true },
+                    "photo.jpg",
+                ],
+            ])("keeps the file name of %s", (_name, content, body) => {
+                const event = mkVideo(content);
+                notifier.displayPopupNotification(event, testRoom);
+                expect(MockPlatform.displayNotification).toHaveBeenCalledWith(
+                    "@bob:example.org (!room1:server)",
+                    body,
+                    expect.any(String),
+                    testRoom,
+                    event,
+                );
+            });
+        });
+
         describe("knocks", () => {
             let getValueSpy: MockInstance;
 

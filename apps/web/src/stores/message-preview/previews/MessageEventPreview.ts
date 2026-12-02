@@ -14,6 +14,7 @@ import { _t, sanitizeForTranslation } from "../../../languageHandler";
 import { getSenderName, isSelf, shouldPrefixMessagesIn } from "./utils";
 import { sanitizeHtmlText } from "../../../HtmlUtils";
 import { stripHTMLReply, stripPlainReply } from "../../../utils/Reply";
+import { isVideoNote } from "../../../telement/video-notes/isVideoNote";
 
 export class MessageEventPreview implements Preview {
     public getTextFor(event: MatrixEvent, tagId?: TagID, isThread?: boolean): string | null {
@@ -57,6 +58,11 @@ export class MessageEventPreview implements Preview {
         }
 
         body = sanitizeForTranslation(body);
+
+        // Telement: a round video note's body is the file name other apps need, so it is named as Telegram names it
+        if (isVideoNote(eventContent)) {
+            body = _t("telement|video_note|preview");
+        }
 
         if (msgtype === MsgType.Emote) {
             return _t("event_preview|m.emote", { senderName: getSenderName(event), emote: body });

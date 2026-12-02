@@ -102,6 +102,31 @@ describe("splitMessagePreview", () => {
         });
     });
 
+    it.each(["org.interferolog.circle", "m.circle"])(
+        "names a round video note marked with %s a video message, after its sender in a group room",
+        (key) => {
+            const note = (user: string): MatrixEvent =>
+                mkEvent({
+                    event: true,
+                    room: ROOM_ID,
+                    user,
+                    type: EventType.RoomMessage,
+                    content: { msgtype: "m.video", body: "Video message.mp4", [key]: true },
+                });
+
+            expect(
+                splitMessagePreview(preview(fromAlice(note(ALICE)), "Alice: Video message"), DefaultTagID.Untagged),
+            ).toEqual({ text: "Video message", sender: "Alice" });
+            expect(
+                splitMessagePreview(preview(note(client.getSafeUserId()), "Video message"), DefaultTagID.Untagged),
+            ).toEqual({ text: "Video message", sender: "You" });
+            joinedMembers = 2;
+            expect(
+                splitMessagePreview(preview(fromAlice(note(ALICE)), "Alice: Video message"), DefaultTagID.DM),
+            ).toEqual({ text: "Video message" });
+        },
+    );
+
     it.each([
         [
             "an emote",

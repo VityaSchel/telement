@@ -77,6 +77,63 @@ describe("EventPreviewViewModel", () => {
         expect(vm.getSnapshot().previewTooltip).toBeUndefined();
     });
 
+    describe("round video notes", () => {
+        const makeVideoEvent = (content: Record<string, unknown>): MatrixEvent =>
+            mkEvent({
+                event: true,
+                type: EventType.RoomMessage,
+                room: roomId,
+                user: userId,
+                content: { msgtype: MsgType.Video, body: "Video message.mp4", url: "mxc://server/note", ...content },
+            });
+
+        it.each(["org.interferolog.circle", "m.circle"])(
+            "names a note marked with %s a video message, without the Video: prefix",
+            async (key) => {
+                const vm = tearDownAfterTest(
+                    new EventPreviewViewModel({ cli, mxEvent: makeVideoEvent({ [key]: true }) }),
+                );
+
+                await waitFor(() => expect(vm.getSnapshot().previewContent).toBeDefined());
+
+                expect(vm.getSnapshot()).toMatchObject({
+                    previewContent: "Video message",
+                    previewTooltip: "Video message",
+                });
+            },
+        );
+
+        it.each(["org.interferolog.circle", "m.circle"])(
+            "keeps the prefixed file name of a video with %s false",
+            async (key) => {
+                const vm = tearDownAfterTest(
+                    new EventPreviewViewModel({ cli, mxEvent: makeVideoEvent({ [key]: false }) }),
+                );
+
+                await waitFor(() => expect(vm.getSnapshot().previewContent).toBeDefined());
+                render(<>{vm.getSnapshot().previewContent}</>);
+
+                expect(screen.getByText("Video:").tagName).toBe("STRONG");
+                expect(screen.getByText("Video message.mp4")).toBeInTheDocument();
+            },
+        );
+
+        it("keeps the prefixed file name of a picture marked as a circle, which isn't a note", async () => {
+            const mxEvent = makeVideoEvent({
+                "msgtype": MsgType.Image,
+                "body": "photo.jpg",
+                "org.interferolog.circle": true,
+            });
+            const vm = tearDownAfterTest(new EventPreviewViewModel({ cli, mxEvent }));
+
+            await waitFor(() => expect(vm.getSnapshot().previewContent).toBeDefined());
+            render(<>{vm.getSnapshot().previewContent}</>);
+
+            expect(screen.getByText("Image:").tagName).toBe("STRONG");
+            expect(screen.getByText("photo.jpg")).toBeInTheDocument();
+        });
+    });
+
     it("updates the preview when the event is replaced", async () => {
         const mxEvent = makeMessageEvent({ body: "Original" });
         const vm = tearDownAfterTest(new EventPreviewViewModel({ cli, mxEvent }));

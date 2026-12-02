@@ -3408,6 +3408,7 @@
             "open_system_settings": "Open System Settings",
             "pause": "Pause video message",
             "play": "Play video message",
+            "preview": "Video message",
             "stop": "Stop video message",
             "unsupported_description": "This browser can't record video as MP4. Record video messages in %(brand)s Desktop or a Chromium-based browser.",
             "unsupported_title": "Video messages can't be recorded here"

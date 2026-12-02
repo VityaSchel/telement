@@ -9,13 +9,14 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import { describe, it, expect, beforeAll } from "vitest";
-import { RelationType } from "matrix-js-sdk/src/matrix";
+import { type MatrixEvent, RelationType } from "matrix-js-sdk/src/matrix";
 import { DecryptionFailureCode } from "matrix-js-sdk/src/crypto-api";
 import { mkDecryptionFailureMatrixEvent } from "matrix-js-sdk/src/testing";
 import { mkEvent, stubClient } from "test-utils";
 
 // Import directly from the file to avoid circular dependencies with MessagePreviewStore
 import { MessageEventPreview } from "./MessageEventPreview";
+import { MatrixClientPeg } from "../../../MatrixClientPeg";
 
 describe("MessageEventPreview", () => {
     const preview = new MessageEventPreview();
@@ -86,6 +87,53 @@ describe("MessageEventPreview", () => {
                 sender: userId,
             });
             expect(preview.getTextFor(event)).toBe(`${userId}: Unable to decrypt message`);
+        });
+
+        describe("round video notes", () => {
+            const mkNote = (content: Record<string, unknown>, sender = userId): MatrixEvent =>
+                mkEvent({
+                    event: true,
+                    type: "m.room.message",
+                    user: sender,
+                    room: "!room:example.com",
+                    content: { msgtype: "m.video", body: "Video message.mp4", url: "mxc://server/note", ...content },
+                });
+
+            it.each(["org.interferolog.circle", "m.circle"])(
+                "names a note marked with %s a video message, after its sender in a group",
+                (key) => {
+                    expect(preview.getTextFor(mkNote({ [key]: true }))).toBe(`${userId}: Video message`);
+                },
+            );
+
+            it.each(["org.interferolog.circle", "m.circle"])(
+                "names a note marked with %s a video message on its own where messages take no sender",
+                (key) => {
+                    const own = mkNote({ [key]: true }, MatrixClientPeg.safeGet().getSafeUserId());
+
+                    expect(preview.getTextFor(mkNote({ [key]: true }), undefined, true)).toBe("Video message");
+                    expect(preview.getTextFor(own)).toBe("Video message");
+                },
+            );
+
+            it("names a note that replies to a message a video message", () => {
+                const note = mkNote({
+                    "org.interferolog.circle": true,
+                    "m.relates_to": { "m.in_reply_to": { event_id: "$replied" } },
+                });
+
+                expect(preview.getTextFor(note)).toBe(`${userId}: Video message`);
+            });
+
+            it.each(["org.interferolog.circle", "m.circle"])("keeps the file name of a video with %s false", (key) => {
+                expect(preview.getTextFor(mkNote({ [key]: false }))).toBe(`${userId}: Video message.mp4`);
+            });
+
+            it("keeps the file name of a picture marked as a circle, which isn't a note", () => {
+                const image = mkNote({ "msgtype": "m.image", "body": "photo.jpg", "org.interferolog.circle": true });
+
+                expect(preview.getTextFor(image)).toBe(`${userId}: photo.jpg`);
+            });
         });
     });
 });

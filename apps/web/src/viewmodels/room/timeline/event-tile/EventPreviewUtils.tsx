@@ -18,6 +18,7 @@ import { Disposables } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../../languageHandler";
 import { MessagePreviewStore } from "../../../../stores/message-preview";
+import { isVideoNote } from "../../../../telement/video-notes/isVideoNote";
 
 export interface EventPreviewContent {
     previewContent: ReactNode;
@@ -104,7 +105,10 @@ export function getEventPreviewContent(
         return null;
     }
 
-    const prefix = getEventPreviewPrefix(mxEvent.getType(), mxEvent.getContent().msgtype as MsgType | undefined);
+    // Telement: a round video note's preview already says "Video message", so it takes no "Video:" before it
+    const prefix = isVideoNote(mxEvent.getContent())
+        ? null
+        : getEventPreviewPrefix(mxEvent.getType(), mxEvent.getContent().msgtype as MsgType | undefined);
 
     return {
         previewContent: cache.get(preview, prefix),

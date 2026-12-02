@@ -47,6 +47,7 @@ import ToastStore from "./stores/ToastStore";
 import { stripPlainReply } from "./utils/Reply";
 import { BackgroundAudio } from "./audio/BackgroundAudio";
 import { type MatrixDispatcher } from "./dispatcher/dispatcher.ts";
+import { isVideoNote } from "./telement/video-notes/isVideoNote";
 
 /*
  * Dispatches:
@@ -87,6 +88,8 @@ export const NOTIFICATION_SOUND_THROTTLE_MS = 1000;
  */
 function getNotificationBodyWithoutSpoilers(ev: MatrixEvent): string {
     const content = ev.getContent();
+    // Telement: a round video note's body is the file name other apps need, so it is named as the room list names it
+    if (isVideoNote(content)) return _t("telement|video_note|preview");
     const plainBody = content.body ?? "";
     const formattedBody = content.formatted_body;
 
