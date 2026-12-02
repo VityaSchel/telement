@@ -9,6 +9,7 @@ Please see LICENSE files in the repository root for full details.
 import { type Playback, PlaybackState } from "./Playback";
 import { ManagedPlayback } from "./ManagedPlayback";
 import { DEFAULT_WAVEFORM } from "./consts";
+import { pauseVideoNotes } from "../telement/video-notes/videoNotePlayback";
 
 /**
  * Handles management of playback instances to ensure certain functionality, like
@@ -32,6 +33,8 @@ export class PlaybackManager {
      * @param playback Optional. The playback to leave untouched.
      */
     public pauseAllExcept(playback?: Playback): void {
+        // Telement: a video note playing with sound pauses too
+        pauseVideoNotes();
         this.instances
             .filter((p) => p !== playback && p.currentState === PlaybackState.Playing)
             .forEach((p) => p.pause());

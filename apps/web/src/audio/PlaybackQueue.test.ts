@@ -16,6 +16,8 @@ import { type Playback, PlaybackState } from "./Playback";
 import { UPDATE_EVENT } from "../stores/AsyncStore";
 import { MockedPlayback } from "./__mocks__";
 import { SDKContextClass } from "../contexts/SDKContextClass";
+import { PlaybackManager } from "./PlaybackManager";
+import { registerVideoNote } from "../telement/video-notes/videoNotePlayback";
 
 describe("PlaybackQueue", () => {
     let playbackQueue: PlaybackQueue;
@@ -87,5 +89,54 @@ describe("PlaybackQueue", () => {
         expect(playbackQueue.clockStates.has("b")).toBe(false);
         // @ts-ignore
         expect(playbackQueue.clockStates.has("c")).toBe(true);
+    });
+
+    // Telement
+    describe("with video notes", () => {
+        function voiceEvent(id: string): MatrixEvent {
+            return {
+                getId: () => id,
+                getType: () => "m.room.message",
+                getContent: () => ({ "msgtype": "m.audio", "org.matrix.msc3245.voice": {}, "url": "mxc://a/b" }),
+            } as unknown as MatrixEvent;
+        }
+
+        function noteEvent(id: string): MatrixEvent {
+            return {
+                getId: () => id,
+                getType: () => "m.room.message",
+                getContent: () => ({ "msgtype": "m.video", "org.interferolog.circle": true, "url": "mxc://a/c" }),
+            } as unknown as MatrixEvent;
+        }
+
+        it("plays a voice message after a video note", () => {
+            const voice = voiceEvent("$voice");
+            const playback = Object.assign(new MockedPlayback(PlaybackState.Stopped, 1, 0), {
+                play: vi.fn(),
+            }) as unknown as Mocked<Playback>;
+            const pauseAllExcept = vi.spyOn(PlaybackManager.instance, "pauseAllExcept");
+            playbackQueue.unsortedEnqueue(voice, playback);
+
+            expect(playbackQueue.play("$voice")).toBe(true);
+            expect(pauseAllExcept).toHaveBeenCalledWith(playback);
+            expect(playback.play).toHaveBeenCalled();
+            expect(playbackQueue.play("$unknown")).toBe(false);
+        });
+
+        it("plays the video note that follows a voice message when it ends", () => {
+            const voice = voiceEvent("$voice");
+            const note = noteEvent("$note");
+            mockRoom.getLiveTimeline = vi.fn().mockReturnValue({ getEvents: () => [voice, note] });
+            const player = { pause: vi.fn(), playFromStart: vi.fn() };
+            const unregister = registerVideoNote(note, player);
+            const playback = new MockedPlayback(PlaybackState.Stopped, 1, 0) as unknown as Mocked<Playback>;
+            playbackQueue.unsortedEnqueue(voice, playback);
+
+            playback.emit(UPDATE_EVENT as any, PlaybackState.Playing);
+            playback.emit(UPDATE_EVENT as any, PlaybackState.Stopped);
+
+            expect(player.playFromStart).toHaveBeenCalled();
+            unregister();
+        });
     });
 });

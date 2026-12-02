@@ -16,6 +16,8 @@ import { arrayFastClone } from "../utils/arrays";
 import { PlaybackManager } from "./PlaybackManager";
 import { isVoiceMessage } from "../utils/EventUtils";
 import { type RoomViewStore } from "../stores/RoomViewStore";
+import { isVideoNote } from "../telement/video-notes/isVideoNote";
+import { playVideoNote } from "../telement/video-notes/videoNotePlayback";
 
 /**
  * Audio playback queue management for a given room. This keeps track of where the user
@@ -99,6 +101,18 @@ export class PlaybackQueue {
         }
     }
 
+    /**
+     * Telement: plays the voice message of this event, when a video note before it ends.
+     * @returns whether there was one to play.
+     */
+    public play(eventId: string): boolean {
+        const instance = this.playbacks.get(eventId);
+        if (!instance) return false;
+        PlaybackManager.instance.pauseAllExcept(instance);
+        void instance.play();
+        return true;
+    }
+
     public unsortedEnqueue(mxEvent: MatrixEvent, playback: Playback): void {
         // We don't ever detach our listeners: we expect the Playback to clean up for us
         this.playbacks.set(mxEvent.getId()!, playback);
@@ -151,6 +165,14 @@ export class PlaybackQueue {
                             }
                             if (!scanForVoiceMessage) continue;
 
+                            // Telement: a video note after a voice message plays next, as in Telegram
+                            if (isVideoNote(event.getContent()) && !this.recentFullPlays.has(event.getId()!)) {
+                                if (playVideoNote(event)) {
+                                    this.recentFullPlays = new Set<string>();
+                                    this.playbackIdOrder = [];
+                                    return;
+                                }
+                            }
                             if (!isVoiceMessage(event)) {
                                 const evType = event.getType();
                                 if (evType !== EventType.RoomMessage && evType !== EventType.Sticker) {
