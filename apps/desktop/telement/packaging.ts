@@ -17,6 +17,7 @@ interface PackagingConfiguration {
     extraResources?: Configuration["extraResources"];
     beforePack?: Configuration["beforePack"];
     afterPack?: Configuration["afterPack"];
+    mac?: { extendInfo?: Record<string, unknown> };
     dmg?: { format?: DmgOptions["format"] };
     toolsets?: Configuration["toolsets"];
     linux: { extraFiles?: Configuration["extraFiles"] };
@@ -122,6 +123,16 @@ export function configureTelementPackaging(config: PackagingConfiguration): void
     // NSIS 3.12, whose makensis has a build for each Mac architecture. That of the default toolset, NSIS 3.0.4, is x86_64
     // only, so an installer for Windows built on Apple silicon would need Rosetta.
     config.toolsets = { ...config.toolsets, nsis: "1.2.1" };
+
+    // macOS shows these when it asks to allow the camera and microphone. Electron's own only say that the app needs them.
+    config.mac = {
+        ...config.mac,
+        extendInfo: {
+            ...config.mac?.extendInfo,
+            NSCameraUsageDescription: "Telement uses the camera for video messages and calls.",
+            NSMicrophoneUsageDescription: "Telement uses the microphone for voice and video messages and calls.",
+        },
+    };
 
     // LZFSE, a little smaller than the default zlib and quicker to open. It needs macOS 10.11; Electron needs macOS 12.
     config.dmg = { ...config.dmg, format: "ULFO" };

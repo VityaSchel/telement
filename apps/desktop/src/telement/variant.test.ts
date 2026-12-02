@@ -36,6 +36,7 @@ interface PackagingConfig {
     extraMetadata: { name: string; productName: string; description: string; desktopName: string };
     extraResources: { from?: string; to?: string; filter?: string[] }[];
     protocols: { name: string; schemes: string[] };
+    mac: { extendInfo: Record<string, unknown> };
     dmg: { format: string };
     toolsets: { nsis: string };
     linux: { executableName: string; extraFiles: { from: string; to: string }[] };
@@ -408,6 +409,14 @@ describe("Telement desktop variant", () => {
                     ]);
                     expect(diffDomNotice).toMatch(/\bTHIRD-PARTY-LICENSES\b/);
                 });
+            });
+        });
+
+        // electron-builder merges them into Electron's Info.plist, replacing its strings that only say the app needs them
+        it("says what the camera and microphone are for when macOS asks to allow them", () => {
+            expect(packaging.mac.extendInfo).toEqual({
+                NSCameraUsageDescription: "Telement uses the camera for video messages and calls.",
+                NSMicrophoneUsageDescription: "Telement uses the microphone for voice and video messages and calls.",
             });
         });
 
