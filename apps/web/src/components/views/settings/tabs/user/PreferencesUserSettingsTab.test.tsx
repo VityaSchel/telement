@@ -264,7 +264,7 @@ describe("PreferencesUserSettingsTab", () => {
         });
     });
 
-    it("says under Autoplay GIFs and Show chat effects why they are off while the system reduces motion", () => {
+    it("says under Autoplay GIFs, Autoplay video messages and Show chat effects why they are off while the system reduces motion", () => {
         vi.spyOn(window, "matchMedia").mockImplementation(
             (query) =>
                 ({
@@ -277,7 +277,12 @@ describe("PreferencesUserSettingsTab", () => {
         );
         renderTab();
 
-        for (const name of ["Autoplay GIFs", "Show chat effects (animations when receiving e.g. confetti)"]) {
+        for (const name of [
+            "Autoplay GIFs",
+            // Telement: "Autoplay video messages" in Telement's English, which tests don't load
+            "Autoplay videos",
+            "Show chat effects (animations when receiving e.g. confetti)",
+        ]) {
             const toggle = screen.getByRole("switch", { name });
             expect(toggle).toBeDisabled();
             expect(toggle).not.toBeChecked();
@@ -286,9 +291,6 @@ describe("PreferencesUserSettingsTab", () => {
                 `${name}Off while your system is set to reduce motion.`,
             );
         }
-        expect(screen.getByText("Autoplay videos", { selector: "label" }).parentElement).toHaveTextContent(
-            /^Autoplay videos$/,
-        );
         vi.mocked(window.matchMedia).mockRestore();
     });
 

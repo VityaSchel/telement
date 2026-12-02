@@ -829,8 +829,12 @@ export const SETTINGS: Settings = {
     },
     "autoplayVideo": {
         supportedLevels: LEVELS_ACCOUNT_SETTINGS,
+        // Telement: "Autoplay video messages" (English overrides), as regular videos never play in the timeline.
+        // Video messages loop silently while on screen, as in Telegram; reduced motion keeps them on their first
+        // frame, where they play while hovered.
         displayName: _td("settings|autoplay_videos"),
-        default: false,
+        default: true,
+        controller: new ReducedMotionController(),
     },
     "enableSyntaxHighlightLanguageDetection": {
         supportedLevels: LEVELS_ACCOUNT_SETTINGS,
