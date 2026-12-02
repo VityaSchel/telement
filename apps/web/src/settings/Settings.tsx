@@ -12,7 +12,7 @@ import React, { type ReactNode } from "react";
 import { STABLE_MSC4133_EXTENDED_PROFILES, UNSTABLE_MSC4133_EXTENDED_PROFILES } from "matrix-js-sdk/src/matrix";
 import { type JsonDocument, type JsonValue } from "shared-types";
 // Import these directly from shared-components to avoid circular deps
-import { _t, _td, type FilterId } from "@element-hq/web-shared-components";
+import { _t, _td, type ChatWallpaperPresetId, type FilterId } from "@element-hq/web-shared-components";
 
 import { type MediaPreviewConfig } from "../@types/media_preview.ts";
 import { type PdfViewerState } from "../@types/pdf-viewer.ts";
@@ -291,6 +291,7 @@ export interface Settings {
     "Stickers.suggestByEmoji": IBaseSetting<boolean>;
     "Stickers.encryptionNoticeDismissed": IBaseSetting<boolean>;
     "Gifs.privacyNoticeDismissed": IBaseSetting<boolean>;
+    "ChatWallpaper.preset": IBaseSetting<ChatWallpaperPresetId>;
     "showMediaEventIds": IBaseSetting<{ [eventId: string]: boolean }>;
     "pdfViewerState": IBaseSetting<{ [mxcUri: string]: PdfViewerState }>;
     "SpotlightSearch.recentSearches": IBaseSetting<string[]>;
@@ -1037,6 +1038,11 @@ export const SETTINGS: Settings = {
         // which shows once per account
         supportedLevels: [SettingLevel.ACCOUNT],
         default: false,
+    },
+    "ChatWallpaper.preset": {
+        // Telement: the wallpaper behind the timelines, kept on each device; none until one is chosen
+        supportedLevels: LEVELS_DEVICE_ONLY_SETTINGS,
+        default: "none",
     },
     "SpotlightSearch.recentSearches": {
         // not really a setting

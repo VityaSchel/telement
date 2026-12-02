@@ -137,6 +137,7 @@ import { EventPresentationContextProvider } from "../../utils/EventPresentationC
 import { TimelineFloatingDate } from "../../telement/room/TimelineFloatingDate";
 import { UnreadMentionsButton } from "../../telement/room/UnreadMentionsButton";
 import { TimelineReturns } from "../../telement/room/TimelineReturns";
+import { ChatWallpaper } from "../../telement/wallpaper/ChatWallpaper";
 import {
     findReplyTarget,
     replyWalkEventId,
@@ -2838,6 +2839,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
                         {auxPanel}
                         {pinnedMessageBanner}
                         <main className={timelineClasses} data-testid="timeline">
+                            <ChatWallpaper key={this.state.room.roomId} room={this.state.room} />
                             <FileDropTarget parent={this.roomView.current} />
                             {jumpToBottom}
                             {unreadMentions}

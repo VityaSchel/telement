@@ -1,0 +1,25 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/*
+ * Chat wallpapers (ChatWallpaperView, TELEMENT.md "Chat wallpapers"). The wallpaper is the first child of the room's
+ * timeline and of the thread panel's, which don't scroll, under what they hold: they are stacking contexts of their own
+ * while one is chosen.
+ */
+:is(.mx_RoomView_timeline, .mx_ThreadView_timelinePanelWrapper):has(> [data-tl-wallpaper]) {
+    isolation: isolate;
+}
+
+/* High contrast themes and forced colors draw no wallpaper, so the timeline stays as it is on the plain page */
+@media (forced-colors: none) {
+    :is(.cpd-theme-light, .cpd-theme-dark) .mx_ThreadView_timelinePanelWrapper:has(> [data-tl-wallpaper]) {
+        /* The thread's messages are on the card's color, which would hide the wallpaper */
+        .mx_AutoHideScrollbar {
+            background-color: transparent;
+        }
+    }
+}
