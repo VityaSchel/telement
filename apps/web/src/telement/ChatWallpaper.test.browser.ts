@@ -32,6 +32,8 @@ import timelineSeparatorStyles from "../../../../packages/shared-components/src/
 // eslint-disable-next-line no-restricted-imports
 import dateSeparatorStyles from "../../../../packages/shared-components/src/room/timeline/DateSeparatorView/DateSeparatorView.module.css?raw";
 // eslint-disable-next-line no-restricted-imports
+import playbackSpeedButtonViewStyles from "../../../../packages/shared-components/src/telement/room/timeline/PlaybackSpeedButtonView/PlaybackSpeedButtonView.module.css?raw";
+// eslint-disable-next-line no-restricted-imports
 import videoNoteBodyViewStyles from "../../../../packages/shared-components/src/telement/room/timeline/VideoNoteBodyView/VideoNoteBodyView.module.css?raw";
 // eslint-disable-next-line no-restricted-imports
 import chatWallpaperViewStyles from "../../../../packages/shared-components/src/telement/wallpaper/ChatWallpaperView/ChatWallpaperView.module.css?raw";
@@ -82,13 +84,20 @@ const mediaTile = (testId: string, media: string): string => `
         </div>
     </li>`;
 
-/** Media whose time sits on the wallpaper, a round video note with its length and a sticker, and a picture. */
+/** Media whose time sits on the wallpaper, a round video note playing with its length and speed and a sticker, and a
+ * picture. */
 const MEDIA = `
     ${mediaTile(
         "note",
         `<div class="mx_VideoNoteBody VideoNoteBodyView_root" style="width: 280px">
             <div class="VideoNoteBodyView_circle"></div>
-            <span class="VideoNoteBodyView_duration" data-testid="length">0:03</span>
+            <div class="VideoNoteBodyView_badges">
+                <span class="VideoNoteBodyView_duration" data-testid="length">0:03</span>
+                <button
+                    class="PlaybackSpeedButtonView_pill PlaybackSpeedButtonView_overMedia VideoNoteBodyView_speed"
+                    data-testid="speed"
+                >1×</button>
+            </div>
         </div>`,
     )}
     ${mediaTile(
@@ -255,12 +264,13 @@ function moduleCss(source: string, name: string): string {
 }
 
 /** The marks that sit on the wallpaper, by name: the times of a video note, a sticker and large emoji, and the note's
- * length. */
+ * length and speed. */
 function marks(): [string, HTMLElement][] {
     const time = (testId: string): HTMLElement => element(testId).querySelector<HTMLElement>(".slotTimestamp")!;
     return [
         ["video note's time", time("note")],
         ["video note's length", element("length")],
+        ["video note's speed", element("speed")],
         ["sticker's time", time("sticker")],
         ["large emoji's time", time("emoji")],
     ];
@@ -298,6 +308,7 @@ describe("Chat wallpapers in the timeline", () => {
                 ${unglobal(timelineSeparatorStyles)}
                 ${unglobal(dateSeparatorStyles)}
                 ${unglobal(chatWallpaperViewStyles)}
+                ${moduleCss(playbackSpeedButtonViewStyles, "PlaybackSpeedButtonView")}
                 ${moduleCss(videoNoteBodyViewStyles, "VideoNoteBodyView")}
             }
             /* In the order of _components.pcss, which puts Telement's own files before the views' */
@@ -469,7 +480,7 @@ describe("Chat wallpapers in the timeline", () => {
             expect(Object.keys(contrasts)).toHaveLength(12);
         });
 
-        it("draws the times of video notes, stickers and large emoji, and a note's length, as frosted pills", () => {
+        it("draws the times of video notes, stickers and large emoji, and a note's length and speed, as frosted pills", () => {
             render(themeClass, "gradient");
             const pillColor = tokenColor("--tl-color-bg-wallpaper-pill", theme());
             const primary = tokenColor("--cpd-color-text-primary", theme());
@@ -499,11 +510,12 @@ describe("Chat wallpapers in the timeline", () => {
                     ];
                 }, marks()),
             ).toEqual(eachPill(() => [24, "12px", "4px", "8px", "4px", "8px"], marks()));
-            // Still in the note's bottom corners, 8px in
+            // Still in the note's bottom corners, 8px in, the speed 4px after the length
             const note = box(element("note").querySelector(".mx_VideoNoteBody")!);
-            const [time, length] = [box(marks()[0][1]), box(element("length"))];
+            const [time, length, speed] = [box(marks()[0][1]), box(element("length")), box(element("speed"))];
             expect([note.right - time.right, note.bottom - time.bottom]).toEqual([8, 8]);
             expect([length.left - note.left, note.bottom - length.bottom]).toEqual([8, 8]);
+            expect([speed.left - length.right, note.bottom - speed.bottom]).toEqual([4, 8]);
         });
 
         it("writes a link in a pill in the pill's text color, underlined", () => {

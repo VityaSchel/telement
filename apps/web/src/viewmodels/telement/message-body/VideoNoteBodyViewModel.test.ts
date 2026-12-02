@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubClient } from "test-utils";
 
 import SettingsStore from "../../../settings/SettingsStore";
+import { SettingLevel } from "../../../settings/SettingLevel";
 import { type Media, mediaFromContent } from "../../../customisations/Media";
 import { PlaybackManager } from "../../../audio/PlaybackManager";
 import { type MediaEventHelper } from "../../../utils/MediaEventHelper";
@@ -37,6 +38,8 @@ vi.mock("../../../telement/video-notes/playNextMessage", () => ({ playMessageAft
 describe("VideoNoteBodyViewModel", () => {
     let autoplayVideo: boolean;
     let autoplayWatcher: ((...args: [unknown, unknown, unknown, unknown, boolean]) => void) | undefined;
+    let playbackSpeed: number;
+    let playbackSpeedWatcher: (() => void) | undefined;
     const viewModels: VideoNoteBodyViewModel[] = [];
 
     const flushPromises = async (): Promise<void> => {
@@ -83,14 +86,17 @@ describe("VideoNoteBodyViewModel", () => {
     beforeEach(() => {
         stubClient();
         autoplayVideo = true;
+        playbackSpeed = 1;
         const originalGetValue = SettingsStore.getValue;
         vi.spyOn(SettingsStore, "getValue").mockImplementation((setting, ...args) => {
             if (setting === "autoplayVideo") return autoplayVideo;
+            if (setting === "VoiceMessages.playbackSpeed") return playbackSpeed;
             return originalGetValue(setting, ...args);
         });
-        vi.spyOn(SettingsStore, "watchSetting").mockImplementation((_name, _roomId, callback) => {
-            autoplayWatcher = callback as typeof autoplayWatcher;
-            return "video-note-test-watch";
+        vi.spyOn(SettingsStore, "watchSetting").mockImplementation((name, _roomId, callback) => {
+            if (name === "autoplayVideo") autoplayWatcher = callback as typeof autoplayWatcher;
+            if (name === "VoiceMessages.playbackSpeed") playbackSpeedWatcher = callback as () => void;
+            return `video-note-test-watch-${name}`;
         });
         vi.spyOn(SettingsStore, "unwatchSetting").mockImplementation(vi.fn());
         vi.spyOn(PlaybackManager.instance, "pauseAllExcept").mockImplementation(vi.fn());
@@ -211,6 +217,27 @@ describe("VideoNoteBodyViewModel", () => {
             });
             await vm.onToggle();
             expect(vm.getSnapshot().playbackState).toBe(VideoNotePlaybackState.PLAYING);
+        });
+
+        it("plays at the speed voice messages play at, shown beside its length, which its pill moves on", async () => {
+            playbackSpeed = 2;
+            const setValue = vi.spyOn(SettingsStore, "setValue").mockResolvedValue(undefined);
+            const vm = createVm();
+            expect(vm.getSnapshot().playbackSpeed).toBeUndefined();
+
+            await vm.onToggle();
+            expect(vm.getSnapshot().playbackSpeed).toBe(2);
+
+            vm.onPlaybackSpeedClick();
+            expect(setValue).toHaveBeenCalledWith("VoiceMessages.playbackSpeed", null, SettingLevel.DEVICE, 3);
+            playbackSpeed = 3;
+            playbackSpeedWatcher!();
+            expect(vm.getSnapshot().playbackSpeed).toBe(3);
+
+            await vm.onToggle();
+            expect(vm.getSnapshot()).toMatchObject({ playbackState: VideoNotePlaybackState.PAUSED, playbackSpeed: 3 });
+            vm.onStop();
+            expect(vm.getSnapshot().playbackSpeed).toBeUndefined();
         });
 
         it("is paused by other media starting", async () => {

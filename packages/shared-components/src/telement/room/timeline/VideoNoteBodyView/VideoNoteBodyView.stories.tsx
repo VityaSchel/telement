@@ -33,6 +33,7 @@ const VideoNoteBodyViewWrapperImpl = ({
     onHoverChange,
     onFloatingCornerChange,
     onStop,
+    onPlaybackSpeedClick,
     ...snapshotProps
 }: VideoNoteBodyViewProps): ReactNode => {
     const vm = useMockedViewModel(snapshotProps, {
@@ -45,6 +46,7 @@ const VideoNoteBodyViewWrapperImpl = ({
         onHoverChange,
         onFloatingCornerChange,
         onStop,
+        onPlaybackSpeedClick,
     });
     // The note floats in a corner of the timeline it scrolls in, which this box stands for
     return (
@@ -105,7 +107,7 @@ export const Small: Story = {
     args: { diameter: 150, loopPreview: true, src: undefined },
 };
 
-/** Playing with sound, grown to 360px, with the thin white ring and the time played. */
+/** Playing with sound, grown to 360px, with the thin white ring, the time played and the speed it plays at. */
 export const Playing: Story = {
     args: {
         diameter: 360,
@@ -113,7 +115,16 @@ export const Playing: Story = {
         playbackState: VideoNotePlaybackState.PLAYING,
         progress: 0.4,
         durationLabel: "0:02",
+        playbackSpeed: 1,
         toggleLabel: "Pause video message",
+    },
+};
+
+/** Playing with sound at twice its speed, which voice messages play at too. */
+export const PlayingFaster: Story = {
+    args: {
+        ...Playing.args,
+        playbackSpeed: 2,
     },
 };
 
@@ -124,6 +135,7 @@ export const Paused: Story = {
         playbackState: VideoNotePlaybackState.PAUSED,
         progress: 0.4,
         durationLabel: "0:02",
+        playbackSpeed: 1,
         toggleLabel: "Play video message",
     },
 };
@@ -136,6 +148,7 @@ export const Floating: Story = {
         playbackState: VideoNotePlaybackState.PLAYING,
         progress: 0.4,
         durationLabel: "0:02",
+        playbackSpeed: 1,
         toggleLabel: "Pause video message",
         floating: { corner: VideoNoteCorner.TOP_RIGHT, stopLabel: "Stop video message" },
     },

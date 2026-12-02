@@ -37,6 +37,7 @@ import {
     type VideoNotePlayer,
 } from "../../../telement/video-notes/videoNotePlayback";
 import { playMessageAfter } from "../../../telement/video-notes/playNextMessage";
+import { cyclePlaybackSpeed, getPlaybackSpeed, watchPlaybackSpeed } from "../../../telement/media/playbackSpeed";
 
 /** Telegram's note in the chat, whatever the size of pictures. */
 export const VIDEO_NOTE_DIAMETER = 280;
@@ -110,15 +111,18 @@ interface InternalState {
     windowVisible: boolean;
     /** Whether the pointer or the focus is on the note. */
     hovered: boolean;
+    /** How fast voice and video messages play with sound on this device. */
+    playbackSpeed: number;
 }
 
 /**
  * View model for a round video note (MSC4546) in the timeline.
  *
  * The note loops silently while it is on screen, when video messages may autoplay, or while it is hovered otherwise.
- * Clicking it plays it with sound from the start, growing it, and only one note plays with sound at a time, pausing
- * any other media; at its end, the next voice or video message plays. Scrolled away while it plays, it floats in a
- * corner of the chat. A note this device is sending plays from memory, with its upload's progress.
+ * Clicking it plays it with sound from the start, growing it, at the speed voice messages play at, which a pill
+ * beside its length changes, and only one note plays with sound at a time, pausing any other media; at its end, the
+ * next voice or video message plays. Scrolled away while it plays, it floats in a corner of the chat. A note this
+ * device is sending plays from memory, with its upload's progress.
  */
 export class VideoNoteBodyViewModel
     extends BaseViewModel<VideoNoteBodyViewSnapshot, VideoNoteBodyViewModelProps>
@@ -142,6 +146,7 @@ export class VideoNoteBodyViewModel
             inTimeline: false,
             windowVisible: true,
             hovered: false,
+            playbackSpeed: getPlaybackSpeed(),
         };
         const upload = getVideoNoteUpload(props.mxEvent) ?? null;
         super(props, VideoNoteBodyViewModel.computeSnapshot(props, initialState, upload));
@@ -153,6 +158,7 @@ export class VideoNoteBodyViewModel
             this.updateState({ autoplay: !!value });
         });
         this.disposables.track(() => SettingsStore.unwatchSetting(autoplayWatcherRef));
+        this.disposables.track(watchPlaybackSpeed((playbackSpeed) => this.updateState({ playbackSpeed })));
         this.disposables.track(() => {
             this.unregister();
             this.watchUpload(null);
@@ -248,6 +254,7 @@ export class VideoNoteBodyViewModel
             playbackState: state.playbackState,
             progress: durationSeconds ? Math.min(state.currentTimeSeconds / durationSeconds, 1) : 0,
             durationLabel: shownSeconds === null ? undefined : formatSeconds(shownSeconds, { minutesMinLength: 1 }),
+            playbackSpeed: playing ? state.playbackSpeed : undefined,
             toggleLabel:
                 state.playbackState === VideoNotePlaybackState.PLAYING
                     ? _t("telement|video_note|pause")
@@ -473,6 +480,10 @@ export class VideoNoteBodyViewModel
 
     public onStop = (): void => {
         this.stopPlaying();
+    };
+
+    public onPlaybackSpeedClick = (): void => {
+        void cyclePlaybackSpeed();
     };
 
     /** Pauses the note while it plays with sound, as other media starts. */

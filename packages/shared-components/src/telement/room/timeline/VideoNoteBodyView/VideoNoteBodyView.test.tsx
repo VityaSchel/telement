@@ -25,7 +25,8 @@ import {
     type VideoNoteBodyViewSnapshot,
 } from "./VideoNoteBodyView";
 
-const { Preview, Looping, Small, Playing, Paused, Floating, Uploading, Hidden, ErrorState } = composeStories(stories);
+const { Preview, Looping, Small, Playing, PlayingFaster, Paused, Floating, Uploading, Hidden, ErrorState } =
+    composeStories(stories);
 
 class TestVideoNoteViewModel implements VideoNoteBodyViewModel {
     private readonly listeners = new Set<() => void>();
@@ -38,6 +39,7 @@ class TestVideoNoteViewModel implements VideoNoteBodyViewModel {
     public readonly onHoverChange = vi.fn<NonNullable<VideoNoteBodyViewActions["onHoverChange"]>>();
     public readonly onFloatingCornerChange = vi.fn<NonNullable<VideoNoteBodyViewActions["onFloatingCornerChange"]>>();
     public readonly onStop = vi.fn<NonNullable<VideoNoteBodyViewActions["onStop"]>>();
+    public readonly onPlaybackSpeedClick = vi.fn<NonNullable<VideoNoteBodyViewActions["onPlaybackSpeedClick"]>>();
 
     public constructor(private snapshot: VideoNoteBodyViewSnapshot) {}
 
@@ -88,6 +90,7 @@ describe("VideoNoteBodyView", () => {
         ["looping", Looping],
         ["small", Small],
         ["playing", Playing],
+        ["playing faster", PlayingFaster],
         ["paused", Paused],
         ["floating", Floating],
         ["uploading", Uploading],
@@ -175,6 +178,25 @@ describe("VideoNoteBodyView", () => {
         expect(play).toHaveBeenCalled();
     });
 
+    it("plays with sound at the chosen speed, keeping its pitch, and loops silently at its own", () => {
+        const vm = new TestVideoNoteViewModel(readySnapshot);
+        const { container } = render(<VideoNoteBodyView vm={vm} />);
+        const video = getVideo(container);
+        expect(video.playbackRate).toBe(1);
+
+        vm.update({ playbackState: VideoNotePlaybackState.PLAYING, playbackSpeed: 1.5 });
+        expect(video.playbackRate).toBe(1.5);
+        expect(video.defaultPlaybackRate).toBe(1.5);
+        expect(video.preservesPitch).toBe(true);
+
+        vm.update({ playbackSpeed: 3 });
+        expect(video.playbackRate).toBe(3);
+        expect(play).toHaveBeenCalledTimes(2);
+
+        vm.update({ playbackState: VideoNotePlaybackState.PREVIEW, playbackSpeed: undefined });
+        expect(video.playbackRate).toBe(1);
+    });
+
     it("reports playback progress and the end of playback", () => {
         const vm = new TestVideoNoteViewModel({ ...readySnapshot, playbackState: VideoNotePlaybackState.PLAYING });
         const { container } = render(<VideoNoteBodyView vm={vm} />);
@@ -207,6 +229,50 @@ describe("VideoNoteBodyView", () => {
             expect(length.height).toBe(20);
         });
 
+        it("shows the speed in a pill after its length while it plays, which a click changes", async () => {
+            const vm = new TestVideoNoteViewModel({
+                ...readySnapshot,
+                diameter: 360,
+                playbackState: VideoNotePlaybackState.PLAYING,
+                durationLabel: "0:02",
+                playbackSpeed: 1,
+            });
+            const { container } = render(<VideoNoteBodyView vm={vm} />);
+            const circle = box(container.querySelector(`.${styles.circle}`)!);
+            const length = box(screen.getByText("0:02"));
+            const pill = screen.getByRole("button", { name: "Playback speed: 1×" });
+
+            expect(box(pill).left - length.right).toBe(4);
+            expect(box(pill).height).toBe(length.height);
+            expect(circle.bottom - box(pill).bottom).toBe(8);
+
+            fireEvent.click(pill);
+            expect(vm.onPlaybackSpeedClick).toHaveBeenCalledTimes(1);
+            expect(vm.onToggle).not.toHaveBeenCalled();
+
+            vm.update({ playbackState: VideoNotePlaybackState.PREVIEW, playbackSpeed: undefined });
+            expect(screen.queryByRole("button", { name: /^Playback speed/ })).toBeNull();
+        });
+
+        it("puts the speed after the length in right-to-left text too", () => {
+            const vm = new TestVideoNoteViewModel({
+                ...readySnapshot,
+                playbackState: VideoNotePlaybackState.PLAYING,
+                playbackSpeed: 2,
+            });
+            const { container } = render(
+                <div dir="rtl">
+                    <VideoNoteBodyView vm={vm} />
+                </div>,
+            );
+            const circle = box(container.querySelector(`.${styles.circle}`)!);
+            const length = box(screen.getByText("0:07"));
+            const pill = box(screen.getByRole("button", { name: "Playback speed: 2×" }));
+
+            expect(circle.right - length.right).toBe(8);
+            expect(length.left - pill.right).toBe(4);
+        });
+
         it("shows a 30px muted mark at the top while it loops silently, and none while still", () => {
             const vm = new TestVideoNoteViewModel(readySnapshot);
             const { container } = render(<VideoNoteBodyView vm={vm} />);
@@ -232,6 +298,11 @@ describe("VideoNoteBodyView", () => {
             expect([muted.width, muted.top - circle.top]).toEqual([24, 6]);
             expect(box(container.querySelector(`.${styles.muted} svg`)!).width).toBe(14);
             expect([length.left - circle.left, circle.bottom - length.bottom, length.height]).toEqual([4, 4, 20]);
+
+            // Playing with sound, the speed follows the length there
+            vm.update({ playbackState: VideoNotePlaybackState.PLAYING, playbackSpeed: 2 });
+            const pill = box(screen.getByRole("button", { name: "Playback speed: 2×" }));
+            expect([pill.left - length.right, circle.bottom - pill.bottom]).toEqual([4, 4]);
         });
 
         it("grows while it plays, with a 3px white ring and no muted mark", () => {

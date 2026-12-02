@@ -121,11 +121,15 @@ exports[`VideoNoteBodyView > matches snapshot for looping story 1`] = `
           </svg>
         </span>
       </div>
-      <span
-        class="VideoNoteBodyView-module_duration"
+      <div
+        class="VideoNoteBodyView-module_badges"
       >
-        0:05
-      </span>
+        <span
+          class="VideoNoteBodyView-module_duration"
+        >
+          0:05
+        </span>
+      </div>
     </div>
   </div>
 </div>
@@ -186,11 +190,93 @@ exports[`VideoNoteBodyView > matches snapshot for paused story 1`] = `
           type="button"
         />
       </div>
-      <span
-        class="VideoNoteBodyView-module_duration"
+      <div
+        class="VideoNoteBodyView-module_badges"
       >
-        0:02
-      </span>
+        <span
+          class="VideoNoteBodyView-module_duration"
+        >
+          0:02
+        </span>
+        <button
+          aria-label="Playback speed: 1×"
+          class="PlaybackSpeedButtonView-module_pill PlaybackSpeedButtonView-module_overMedia VideoNoteBodyView-module_speed"
+          type="button"
+        >
+          1×
+        </button>
+        <span
+          class="PlaybackSpeedButtonView-module_announcement"
+          role="status"
+        />
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`VideoNoteBodyView > matches snapshot for playing faster story 1`] = `
+<div>
+  <div
+    style="position: relative; height: 440px; overflow-y: auto; contain: paint; padding: 8px;"
+  >
+    <div
+      class="VideoNoteBodyView-module_root"
+      style="width: 360px;"
+    >
+      <div
+        class="VideoNoteBodyView-module_circle"
+      >
+        <video
+          class="VideoNoteBodyView-module_video"
+          crossorigin="anonymous"
+          playsinline=""
+          poster="/static/element.png"
+          preload="metadata"
+        />
+        <svg
+          aria-hidden="true"
+          class="VideoNoteBodyView-module_progress"
+          viewBox="0 0 100 100"
+        >
+          <circle
+            class="VideoNoteBodyView-module_progressValue"
+            cx="50"
+            cy="50"
+            pathLength="1"
+            r="48.5"
+            stroke-dasharray="1"
+            stroke-dashoffset="0.6"
+            vector-effect="non-scaling-stroke"
+          />
+        </svg>
+        <button
+          aria-label="Pause video message"
+          aria-pressed="true"
+          class="VideoNoteBodyView-module_toggle"
+          type="button"
+        />
+      </div>
+      <div
+        class="VideoNoteBodyView-module_badges"
+      >
+        <span
+          class="VideoNoteBodyView-module_duration"
+        >
+          0:02
+        </span>
+        <button
+          aria-label="Playback speed: 2×"
+          class="PlaybackSpeedButtonView-module_pill PlaybackSpeedButtonView-module_overMedia VideoNoteBodyView-module_speed"
+          type="button"
+        >
+          2×
+        </button>
+        <span
+          class="PlaybackSpeedButtonView-module_announcement"
+          role="status"
+        />
+      </div>
     </div>
   </div>
 </div>
@@ -238,11 +324,26 @@ exports[`VideoNoteBodyView > matches snapshot for playing story 1`] = `
           type="button"
         />
       </div>
-      <span
-        class="VideoNoteBodyView-module_duration"
+      <div
+        class="VideoNoteBodyView-module_badges"
       >
-        0:02
-      </span>
+        <span
+          class="VideoNoteBodyView-module_duration"
+        >
+          0:02
+        </span>
+        <button
+          aria-label="Playback speed: 1×"
+          class="PlaybackSpeedButtonView-module_pill PlaybackSpeedButtonView-module_overMedia VideoNoteBodyView-module_speed"
+          type="button"
+        >
+          1×
+        </button>
+        <span
+          class="PlaybackSpeedButtonView-module_announcement"
+          role="status"
+        />
+      </div>
     </div>
   </div>
 </div>
@@ -276,11 +377,15 @@ exports[`VideoNoteBodyView > matches snapshot for preview story 1`] = `
           type="button"
         />
       </div>
-      <span
-        class="VideoNoteBodyView-module_duration"
+      <div
+        class="VideoNoteBodyView-module_badges"
       >
-        0:05
-      </span>
+        <span
+          class="VideoNoteBodyView-module_duration"
+        >
+          0:05
+        </span>
+      </div>
     </div>
   </div>
 </div>
@@ -329,11 +434,15 @@ exports[`VideoNoteBodyView > matches snapshot for small story 1`] = `
           </svg>
         </span>
       </div>
-      <span
-        class="VideoNoteBodyView-module_duration"
+      <div
+        class="VideoNoteBodyView-module_badges"
       >
-        0:05
-      </span>
+        <span
+          class="VideoNoteBodyView-module_duration"
+        >
+          0:05
+        </span>
+      </div>
     </div>
   </div>
 </div>
@@ -398,11 +507,15 @@ exports[`VideoNoteBodyView > matches snapshot for uploading story 1`] = `
           </svg>
         </button>
       </div>
-      <span
-        class="VideoNoteBodyView-module_duration"
+      <div
+        class="VideoNoteBodyView-module_badges"
       >
-        0:05
-      </span>
+        <span
+          class="VideoNoteBodyView-module_duration"
+        >
+          0:05
+        </span>
+      </div>
     </div>
   </div>
 </div>

@@ -26,6 +26,7 @@ import {
 import { InlineSpinner } from "@vector-im/compound-web";
 
 import { type ViewModel, useViewModel } from "../../../../core/viewmodel";
+import { PlaybackSpeedButton } from "../PlaybackSpeedButtonView";
 import styles from "./VideoNoteBodyView.module.css";
 
 /**
@@ -100,6 +101,11 @@ export interface VideoNoteBodyViewSnapshot {
      */
     durationLabel?: string;
     /**
+     * While it plays with sound or is paused: the speed it plays at, as a multiple of its own, which a pill beside its
+     * length shows and changes. It loops silently at its own speed.
+     */
+    playbackSpeed?: number;
+    /**
      * Accessible label of the button that plays or pauses the note.
      */
     toggleLabel?: string;
@@ -159,6 +165,10 @@ export interface VideoNoteBodyViewActions {
      * Invoked when the user stops the floating note.
      */
     onStop?: () => void;
+    /**
+     * Invoked when the user clicks the playback speed pill, which moves to the next speed.
+     */
+    onPlaybackSpeedClick?: () => void;
 }
 
 export type VideoNoteBodyViewModel = ViewModel<VideoNoteBodyViewSnapshot, VideoNoteBodyViewActions>;
@@ -182,12 +192,13 @@ const DRAG_SLOP_PX = 4;
 
 /**
  * Plays the media element according to the playback state, which the `<video>` attributes alone can't express:
- * starting playback with sound restarts a note that was looping silently.
+ * starting playback with sound restarts a note that was looping silently, at the chosen speed with its pitch kept.
  */
 function useVideoPlayback(
     state: VideoNoteBodyViewState,
     playbackState: VideoNotePlaybackState,
     loopPreview: boolean,
+    playbackSpeed: number,
 ): React.RefObject<HTMLVideoElement | null> {
     const videoRef = useRef<HTMLVideoElement>(null);
     const previousPlaybackState = useRef<VideoNotePlaybackState>(playbackState);
@@ -212,6 +223,15 @@ function useVideoPlayback(
             if (inPreview && previous !== VideoNotePlaybackState.PREVIEW) video.currentTime = 0;
         }
     }, [state, playbackState, loopPreview]);
+
+    useEffect(() => {
+        const video = videoRef.current;
+        if (state !== VideoNoteBodyViewState.READY || !video) return;
+        const rate = playbackState === VideoNotePlaybackState.PREVIEW ? 1 : playbackSpeed;
+        video.preservesPitch = true;
+        video.defaultPlaybackRate = rate;
+        video.playbackRate = rate;
+    }, [state, playbackState, playbackSpeed]);
 
     return videoRef;
 }
@@ -316,8 +336,8 @@ interface Drag {
 /**
  * Renders a round video message ("video note"), as Telegram does: a circle that loops silently while it is on
  * screen and plays with sound when clicked, growing while it plays, with a progress ring, its length at its bottom
- * left and a muted mark at its top. Scrolled away while it plays, it floats in a corner of the chat. While it uploads,
- * a ring with a cancel button sits in its middle.
+ * left, and the speed it plays at beside it, and a muted mark at its top. Scrolled away while it plays, it floats in a
+ * corner of the chat. While it uploads, a ring with a cancel button sits in its middle.
  */
 export function VideoNoteBodyView({ vm, className }: Readonly<VideoNoteBodyViewProps>): JSX.Element {
     const {
@@ -329,13 +349,14 @@ export function VideoNoteBodyView({ vm, className }: Readonly<VideoNoteBodyViewP
         playbackState = VideoNotePlaybackState.PREVIEW,
         progress = 0,
         durationLabel,
+        playbackSpeed,
         toggleLabel,
         hiddenButtonLabel,
         errorLabel,
         upload,
         floating,
     } = useViewModel(vm);
-    const videoRef = useVideoPlayback(state, playbackState, loopPreview);
+    const videoRef = useVideoPlayback(state, playbackState, loopPreview, playbackSpeed ?? 1);
     const rootRef = useRef<HTMLDivElement>(null);
     // The circle is an element of its own, which moves from the timeline to the page while the note floats, as
     // anything fixed in the timeline would scroll with it: the timeline contains its layout. Moving the element keeps
@@ -543,7 +564,19 @@ export function VideoNoteBodyView({ vm, className }: Readonly<VideoNoteBodyViewP
                 </>,
                 circleRef.current,
             )}
-            {durationLabel && !floatingStyle && <span className={styles.duration}>{durationLabel}</span>}
+            {(durationLabel || playbackSpeed !== undefined) && !floatingStyle && (
+                <div className={styles.badges}>
+                    {durationLabel && <span className={styles.duration}>{durationLabel}</span>}
+                    {playbackSpeed !== undefined && (
+                        <PlaybackSpeedButton
+                            speed={playbackSpeed}
+                            onClick={vm.onPlaybackSpeedClick}
+                            overMedia
+                            className={styles.speed}
+                        />
+                    )}
+                </div>
+            )}
         </div>
     );
 }
