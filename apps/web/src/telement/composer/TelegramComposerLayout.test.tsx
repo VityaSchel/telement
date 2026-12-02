@@ -22,6 +22,7 @@ import { type RoomContextType, TimelineRenderingType } from "../../contexts/Room
 import { SDKContext } from "../../contexts/SDKContext";
 import { SDKContextClass } from "../../contexts/SDKContextClass";
 import SettingsStore from "../../settings/SettingsStore";
+import { SettingLevel } from "../../settings/SettingLevel";
 import ResizeNotifier from "../../utils/ResizeNotifier";
 import { RoomPermalinkCreator } from "../../utils/permalinks/Permalinks";
 import { RoomUploadContextProvider } from "../../viewmodels/room/RoomUploadViewModel";
@@ -149,20 +150,31 @@ describe("MessageComposer with the Telegram layout", () => {
         });
     });
 
-    it("shows a microphone in the send slot while there is nothing to send, and Send once there is text", async () => {
+    it("shows the record button in the send slot while there is nothing to send, and Send once there is text", async () => {
         // A room of its own, as the composer keeps the text as the room's draft
         const result = renderComposerWithContainer(mkStubRoom("!draft:server", "Room", client));
 
-        expect(screen.getByRole("button", { name: "Voice Message" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Voice message" })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Send message" })).toBeNull();
 
         await addTextToComposerRTL(result, "Hello");
 
         expect(screen.getByRole("button", { name: "Send message" })).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Voice Message" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Voice message" })).toBeNull();
     });
 
-    it("starts Element's voice message recorder from the microphone", async () => {
+    it("switches the record button between voice and video with a click", async () => {
+        const setValue = vi.spyOn(SettingsStore, "setValue").mockResolvedValue(undefined);
+        onTestFinished(() => setValue.mockRestore());
+        renderComposerWithContainer(mkStubRoom("!room:server", "Room", client));
+
+        await userEvent.click(screen.getByRole("button", { name: "Voice message" }));
+
+        expect(screen.getByRole("button", { name: "Video message" })).toBeInTheDocument();
+        expect(setValue).toHaveBeenCalledWith("VideoNotes.recordVideo", null, SettingLevel.DEVICE, true);
+    });
+
+    it("starts Element's voice message recorder when the record button is held", async () => {
         const getDevices = vi.spyOn(MediaDeviceHandler, "getDevices").mockResolvedValue({
             [MediaDeviceKindEnum.AudioInput]: [{ deviceId: "default", kind: "audioinput" } as MediaDeviceInfo],
             [MediaDeviceKindEnum.AudioOutput]: [],
@@ -179,21 +191,23 @@ describe("MessageComposer with the Telegram layout", () => {
         const room = mkStubRoom("!room:server", "Room", client);
         renderComposerWithContainer(room);
 
-        await userEvent.click(screen.getByRole("button", { name: "Voice Message" }));
+        const button = screen.getByRole("button", { name: "Voice message" });
+        await userEvent.pointer({ keys: "[MouseLeft>]", target: button });
 
-        await waitFor(() => expect(startRecording).toHaveBeenCalledWith(room.roomId));
+        await waitFor(() => expect(startRecording).toHaveBeenCalledWith(room.roomId), { timeout: 2000 });
+        await userEvent.pointer({ keys: "[/MouseLeft]", target: button });
     });
 
-    it("offers the microphone only in wide composers, as Element's recording controls don't fit in narrow ones", () => {
+    it("offers the record button only in wide composers, as the recording controls don't fit in narrow ones", () => {
         const room = mkStubRoom("!room:server", "Room", client);
         const wide = renderComposerWithContainer(room);
-        expect(screen.getByRole("button", { name: "Voice Message" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Voice message" })).toBeInTheDocument();
         wide.unmount();
 
         renderComposerWithContainer(room, {}, true);
 
         expect(screen.getByRole("button", { name: "Emoji" })).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Voice Message" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Voice message" })).toBeNull();
     });
 
     it("keeps Element's formatting button when the rich-text composer lab is on", async () => {

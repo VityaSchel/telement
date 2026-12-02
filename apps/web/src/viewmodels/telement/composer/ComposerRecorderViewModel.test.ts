@@ -1,0 +1,533 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+// @vitest-environment happy-dom
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type MatrixClient, MatrixEvent, type Room, THREAD_RELATION_TYPE } from "matrix-js-sdk/src/matrix";
+import { RecordMode, RecordPhase } from "@element-hq/web-shared-components";
+import { stubClient, mkStubRoom } from "test-utils";
+
+import SettingsStore from "../../../settings/SettingsStore";
+import { SettingLevel } from "../../../settings/SettingLevel";
+import MediaDeviceHandler, { MediaDeviceKindEnum } from "../../../MediaDeviceHandler";
+import { PlaybackManager } from "../../../audio/PlaybackManager";
+import { VoiceRecordingStore } from "../../../stores/VoiceRecordingStore";
+import Modal from "../../../Modal";
+import defaultDispatcher from "../../../dispatcher/dispatcher";
+import { TimelineRenderingType } from "../../../contexts/RoomContext";
+import { RecordingState } from "../../../audio/VoiceRecording";
+import { sendVideoNote } from "../../../telement/video-notes/sendVideoNote";
+import { showRecorderError } from "../../../telement/video-notes/showRecorderError";
+import {
+    VideoNoteRecorderError,
+    VideoNoteRecorderEvent,
+    type VideoNoteRecording,
+} from "../../../telement/video-notes/VideoNoteRecorder";
+import { ComposerRecorderViewModel, formatRecordingTime } from "./ComposerRecorderViewModel";
+
+const recorders: FakeVideoRecorder[] = [];
+let nextStartError: Error | null = null;
+
+class FakeVideoRecorder {
+    public listeners = new Map<string, () => void>();
+    public previewStream = { id: "preview" } as unknown as MediaStream;
+    public elapsedSeconds = 0;
+    public level = 0.5;
+    public start = vi.fn(async (): Promise<void> => {});
+    public cancel = vi.fn();
+    public recording: VideoNoteRecording = {
+        video: new Blob(["video"], { type: "video/mp4" }),
+        mimetype: "video/mp4",
+        thumbnail: new Blob(["thumb"], { type: "image/jpeg" }),
+        durationMs: 3000,
+        size: 512,
+    };
+    public stop = vi.fn(async (): Promise<VideoNoteRecording | null> => this.recording);
+    public constructor() {
+        recorders.push(this);
+        if (nextStartError) this.start.mockRejectedValue(nextStartError);
+        nextStartError = null;
+    }
+    public on(event: string, listener: () => void): void {
+        this.listeners.set(event, listener);
+    }
+    public off(event: string): void {
+        this.listeners.delete(event);
+    }
+}
+
+vi.mock("../../../telement/video-notes/VideoNoteRecorder", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../../../telement/video-notes/VideoNoteRecorder")>()),
+    VideoNoteRecorder: vi.fn(function () {
+        return new FakeVideoRecorder();
+    }),
+}));
+vi.mock("../../../telement/video-notes/sendVideoNote", () => ({ sendVideoNote: vi.fn() }));
+vi.mock("../../../telement/video-notes/showRecorderError", () => ({ showRecorderError: vi.fn() }));
+
+describe("ComposerRecorderViewModel", () => {
+    let client: MatrixClient;
+    let room: Room;
+    let recordVideo: boolean;
+    let sendVoiceRecording: ReturnType<typeof vi.fn<() => Promise<void>>>;
+    let vm: ComposerRecorderViewModel;
+
+    function createVm(props: Partial<ConstructorParameters<typeof ComposerRecorderViewModel>[0]> = {}): void {
+        vm = new ComposerRecorderViewModel({
+            client,
+            room,
+            timelineRenderingType: TimelineRenderingType.Room,
+            sendVoiceRecording,
+            ...props,
+        });
+    }
+
+    async function hold(): Promise<void> {
+        vm.onPressStart(100, 100);
+        await vi.advanceTimersByTimeAsync(350);
+    }
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        recorders.length = 0;
+        client = stubClient();
+        room = mkStubRoom("!room:example.org", "Room", client);
+        recordVideo = true;
+        vi.spyOn(SettingsStore, "getValue").mockImplementation(((name: string) =>
+            name === "VideoNotes.recordVideo" ? recordVideo : undefined) as typeof SettingsStore.getValue);
+        vi.spyOn(SettingsStore, "setValue").mockImplementation(async (_name, _room, _level, value) => {
+            recordVideo = value as boolean;
+        });
+        vi.spyOn(MediaDeviceHandler, "getDevices").mockResolvedValue({
+            [MediaDeviceKindEnum.AudioInput]: [{ deviceId: "mic" } as MediaDeviceInfo],
+            [MediaDeviceKindEnum.VideoInput]: [{ deviceId: "camera" } as MediaDeviceInfo],
+            [MediaDeviceKindEnum.AudioOutput]: [],
+        });
+        vi.spyOn(PlaybackManager.instance, "pauseAllExcept").mockImplementation(() => {});
+        vi.spyOn(defaultDispatcher, "dispatch").mockImplementation(() => {});
+        sendVoiceRecording = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+        createVm();
+    });
+
+    afterEach(() => {
+        vm.dispose();
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+        vi.mocked(sendVideoNote).mockClear();
+        vi.mocked(showRecorderError).mockClear();
+    });
+
+    it("formats the length as Telegram does", () => {
+        expect(formatRecordingTime(0)).toBe("0:00,00");
+        expect(formatRecordingTime(5.427)).toBe("0:05,42");
+        expect(formatRecordingTime(60)).toBe("1:00,00");
+    });
+
+    it("starts in the mode this device remembers", () => {
+        expect(vm.getSnapshot()).toMatchObject({
+            mode: RecordMode.VIDEO,
+            phase: RecordPhase.IDLE,
+            label: "Video message",
+            recording: false,
+        });
+        recordVideo = false;
+        createVm();
+        expect(vm.getSnapshot()).toMatchObject({ mode: RecordMode.VOICE, label: "Voice message" });
+    });
+
+    describe("a click", () => {
+        it("switches between video and voice and explains how to record for 3 seconds", async () => {
+            vm.onPressStart(100, 100);
+            await vi.advanceTimersByTimeAsync(200);
+            vm.onPressEnd();
+
+            expect(SettingsStore.setValue).toHaveBeenCalledWith(
+                "VideoNotes.recordVideo",
+                null,
+                SettingLevel.DEVICE,
+                false,
+            );
+            expect(vm.getSnapshot()).toMatchObject({
+                mode: RecordMode.VOICE,
+                label: "Voice message",
+                modeHint: "Hold to record voice. Click to switch to video.",
+                sendLabel: "Send voice message",
+            });
+            await vi.advanceTimersByTimeAsync(3000);
+            expect(vm.getSnapshot().modeHint).toBeUndefined();
+
+            vm.onPressStart(100, 100);
+            vm.onPressEnd();
+            expect(vm.getSnapshot()).toMatchObject({
+                mode: RecordMode.VIDEO,
+                modeHint: "Hold to record video. Click to switch to voice.",
+            });
+            expect(recorders).toHaveLength(0);
+        });
+
+        it("from assistive technology switches too", () => {
+            vm.onToggleMode();
+            expect(vm.getSnapshot().mode).toBe(RecordMode.VOICE);
+        });
+
+        it("does nothing once the pointer has moved away", async () => {
+            vm.onPressStart(100, 100);
+            vm.onPressMove(106, 100);
+            await vi.advanceTimersByTimeAsync(400);
+            vm.onPressEnd();
+
+            expect(vm.getSnapshot()).toMatchObject({ mode: RecordMode.VIDEO, phase: RecordPhase.IDLE });
+            expect(recorders).toHaveLength(0);
+        });
+    });
+
+    describe("holding in video mode", () => {
+        it("records, showing the camera, the length and the ring, and pauses what plays", async () => {
+            await hold();
+
+            expect(recorders).toHaveLength(1);
+            expect(recorders[0].start).toHaveBeenCalled();
+            expect(PlaybackManager.instance.pauseAllExcept).toHaveBeenCalled();
+            expect(vm.getSnapshot()).toMatchObject({
+                phase: RecordPhase.HOLDING,
+                recording: true,
+                recordingRunning: true,
+                slideToCancel: true,
+                recordingHint: "Slide to cancel",
+                cameraStream: recorders[0].previewStream,
+                recordingAnnouncement: "Recording a video message, 0:00",
+            });
+
+            recorders[0].elapsedSeconds = 15.5;
+            await vi.advanceTimersByTimeAsync(40);
+            expect(vm.getSnapshot()).toMatchObject({
+                recordingTime: "0:15,50",
+                cameraProgress: 15.5 / 60,
+                level: 0.5,
+                recordingAnnouncement: "Recording a video message, 0:10",
+            });
+        });
+
+        it("sends the note when let go, replying and in the thread", async () => {
+            const replyToEvent = new MatrixEvent({ type: "m.room.message", event_id: "$reply" });
+            const relation = { rel_type: THREAD_RELATION_TYPE.name, event_id: "$thread" };
+            vm.setProps({ replyToEvent, relation });
+            await hold();
+
+            vm.onPressEnd();
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(sendVideoNote).toHaveBeenCalledWith({
+                client,
+                room,
+                recording: recorders[0].recording,
+                relation,
+                replyToEvent,
+            });
+            expect(defaultDispatcher.dispatch).toHaveBeenCalledWith({
+                action: "reply_to_event",
+                event: null,
+                context: TimelineRenderingType.Room,
+            });
+            expect(defaultDispatcher.dispatch).toHaveBeenCalledWith({
+                action: "scroll_to_bottom",
+                timelineRenderingType: TimelineRenderingType.Room,
+            });
+            expect(vm.getSnapshot()).toMatchObject({ phase: RecordPhase.IDLE, recording: false });
+        });
+
+        it("sends nothing when the recording was too short to keep", async () => {
+            await hold();
+            recorders[0].stop.mockResolvedValue(null);
+
+            vm.onPressEnd();
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(sendVideoNote).not.toHaveBeenCalled();
+        });
+
+        it("follows the pointer left and cancels past 120px", async () => {
+            await hold();
+
+            vm.onPressMove(40, 100);
+            expect(vm.getSnapshot().dragX).toBe(-60);
+            vm.onPressMove(-21, 100);
+            vm.onPressEnd();
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(recorders[0].cancel).toHaveBeenCalled();
+            expect(sendVideoNote).not.toHaveBeenCalled();
+            expect(vm.getSnapshot().phase).toBe(RecordPhase.IDLE);
+        });
+
+        it("locks when dragged 100px up, and the round button sends it then", async () => {
+            await hold();
+
+            vm.onPressMove(100, 50);
+            expect(vm.getSnapshot().lockProgress).toBe(0.5);
+            vm.onPressMove(100, 0);
+            expect(vm.getSnapshot()).toMatchObject({
+                phase: RecordPhase.LOCKED,
+                slideToCancel: false,
+                recordingHint: "Click outside of circle to cancel",
+                stopLabel: undefined,
+            });
+            vm.onPressEnd();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(sendVideoNote).not.toHaveBeenCalled();
+
+            vm.onSend();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(sendVideoNote).toHaveBeenCalledTimes(1);
+        });
+
+        it("cancels when the browser takes the pointer", async () => {
+            await hold();
+            vm.onPressCancel();
+            expect(recorders[0].cancel).toHaveBeenCalled();
+        });
+
+        it("stops at a minute and waits to be sent, showing the first frame", async () => {
+            vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:poster");
+            vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+            await hold();
+
+            recorders[0].listeners.get(VideoNoteRecorderEvent.LimitReached)!();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(vm.getSnapshot()).toMatchObject({
+                phase: RecordPhase.STOPPED,
+                recordingTime: "1:00,00",
+                recordingRunning: false,
+                cameraProgress: 1,
+                cameraStream: undefined,
+                cameraPoster: "blob:poster",
+                recordingAnnouncement: "Recording stopped at 1:00",
+            });
+
+            vm.onPressEnd();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(sendVideoNote).not.toHaveBeenCalled();
+
+            expect(vm.onKeyDown("Enter")).toBe(true);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(sendVideoNote).toHaveBeenCalledTimes(1);
+            expect(recorders[0].stop).toHaveBeenCalledTimes(1);
+            expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:poster");
+        });
+
+        it("explains why it can't record", async () => {
+            nextStartError = new VideoNoteRecorderError("permission-denied");
+            await hold();
+
+            expect(showRecorderError).toHaveBeenCalledWith("permission-denied");
+            expect(vm.getSnapshot()).toMatchObject({ phase: RecordPhase.IDLE, recording: false });
+        });
+
+        it("asks for a camera when there is none", async () => {
+            vi.mocked(MediaDeviceHandler.getDevices).mockResolvedValue({
+                [MediaDeviceKindEnum.AudioInput]: [{ deviceId: "mic" } as MediaDeviceInfo],
+                [MediaDeviceKindEnum.VideoInput]: [],
+                [MediaDeviceKindEnum.AudioOutput]: [],
+            });
+            await hold();
+
+            expect(showRecorderError).toHaveBeenCalledWith("no-device");
+            expect(recorders).toHaveLength(0);
+            expect(vm.getSnapshot().phase).toBe(RecordPhase.IDLE);
+        });
+
+        it("stops when the camera fails", async () => {
+            await hold();
+            recorders[0].listeners.get(VideoNoteRecorderEvent.Failed)!();
+
+            expect(showRecorderError).toHaveBeenCalledWith("failed");
+            expect(vm.getSnapshot().phase).toBe(RecordPhase.IDLE);
+        });
+
+        it("throws the recording away when the composer goes", async () => {
+            await hold();
+            vm.dispose();
+            expect(recorders[0].cancel).toHaveBeenCalled();
+            createVm();
+        });
+    });
+
+    describe("from the keyboard", () => {
+        it("starts a locked recording; Enter sends it", async () => {
+            vm.onKeyboardStart();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(vm.getSnapshot().phase).toBe(RecordPhase.LOCKED);
+
+            expect(vm.onKeyDown("a")).toBe(false);
+            expect(vm.onKeyDown("Enter")).toBe(true);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(sendVideoNote).toHaveBeenCalledTimes(1);
+        });
+
+        it("Escape cancels", async () => {
+            vm.onKeyboardStart();
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(vm.onKeyDown("Escape")).toBe(true);
+            expect(recorders[0].cancel).toHaveBeenCalled();
+            expect(vm.onKeyDown("Escape")).toBe(false);
+        });
+    });
+
+    describe("a click elsewhere while locked", () => {
+        it("asks whether to discard the recording", async () => {
+            let answer!: (value: [boolean]) => void;
+            const createDialog = vi.spyOn(Modal, "createDialog").mockReturnValue({
+                finished: new Promise((resolve) => (answer = resolve)),
+                close: vi.fn(),
+            } as never);
+            vm.onKeyboardStart();
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(vm.onClickOutside()).toBe(true);
+            expect(createDialog).toHaveBeenCalledWith(
+                expect.anything(),
+                expect.objectContaining({ title: "Discard this video message?", button: "Discard", danger: true }),
+            );
+            expect(vm.onKeyDown("Escape")).toBe(false);
+            answer([true]);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(recorders[0].cancel).toHaveBeenCalled();
+        });
+
+        it("keeps recording when the user doesn't discard it", async () => {
+            vi.spyOn(Modal, "createDialog").mockReturnValue({
+                finished: Promise.resolve([false]),
+                close: vi.fn(),
+            } as never);
+            vm.onKeyboardStart();
+            await vi.advanceTimersByTimeAsync(0);
+
+            vm.onClickOutside();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(recorders[0].cancel).not.toHaveBeenCalled();
+            expect(vm.getSnapshot().phase).toBe(RecordPhase.LOCKED);
+        });
+
+        it("is left alone while nothing is locked", () => {
+            expect(vm.onClickOutside()).toBe(false);
+        });
+    });
+
+    describe("in voice mode", () => {
+        let voice: {
+            start: ReturnType<typeof vi.fn>;
+            stop: ReturnType<typeof vi.fn>;
+            on: ReturnType<typeof vi.fn>;
+            off: ReturnType<typeof vi.fn>;
+            durationSeconds: number;
+            readonly liveData: { onUpdate: ReturnType<typeof vi.fn> };
+        };
+
+        beforeEach(() => {
+            recordVideo = false;
+            vm.dispose();
+            createVm();
+            let started = false;
+            const liveData = { onUpdate: vi.fn() };
+            voice = {
+                start: vi.fn(async () => {
+                    started = true;
+                }),
+                stop: vi.fn().mockResolvedValue(new Uint8Array()),
+                on: vi.fn(),
+                off: vi.fn(),
+                durationSeconds: 4,
+                // Element's recorder throws for its live data before it records
+                get liveData() {
+                    if (!started) throw new Error("No observable when not recording");
+                    return liveData;
+                },
+            };
+            vi.spyOn(VoiceRecordingStore.instance, "startRecording").mockReturnValue(voice as never);
+            vi.spyOn(VoiceRecordingStore.instance, "disposeRecording").mockResolvedValue(undefined);
+        });
+
+        it("records with the same row and sends through the voice message tile when let go", async () => {
+            await hold();
+
+            expect(VoiceRecordingStore.instance.startRecording).toHaveBeenCalledWith("!room:example.org");
+            expect(vm.getSnapshot()).toMatchObject({
+                phase: RecordPhase.HOLDING,
+                cameraStream: undefined,
+                recordingAnnouncement: "Recording a voice message, 0:00",
+            });
+            vm.onPressEnd();
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(voice.stop).toHaveBeenCalled();
+            expect(sendVoiceRecording).toHaveBeenCalled();
+            expect(VoiceRecordingStore.instance.disposeRecording).not.toHaveBeenCalled();
+        });
+
+        it("pulses with the microphone's level once Element's recorder records", async () => {
+            await hold();
+            const onUpdate = voice.liveData.onUpdate.mock.calls[0][0];
+
+            onUpdate({ waveform: [0.2, 0.7], timeSeconds: 1 });
+            await vi.advanceTimersByTimeAsync(40);
+
+            expect(vm.getSnapshot().level).toBe(0.7);
+        });
+
+        it("throws away a recording under half a second", async () => {
+            voice.durationSeconds = 0.3;
+            await hold();
+            vm.onPressEnd();
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(sendVoiceRecording).not.toHaveBeenCalled();
+            expect(VoiceRecordingStore.instance.disposeRecording).toHaveBeenCalledWith("!room:example.org");
+        });
+
+        it("stops a locked recording for review in Element's tile", async () => {
+            vm.onKeyboardStart();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(vm.getSnapshot()).toMatchObject({ phase: RecordPhase.LOCKED, stopLabel: "Stop recording" });
+
+            vm.onStop();
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(voice.stop).toHaveBeenCalled();
+            expect(VoiceRecordingStore.instance.disposeRecording).not.toHaveBeenCalled();
+            expect(sendVoiceRecording).not.toHaveBeenCalled();
+            expect(vm.getSnapshot().phase).toBe(RecordPhase.IDLE);
+        });
+
+        it("hands over to the tile when Element's recorder stops at its limit", async () => {
+            await hold();
+            const onEnded = voice.on.mock.calls.find(([event]) => event === RecordingState.Ended)![1];
+
+            onEnded();
+
+            expect(vm.getSnapshot().phase).toBe(RecordPhase.IDLE);
+            expect(VoiceRecordingStore.instance.disposeRecording).not.toHaveBeenCalled();
+        });
+
+        it("disposes a cancelled recording", async () => {
+            await hold();
+            vm.onPressMove(-30, 100);
+
+            expect(VoiceRecordingStore.instance.disposeRecording).toHaveBeenCalledWith("!room:example.org");
+        });
+
+        it("keeps a recording when the composer goes, for when the user comes back", async () => {
+            await hold();
+            vm.dispose();
+
+            expect(voice.stop).toHaveBeenCalled();
+            expect(VoiceRecordingStore.instance.disposeRecording).not.toHaveBeenCalled();
+            createVm();
+        });
+    });
+});

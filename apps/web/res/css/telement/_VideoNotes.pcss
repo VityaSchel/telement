@@ -1,0 +1,30 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* While a voice or video message records, its row covers the composer's, and the round button covers its corner */
+.mx_MessageComposer_row:has(> .mx_RecordingRow) {
+    position: relative;
+}
+
+.mx_RecordingRow {
+    position: absolute;
+    inset: 0 calc(-1 * var(--cpd-space-2x));
+    z-index: 1;
+}
+
+.mx_RecordButton {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+}
+
+/* The camera, centred over the chat by its position, without dimming it */
+.mx_VideoNoteCamera {
+    position: fixed;
+    z-index: 50;
+    translate: -50% -50%;
+}

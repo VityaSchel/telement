@@ -285,6 +285,7 @@ export interface Settings {
     "language": IBaseSetting<string>;
     "breadcrumb_rooms": IBaseSetting<string[]>;
     "recent_emoji": IBaseSetting<RecentEmojiData>;
+    "VideoNotes.recordVideo": IBaseSetting<boolean>;
     "Stickers.legacyPackMoved": IBaseSetting<boolean>;
     "Stickers.loopAnimated": IBaseSetting<boolean>;
     "Stickers.suggestByEmoji": IBaseSetting<boolean>;
@@ -996,6 +997,12 @@ export const SETTINGS: Settings = {
         // not really a setting
         supportedLevels: [SettingLevel.ACCOUNT],
         default: [],
+    },
+    "VideoNotes.recordVideo": {
+        // not really a setting: whether the composer's record button records video messages rather than voice
+        // messages, which a click switches and each device remembers, as in Telegram
+        supportedLevels: [SettingLevel.DEVICE],
+        default: false,
     },
     "Stickers.legacyPackMoved": {
         // not really a setting: whether the user moved the legacy personal pack of older apps into Telement's packs,

@@ -60,7 +60,8 @@ import PlatformPeg from "../../../PlatformPeg";
 import { ModuleApi } from "../../../modules/Api";
 import { AttachButton } from "../../../telement/composer/AttachButton";
 import { TelegramComposerActions } from "../../../telement/composer/TelegramComposerActions";
-import { VoiceMessageButton } from "../../../telement/composer/VoiceMessageButton";
+import { RecordButton, RecordingRow } from "../../../telement/composer/ComposerRecorder";
+import { ComposerRecorderViewModel } from "../../../viewmodels/telement/composer/ComposerRecorderViewModel";
 import { notifyDraftChanged } from "../../../telement/room-list/roomDrafts";
 import { setComposerReply } from "../../../telement/composer/composerReplies";
 import { StickerSuggestions } from "../../../telement/composer/StickerSuggestions";
@@ -109,6 +110,10 @@ interface IState {
     initialComposerContent: string;
     /** Telement: what the composer holds, for the stickers suggested while it is emoji alone. */
     stickerMessage: ComposerMessage | null;
+    /** Telement: records voice and video messages from the record button. */
+    recorderVm?: ComposerRecorderViewModel;
+    /** Telement: whether a voice or video message is being recorded, which replaces the composer's row. */
+    recording: boolean;
 }
 
 type WysiwygComposerState = {
@@ -125,6 +130,7 @@ export class MessageComposer extends React.Component<IProps, IState> {
     private stickerSuggestions = createRef<StickerSuggestionsHandle>();
 
     private _voiceRecording?: VoiceMessageRecording;
+    private unsubscribeRecorder?: () => void;
 
     public static contextType = RoomContext;
     declare public context: React.ContextType<typeof RoomContext>;
@@ -157,6 +163,7 @@ export class MessageComposer extends React.Component<IProps, IState> {
             isRichTextEnabled: isRichTextEnabled,
             initialComposerContent: initialComposerContent,
             stickerMessage: isWysiwygLabEnabled ? { kind: "html", html: initialComposerContent } : null,
+            recording: false,
         };
     }
 
@@ -261,6 +268,21 @@ export class MessageComposer extends React.Component<IProps, IState> {
         this.dispatcherRef = dis.register(this.onAction);
         this.waitForOwnMember();
         this.updateRecordingState(); // grab any cached recordings
+
+        // Telement: the record button's view model lives as long as the composer, as a recording outlives the button
+        const recorderVm = new ComposerRecorderViewModel({
+            client: this.props.mxClient,
+            room: this.props.room,
+            relation: this.props.relation,
+            replyToEvent: this.props.replyToEvent,
+            timelineRenderingType: this.context.timelineRenderingType,
+            sendVoiceRecording: async () => this.voiceRecordingButton.current?.send(),
+        });
+        this.unsubscribeRecorder = recorderVm.subscribe(() => {
+            const recording = recorderVm.getSnapshot().recording;
+            if (recording !== this.state.recording) this.setState({ recording });
+        });
+        this.setState({ recorderVm });
     }
 
     private onAction = (payload: ActionPayload): void => {
@@ -321,6 +343,12 @@ export class MessageComposer extends React.Component<IProps, IState> {
             setComposerReply(prevProps.room.roomId, prevThreadId);
         }
         setComposerReply(this.props.room.roomId, this.threadId, this.props.replyToEvent);
+        this.state.recorderVm?.setProps({
+            room: this.props.room,
+            relation: this.props.relation,
+            replyToEvent: this.props.replyToEvent,
+            timelineRenderingType: this.context.timelineRenderingType,
+        });
     }
 
     public componentWillUnmount(): void {
@@ -330,6 +358,8 @@ export class MessageComposer extends React.Component<IProps, IState> {
 
         window.removeEventListener("beforeunload", this.saveWysiwygEditorState);
         this.saveWysiwygEditorState();
+        this.unsubscribeRecorder?.();
+        this.state.recorderVm?.dispose();
         // clean up our listeners by setting our cached recording to falsy (see internal setter)
         this.voiceRecording = undefined;
     }
@@ -490,10 +520,6 @@ export class MessageComposer extends React.Component<IProps, IState> {
         window.setTimeout(() => this.setState({ recordingTimeLeftSeconds: undefined }), 3000);
     };
 
-    private onRecordStartEndClick = (): void => {
-        void this.voiceRecordingButton.current?.onRecordStartEndClick();
-    };
-
     private getMenuPosition(): MenuProps | undefined {
         if (this.ref.current) {
             const hasFormattingButtons = this.state.isWysiwygLabEnabled && this.state.isRichTextEnabled;
@@ -609,8 +635,12 @@ export class MessageComposer extends React.Component<IProps, IState> {
         }
 
         const hasSomethingToSend = !this.state.isComposerEmpty || this.state.haveRecording;
+        const recorderVm = this.state.recorderVm;
         let sendSlot: ReactNode;
-        if (canSendMessages && hasSomethingToSend) {
+        if (recorderVm && this.state.recording) {
+            // Telement: the record button stays while it records, as it holds the pointer
+            sendSlot = <RecordButton vm={recorderVm} />;
+        } else if (canSendMessages && hasSomethingToSend) {
             sendSlot = (
                 <SendButton
                     key="controls_send"
@@ -618,9 +648,9 @@ export class MessageComposer extends React.Component<IProps, IState> {
                     title={this.state.haveRecording ? _t("composer|send_button_voice_message") : undefined}
                 />
             );
-        } else if (canSendMessages && !this.context.narrow) {
+        } else if (canSendMessages && !this.context.narrow && recorderVm) {
             // Element leaves voice messages out of narrow composers, where its recording controls don't fit
-            sendSlot = <VoiceMessageButton onClick={this.onRecordStartEndClick} />;
+            sendSlot = <RecordButton vm={recorderVm} />;
         }
 
         const classes = classNames({
@@ -644,7 +674,9 @@ export class MessageComposer extends React.Component<IProps, IState> {
                             ref={this.stickerSuggestions}
                             room={this.props.room}
                             threadId={this.threadId}
-                            message={this.state.haveRecording ? null : this.state.stickerMessage}
+                            message={
+                                this.state.haveRecording || this.state.recording ? null : this.state.stickerMessage
+                            }
                             onSent={this.clearComposer}
                         />
                     )}
@@ -682,6 +714,7 @@ export class MessageComposer extends React.Component<IProps, IState> {
                             )}
                             {sendSlot}
                         </div>
+                        {recorderVm && this.state.recording && <RecordingRow vm={recorderVm} />}
                     </div>
                 </div>
             </div>

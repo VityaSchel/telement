@@ -364,12 +364,14 @@ describe("Telegram composer buttons while their menus are open", () => {
     });
 });
 
-/** What VoiceRecordComposerTile shows in the composer's actions, from the first press of the microphone to the upload. */
-type VoiceState = "recording" | "recorded" | "sending" | "failed";
+/**
+ * What VoiceRecordComposerTile shows in the composer's actions once a voice message has stopped recording, to the
+ * upload. While it records, the record button's row covers the composer.
+ */
+type VoiceState = "recorded" | "sending" | "failed";
 
 const WAVEFORM = `<div class="mx_Waveform">${'<span class="mx_Waveform_bar" style="--barHeight: 0.8"></span>'.repeat(24)}</div>`;
 const DELETE = `<div class="mx_AccessibleButton mx_VoiceRecordComposerTile_delete" role="button">${ICON}</div>`;
-const STOP = `<div class="mx_AccessibleButton mx_VoiceRecordComposerTile_stop" role="button">${ICON}</div>`;
 /** RecordingPlayback in the composer's layout: the play button (Compound's 32px IconButton), the clock and the waveform. */
 const PLAYBACK = `
     <div class="mx_MediaBody mediaBody mx_VoiceMessagePrimaryContainer" data-testid="voice">
@@ -380,11 +382,6 @@ const PLAYBACK = `
 `;
 
 const VOICE_STATES: Record<VoiceState, string> = {
-    recording: `${DELETE}${STOP}
-        <div class="mx_MediaBody mediaBody mx_VoiceMessagePrimaryContainer mx_VoiceRecordComposerTile_recording" data-testid="voice">
-            <span class="mx_Clock">00:03</span>
-            ${WAVEFORM}
-        </div>`,
     recorded: `${DELETE}${PLAYBACK}`,
     sending: `<span class="mx_VoiceRecordComposerTile_uploadingState">
             <div class="mx_InlineSpinner"><div class="mx_InlineSpinner_icon mx_Spinner_icon" style="width: 16px; height: 16px"></div></div>
@@ -455,7 +452,7 @@ describe("Telegram composer with a voice message", () => {
         { composer: "plain", richText: false },
         { composer: "rich text", richText: true },
     ])("in the $composer composer", ({ richText }) => {
-        it.each<VoiceState>(["recording", "recorded", "sending", "failed"])(
+        it.each<VoiceState>(["recorded", "sending", "failed"])(
             "keeps the composer's height while the voice message is %s",
             (state) => {
                 const idle = renderVoiceComposer(richText).getBoundingClientRect().height;
@@ -468,15 +465,5 @@ describe("Telegram composer with a voice message", () => {
                 expect(box("[data-testid=voice]").bottom).toBeLessThanOrEqual(row.bottom);
             },
         );
-
-        it("centers the recording's live dot on the clock", () => {
-            renderVoiceComposer(richText, "recording");
-            const voice = document.querySelector<HTMLElement>("[data-testid=voice]")!;
-            const dot = getComputedStyle(voice, "::before");
-            const dotMiddle = voice.clientTop + parseFloat(dot.top) + parseFloat(dot.height) / 2;
-
-            expect(dotMiddle).toBe(voice.getBoundingClientRect().height / 2);
-            expect(middle(box("[data-testid=voice] .mx_Clock"))).toBe(middle(voice.getBoundingClientRect()));
-        });
     });
 });

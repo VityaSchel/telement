@@ -147,10 +147,6 @@
         "upstream": "Permission Required",
         "telement": "Permission required"
     },
-    "composer|voice_message_button": {
-        "upstream": "Voice Message",
-        "telement": "Voice message"
-    },
     "devtools|active_widgets": {
         "upstream": "Active Widgets",
         "telement": "Active widgets"

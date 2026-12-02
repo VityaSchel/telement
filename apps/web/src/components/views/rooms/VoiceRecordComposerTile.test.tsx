@@ -10,7 +10,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { createRef, type RefObject } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render } from "test-utils-rtl";
+import { act, render } from "test-utils-rtl";
 import { type MatrixClient, MsgType, type Room } from "matrix-js-sdk/src/matrix";
 import { mkEvent } from "test-utils";
 
@@ -20,6 +20,7 @@ import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import { type IUpload, type VoiceMessageRecording } from "../../../audio/VoiceMessageRecording";
 import { VoiceRecordingStore } from "../../../stores/VoiceRecordingStore";
 import { type PlaybackClock } from "../../../audio/PlaybackClock";
+import { RecordingState } from "../../../audio/VoiceRecording";
 
 vi.mock("../../../utils/local-room", () => ({
     doMaybeLocalRoomAction: vi.fn(),
@@ -31,6 +32,8 @@ vi.mock("../../../stores/VoiceRecordingStore", () => ({
         instance: {
             getActiveRecording: vi.fn(),
             disposeRecording: vi.fn(),
+            on: vi.fn(),
+            off: vi.fn(),
         },
     },
 }));
@@ -94,6 +97,53 @@ describe("<VoiceRecordComposerTile/>", () => {
                 return fn(roomId);
             },
         );
+    });
+
+    // Telement: the composer's record button starts recordings through the store, and its row shows them
+    describe("recordings started by the record button", () => {
+        function storeUpdate(): () => void {
+            return vi.mocked(VoiceRecordingStore.instance.on).mock.calls.at(-1)![1] as () => void;
+        }
+
+        beforeEach(() => {
+            vi.mocked(VoiceRecordingStore.instance.getActiveRecording).mockReturnValue(undefined);
+            voiceRecordComposerTile = createRef();
+        });
+
+        it("shows nothing while the recording records, then the recording for review", () => {
+            const { container } = render(
+                <VoiceRecordComposerTile room={{ roomId } as Room} ref={voiceRecordComposerTile} />,
+            );
+            const recording = { ...mockRecorder, isRecording: true, hasRecording: false } as VoiceMessageRecording;
+
+            vi.mocked(VoiceRecordingStore.instance.getActiveRecording).mockReturnValue(recording);
+            act(() => storeUpdate()());
+            expect(container).toBeEmptyDOMElement();
+
+            const onUpdate = vi.mocked(recording.on).mock.calls.at(-1)![1] as (state: RecordingState) => void;
+            act(() => onUpdate(RecordingState.Ended));
+            expect(container.querySelector(".mx_VoiceRecordComposerTile_delete")).not.toBeNull();
+        });
+
+        it("forgets a recording the store disposed of", () => {
+            vi.mocked(VoiceRecordingStore.instance.getActiveRecording).mockReturnValue(mockRecorder);
+            const { container } = render(
+                <VoiceRecordComposerTile room={{ roomId } as Room} ref={voiceRecordComposerTile} />,
+            );
+            expect(container).not.toBeEmptyDOMElement();
+
+            vi.mocked(VoiceRecordingStore.instance.getActiveRecording).mockReturnValue(undefined);
+            act(() => storeUpdate()());
+
+            expect(container).toBeEmptyDOMElement();
+        });
+
+        it("stops listening to the store when it goes", () => {
+            const { unmount } = render(<VoiceRecordComposerTile room={{ roomId } as Room} />);
+            const listener = storeUpdate();
+            unmount();
+            expect(VoiceRecordingStore.instance.off).toHaveBeenCalledWith("update", listener);
+        });
     });
 
     describe("send", () => {

@@ -586,8 +586,7 @@
         "send_button_title": "Send message",
         "send_button_voice_message": "Send voice message",
         "send_voice_message": "Send voice message",
-        "stop_voice_message": "Stop recording",
-        "voice_message_button": "Voice Message"
+        "stop_voice_message": "Stop recording"
     },
     "console_scam_warning": "If someone told you to copy/paste something here, there is a high likelihood you're being scammed!",
     "console_wait": "Wait!",
@@ -3119,12 +3118,26 @@
             "source_code": "Source code"
         },
         "composer": {
+            "camera_preview": "Camera preview",
             "cancel_reply": "Cancel reply",
+            "click_outside_to_cancel": "Click outside of circle to cancel",
+            "discard": "Discard",
+            "discard_video_message": "Discard this video message?",
+            "discard_voice_message": "Discard this voice message?",
             "file": "File",
             "gifs": "GIFs",
             "photo_or_video": "Photo or video",
             "placeholder": "Write a message…",
+            "record_video": "Video message",
+            "record_video_hint": "Hold to record video. Click to switch to voice.",
+            "record_voice": "Voice message",
+            "record_voice_hint": "Hold to record voice. Click to switch to video.",
+            "recording_stopped": "Recording stopped at %(time)s",
+            "recording_video": "Recording a video message, %(time)s",
+            "recording_voice": "Recording a voice message, %(time)s",
             "reply_to": "Reply to %(name)s",
+            "send_video_message": "Send video message",
+            "slide_to_cancel": "Slide to cancel",
             "stickers": "Stickers"
         },
         "console_dev_note": "If you know what you're doing, Telement is open-source, be sure to check out its source code (https://git.hloth.dev/valegram/telement) and contribute!",
@@ -3381,8 +3394,21 @@
             "jump_back": "Back to where you were"
         },
         "video_note": {
+            "access_denied_browser": "%(brand)s needs your camera and microphone to record video messages. Allow this site to use them in your browser's site settings, then try again.",
+            "access_denied_desktop": "%(brand)s needs your camera and microphone to record video messages. Allow %(brand)s to use them, then try again.",
+            "access_denied_macos": "%(brand)s needs your camera and microphone to record video messages. Allow %(brand)s in System Settings › Privacy & Security › Camera and Microphone, then try again.",
+            "access_denied_windows": "%(brand)s needs your camera and microphone to record video messages. Allow desktop apps to use them in Settings › Privacy & security › Camera and Microphone, then try again.",
+            "access_restricted": "This device doesn't let %(brand)s use the camera or the microphone. Ask whoever manages it to allow them.",
+            "access_title": "Allow the camera and microphone",
+            "failed_description": "Another app may be using the camera or the microphone. Close it, then try again.",
+            "failed_title": "Unable to start the camera",
+            "no_device_description": "%(brand)s needs a camera and a microphone to record video messages. Connect them, or choose them in Settings › Voice & video, then try again.",
+            "no_device_title": "Connect a camera and a microphone",
+            "open_system_settings": "Open System Settings",
             "pause": "Pause video message",
-            "play": "Play video message"
+            "play": "Play video message",
+            "unsupported_description": "This browser can't record video as MP4. Record video messages in %(brand)s Desktop or a Chromium-based browser.",
+            "unsupported_title": "Video messages can't be recorded here"
         }
     },
     "terms": {

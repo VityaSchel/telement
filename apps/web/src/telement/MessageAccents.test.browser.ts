@@ -287,16 +287,6 @@ const poll = (options: string): string => `
     </fieldset>
 `;
 
-/** The composer's voice recording while it records, as VoiceRecordComposerTile renders it. */
-const LIVE_RECORDING = `
-    <div class="mx_MessageComposer_row">
-        <div class="mx_MediaBody MediaBody_mediaBody mx_VoiceMessagePrimaryContainer mx_VoiceRecordComposerTile_recording">
-            <span class="mx_Clock">0:03</span>
-            <div class="mx_Waveform"><span class="mx_Waveform_bar mx_Waveform_bar_100pct"></span></div>
-        </div>
-    </div>
-`;
-
 let stylesheet: HTMLStyleElement;
 
 describe("Voice, audio, poll and file controls", () => {
@@ -378,12 +368,6 @@ describe("Voice, audio, poll and file controls", () => {
             expect(fill(rest)).toBe(tokenColor("--cpd-color-gray-600", list));
             // A line, not text: 3:1 on the bubble
             expect(contrast(fill(played), fill(list.querySelector(".line")))).toBeGreaterThanOrEqual(3);
-        });
-
-        it("keeps the composer's live recording gray, as it marks every bar as played", () => {
-            const list = render(LIVE_RECORDING);
-
-            expect(fill(list.querySelector(".mx_Waveform_bar"))).toBe(tokenColor("--cpd-color-text-secondary", list));
         });
 
         it("fills an audio's play button with the accent and draws its seek bar's played part in it, on a gray track", () => {

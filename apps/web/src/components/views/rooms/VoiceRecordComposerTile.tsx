@@ -7,27 +7,20 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React, { type ReactNode } from "react";
-import { MediaBody } from "@element-hq/web-shared-components";
 import { type Room, type IEventRelation, type MatrixEvent } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
-import { DeleteIcon, StopSolidIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
+import { DeleteIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import { _t } from "../../../languageHandler";
 import { RecordingState } from "../../../audio/VoiceRecording";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
-import LiveRecordingWaveform from "../audio_messages/LiveRecordingWaveform";
-import LiveRecordingClock from "../audio_messages/LiveRecordingClock";
 import { VoiceRecordingStore } from "../../../stores/VoiceRecordingStore";
 import { UPDATE_EVENT } from "../../../stores/AsyncStore";
 import RecordingPlayback, { PlaybackLayout } from "../audio_messages/RecordingPlayback";
-import Modal from "../../../Modal";
-import ErrorDialog from "../dialogs/ErrorDialog";
-import MediaDeviceHandler, { MediaDeviceKindEnum } from "../../../MediaDeviceHandler";
 import { NotificationBadge } from "./NotificationBadge/NotificationBadge";
 import { StaticNotificationState } from "../../../stores/notifications/StaticNotificationState";
 import { NotificationLevel } from "../../../stores/notifications/NotificationLevel";
 import InlineSpinner from "../elements/InlineSpinner";
-import { PlaybackManager } from "../../../audio/PlaybackManager";
 import { doMaybeLocalRoomAction } from "../../../utils/local-room";
 import defaultDispatcher from "../../../dispatcher/dispatcher";
 import { attachMentions, attachRelation } from "../../../utils/messages";
@@ -51,6 +44,9 @@ interface IState {
 
 /**
  * Container tile for rendering the voice message recorder in the composer.
+ *
+ * Telement: the composer's record button starts and stops recordings (`ComposerRecorderViewModel`), whose row shows
+ * them while they record. This tile shows a stopped recording for review, with Delete, and sends it.
  */
 export default class VoiceRecordComposerTile extends React.PureComponent<IProps, IState> {
     public static contextType = RoomContext;
@@ -74,9 +70,29 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
             this.bindNewRecorder(recorder);
             this.setState({ recorder, recordingPhase: RecordingState.Ended });
         }
+        VoiceRecordingStore.instance.on(UPDATE_EVENT, this.onStoreUpdate);
     }
 
+    // Telement: recordings start from the composer's record button, through the store
+    private onStoreUpdate = (): void => {
+        const recorder = VoiceRecordingStore.instance.getActiveRecording(this.voiceRecordingId);
+        if (recorder === this.state.recorder) return;
+        if (!recorder) {
+            this.bindNewRecorder(null);
+            this.setState({ recorder: undefined, recordingPhase: undefined, didUploadFail: false });
+            return;
+        }
+        this.bindNewRecorder(recorder);
+        this.setState({
+            recorder,
+            recordingPhase:
+                recorder.isRecording || !recorder.hasRecording ? RecordingState.Started : RecordingState.Ended,
+            didUploadFail: false,
+        });
+    };
+
     public async componentWillUnmount(): Promise<void> {
+        VoiceRecordingStore.instance.off(UPDATE_EVENT, this.onStoreUpdate);
         // Stop recording, but keep the recording memory (don't dispose it). This is to let the user
         // come back and finish working with it.
         const recording = VoiceRecordingStore.instance.getActiveRecording(this.voiceRecordingId);
@@ -159,56 +175,6 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
         await this.disposeRecording();
     };
 
-    public onRecordStartEndClick = async (): Promise<void> => {
-        if (this.state.recorder) {
-            await this.state.recorder.stop();
-            return;
-        }
-
-        // The "microphone access error" dialogs are used a lot, so let's functionify them
-        const accessError = (): void => {
-            Modal.createDialog(ErrorDialog, {
-                title: _t("voip|unable_to_access_audio_input_title"),
-                description: <p>{_t("voip|unable_to_access_audio_input_description")}</p>,
-            });
-        };
-
-        // Do a sanity test to ensure we're about to grab a valid microphone reference. Things might
-        // change between this and recording, but at least we will have tried.
-        try {
-            const devices = await MediaDeviceHandler.getDevices();
-            if (!devices?.[MediaDeviceKindEnum.AudioInput]?.length) {
-                Modal.createDialog(ErrorDialog, {
-                    title: _t("voip|no_audio_input_title"),
-                    description: <p>{_t("voip|no_audio_input_description")}</p>,
-                });
-                return;
-            }
-            // else we probably have a device that is good enough
-        } catch (e) {
-            logger.error("Error getting devices: ", e);
-            accessError();
-            return;
-        }
-
-        try {
-            // stop any noises which might be happening
-            PlaybackManager.instance.pauseAllExcept();
-            const recorder = VoiceRecordingStore.instance.startRecording(this.voiceRecordingId);
-            await recorder.start();
-
-            this.bindNewRecorder(recorder);
-
-            this.setState({ recorder, recordingPhase: RecordingState.Started });
-        } catch (e) {
-            logger.error("Error starting recording: ", e);
-            accessError();
-
-            // if this goes wrong we don't want it to affect the call stack
-            void VoiceRecordingStore.instance.disposeRecording(this.voiceRecordingId);
-        }
-    };
-
     private bindNewRecorder(recorder: VoiceMessageRecording | null): void {
         if (this.state.recorder) {
             this.state.recorder.off(UPDATE_EVENT, this.onRecordingUpdate);
@@ -225,45 +191,14 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
 
     private renderWaveformArea(): ReactNode {
         if (!this.state.recorder) return null; // no recorder means we're not recording: no waveform
-
-        if (this.state.recordingPhase !== RecordingState.Started) {
-            return <RecordingPlayback playback={this.state.recorder.getPlayback()} layout={PlaybackLayout.Composer} />;
-        }
-
-        // only other UI is the recording-in-progress UI
-        return (
-            <MediaBody className="mx_VoiceMessagePrimaryContainer mx_VoiceRecordComposerTile_recording">
-                <LiveRecordingClock recorder={this.state.recorder} />
-                <LiveRecordingWaveform recorder={this.state.recorder} />
-            </MediaBody>
-        );
+        return <RecordingPlayback playback={this.state.recorder.getPlayback()} layout={PlaybackLayout.Composer} />;
     }
 
     public render(): ReactNode {
-        if (!this.state.recordingPhase) return null;
+        // Telement: the record button's row shows a recording while it records
+        if (!this.state.recordingPhase || this.state.recordingPhase === RecordingState.Started) return null;
 
-        let stopBtn;
         let deleteButton;
-        if (this.state.recordingPhase === RecordingState.Started) {
-            let tooltip = _t("composer|send_voice_message");
-            if (!!this.state.recorder) {
-                tooltip = _t("composer|stop_voice_message");
-            }
-
-            stopBtn = (
-                <AccessibleButton
-                    className="mx_VoiceRecordComposerTile_stop"
-                    onClick={this.onRecordStartEndClick}
-                    title={tooltip}
-                >
-                    <StopSolidIcon />
-                </AccessibleButton>
-            );
-            if (this.state.recorder && !this.state.recorder?.isRecording) {
-                stopBtn = null;
-            }
-        }
-
         if (this.state.recorder && this.state.recordingPhase !== RecordingState.Uploading) {
             deleteButton = (
                 <AccessibleButton
@@ -301,7 +236,6 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
             <>
                 {uploadIndicator}
                 {deleteButton}
-                {stopBtn}
                 {this.renderWaveformArea()}
             </>
         );
