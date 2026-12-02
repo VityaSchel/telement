@@ -1,0 +1,135 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+.root {
+    position: relative;
+    display: inline-flex;
+}
+
+.button {
+    box-sizing: content-box;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    /* Holding the button records: a touch must not scroll the page or open a menu */
+    touch-action: none;
+    -webkit-touch-callout: none;
+}
+
+/* The round button takes the record button's place, which keeps the pointer it captured while it is held */
+.recording .button {
+    opacity: 0;
+}
+
+/*
+ * Telegram's round button: an 80px accent disc in a 120px area over the composer's corner, its centre 43px from the
+ * window's right and bottom edges, which is 18px up and left of the record button's centre
+ */
+.root {
+    --record-disc-shift: -18px;
+}
+
+.discArea {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 2;
+    width: 120px;
+    height: 120px;
+    margin: calc(-60px + var(--record-disc-shift)) 0 0 calc(-60px + var(--record-disc-shift));
+    pointer-events: none;
+}
+
+.level {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background-color: var(--cpd-color-bg-accent-rest);
+    opacity: 0.2;
+    transform: scale(0.6667);
+    transition: transform 0.1s linear;
+}
+
+.disc {
+    position: absolute;
+    inset: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background-color: var(--cpd-color-bg-accent-rest);
+    /* White in both themes, as on the accent's other solid fills */
+    color: #fff;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 16%);
+    pointer-events: auto;
+}
+
+button.disc {
+    cursor: pointer;
+}
+
+button.disc:focus-visible {
+    outline: 2px solid var(--cpd-color-border-focused);
+    outline-offset: 2px;
+}
+
+/* The lock capsule, its bottom 135px above the round button's centre, shrinking as the pointer goes up */
+.lock {
+    position: absolute;
+    bottom: calc(50% + 135px - var(--record-disc-shift));
+    left: calc(50% + var(--record-disc-shift));
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cpd-space-0-5x);
+    box-sizing: border-box;
+    width: 28px;
+    padding: 0;
+    border: 1px solid var(--cpd-color-border-interactive-secondary);
+    border-radius: 14px;
+    background-color: var(--cpd-color-bg-canvas-default);
+    color: var(--cpd-color-icon-accent-primary);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
+    transform: translateX(-50%);
+}
+
+.lockArrow {
+    color: var(--cpd-color-icon-secondary);
+}
+
+.stop {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.stop:focus-visible {
+    outline: 2px solid var(--cpd-color-border-focused);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .discArea {
+        animation: spring-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+}
+
+@keyframes spring-in {
+    from {
+        scale: 0.1;
+    }
+
+    to {
+        scale: 1;
+    }
+}

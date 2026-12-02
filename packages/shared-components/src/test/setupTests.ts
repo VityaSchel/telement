@@ -65,6 +65,7 @@ await setLanguage("en");
 declare module "vitest/browser" {
     interface BrowserCommands {
         parkPointer: () => Promise<void>;
+        mouse: (action: "move" | "down" | "up", x?: number, y?: number) => Promise<void>;
     }
 }
 

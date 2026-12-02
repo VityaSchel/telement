@@ -44,6 +44,20 @@ const parkPointer: BrowserCommand = async ({ page }) => {
     if (size) await page.mouse.move(size.width - 1, size.height - 1);
 };
 
+/**
+ * Telement: moves, presses or releases the real mouse at a point of the page, for tests that hold a button and drag,
+ * which needs real pointer events: the browser only captures a pointer that is really down.
+ */
+const mouse: BrowserCommand<[action: "move" | "down" | "up", x?: number, y?: number]> = async (
+    { page },
+    action,
+    x = 0,
+    y = 0,
+) => {
+    if (action === "move") await page.mouse.move(x, y);
+    else await page.mouse[action]();
+};
+
 export default defineConfig({
     test: {
         coverage: {
@@ -118,7 +132,7 @@ export default defineConfig({
                             launchOptions: commonLaunchOptions,
                         }),
                         instances: [{ browser: "chromium" }],
-                        commands: { parkPointer },
+                        commands: { parkPointer, mouse },
                     },
                     setupFiles: ["src/test/setupTests.ts"],
                 },

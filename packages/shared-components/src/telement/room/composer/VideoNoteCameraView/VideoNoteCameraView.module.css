@@ -1,0 +1,49 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* Telegram for macOS: a 264px circle, and a 4px ring whose inner edge is 4.5px outside it */
+.camera {
+    position: relative;
+    width: 281px;
+    height: 281px;
+    pointer-events: none;
+}
+
+.circle {
+    position: absolute;
+    inset: 8.5px;
+    overflow: hidden;
+    border-radius: 50%;
+    background-color: var(--cpd-color-bg-subtle-secondary);
+    box-shadow: 0 6px 24px rgb(0 0 0 / 22%);
+}
+
+.video,
+.poster {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Like a mirror, as people expect to see themselves; the recording isn't mirrored, so text in it reads right */
+.video {
+    transform: scaleX(-1);
+}
+
+.ring {
+    position: absolute;
+    inset: 0;
+    transform: rotate(-90deg);
+}
+
+.ringValue {
+    fill: none;
+    stroke: var(--cpd-color-bg-accent-rest);
+    stroke-width: 4;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.1s linear;
+}
