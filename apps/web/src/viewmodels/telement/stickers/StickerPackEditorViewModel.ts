@@ -88,6 +88,7 @@ interface EditorSticker {
     status: StickerPackEditorSticker["status"];
     progress?: number;
     error?: string;
+    errorDescription?: string;
     /**
      * The image and the still of an animated one as picked, or the video (converted, for an animation) and its still,
      * shown while and after they upload.
@@ -127,6 +128,16 @@ function problemText(error: unknown): string {
         case StickerImageError.NoEncoder:
             return _t("telement|stickers|animation_no_encoder");
     }
+}
+
+/** Why a sticker couldn't be added, as its tile says it, with the whole reason when the tile shortens it. */
+function problem(error: unknown): Pick<EditorSticker, "error" | "errorDescription"> {
+    const text = problemText(error);
+    // The list of the types a sticker can be made from is too long for a tile
+    if (error instanceof StickerImageProblem && error.reason === StickerImageError.UnsupportedType) {
+        return { error: _t("telement|stickers|unsupported_file"), errorDescription: text };
+    }
+    return { error: text };
 }
 
 /** What the editor says of an imported set's stickers that couldn't be read from the zip and were left out, if any. */
@@ -325,6 +336,7 @@ export class StickerPackEditorViewModel
                 status: sticker.status,
                 progress: sticker.progress,
                 error: sticker.error,
+                errorDescription: sticker.errorDescription,
                 needsEmoji: sticker.status === "ready" && emoji.length === 0,
             };
         });
@@ -480,7 +492,7 @@ export class StickerPackEditorViewModel
         } catch (e) {
             if (abortController.signal.aborted) return;
             logger.warn("Failed to add a sticker", e);
-            this.changeSticker(id, { status: "failed", error: problemText(e), preview: undefined, abort: undefined });
+            this.changeSticker(id, { status: "failed", ...problem(e), preview: undefined, abort: undefined });
         }
     }
 

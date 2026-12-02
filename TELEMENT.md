@@ -1125,8 +1125,9 @@ Do not repeat:
       GIF images, and since 2026-12-02 WebM videos and TGS animations (the icon's picker keeps to images), which can
       also be dropped anywhere on the grid. Each file is made a sticker and uploaded at once (`prepareStickerImage`,
       `uploadStickerImage`), its tile showing the image, or the video once made ready, under a ring that fills as it
-      uploads, or why it failed in red ("Not a PNG, WebP, GIF, WebM or TGS file", "Too large to upload", …) with × to
-      drop it. A tile shows
+      uploads, or why it failed in red ("Too large to upload", …) with × to drop it. A reason too long for the tile is
+      shortened, its whole text in the tile's tooltip and the description of its ×: "Unsupported file" for "Not a PNG,
+      WebP, GIF, WebM or TGS file" (2026-12-02). A tile shows
       its first emoji on a 24px circle in its bottom end corner (D4 a); a click opens a 340px popover beside it with the
       sticker, its emoji as chips with ×, "N of 20 emoji", Delete sticker, and the emoji picker, where clicking an emoji
       adds it or, if the sticker has it, removes it, 20 at most as in Telegram; Escape or a click outside closes it.

@@ -289,7 +289,7 @@ describe("StickerPackEditorViewModel", () => {
         );
     });
 
-    it("says why an image couldn't become a sticker, and drops it when asked", async () => {
+    it("says why an image couldn't become a sticker, shortened for its tile, and drops it when asked", async () => {
         editMoods();
         vi.mocked(prepareStickerImage).mockRejectedValueOnce(
             new StickerImageProblem(StickerImageError.UnsupportedType),
@@ -299,13 +299,18 @@ describe("StickerPackEditorViewModel", () => {
         await vi.waitFor(() =>
             expect(vm.getSnapshot().stickers[3]).toMatchObject({
                 status: "failed",
-                error: "Not a PNG, WebP, GIF, WebM or TGS file",
+                error: "Unsupported file",
+                errorDescription: "Not a PNG, WebP, GIF, WebM or TGS file",
             }),
         );
         await vi.waitFor(() => expect(uploads).toHaveLength(1));
         (await upload(0)).reject(new Error("network"));
         await vi.waitFor(() =>
-            expect(vm.getSnapshot().stickers[4]).toMatchObject({ status: "failed", error: "Couldn't upload" }),
+            expect(vm.getSnapshot().stickers[4]).toMatchObject({
+                status: "failed",
+                error: "Couldn't upload",
+                errorDescription: undefined,
+            }),
         );
         // Failed images don't count, and don't stop Done
         expect(vm.getSnapshot().canSave).toBe(true);
@@ -327,7 +332,13 @@ describe("StickerPackEditorViewModel", () => {
 
         vm.addFiles([new File(["clip"], "clip.webm", { type: "video/webm" })]);
 
-        await vi.waitFor(() => expect(vm.getSnapshot().stickers[3]).toMatchObject({ status: "failed", error: text }));
+        await vi.waitFor(() =>
+            expect(vm.getSnapshot().stickers[3]).toMatchObject({
+                status: "failed",
+                error: text,
+                errorDescription: undefined,
+            }),
+        );
     });
 
     it("won't save until every sticker has an emoji, marking those without and saying so", async () => {

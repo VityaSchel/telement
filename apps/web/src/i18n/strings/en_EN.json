@@ -3358,6 +3358,7 @@
             "suggestions": "Suggestions",
             "title": "Stickers",
             "unavailable_pack": "Unavailable pack",
+            "unsupported_file": "Unsupported file",
             "upload_failed": "Couldn't upload",
             "video_too_big": "Too big: video stickers can be 512px at most",
             "video_too_large": "Too large: video stickers can be 512 KB at most",

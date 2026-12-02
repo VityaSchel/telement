@@ -141,7 +141,7 @@ export const IconMenu: Story = {
     },
 };
 
-/** Images being uploaded, and one that couldn't become a sticker. */
+/** Images being uploaded, and one that couldn't become a sticker, whose tooltip gives the whole reason. */
 export const Uploading: Story = {
     args: {
         stickers: [
@@ -154,7 +154,8 @@ export const Uploading: Story = {
                 label: "Sticker",
                 emoji: [],
                 status: "failed",
-                error: "Not a PNG, WebP, GIF, WebM or TGS file",
+                error: "Unsupported file",
+                errorDescription: "Not a PNG, WebP, GIF, WebM or TGS file",
             },
         ],
         canSave: false,

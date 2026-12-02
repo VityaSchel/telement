@@ -367,8 +367,33 @@ describe("StickerPackEditorView", () => {
 
         expect(screen.getByRole("progressbar", { name: "Uploading" })).toHaveAttribute("aria-valuenow", "40");
         expect(screen.getByText("Too large to upload")).toBeVisible();
+        expect(screen.getByRole("button", { name: "Remove" })).not.toHaveAccessibleDescription();
         await userEvent.click(screen.getByRole("button", { name: "Remove" }));
         expect(vm.removeSticker).toHaveBeenCalledWith("new-1");
+    });
+
+    it("gives the whole reason a failed tile shortens in its tooltip and as its Remove button's description", async () => {
+        renderEditor({
+            stickers: [
+                {
+                    id: "new-0",
+                    src: "",
+                    label: "Sticker",
+                    emoji: [],
+                    status: "failed",
+                    error: "Unsupported file",
+                    errorDescription: "Not a PNG, WebP, GIF, WebM or TGS file",
+                },
+            ],
+        });
+
+        expect(screen.getByText("Unsupported file")).toBeVisible();
+        expect(screen.getByRole("button", { name: "Remove" })).toHaveAccessibleDescription(
+            "Not a PNG, WebP, GIF, WebM or TGS file",
+        );
+        expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+        await userEvent.hover(screen.getByText("Unsupported file"));
+        expect(await screen.findByRole("tooltip")).toHaveTextContent("Not a PNG, WebP, GIF, WebM or TGS file");
     });
 
     it("plays a video sticker's tile while it moves, and shows nothing of an animation being converted", async () => {

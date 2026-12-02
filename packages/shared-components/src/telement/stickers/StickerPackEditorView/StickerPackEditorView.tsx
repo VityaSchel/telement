@@ -16,7 +16,7 @@ import React, {
     useState,
 } from "react";
 import classNames from "classnames";
-import { Menu, MenuItem } from "@vector-im/compound-web";
+import { Menu, MenuItem, Tooltip } from "@vector-im/compound-web";
 import {
     CloseIcon,
     EditIcon,
@@ -54,8 +54,10 @@ export interface StickerPackEditorSticker extends StickerItem {
     status: "ready" | "uploading" | "failed";
     /** How much of an upload is done, from 0 to 1. */
     progress?: number;
-    /** Why a sticker couldn't be added. */
+    /** Why a sticker couldn't be added, as its tile says it. */
     error?: string;
+    /** The whole reason when `error` is a short form of it, shown in the tile's tooltip and read as its description. */
+    errorDescription?: string;
     /** Whether it has no emoji yet, which the pack needs before it can be saved: its tile is marked in red. */
     needsEmoji?: boolean;
 }
@@ -156,8 +158,10 @@ function EditorTile({
     needsEmojiId,
 }: Readonly<EditorTileProps>): JSX.Element {
     const [active, setActive] = useState(false);
+    const errorDescriptionId = useId();
     if (sticker.status === "failed") {
-        return (
+        // Remove is the tile's only control, so it carries the whole reason for keyboard and screen reader users
+        const failedTile = (
             <div className={classNames(styles.tile, styles.failed)} data-sticker-tile={sticker.id}>
                 <ErrorSolidIcon className={styles.failedIcon} aria-hidden />
                 <span className={styles.failedText}>{sticker.error}</span>
@@ -165,11 +169,22 @@ function EditorTile({
                     type="button"
                     className={styles.failedRemove}
                     aria-label={_t("action|remove")}
+                    aria-describedby={sticker.errorDescription ? errorDescriptionId : undefined}
                     onClick={() => vm.removeSticker(sticker.id)}
                 >
                     <CloseIcon aria-hidden />
                 </button>
+                {sticker.errorDescription && (
+                    <span id={errorDescriptionId} hidden>
+                        {sticker.errorDescription}
+                    </span>
+                )}
             </div>
+        );
+        return sticker.errorDescription ? (
+            <Tooltip description={sticker.errorDescription}>{failedTile}</Tooltip>
+        ) : (
+            failedTile
         );
     }
     const uploading = sticker.status === "uploading";
