@@ -3400,6 +3400,7 @@
             "access_denied_windows": "%(brand)s needs your camera and microphone to record video messages. Allow desktop apps to use them in Settings › Privacy & security › Camera and Microphone, then try again.",
             "access_restricted": "This device doesn't let %(brand)s use the camera or the microphone. Ask whoever manages it to allow them.",
             "access_title": "Allow the camera and microphone",
+            "cancel_upload": "Cancel sending",
             "failed_description": "Another app may be using the camera or the microphone. Close it, then try again.",
             "failed_title": "Unable to start the camera",
             "no_device_description": "%(brand)s needs a camera and a microphone to record video messages. Connect them, or choose them in Settings › Voice & video, then try again.",
@@ -3407,6 +3408,7 @@
             "open_system_settings": "Open System Settings",
             "pause": "Pause video message",
             "play": "Play video message",
+            "stop": "Stop video message",
             "unsupported_description": "This browser can't record video as MP4. Record video messages in %(brand)s Desktop or a Chromium-based browser.",
             "unsupported_title": "Video messages can't be recorded here"
         }

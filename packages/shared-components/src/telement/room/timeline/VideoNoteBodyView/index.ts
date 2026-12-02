@@ -9,6 +9,7 @@ export {
     VideoNoteBodyView,
     VideoNoteBodyViewState,
     VideoNotePlaybackState,
+    VideoNoteCorner,
     type VideoNoteBodyViewActions,
     type VideoNoteBodyViewModel,
     type VideoNoteBodyViewSnapshot,

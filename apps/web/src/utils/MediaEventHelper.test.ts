@@ -55,6 +55,29 @@ describe("MediaEventHelper", () => {
         expect(MediaEventHelper.hasCaption(event)).toBe(expected);
     });
 
+    // Telement
+    describe("isEligible", () => {
+        const note = (content: object): MatrixEvent =>
+            new MatrixEvent({
+                type: "m.room.message",
+                content: {
+                    "msgtype": "m.video",
+                    "body": "Video message.mp4",
+                    "org.interferolog.circle": true,
+                    ...content,
+                },
+            });
+
+        it("leaves out a video note's local echo, whose file is still uploading", () => {
+            expect(MediaEventHelper.isEligible(note({}))).toBe(false);
+        });
+
+        it("takes a video note once it has its file", () => {
+            expect(MediaEventHelper.isEligible(note({ url: "mxc://example.org/note" }))).toBe(true);
+            expect(MediaEventHelper.isEligible(note({ file: { url: "mxc://example.org/note" } }))).toBe(true);
+        });
+    });
+
     describe("for media this client uploaded", () => {
         const uploaded = new Blob(["uploaded bytes"], { type: "image/png" });
         const thumbnail = new Blob(["thumbnail bytes"], { type: "image/jpeg" });

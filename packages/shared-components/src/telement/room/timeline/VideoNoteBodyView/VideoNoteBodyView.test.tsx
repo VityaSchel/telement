@@ -9,18 +9,23 @@ import React from "react";
 import { composeStories } from "@storybook/react-vite";
 import { act, fireEvent, render, screen } from "@test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { commands } from "vitest/browser";
+import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
+import "../../../tokens.css";
 
 import * as stories from "./VideoNoteBodyView.stories";
+import styles from "./VideoNoteBodyView.module.css";
 import {
     VideoNoteBodyView,
     VideoNoteBodyViewState,
     VideoNotePlaybackState,
+    VideoNoteCorner,
     type VideoNoteBodyViewActions,
     type VideoNoteBodyViewModel,
     type VideoNoteBodyViewSnapshot,
 } from "./VideoNoteBodyView";
 
-const { Preview, Paused, Hidden, ErrorState } = composeStories(stories);
+const { Preview, Looping, Playing, Paused, Floating, Uploading, Hidden, ErrorState } = composeStories(stories);
 
 class TestVideoNoteViewModel implements VideoNoteBodyViewModel {
     private readonly listeners = new Set<() => void>();
@@ -28,6 +33,11 @@ class TestVideoNoteViewModel implements VideoNoteBodyViewModel {
     public readonly onToggle = vi.fn<NonNullable<VideoNoteBodyViewActions["onToggle"]>>();
     public readonly onTimeUpdate = vi.fn<NonNullable<VideoNoteBodyViewActions["onTimeUpdate"]>>();
     public readonly onEnded = vi.fn<NonNullable<VideoNoteBodyViewActions["onEnded"]>>();
+    public readonly onCancelUpload = vi.fn<NonNullable<VideoNoteBodyViewActions["onCancelUpload"]>>();
+    public readonly onVisibilityChange = vi.fn<NonNullable<VideoNoteBodyViewActions["onVisibilityChange"]>>();
+    public readonly onHoverChange = vi.fn<NonNullable<VideoNoteBodyViewActions["onHoverChange"]>>();
+    public readonly onFloatingCornerChange = vi.fn<NonNullable<VideoNoteBodyViewActions["onFloatingCornerChange"]>>();
+    public readonly onStop = vi.fn<NonNullable<VideoNoteBodyViewActions["onStop"]>>();
 
     public constructor(private snapshot: VideoNoteBodyViewSnapshot) {}
 
@@ -46,13 +56,13 @@ class TestVideoNoteViewModel implements VideoNoteBodyViewModel {
 
 const readySnapshot: VideoNoteBodyViewSnapshot = {
     state: VideoNoteBodyViewState.READY,
-    diameter: 240,
+    diameter: 280,
     src: "https://example.org/note.mp4",
     poster: "https://example.org/note.jpg",
     loopPreview: true,
     playbackState: VideoNotePlaybackState.PREVIEW,
     progress: 0,
-    timeLabel: "0:07",
+    durationLabel: "0:07",
     toggleLabel: "Play video message",
 };
 
@@ -75,7 +85,11 @@ describe("VideoNoteBodyView", () => {
 
     it.each([
         ["preview", Preview],
+        ["looping", Looping],
+        ["playing", Playing],
         ["paused", Paused],
+        ["floating", Floating],
+        ["uploading", Uploading],
         ["hidden", Hidden],
         ["error", ErrorState],
     ])("matches snapshot for %s story", (_name, Story) => {
@@ -86,7 +100,7 @@ describe("VideoNoteBodyView", () => {
     it("reveals hidden media through the preview button", () => {
         const vm = new TestVideoNoteViewModel({
             state: VideoNoteBodyViewState.HIDDEN,
-            diameter: 240,
+            diameter: 280,
             hiddenButtonLabel: "Show video",
         });
         render(<VideoNoteBodyView vm={vm} />);
@@ -172,5 +186,176 @@ describe("VideoNoteBodyView", () => {
 
         expect(vm.onTimeUpdate).toHaveBeenCalledWith(2, 8);
         expect(vm.onEnded).toHaveBeenCalledTimes(1);
+    });
+
+    describe("marks, as in Telegram", () => {
+        function box(element: Element): DOMRect {
+            return element.getBoundingClientRect();
+        }
+
+        it("is a 280px circle with its length in a pill at the bottom left", () => {
+            const vm = new TestVideoNoteViewModel(readySnapshot);
+            const { container } = render(<VideoNoteBodyView vm={vm} />);
+            const circle = box(container.querySelector(`.${styles.circle}`)!);
+            const length = box(screen.getByText("0:07"));
+
+            expect(circle.width).toBe(280);
+            expect(circle.height).toBe(280);
+            expect(length.left - circle.left).toBe(8);
+            expect(circle.bottom - length.bottom).toBe(8);
+            expect(length.height).toBe(20);
+        });
+
+        it("shows a 30px muted mark at the top while it loops silently, and none while still", () => {
+            const vm = new TestVideoNoteViewModel(readySnapshot);
+            const { container } = render(<VideoNoteBodyView vm={vm} />);
+            const circle = box(container.querySelector(`.${styles.circle}`)!);
+            const muted = box(container.querySelector(`.${styles.muted}`)!);
+
+            expect(muted.width).toBe(30);
+            expect(muted.top - circle.top).toBe(10);
+            expect(muted.left + muted.width / 2).toBe(circle.left + circle.width / 2);
+
+            vm.update({ loopPreview: false });
+            expect(container.querySelector(`.${styles.muted}`)).toBeNull();
+        });
+
+        it("grows while it plays, with a 3px white ring and no muted mark", () => {
+            const vm = new TestVideoNoteViewModel({
+                ...readySnapshot,
+                diameter: 360,
+                playbackState: VideoNotePlaybackState.PLAYING,
+                progress: 0.5,
+            });
+            const { container } = render(<VideoNoteBodyView vm={vm} />);
+            const ring = container.querySelector<SVGCircleElement>(`.${styles.progressValue}`)!;
+
+            expect(box(container.querySelector(`.${styles.circle}`)!).width).toBe(360);
+            expect(getComputedStyle(ring).strokeWidth).toBe("3px");
+            expect(getComputedStyle(ring).stroke).toBe("rgba(255, 255, 255, 0.8)");
+            expect(container.querySelector(`.${styles.muted}`)).toBeNull();
+        });
+    });
+
+    it("shows the upload in its middle, and cancels it", () => {
+        const vm = new TestVideoNoteViewModel({
+            ...readySnapshot,
+            upload: { progress: 0.35, cancelLabel: "Cancel sending" },
+        });
+        const { container } = render(<VideoNoteBodyView vm={vm} />);
+        const cancel = screen.getByRole("button", { name: "Cancel sending" });
+        const circle = container.querySelector(`.${styles.circle}`)!.getBoundingClientRect();
+        const disc = cancel.getBoundingClientRect();
+
+        expect(disc.width).toBe(48);
+        expect(disc.left + 24).toBe(circle.left + circle.width / 2);
+        expect(disc.top + 24).toBe(circle.top + circle.height / 2);
+        expect(cancel.querySelector("circle")).toHaveAttribute("stroke-dashoffset", "0.65");
+        expect(container.querySelector(`.${styles.muted}`)).toBeNull();
+
+        fireEvent.click(cancel);
+        expect(vm.onCancelUpload).toHaveBeenCalledTimes(1);
+    });
+
+    it("says when it scrolls out of the timeline and back", async () => {
+        const vm = new TestVideoNoteViewModel(readySnapshot);
+        const { container } = render(
+            <div data-testid="timeline" style={{ height: 300, overflowY: "auto" }}>
+                <VideoNoteBodyView vm={vm} />
+                <div style={{ height: 1000 }} />
+            </div>,
+        );
+        await vi.waitFor(() => expect(vm.onVisibilityChange).toHaveBeenLastCalledWith(true, true));
+
+        screen.getByTestId("timeline").scrollTop = 600;
+        await vi.waitFor(() => expect(vm.onVisibilityChange).toHaveBeenLastCalledWith(false, true));
+        expect(container).toBeTruthy();
+    });
+
+    it("says when the pointer is on it", () => {
+        const vm = new TestVideoNoteViewModel(readySnapshot);
+        const { container } = render(<VideoNoteBodyView vm={vm} />);
+        const root = container.firstElementChild!;
+
+        fireEvent.pointerEnter(root);
+        fireEvent.pointerLeave(root);
+
+        expect(vm.onHoverChange.mock.calls).toEqual([[true], [false]]);
+    });
+
+    describe("floating", () => {
+        const floatingSnapshot: VideoNoteBodyViewSnapshot = {
+            ...readySnapshot,
+            diameter: 360,
+            playbackState: VideoNotePlaybackState.PLAYING,
+            toggleLabel: "Pause video message",
+            floating: { corner: VideoNoteCorner.TOP_RIGHT, stopLabel: "Stop video message" },
+        };
+
+        /** A timeline that scrolls, which contains its layout, as Element's timeline does. */
+        function renderInTimeline(vm: TestVideoNoteViewModel): { timeline: HTMLElement; circle: HTMLElement } {
+            render(
+                <div style={{ width: 400, height: 600, paddingTop: 40 }}>
+                    <div data-testid="timeline" style={{ height: 500, overflowY: "auto" }}>
+                        <div style={{ containerType: "inline-size" }}>
+                            <div style={{ height: 800 }} />
+                            <VideoNoteBodyView vm={vm} />
+                        </div>
+                    </div>
+                </div>,
+            );
+            return {
+                timeline: screen.getByTestId("timeline"),
+                circle: document.querySelector<HTMLElement>(`.${styles.circle}`)!,
+            };
+        }
+
+        it("is a 200px circle 16px inside the timeline's corner, kept in place while the timeline scrolls", () => {
+            const { timeline, circle } = renderInTimeline(new TestVideoNoteViewModel(floatingSnapshot));
+            const bounds = timeline.getBoundingClientRect();
+
+            // On the page rather than in the timeline, whose layout would otherwise hold what is fixed in it
+            expect(circle.parentElement).toBe(document.body);
+            expect(getComputedStyle(circle).position).toBe("fixed");
+            expect(circle.getBoundingClientRect()).toMatchObject({
+                width: 200,
+                height: 200,
+                top: bounds.top + 16,
+                right: bounds.right - 16,
+            });
+            expect(screen.queryByText("0:07")).toBeNull();
+
+            timeline.scrollTop = 100;
+            expect(circle.getBoundingClientRect().top).toBe(bounds.top + 16);
+        });
+
+        it("goes to the corner it was dragged nearest to, and a click pauses it", async () => {
+            const vm = new TestVideoNoteViewModel(floatingSnapshot);
+            const { timeline, circle } = renderInTimeline(vm);
+            const frame = window.frameElement?.getBoundingClientRect() ?? { left: 0, top: 0 };
+            const start = circle.getBoundingClientRect();
+            const bounds = timeline.getBoundingClientRect();
+            const x = frame.left + start.left + 100;
+            const y = frame.top + start.top + 100;
+
+            await commands.mouse("move", x, y);
+            await commands.mouse("down");
+            await commands.mouse("move", x - (bounds.width - 200), y + 300);
+            await commands.mouse("up");
+            expect(vm.onFloatingCornerChange).toHaveBeenCalledWith(VideoNoteCorner.BOTTOM_LEFT);
+            expect(vm.onToggle).not.toHaveBeenCalled();
+
+            fireEvent.click(screen.getByRole("button", { name: "Pause video message" }));
+            expect(vm.onToggle).toHaveBeenCalledTimes(1);
+        });
+
+        it("stops from its cross", () => {
+            const vm = new TestVideoNoteViewModel(floatingSnapshot);
+            renderInTimeline(vm);
+
+            fireEvent.click(screen.getByRole("button", { name: "Stop video message" }));
+
+            expect(vm.onStop).toHaveBeenCalledTimes(1);
+        });
     });
 });

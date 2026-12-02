@@ -16,6 +16,7 @@ import { decryptFile } from "./DecryptFile";
 import { type IDestroyable } from "./IDestroyable";
 import { getBlobSafeMimeType } from "./blobs.ts";
 import { queryUploadedMediaCache } from "./UploadedMediaCache";
+import { isVideoNote } from "../telement/video-notes/isVideoNote";
 
 // Consider this list of message types as "media".
 const MEDIA_MSG_TYPES: string[] = [MsgType.Image, MsgType.File, MsgType.Audio, MsgType.Video];
@@ -147,6 +148,8 @@ export class MediaEventHelper implements IDestroyable {
         if (event.getType() !== EventType.RoomMessage) return false;
 
         const content = event.getContent();
+        // Telement: a video note's local echo has no file until its upload ends
+        if (isVideoNote(content) && !content.url && !content.file) return false;
         if (MEDIA_MSG_TYPES.includes(content.msgtype!)) return true;
         if (typeof content.url === "string") return true;
 

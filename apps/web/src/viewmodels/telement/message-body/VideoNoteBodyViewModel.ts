@@ -12,6 +12,7 @@ import {
     BaseViewModel,
     formatSeconds,
     VideoNoteBodyViewState,
+    VideoNoteCorner,
     VideoNotePlaybackState,
     type VideoNoteBodyViewModel as VideoNoteBodyViewModelInterface,
     type VideoNoteBodyViewSnapshot,
@@ -20,12 +21,30 @@ import {
 import { _t } from "../../../languageHandler";
 import SettingsStore from "../../../settings/SettingsStore";
 import { mediaFromContent } from "../../../customisations/Media";
-import { ImageSize } from "../../../settings/enums/ImageSize";
 import { PlaybackManager } from "../../../audio/PlaybackManager";
+import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import { type MediaEventHelper } from "../../../utils/MediaEventHelper";
+import {
+    getVideoNoteUpload,
+    type VideoNoteUpload,
+    VideoNoteUploadEvent,
+} from "../../../telement/video-notes/VideoNoteUpload";
+import {
+    isPlayingVideoNote,
+    pauseVideoNotes,
+    registerVideoNote,
+    setPlayingVideoNote,
+    type VideoNotePlayer,
+} from "../../../telement/video-notes/videoNotePlayback";
+import { playMessageAfter } from "../../../telement/video-notes/playNextMessage";
 
-const DIAMETER_NORMAL = 240;
-const DIAMETER_LARGE = 320;
+/** Telegram's note in the chat, whatever the size of pictures. */
+export const VIDEO_NOTE_DIAMETER = 280;
+/** A note grows to this while it plays with sound, as in Telegram for iOS. */
+export const VIDEO_NOTE_PLAYING_DIAMETER = 360;
+
+/** The corner the last note floated in, which the next one floats in too. */
+let floatingCorner: VideoNoteCorner = VideoNoteCorner.TOP_RIGHT;
 
 export interface VideoNoteBodyViewModelProps {
     /**
@@ -77,22 +96,34 @@ interface InternalState {
      * Duration reported by the media element, used when the event has no duration.
      */
     loadedDurationSeconds: number | null;
-    imageSize: ImageSize;
+    /**
+     * Whether video messages may loop silently ("Autoplay video messages", off with reduced motion).
+     */
+    autoplay: boolean;
+    /** Whether the note is in the part of the timeline that shows. */
+    inTimeline: boolean;
+    /** Whether the window shows. */
+    windowVisible: boolean;
+    /** Whether the pointer or the focus is on the note. */
+    hovered: boolean;
 }
 
 /**
  * View model for a round video note (MSC4546) in the timeline.
  *
- * The note loops silently when videos may autoplay. Clicking it plays it with sound from the start,
- * and only one note plays with sound at a time.
+ * The note loops silently while it is on screen, when video messages may autoplay, or while it is hovered otherwise.
+ * Clicking it plays it with sound from the start, growing it, and only one note plays with sound at a time, pausing
+ * any other media; at its end, the next voice or video message plays. Scrolled away while it plays, it floats in a
+ * corner of the chat. A note this device is sending plays from memory, with its upload's progress.
  */
 export class VideoNoteBodyViewModel
     extends BaseViewModel<VideoNoteBodyViewSnapshot, VideoNoteBodyViewModelProps>
-    implements VideoNoteBodyViewModelInterface
+    implements VideoNoteBodyViewModelInterface, VideoNotePlayer
 {
-    private static playingWithSound: VideoNoteBodyViewModel | null = null;
-
     private state: InternalState;
+    private upload: VideoNoteUpload | null = null;
+    private releaseUpload: (() => void) | null = null;
+    private unregister: () => void;
 
     public constructor(props: VideoNoteBodyViewModelProps) {
         const initialState: InternalState = {
@@ -103,19 +134,25 @@ export class VideoNoteBodyViewModel
             playbackState: VideoNotePlaybackState.PREVIEW,
             currentTimeSeconds: 0,
             loadedDurationSeconds: null,
-            imageSize: SettingsStore.getValue("Images.size"),
+            autoplay: SettingsStore.getValue("autoplayVideo"),
+            inTimeline: false,
+            windowVisible: true,
+            hovered: false,
         };
-        super(props, VideoNoteBodyViewModel.computeSnapshot(props, initialState));
+        const upload = getVideoNoteUpload(props.mxEvent) ?? null;
+        super(props, VideoNoteBodyViewModel.computeSnapshot(props, initialState, upload));
         this.state = initialState;
+        this.watchUpload(upload);
+        this.unregister = registerVideoNote(props.mxEvent, this);
 
-        const imageSizeWatcherRef = SettingsStore.watchSetting("Images.size", null, (_s, _r, _l, _nvl, value) => {
-            this.updateState({ imageSize: value! });
+        const autoplayWatcherRef = SettingsStore.watchSetting("autoplayVideo", null, (_s, _r, _l, _nvl, value) => {
+            this.updateState({ autoplay: !!value });
         });
-        this.disposables.track(() => SettingsStore.unwatchSetting(imageSizeWatcherRef));
+        this.disposables.track(() => SettingsStore.unwatchSetting(autoplayWatcherRef));
         this.disposables.track(() => {
-            if (VideoNoteBodyViewModel.playingWithSound === this) {
-                VideoNoteBodyViewModel.playingWithSound = null;
-            }
+            this.unregister();
+            this.watchUpload(null);
+            if (isPlayingVideoNote(this)) setPlayingVideoNote(null);
         });
     }
 
@@ -123,18 +160,16 @@ export class VideoNoteBodyViewModel
      * Pauses the note that is playing with sound, so that other media, such as the video viewer, plays alone.
      */
     public static pausePlayingWithSound(): void {
-        const note = VideoNoteBodyViewModel.playingWithSound;
-        if (note?.state.playbackState === VideoNotePlaybackState.PLAYING) {
-            note.updateState({ playbackState: VideoNotePlaybackState.PAUSED });
-        }
+        pauseVideoNotes();
     }
 
     private static canPlay(props: VideoNoteBodyViewModelProps): boolean {
         return !props.inhibitInteraction && !props.forExport;
     }
 
-    private static loopsPreview(props: VideoNoteBodyViewModelProps): boolean {
-        return VideoNoteBodyViewModel.canPlay(props) && SettingsStore.getValue("autoplayVideo");
+    private static loopsPreview(props: VideoNoteBodyViewModelProps, state: InternalState): boolean {
+        if (!VideoNoteBodyViewModel.canPlay(props) || !state.windowVisible) return false;
+        return state.autoplay ? state.inTimeline : state.hovered;
     }
 
     private static getDurationSeconds(props: VideoNoteBodyViewModelProps, state: InternalState): number | null {
@@ -148,10 +183,15 @@ export class VideoNoteBodyViewModel
     private static computeSnapshot(
         props: VideoNoteBodyViewModelProps,
         state: InternalState,
+        upload: VideoNoteUpload | null,
     ): VideoNoteBodyViewSnapshot {
-        const diameter = state.imageSize === ImageSize.Large ? DIAMETER_LARGE : DIAMETER_NORMAL;
+        const playing = state.playbackState !== VideoNotePlaybackState.PREVIEW;
+        const diameter = playing ? VIDEO_NOTE_PLAYING_DIAMETER : VIDEO_NOTE_DIAMETER;
+        const content = props.mxEvent.getContent<MediaEventContent>();
+        // A note left unsent from an earlier session, whose upload never finished, has no file
+        const hasMedia = !!upload || !!content.url || !!content.file;
 
-        if (state.error !== null) {
+        if (state.error !== null || !hasMedia) {
             return {
                 state: VideoNoteBodyViewState.ERROR,
                 diameter,
@@ -159,7 +199,7 @@ export class VideoNoteBodyViewModel
             };
         }
 
-        if (!props.mediaVisible) {
+        if (!props.mediaVisible && !upload) {
             return {
                 state: VideoNoteBodyViewState.HIDDEN,
                 diameter,
@@ -167,30 +207,30 @@ export class VideoNoteBodyViewModel
             };
         }
 
-        const content = props.mxEvent.getContent<MediaEventContent>();
-        const media = mediaFromContent(content);
-        const encrypted = !props.forExport && media.isEncrypted;
-        const loopPreview = VideoNoteBodyViewModel.loopsPreview(props);
-
-        if (encrypted && state.decryptedUrl === null && (loopPreview || state.fetchingSource)) {
-            return { state: VideoNoteBodyViewState.LOADING, diameter };
-        }
-
+        const loopPreview = VideoNoteBodyViewModel.loopsPreview(props, state);
         let src: string | undefined;
         let poster: string | undefined;
-        if (props.forExport) {
+        if (upload) {
+            src = upload.videoUrl;
+            poster = upload.thumbnailUrl;
+        } else if (props.forExport) {
             src = content.file?.url ?? content.url;
-        } else if (encrypted) {
-            src = state.decryptedUrl ?? undefined;
-            poster = state.decryptedThumbnailUrl ?? undefined;
         } else {
-            src = media.srcHttp ?? undefined;
-            poster = (media.hasThumbnail && media.thumbnailHttp) || undefined;
+            const media = mediaFromContent(content);
+            if (media.isEncrypted) {
+                if (state.decryptedUrl === null && state.fetchingSource) {
+                    return { state: VideoNoteBodyViewState.LOADING, diameter };
+                }
+                src = state.decryptedUrl ?? undefined;
+                poster = state.decryptedThumbnailUrl ?? undefined;
+            } else {
+                src = media.srcHttp ?? undefined;
+                poster = (media.hasThumbnail && media.thumbnailHttp) || undefined;
+            }
         }
 
         const durationSeconds = VideoNoteBodyViewModel.getDurationSeconds(props, state);
-        const inPreview = state.playbackState === VideoNotePlaybackState.PREVIEW;
-        const shownSeconds = inPreview ? durationSeconds : state.currentTimeSeconds;
+        const shownSeconds = playing ? state.currentTimeSeconds : durationSeconds;
 
         return {
             state: VideoNoteBodyViewState.READY,
@@ -200,45 +240,78 @@ export class VideoNoteBodyViewModel
             loopPreview,
             playbackState: state.playbackState,
             progress: durationSeconds ? Math.min(state.currentTimeSeconds / durationSeconds, 1) : 0,
-            timeLabel: shownSeconds === null ? undefined : formatSeconds(shownSeconds, { minutesMinLength: 1 }),
+            durationLabel: shownSeconds === null ? undefined : formatSeconds(shownSeconds, { minutesMinLength: 1 }),
             toggleLabel:
                 state.playbackState === VideoNotePlaybackState.PLAYING
                     ? _t("telement|video_note|pause")
                     : _t("telement|video_note|play"),
+            upload:
+                upload?.state === "uploading"
+                    ? { progress: upload.progress, cancelLabel: _t("telement|video_note|cancel_upload") }
+                    : undefined,
+            floating:
+                playing && !state.inTimeline
+                    ? { corner: floatingCorner, stopLabel: _t("telement|video_note|stop") }
+                    : undefined,
         };
     }
 
+    private refresh(): void {
+        this.snapshot.set(VideoNoteBodyViewModel.computeSnapshot(this.props, this.state, this.upload));
+    }
+
     private updateState(changes: Partial<InternalState>): void {
+        const loopedBefore = VideoNoteBodyViewModel.loopsPreview(this.props, this.state);
         this.state = { ...this.state, ...changes };
-        this.snapshot.set(VideoNoteBodyViewModel.computeSnapshot(this.props, this.state));
+        this.refresh();
+        // An encrypted note decrypts its video once it first has to loop
+        if (!loopedBefore && VideoNoteBodyViewModel.loopsPreview(this.props, this.state)) void this.decryptMedia();
     }
 
     private updateProps(changes: Partial<VideoNoteBodyViewModelProps>): void {
         this.props = { ...this.props, ...changes };
-        this.snapshot.set(VideoNoteBodyViewModel.computeSnapshot(this.props, this.state));
+        this.refresh();
     }
+
+    private watchUpload(upload: VideoNoteUpload | null): void {
+        if (this.upload === upload) return;
+        this.upload?.off(VideoNoteUploadEvent.Update, this.onUploadUpdate);
+        this.releaseUpload?.();
+        this.upload = upload;
+        this.releaseUpload = upload?.use() ?? null;
+        upload?.on(VideoNoteUploadEvent.Update, this.onUploadUpdate);
+    }
+
+    private onUploadUpdate = (): void => {
+        if (this.upload?.state === "cancelled") this.stopPlaying();
+        this.refresh();
+    };
 
     private isCurrent(event: MatrixEvent, helper: MediaEventHelper | undefined): boolean {
         return !this.isDisposed && event === this.props.mxEvent && helper === this.props.mediaEventHelper;
     }
 
     private isEncrypted(): boolean {
-        return !this.props.forExport && !!this.props.mediaEventHelper?.media.isEncrypted;
+        return !this.upload && !this.props.forExport && !!this.props.mediaEventHelper?.media.isEncrypted;
     }
 
     /**
-     * Decrypts the thumbnail, and the video itself when it loops in the timeline.
+     * Decrypts the thumbnail, and the video itself once the note loops in the timeline.
      */
     private async decryptMedia(): Promise<void> {
         const event = this.props.mxEvent;
         const helper = this.props.mediaEventHelper;
-        if (!helper || !this.isEncrypted() || this.state.decryptedUrl !== null) return;
+        if (!helper || !this.isEncrypted()) return;
+        const needsVideo =
+            this.state.decryptedUrl === null && VideoNoteBodyViewModel.loopsPreview(this.props, this.state);
+        if (this.state.decryptedThumbnailUrl !== null && !needsVideo) return;
 
         try {
             const decryptedThumbnailUrl = await helper.thumbnailUrl.value;
-            const decryptedUrl = VideoNoteBodyViewModel.loopsPreview(this.props) ? await helper.sourceUrl.value : null;
+            const decryptedUrl = needsVideo ? await helper.sourceUrl.value : this.state.decryptedUrl;
             if (!this.isCurrent(event, helper)) return;
-            this.updateState({ decryptedThumbnailUrl, decryptedUrl });
+            this.state = { ...this.state, decryptedThumbnailUrl, decryptedUrl };
+            this.refresh();
         } catch (error) {
             if (!this.isCurrent(event, helper)) return;
             logger.warn("Unable to decrypt video note: ", error);
@@ -266,10 +339,9 @@ export class VideoNoteBodyViewModel
     }
 
     private startPlaying(fromStart: boolean): void {
-        const previous = VideoNoteBodyViewModel.playingWithSound;
-        if (previous && previous !== this) previous.stopPlaying();
-        VideoNoteBodyViewModel.playingWithSound = this;
+        // Pauses everything else, the note playing with sound included, before this one claims the sound
         PlaybackManager.instance.pauseAllExcept();
+        setPlayingVideoNote(this);
         this.updateState({
             playbackState: VideoNotePlaybackState.PLAYING,
             currentTimeSeconds: fromStart ? 0 : this.state.currentTimeSeconds,
@@ -277,10 +349,16 @@ export class VideoNoteBodyViewModel
     }
 
     private stopPlaying(): void {
-        if (VideoNoteBodyViewModel.playingWithSound === this) {
-            VideoNoteBodyViewModel.playingWithSound = null;
-        }
+        if (isPlayingVideoNote(this)) setPlayingVideoNote(null);
         this.updateState({ playbackState: VideoNotePlaybackState.PREVIEW, currentTimeSeconds: 0 });
+    }
+
+    private async playFromPreview(): Promise<void> {
+        if (!VideoNoteBodyViewModel.canPlay(this.props) || this.state.fetchingSource) return;
+        if (this.isEncrypted() && this.state.decryptedUrl === null) {
+            if (!(await this.decryptSourceForPlayback())) return;
+        }
+        this.startPlaying(true);
     }
 
     public loadInitialMediaIfVisible(): void {
@@ -289,8 +367,14 @@ export class VideoNoteBodyViewModel
 
     public setEvent(mxEvent: MatrixEvent, mediaEventHelper?: MediaEventHelper): void {
         if (this.props.mxEvent === mxEvent && this.props.mediaEventHelper === mediaEventHelper) return;
+        const eventChanged = this.props.mxEvent !== mxEvent;
         this.props = { ...this.props, mxEvent, mediaEventHelper };
-        if (VideoNoteBodyViewModel.playingWithSound === this) VideoNoteBodyViewModel.playingWithSound = null;
+        if (eventChanged) {
+            this.unregister();
+            this.unregister = registerVideoNote(mxEvent, this);
+            this.watchUpload(getVideoNoteUpload(mxEvent) ?? null);
+        }
+        if (isPlayingVideoNote(this)) setPlayingVideoNote(null);
         this.updateState({
             decryptedUrl: null,
             decryptedThumbnailUrl: null,
@@ -326,20 +410,15 @@ export class VideoNoteBodyViewModel
     };
 
     public onToggle = async (): Promise<void> => {
-        if (!VideoNoteBodyViewModel.canPlay(this.props) || this.state.fetchingSource) return;
-
         switch (this.state.playbackState) {
             case VideoNotePlaybackState.PLAYING:
-                this.updateState({ playbackState: VideoNotePlaybackState.PAUSED });
+                this.pause();
                 return;
             case VideoNotePlaybackState.PAUSED:
-                this.startPlaying(false);
+                if (VideoNoteBodyViewModel.canPlay(this.props)) this.startPlaying(false);
                 return;
             case VideoNotePlaybackState.PREVIEW:
-                if (this.isEncrypted() && this.state.decryptedUrl === null) {
-                    if (!(await this.decryptSourceForPlayback())) return;
-                }
-                this.startPlaying(true);
+                await this.playFromPreview();
         }
     };
 
@@ -357,6 +436,44 @@ export class VideoNoteBodyViewModel
     };
 
     public onEnded = (): void => {
-        if (this.state.playbackState === VideoNotePlaybackState.PLAYING) this.stopPlaying();
+        if (this.state.playbackState !== VideoNotePlaybackState.PLAYING) return;
+        this.stopPlaying();
+        playMessageAfter(MatrixClientPeg.safeGet(), this.props.mxEvent);
     };
+
+    public onCancelUpload = (): void => {
+        this.upload?.cancel();
+    };
+
+    public onVisibilityChange = (inTimeline: boolean, windowVisible: boolean): void => {
+        if (inTimeline !== this.state.inTimeline || windowVisible !== this.state.windowVisible) {
+            this.updateState({ inTimeline, windowVisible });
+        }
+    };
+
+    public onHoverChange = (hovered: boolean): void => {
+        if (hovered !== this.state.hovered) this.updateState({ hovered });
+    };
+
+    public onFloatingCornerChange = (corner: VideoNoteCorner): void => {
+        floatingCorner = corner;
+        this.refresh();
+    };
+
+    public onStop = (): void => {
+        this.stopPlaying();
+    };
+
+    /** Pauses the note while it plays with sound, as other media starts. */
+    public pause(): void {
+        if (this.state.playbackState === VideoNotePlaybackState.PLAYING) {
+            this.updateState({ playbackState: VideoNotePlaybackState.PAUSED });
+        }
+    }
+
+    /** Plays the note with sound from the start, as the message before it ended. */
+    public playFromStart(): void {
+        if (this.state.playbackState !== VideoNotePlaybackState.PREVIEW) this.stopPlaying();
+        void this.playFromPreview();
+    }
 }

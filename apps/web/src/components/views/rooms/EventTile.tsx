@@ -123,6 +123,7 @@ import { canReplyOnDoubleClick } from "../../../telement/timeline/canReplyOnDoub
 import { isReplyDoubleClick } from "../../../telement/timeline/isReplyDoubleClick";
 import { FailedMessageMark } from "../../../telement/timeline/FailedMessageMark";
 import { ThreadListTileContextMenu } from "../../../telement/message-context-menu/ThreadListTileContextMenu";
+import { isVideoNote } from "../../../telement/video-notes/isVideoNote";
 
 /** Relation lookup type retained for EventTile consumers. */
 export type { GetRelationsForEvent } from "../../../viewmodels/room/timeline/event-tile/reactions/EventTileReactionState";
@@ -928,7 +929,10 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
         const { hasPinnedMessageBadge, hasReactionsRow, threadState, isOwnEvent } = inputs;
         // Telement: a captioned media stays a media line, as its bubble draws the media and the caption, with the
         // caption's timestamp, as one bubble (EventTileView.module.css)
-        const isProbablyMedia = MediaEventHelper.isEligible(this.props.mxEvent);
+        // Telement: a video note being sent has no file yet, which makes it no media to MediaEventHelper, but sits
+        // without a bubble all the same
+        const isProbablyMedia =
+            MediaEventHelper.isEligible(this.props.mxEvent) || isVideoNote(this.props.mxEvent.getContent());
         const isEditing = !!this.props.editState;
         const isSending =
             this.props.eventSendStatus === EventStatus.SENDING ||

@@ -379,6 +379,21 @@ describe("EventTile", () => {
             expect(timestampSlot.querySelector(".mx_MessageTimestamp")).not.toBeNull();
         });
 
+        // Telement
+        it("lays out a video note that is still uploading, which has no file yet, as media", () => {
+            mxEvent = mkEvent({
+                event: true,
+                type: EventType.RoomMessage,
+                room: room.roomId,
+                user: "@alice:example.org",
+                ts: 1234,
+                content: { "msgtype": "m.video", "body": "Video message.mp4", "org.interferolog.circle": true },
+            });
+            const { container } = getComponent();
+
+            expect(getByTestId(container, "event-tile-slot-body").parentElement!.className).toMatch(/lineMedia/);
+        });
+
         it("dispatches a room view when the linked timestamp is clicked", () => {
             vi.spyOn(dis, "dispatch").mockImplementation(() => {});
             const permalinkCreator = new RoomPermalinkCreator(room);
