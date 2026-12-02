@@ -17,12 +17,30 @@ import { PlaybackQueue } from "../../../audio/PlaybackQueue";
 import { type Playback } from "../../../audio/Playback";
 import RoomContext from "../../../contexts/RoomContext";
 import { VoiceMessagePlaceholder } from "../../../telement/media/VoiceMessagePlaceholder";
+import { getPlaybackSpeed, watchPlaybackSpeed } from "../../../telement/media/playbackSpeed";
+import { VoiceMessagePlaybackSpeed } from "../../../telement/media/VoiceMessagePlaybackSpeed";
 
 export default class MVoiceMessageBody extends MAudioBody {
     public static contextType = RoomContext;
     declare public context: React.ContextType<typeof RoomContext>;
 
+    private stopWatchingSpeed?: () => void;
+
+    public componentDidMount(): Promise<void> {
+        // Telement: voice messages play at the speed of the pill beside their length, which each device remembers
+        this.stopWatchingSpeed = watchPlaybackSpeed((speed) => {
+            if (this.state.playback) this.state.playback.rate = speed;
+        });
+        return super.componentDidMount();
+    }
+
+    public componentWillUnmount(): void {
+        this.stopWatchingSpeed?.();
+        super.componentWillUnmount();
+    }
+
     protected onMount(playback: Playback): void {
+        playback.rate = getPlaybackSpeed();
         if (isVoiceMessage(this.props.mxEvent)) {
             PlaybackQueue.forRoom(this.props.mxEvent.getRoomId()!, this.context.roomViewStore).unsortedEnqueue(
                 this.props.mxEvent,
@@ -56,7 +74,7 @@ export default class MVoiceMessageBody extends MAudioBody {
         // At this point we should have a playable state
         return (
             <span className="mx_MVoiceMessageBody">
-                <RecordingPlayback playback={this.state.playback} />
+                <RecordingPlayback playback={this.state.playback} speedButton={<VoiceMessagePlaybackSpeed />} />
             </span>
         );
     }

@@ -1,0 +1,51 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`PlaybackSpeedButtonView > matches snapshot for default story 1`] = `
+<div>
+  <div
+    style="display: flex; align-items: center; gap: 6px; color: var(--cpd-color-text-secondary);"
+  >
+    <span
+      style="font: var(--cpd-font-body-md-regular);"
+    >
+      00:07
+    </span>
+    <button
+      aria-label="Playback speed: 1×"
+      class="PlaybackSpeedButtonView-module_pill"
+      type="button"
+    >
+      1×
+    </button>
+    <span
+      class="PlaybackSpeedButtonView-module_announcement"
+      role="status"
+    />
+  </div>
+</div>
+`;
+
+exports[`PlaybackSpeedButtonView > matches snapshot for faster story 1`] = `
+<div>
+  <div
+    style="display: flex; align-items: center; gap: 6px; color: var(--cpd-color-text-secondary);"
+  >
+    <span
+      style="font: var(--cpd-font-body-md-regular);"
+    >
+      00:07
+    </span>
+    <button
+      aria-label="Playback speed: 1.5×"
+      class="PlaybackSpeedButtonView-module_pill"
+      type="button"
+    >
+      1.5×
+    </button>
+    <span
+      class="PlaybackSpeedButtonView-module_announcement"
+      role="status"
+    />
+  </div>
+</div>
+`;

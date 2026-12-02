@@ -154,5 +154,15 @@ describe("<RecordingPlayback />", () => {
             expect(component.container.querySelector(".mx_Waveform")).toBeDefined();
             expect(component.container.querySelector(".mx_SeekBar")).toBeDefined();
         });
+
+        // Telement
+        it("puts the playback speed pill after the clock", () => {
+            const playback = new Playback(new ArrayBuffer(8));
+            const component = getComponent({ playback, speedButton: <button type="button">1×</button> });
+
+            expect(component.container.querySelector(".mx_Clock")!.nextElementSibling).toBe(
+                component.getByRole("button", { name: "1×" }),
+            );
+        });
     });
 });

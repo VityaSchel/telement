@@ -1,0 +1,61 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* A 20px pill like a video message's length (VideoNoteBodyView), in the color of the length beside it on a translucent
+   fill. It is as wide at every speed, so that the waveform before it keeps its place as the speed changes. */
+.pill {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-inline-size: 36px;
+    block-size: 20px;
+    margin: 0;
+    padding: 0 var(--cpd-space-1x);
+    border: none;
+    border-radius: var(--tl-radius-control);
+    background-color: var(--cpd-color-alpha-gray-300);
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-xs-medium);
+    line-height: var(--cpd-space-4x);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.pill:hover {
+    background-color: var(--cpd-color-alpha-gray-400);
+}
+
+.pill:focus-visible {
+    outline: 2px solid var(--cpd-color-border-focused);
+    outline-offset: 1px;
+}
+
+/* Over a video message: the dark fill and white text of its length */
+.overMedia {
+    background-color: rgb(0 0 0 / 55%);
+    color: #fff;
+}
+
+.overMedia:hover {
+    background-color: rgb(0 0 0 / 70%);
+}
+
+.overMedia:focus-visible {
+    outline-color: #fff;
+}
+
+.announcement {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

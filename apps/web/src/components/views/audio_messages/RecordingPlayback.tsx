@@ -30,6 +30,11 @@ export enum PlaybackLayout {
 
 interface IProps extends IAudioPlayerBaseProps {
     layout?: PlaybackLayout; // Defaults to Timeline layout
+
+    /**
+     * Telement: the playback speed pill, after the clock in the timeline layout.
+     */
+    speedButton?: ReactNode;
 }
 
 export default class RecordingPlayback extends AudioPlayerBase<IProps> {
@@ -58,6 +63,7 @@ export default class RecordingPlayback extends AudioPlayerBase<IProps> {
                     />
                 </div>
                 <PlaybackClock playback={this.props.playback} />
+                {this.props.speedButton}
             </>
         );
     }

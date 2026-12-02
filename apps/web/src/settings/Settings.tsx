@@ -286,6 +286,7 @@ export interface Settings {
     "breadcrumb_rooms": IBaseSetting<string[]>;
     "recent_emoji": IBaseSetting<RecentEmojiData>;
     "VideoNotes.recordVideo": IBaseSetting<boolean>;
+    "VoiceMessages.playbackSpeed": IBaseSetting<number>;
     "Stickers.legacyPackMoved": IBaseSetting<boolean>;
     "Stickers.loopAnimated": IBaseSetting<boolean>;
     "Stickers.suggestByEmoji": IBaseSetting<boolean>;
@@ -1008,6 +1009,12 @@ export const SETTINGS: Settings = {
         // messages, which a click switches and each device remembers, as in Telegram
         supportedLevels: [SettingLevel.DEVICE],
         default: false,
+    },
+    "VoiceMessages.playbackSpeed": {
+        // not really a setting: how fast voice and video messages play, which the pill beside their length cycles
+        // through and each device remembers, as in Telegram
+        supportedLevels: [SettingLevel.DEVICE],
+        default: 1,
     },
     "Stickers.legacyPackMoved": {
         // not really a setting: whether the user moved the legacy personal pack of older apps into Telement's packs,

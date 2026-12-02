@@ -14,6 +14,7 @@ import { DEFAULT_WAVEFORM, PLAYBACK_WAVEFORM_SAMPLES } from "../../audio/consts"
 import { arrayFastResample, arraySeed, arrayTrimFill } from "../../utils/arrays";
 import { MediaDownloadRing } from "./MediaDownloadRing";
 import { getMediaDownloadParts } from "./getMediaDownloadParts";
+import { VoiceMessagePlaybackSpeed } from "./VoiceMessagePlaybackSpeed";
 
 /** Props for {@link VoiceMessagePlaceholder}. */
 interface VoiceMessagePlaceholderProps {
@@ -28,7 +29,7 @@ interface VoiceMessagePlaceholderProps {
 /**
  * A voice message's player while its file downloads, at the size the player will have, so that the message doesn't
  * grow when the player takes its place: the download's ring in place of the play button, as in Telegram, the waveform
- * the message carries and its duration.
+ * the message carries, its duration and the playback speed pill.
  */
 export function VoiceMessagePlaceholder({
     mxEvent,
@@ -57,6 +58,7 @@ export function VoiceMessagePlaceholder({
                 <Waveform relHeights={heights} progress={0} />
             </div>
             <Clock seconds={Number.isFinite(durationMs) ? durationMs / 1000 : 0} role="timer" />
+            <VoiceMessagePlaybackSpeed />
         </MediaBody>
     );
 }

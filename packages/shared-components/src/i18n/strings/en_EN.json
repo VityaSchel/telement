@@ -270,6 +270,10 @@
             "sending": "Sending",
             "sent": "Sent"
         },
+        "playback_speed": {
+            "label": "Playback speed: %(speed)s",
+            "value": "%(speed)s×"
+        },
         "profile_header": {
             "edit_name": "Edit name"
         },

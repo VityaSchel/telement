@@ -8,8 +8,8 @@
 // @vitest-environment happy-dom
 
 import { EventType, MatrixEvent, Room } from "matrix-js-sdk/src/matrix";
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen } from "test-utils-rtl";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { act, render, screen, waitFor } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 
@@ -23,6 +23,8 @@ import { PlaybackQueue } from "../../../audio/PlaybackQueue";
 import { SDKContextClass } from "../../../contexts/SDKContextClass";
 import { TimelineRenderingType } from "../../../contexts/RoomContext";
 import { ScopedRoomContextProvider } from "../../../contexts/ScopedRoomContext";
+import SettingsStore from "../../../settings/SettingsStore";
+import { SettingLevel } from "../../../settings/SettingLevel";
 
 describe("<MVvoiceMessageBody />", () => {
     let event: MatrixEvent;
@@ -108,6 +110,7 @@ describe("<MVvoiceMessageBody />", () => {
         expect(player).toHaveAttribute("aria-busy", "true");
         expect(player).toContainElement(screen.getByRole("progressbar", { name: "Downloading" }));
         expect(player).toContainElement(screen.getByRole("button", { name: "Cancel download" }));
+        expect(player).toContainElement(screen.getByRole("button", { name: "Playback speed: 1×" }));
         expect(screen.queryByRole("button", { name: "Play" })).not.toBeInTheDocument();
         expect(player.querySelectorAll(".mx_RecordingPlayback_timelineLayoutMiddle .mx_Waveform_bar")).toHaveLength(39);
         expect(screen.getByRole("timer")).toHaveTextContent("00:03");
@@ -135,5 +138,101 @@ describe("<MVvoiceMessageBody />", () => {
         await userEvent.click(screen.getByRole("button", { name: "Download" }));
 
         expect(await screen.findByTestId("recording-playback")).toBeInTheDocument();
+    });
+
+    // Telement
+    describe("playback speed", () => {
+        const loaded = {
+            sourceBlob: { value: { arrayBuffer: () => new ArrayBuffer(8) } },
+        } as unknown as MediaEventHelper;
+
+        const voiceEvent = (id: string): MatrixEvent =>
+            new MatrixEvent({
+                room_id: "!room:server",
+                event_id: id,
+                sender: "@alice:example.org",
+                type: EventType.RoomMessage,
+                content: {
+                    "body": "Voice message.ogg",
+                    "msgtype": "m.audio",
+                    "url": "mxc://server/audio",
+                    "org.matrix.msc3245.voice": {},
+                },
+            });
+
+        afterEach(async () => {
+            await SettingsStore.setValue("VoiceMessages.playbackSpeed", null, SettingLevel.DEVICE, 1);
+        });
+
+        it("plays at the speed this device remembers, shown in a pill after the length", async () => {
+            await SettingsStore.setValue("VoiceMessages.playbackSpeed", null, SettingLevel.DEVICE, 2);
+            const playback = new MockedPlayback(PlaybackState.Stopped, 5, 0) as unknown as Playback;
+            vi.mocked(PlaybackManager.instance.createPlaybackInstance).mockReturnValue(playback);
+
+            await act(() => render(<MVoiceMessageBody mxEvent={event} mediaEventHelper={loaded} />));
+
+            const pill = await screen.findByRole("button", { name: "Playback speed: 2×" });
+            expect(screen.getByRole("timer").nextElementSibling).toBe(pill);
+            expect(playback.rate).toBe(2);
+        });
+
+        it("moves every voice message to the next speed from any pill, 1× to 1.5×, 2×, 3× and back", async () => {
+            const playbacks = [0, 1].map(() => new MockedPlayback(PlaybackState.Stopped, 5, 0) as unknown as Playback);
+            vi.mocked(PlaybackManager.instance.createPlaybackInstance)
+                .mockReturnValueOnce(playbacks[0])
+                .mockReturnValueOnce(playbacks[1]);
+            await act(() =>
+                render(
+                    <>
+                        <MVoiceMessageBody mxEvent={voiceEvent("$first")} mediaEventHelper={loaded} />
+                        <MVoiceMessageBody mxEvent={voiceEvent("$second")} mediaEventHelper={loaded} />
+                    </>,
+                ),
+            );
+            await screen.findAllByRole("button", { name: "Playback speed: 1×" });
+
+            for (const speed of ["1.5", "2", "3", "1"]) {
+                await userEvent.click(screen.getAllByRole("button", { name: /^Playback speed/ })[1]);
+                await waitFor(() =>
+                    expect(screen.getAllByRole("button", { name: `Playback speed: ${speed}×` })).toHaveLength(2),
+                );
+                expect(playbacks.map((playback) => playback.rate)).toEqual([Number(speed), Number(speed)]);
+                expect(SettingsStore.getValueAt(SettingLevel.DEVICE, "VoiceMessages.playbackSpeed")).toBe(
+                    Number(speed),
+                );
+            }
+        });
+
+        it("keeps the speed for the next voice message the queue plays", async () => {
+            const [first, second] = [voiceEvent("$first"), voiceEvent("$second")];
+            const room = new Room("!room:server", createTestClient(), "@alice:example.org");
+            vi.spyOn(room, "getLiveTimeline").mockReturnValue({
+                getEvents: () => [first, second],
+            } as unknown as ReturnType<Room["getLiveTimeline"]>);
+            const queue = new PlaybackQueue(room, SDKContextClass.instance.roomViewStore);
+            vi.mocked(PlaybackQueue.forRoom).mockReturnValue(queue);
+            const playbacks = [0, 1].map(() => new MockedPlayback(PlaybackState.Stopped, 5, 0));
+            vi.mocked(PlaybackManager.instance.createPlaybackInstance)
+                .mockReturnValueOnce(playbacks[0] as unknown as Playback)
+                .mockReturnValueOnce(playbacks[1] as unknown as Playback);
+            await act(() =>
+                render(
+                    <>
+                        <MVoiceMessageBody mxEvent={first} mediaEventHelper={loaded} />
+                        <MVoiceMessageBody mxEvent={second} mediaEventHelper={loaded} />
+                    </>,
+                ),
+            );
+            await userEvent.click((await screen.findAllByRole("button", { name: "Playback speed: 1×" }))[0]);
+            await userEvent.click((await screen.findAllByRole("button", { name: "Playback speed: 1.5×" }))[0]);
+
+            act(() => {
+                playbacks[0].setState(PlaybackState.Playing);
+                playbacks[0].setState(PlaybackState.Stopped);
+            });
+
+            expect(playbacks[1].play).toHaveBeenCalled();
+            expect(playbacks[1].rate).toBe(2);
+        });
     });
 });

@@ -105,10 +105,16 @@ Please see LICENSE files in the repository root for full details.
 }
 
 /* In the timeline the player is a 48px row: with the 1px border, the 32px play button is 8px from its top, bottom
-   and start. */
+   and start. The playback speed pill follows the length 6px after it, as on Telegram's phones, and the player grows by
+   the pill and its gap (PlaybackSpeedButtonView's 36px), so its waveform keeps its 39 bars. */
 .mx_MVoiceMessageBody .mx_VoiceMessagePrimaryContainer {
+    max-width: calc(243px + 36px + var(--cpd-space-1-5x));
     padding-block: calc(var(--cpd-space-2x) - 1px);
     padding-inline-start: calc(var(--cpd-space-2x) - 1px);
+
+    .mx_VoiceMessagePlaybackSpeed {
+        margin-inline-start: var(--cpd-space-1-5x);
+    }
 
     /* The played part of a voice message is the accent, as in Telegram (telement/tokens.css). Only in the timeline:
        the composer's live recording marks every bar as played. */

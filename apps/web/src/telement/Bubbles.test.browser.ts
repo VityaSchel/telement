@@ -50,6 +50,8 @@ import reactionsRowButtonStyles from "../../../../packages/shared-components/src
 // eslint-disable-next-line no-restricted-imports
 import flexStyles from "../../../../packages/shared-components/src/core/utils/Flex/Flex.module.css?raw";
 // eslint-disable-next-line no-restricted-imports
+import playbackSpeedButtonViewStyles from "../../../../packages/shared-components/src/telement/room/timeline/PlaybackSpeedButtonView/PlaybackSpeedButtonView.module.css?raw";
+// eslint-disable-next-line no-restricted-imports
 import telementTokens from "../../../../packages/shared-components/src/telement/tokens.css?raw";
 import fontSizes from "../../res/css/_font-sizes.pcss?raw";
 import playbackContainerStyles from "../../res/css/views/audio_messages/_PlaybackContainer.pcss?raw";
@@ -279,13 +281,17 @@ const AUDIO = `
     </span>
 `;
 
-/** A voice message as RecordingPlayback renders it in the timeline, in MVoiceMessageBody's span. */
+/**
+ * A voice message as RecordingPlayback renders it in the timeline, in MVoiceMessageBody's span, with the playback
+ * speed pill after its length.
+ */
 const VOICE = `
     <span class="mx_MVoiceMessageBody">
         <div class="mx_MediaBody MediaBody_mediaBody mx_VoiceMessagePrimaryContainer">
             <button type="button" class="play" style="width: 32px; height: 32px; flex-shrink: 0"></button>
             <div class="mx_RecordingPlayback_timelineLayoutMiddle"><div class="mx_Waveform"></div></div>
             <span class="mx_Clock">0:07</span>
+            <button type="button" class="PlaybackSpeedButtonView_pill mx_VoiceMessagePlaybackSpeed">1.5×</button>
         </div>
     </span>
 `;
@@ -494,6 +500,7 @@ describe("Bubble layout", () => {
                 ${moduleCss(mediaBodyStyles, "MediaBody")}
                 ${moduleCss(audioPlayerViewStyles, "AudioPlayerView")}
                 ${moduleCss(flexStyles, "Flex")}
+                ${moduleCss(playbackSpeedButtonViewStyles, "PlaybackSpeedButtonView")}
                 ${moduleCss(reactionsRowStyles, "ReactionsRow")}
                 ${moduleCss(reactionsRowButtonStyles, "ReactionsRowButton")}
             }
@@ -919,6 +926,25 @@ describe("Bubble layout", () => {
                 }
             },
         );
+
+        it("put a voice message's speed pill 6px after its length, in its color, the waveform keeping its 155px", () => {
+            // The waveform's 39 bars, 4px apart
+            const voice = VOICE.replace('class="mx_Waveform"', 'class="mx_Waveform" style="width: 156px"');
+            render(tile(voice, { lineClass: "lineMedia" }), tile(voice, { own: true, lineClass: "lineMedia" }));
+
+            for (const line of all(".line")) {
+                const pill = line.querySelector(".mx_VoiceMessagePlaybackSpeed")!;
+                const clock = line.querySelector(".mx_Clock")!;
+                const play = box(line.querySelector(".play")!);
+
+                expect(box(pill).left - box(clock).right).toBe(6);
+                expect([box(pill).width, box(pill).height]).toEqual([36, 20]);
+                expect(box(pill).top + 10).toBe(play.top + 16);
+                expect(box(line.querySelector(".mx_RecordingPlayback_timelineLayoutMiddle")!).width).toBe(155);
+                expect(getComputedStyle(pill).color).toBe(getComputedStyle(clock).color);
+                expect(overlaps(box(pill), timeOf(line))).toBe(false);
+            }
+        });
 
         it.each(CARDS)("put the caption of %s in the same bubble, with the time at its end", (_name, body) => {
             const captioned = (caption: string, own = false): string =>
