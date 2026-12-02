@@ -31,6 +31,7 @@ export const createTestPlayback = (overrides: Partial<Playback> = {}): Playback 
         toggle: vi.fn(),
         skipTo: vi.fn(),
         isPlaying: false,
+        rate: 1,
         clockInfo: createTestPlaybackClock(),
         currentState: PlaybackState.Stopped,
         emit: (event: PlaybackState, ...args: any[]): boolean => {
@@ -66,10 +67,10 @@ export const createTestPlaybackClock = (): PlaybackClock => {
         timeSeconds: 41,
         liveData: new SimpleObservable<number[]>(),
         populatePlaceholdersFrom: vi.fn(),
-        flagLoadTime: vi.fn(),
+        follow: vi.fn(),
         flagStart: vi.fn(),
         flagStop: vi.fn(),
-        syncTo: vi.fn(),
+        flagSeek: vi.fn(),
         destroy: vi.fn(),
     } as PublicInterface<PlaybackClock> as PlaybackClock;
 };

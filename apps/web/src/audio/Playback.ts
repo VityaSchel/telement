@@ -46,7 +46,6 @@ export class Playback extends EventEmitter implements IDestroyable, PlaybackInte
     public readonly thumbnailWaveform: number[];
 
     private readonly context: AudioContext;
-    private source?: AudioBufferSourceNode | MediaElementAudioSourceNode;
     private state = PlaybackState.Decoding;
     private audioBuf?: AudioBuffer;
     private element?: HTMLAudioElement;
@@ -54,6 +53,7 @@ export class Playback extends EventEmitter implements IDestroyable, PlaybackInte
     private waveformObservable = new SimpleObservable<number[]>();
     private readonly clock: PlaybackClock;
     private readonly fileSize: number;
+    private speed = 1;
 
     /**
      * Creates a new playback instance from a buffer.
@@ -72,7 +72,20 @@ export class Playback extends EventEmitter implements IDestroyable, PlaybackInte
         this.resampledWaveform = arrayFastResample(seedWaveform ?? DEFAULT_WAVEFORM, PLAYBACK_WAVEFORM_SAMPLES);
         this.thumbnailWaveform = arrayFastResample(seedWaveform ?? DEFAULT_WAVEFORM, THUMBNAIL_WAVEFORM_SAMPLES);
         this.waveformObservable.update(this.resampledWaveform);
-        this.clock = new PlaybackClock(this.context);
+        this.clock = new PlaybackClock();
+    }
+
+    /**
+     * Telement: how fast the clip plays, as a multiple of its own speed, keeping its pitch. Voice messages play at the
+     * speed of the pill beside their length.
+     */
+    public get rate(): number {
+        return this.speed;
+    }
+
+    public set rate(rate: number) {
+        this.speed = rate;
+        if (this.element) this.applyRate(this.element);
     }
 
     /**
@@ -127,14 +140,17 @@ export class Playback extends EventEmitter implements IDestroyable, PlaybackInte
     }
 
     public destroy(): void {
-        // Dev note: It's critical that we call stop() during cleanup to ensure that downstream callers
-        // are aware of the final clock position before the user triggered an unload.
-        void this.stop();
+        // Telement: downstream callers hear where the clip got to before the user triggered an unload, but not that it
+        // stopped: its views went away, the clip didn't end, so the voice message queue mustn't play the next one.
+        this.clock.flagStop();
         this.removeAllListeners();
         this.clock.destroy();
         this.waveformObservable.close();
         if (this.element) {
             this.element.removeEventListener("ended", this.onPlaybackEnd);
+            this.element.removeEventListener("pause", this.onElementPause);
+            this.element.removeEventListener("play", this.onElementPlay);
+            this.element.pause();
             URL.revokeObjectURL(this.element.src);
             this.element.remove();
         }
@@ -150,25 +166,25 @@ export class Playback extends EventEmitter implements IDestroyable, PlaybackInte
 
         this.state = PlaybackState.Preparing;
 
-        // The point where we use an audio element is fairly arbitrary, though we don't want
-        // it to be too low. As of writing, voice messages want to show a waveform but audio
-        // messages do not. Using an audio element means we can't show a waveform preview, so
-        // we try to target the difference between a voice message file and large audio file.
-        // Overall, the point of this is to avoid memory-related issues due to storing a massive
-        // audio buffer in memory, as that can balloon to far greater than the input buffer's
-        // byte length.
+        // Telement: every clip plays through an audio element, which can play it faster while keeping its pitch, as
+        // a buffer played by the audio context can't: that one sounds higher as it goes faster. Clips of up to 5mb are
+        // also decoded, for their waveform. The point where we stop decoding is fairly arbitrary, though we don't
+        // want it to be too low: voice messages want to show a waveform but audio messages do not. Overall, the point
+        // of this is to avoid memory-related issues due to storing a massive audio buffer in memory, as that can
+        // balloon to far greater than the input buffer's byte length.
         if (this.buf.byteLength > 5 * 1024 * 1024) {
             // 5mb
             logger.log("Audio file too large: processing through <audio /> element");
-            this.element = document.createElement("AUDIO") as HTMLAudioElement;
+            const element = this.createElement();
             const deferred = Promise.withResolvers<unknown>();
-            this.element.onloadeddata = deferred.resolve;
-            this.element.onerror = deferred.reject;
-            this.element.src = URL.createObjectURL(new Blob([this.buf]));
+            element.onloadeddata = deferred.resolve;
+            element.onerror = deferred.reject;
+            element.src = URL.createObjectURL(new Blob([this.buf]));
             await deferred.promise; // make sure the audio element is ready for us
         } else {
-            // decodeAudioData detaches the buffer it is given, so the copy the fallback needs has
-            // to be taken before we call it rather than inside the error handler.
+            // decodeAudioData detaches the buffer it is given, so what the element plays and the copy the fallback
+            // needs have to be taken before we call it rather than inside the error handler.
+            let playable = new Blob([this.buf]);
             const fallbackBuf = this.buf.slice(0);
             try {
                 this.audioBuf = await this.context.decodeAudioData(this.buf);
@@ -179,6 +195,7 @@ export class Playback extends EventEmitter implements IDestroyable, PlaybackInte
                 try {
                     // This error handler is largely for Safari, which doesn't support Opus/Ogg very well.
                     const wav = await decodeOgg(fallbackBuf);
+                    playable = new Blob([wav]);
                     this.audioBuf = await this.context.decodeAudioData(wav);
                 } catch (e) {
                     logger.error("Error decoding recording:", e);
@@ -191,74 +208,98 @@ export class Playback extends EventEmitter implements IDestroyable, PlaybackInte
             this.resampledWaveform = await PlaybackEncoder.instance.getPlaybackWaveform(
                 this.audioBuf.getChannelData(0),
             );
+
+            // The decoded length is known, so the element loads while the clip waits to be played
+            this.createElement().src = URL.createObjectURL(playable);
         }
 
         this.waveformObservable.update(this.resampledWaveform);
 
-        this.clock.flagLoadTime(); // must happen first because setting the duration fires a clock update
-        this.clock.durationSeconds = this.element?.duration ?? this.audioBuf!.duration;
+        this.clock.durationSeconds = this.audioBuf?.duration ?? this.element!.duration;
 
         // Signal that we're not decoding anymore. This is done last to ensure the clock is updated for
         // when the downstream callers try to use it.
         this.emit(PlaybackState.Stopped); // signal that we're not decoding anymore
     }
 
-    private onPlaybackEnd = async (): Promise<void> => {
-        await this.context.suspend();
+    /**
+     * Creates the audio element that plays the clip, at the playback's speed, and has the clock follow it.
+     */
+    private createElement(): HTMLAudioElement {
+        const element = document.createElement("audio");
+        element.preload = "auto";
+        element.addEventListener("ended", this.onPlaybackEnd);
+        element.addEventListener("pause", this.onElementPause);
+        element.addEventListener("play", this.onElementPlay);
+        this.applyRate(element);
+        this.clock.follow(element);
+        this.element = element;
+        return element;
+    }
+
+    private applyRate(element: HTMLAudioElement): void {
+        element.preservesPitch = true;
+        element.defaultPlaybackRate = this.speed;
+        element.playbackRate = this.speed;
+    }
+
+    private onPlaybackEnd = (): void => {
+        // The next play starts from the beginning, as the clock says once stopped
+        if (this.element) {
+            this.element.pause();
+            this.element.currentTime = 0;
+        }
         this.emit(PlaybackState.Stopped);
         this.clock.flagStop();
     };
 
-    public async play(): Promise<void> {
-        // We can't restart a buffer source, so we need to create a new one if we hit the end
-        if (this.state === PlaybackState.Stopped) {
-            this.disconnectSource();
-            this.makeNewSourceBuffer();
-            if (this.element) {
-                await this.element.play();
-            } else {
-                (this.source as AudioBufferSourceNode).start();
-            }
-        }
+    /**
+     * The element paused by itself or by something other than this class, such as the keyboard's media keys: the
+     * interface follows it. It also pauses as the clip ends, which the "ended" event handles.
+     */
+    private onElementPause = (): void => {
+        const element = this.element;
+        if (!element?.paused || element.ended || this.state !== PlaybackState.Playing) return;
+        this.clock.flagStop();
+        this.emit(PlaybackState.Paused);
+    };
 
-        // We use the context suspend/resume functions because it allows us to pause a source
-        // node, but that still doesn't help us when the source node runs out (see above).
-        await this.context.resume();
+    /**
+     * The element started playing by something other than this class, such as the keyboard's media keys.
+     */
+    private onElementPlay = (): void => {
+        if (this.element?.paused !== false || this.state === PlaybackState.Playing) return;
         this.clock.flagStart();
         this.emit(PlaybackState.Playing);
-    }
+    };
 
-    private disconnectSource(): void {
-        if (this.element) return; // leave connected, we can (and must) re-use it
-        this.source?.disconnect();
-        this.source?.removeEventListener("ended", this.onPlaybackEnd);
-    }
+    public async play(): Promise<void> {
+        const element = this.element;
+        if (!element) return;
 
-    private makeNewSourceBuffer(): void {
-        if (this.element && this.source) return; // leave connected, we can (and must) re-use it
-
-        if (this.element) {
-            this.source = this.context.createMediaElementSource(this.element);
-            // A MediaElementAudioSourceNode is not a scheduled source node and never emits "ended",
-            // so the media element has to be listened to instead. Without this, playback of a large
-            // file never returns to Stopped and the clock keeps running past the end of the clip.
-            this.element.addEventListener("ended", this.onPlaybackEnd);
-        } else {
-            this.source = this.context.createBufferSource();
-            this.source.buffer = this.audioBuf ?? null;
-            this.source.addEventListener("ended", this.onPlaybackEnd);
+        const playing = element.play();
+        this.clock.flagStart();
+        this.emit(PlaybackState.Playing);
+        try {
+            await playing;
+        } catch (e) {
+            // A pause before playback started interrupts it, which is expected
+            if (e instanceof DOMException && e.name === "AbortError") return;
+            logger.warn("Unable to play audio:", e);
+            if (this.isPlaying) await this.pause();
         }
-
-        this.source.connect(this.context.destination);
     }
 
-    public async pause(): Promise<void> {
-        await this.context.suspend();
+    public pause(): Promise<void> {
+        this.element?.pause();
+        this.clock.flagStop();
         this.emit(PlaybackState.Paused);
+        return Promise.resolve();
     }
 
     public stop(): Promise<void> {
-        return this.onPlaybackEnd();
+        this.onPlaybackEnd();
+        return Promise.resolve();
     }
 
     public async toggle(): Promise<void> {
@@ -267,62 +308,11 @@ export class Playback extends EventEmitter implements IDestroyable, PlaybackInte
     }
 
     public async skipTo(timeSeconds: number): Promise<void> {
-        // Dev note: this function talks a lot about clock desyncs. There is a clock running
-        // independently to the audio context and buffer so that accurate human-perceptible
-        // time can be exposed. The PlaybackClock class has more information, but the short
-        // version is that we need to line up the useful time (clip position) with the context
-        // time, and avoid as many deviations as possible as otherwise the user could see the
-        // wrong time, and we stop playback at the wrong time, etc.
-
         timeSeconds = clamp(timeSeconds, 0, this.clock.durationSeconds);
+        if (this.element) this.element.currentTime = timeSeconds;
+        this.clock.flagSeek();
 
-        // Track playing state so we don't cause seeking to start playing the track.
-        const isPlaying = this.isPlaying;
-
-        if (isPlaying) {
-            // Pause first so we can get an accurate measurement of time
-            await this.context.suspend();
-        }
-
-        // We can't simply tell the context/buffer to jump to a time, so we have to
-        // start a whole new buffer and start it from the new time offset.
-        const now = this.context.currentTime;
-        this.disconnectSource();
-        this.makeNewSourceBuffer();
-
-        // We have to resync the clock because it can get confused about where we're
-        // at in the audio clip.
-        this.clock.syncTo(now, timeSeconds);
-
-        // Always start the source to queue it up. We have to do this now (and pause
-        // quickly if we're not supposed to be playing) as otherwise the clock can desync
-        // when it comes time to the user hitting play. After a couple jumps, the user
-        // will have desynced the clock enough to be about 10-15 seconds off, while this
-        // keeps it as close to perfect as humans can perceive.
-        if (this.element) {
-            this.element.currentTime = timeSeconds;
-        } else {
-            (this.source as AudioBufferSourceNode).start(now, timeSeconds);
-        }
-
-        // Dev note: it's critical that the code gap between `this.source.start()` and
-        // `this.pause()` is as small as possible: we do not want to delay *anything*
-        // as that could cause a clock desync, or a buggy feeling as a single note plays
-        // during seeking.
-
-        if (isPlaying) {
-            // If we were playing before, continue the context so the clock doesn't desync.
-            await this.context.resume();
-        } else {
-            // As mentioned above, we'll have to pause the clip if we weren't supposed to
-            // be playing it just yet. If we didn't have this, the audio clip plays but all
-            // the states will be wrong: clock won't advance, pause state doesn't match the
-            // blaring noise leaving the user's speakers, etc.
-            //
-            // Also as mentioned, if the code gap is small enough then this should be
-            // executed immediately after the start time, leaving no feasible time for the
-            // user's speakers to play any sound.
-            await this.pause();
-        }
+        // Seeking doesn't start playback: a clip that wasn't playing waits where it was sought to
+        if (!this.isPlaying) await this.pause();
     }
 }

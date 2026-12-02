@@ -17,6 +17,7 @@ import { type Playback, PlaybackState } from "../Playback";
  */
 export class MockedPlayback extends EventEmitter {
     public sizeBytes = 8000;
+    public rate = 1;
     private waveformObservable = new SimpleObservable<number[]>();
     public liveData = new SimpleObservable<number[]>();
 
@@ -53,6 +54,8 @@ export class MockedPlayback extends EventEmitter {
     }
 
     public prepare: Mock<Playback["prepare"]> = vi.fn().mockResolvedValue(undefined);
+    public play: Mock<Playback["play"]> = vi.fn().mockResolvedValue(undefined);
+    public pause: Mock<Playback["pause"]> = vi.fn().mockResolvedValue(undefined);
     public skipTo: Mock<Playback["skipTo"]> = vi.fn();
     public toggle: Mock<Playback["toggle"]> = vi.fn();
     public destroy: Mock<Playback["destroy"]> = vi.fn().mockResolvedValue(undefined);
