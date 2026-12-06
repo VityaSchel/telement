@@ -607,6 +607,32 @@ exports[`KeyboardUserSettingsTab > renders list of keyboard shortcuts 1`] = `
                 <li
                   class="mx_KeyboardShortcut_shortcutRow"
                 >
+                  Switch between voice and video messages
+                  <div
+                    class="mx_KeyboardShortcut"
+                  >
+                    <kbd>
+                       
+                      Ctrl
+                       
+                    </kbd>
+                    +
+                    <kbd>
+                       
+                      Alt
+                       
+                    </kbd>
+                    +
+                    <kbd>
+                       
+                      v
+                       
+                    </kbd>
+                  </div>
+                </li>
+                <li
+                  class="mx_KeyboardShortcut_shortcutRow"
+                >
                   Dismiss read marker and jump to bottom
                   <div
                     class="mx_KeyboardShortcut"

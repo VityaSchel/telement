@@ -80,6 +80,7 @@ import Modal, { type ComponentProps } from "../../Modal.tsx";
 import ErrorDialog from "../views/dialogs/ErrorDialog.tsx";
 import * as pinnedEventHooks from "../../hooks/usePinnedEvents";
 import { TimelineRenderingType } from "../../contexts/RoomContext";
+import { IS_MAC } from "../../Keyboard";
 import { WALK_REPLY_TARGET } from "../../telement/room/replyWalk";
 import { ModuleApi } from "../../modules/Api";
 import MatrixClientBackedController from "../../settings/controllers/MatrixClientBackedController.ts";
@@ -1611,6 +1612,26 @@ describe("RoomView", () => {
                 expect(field()).not.toBeInTheDocument();
             });
         });
+    });
+
+    it("switches the composer's record button between voice and video on Ctrl+Alt+V (Telement)", async () => {
+        room.getMyMembership = vi.fn().mockReturnValue(KnownMembership.Join);
+        await getRoomViewInstance();
+        const dispatch = vi.spyOn(defaultDispatcher, "dispatch");
+
+        const handled = !fireEvent.keyDown(document.querySelector(".mx_RoomView")!, {
+            key: "v",
+            altKey: true,
+            ctrlKey: !IS_MAC,
+            metaKey: IS_MAC,
+        });
+
+        expect(handled).toBe(true);
+        expect(dispatch).toHaveBeenCalledWith(
+            { action: "switch_record_mode", context: TimelineRenderingType.Room },
+            true,
+        );
+        dispatch.mockRestore();
     });
 
     describe("Escape while the right panel is open (Telement)", () => {

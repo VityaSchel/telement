@@ -233,6 +233,39 @@ describe("ComposerRecorderViewModel", () => {
         });
     });
 
+    describe("the room's shortcut", () => {
+        it("switches between video and voice, naming the mode and telling screen readers", () => {
+            expect(vm.onSwitchShortcut()).toBe(true);
+
+            expect(SettingsStore.setValue).toHaveBeenCalledWith(
+                "VideoNotes.recordVideo",
+                null,
+                SettingLevel.DEVICE,
+                false,
+            );
+            expect(vm.getSnapshot()).toMatchObject({
+                mode: RecordMode.VOICE,
+                modeHint: "Voice message",
+                modeAnnouncement: "Switched to voice messages",
+            });
+            vm.onSwitchShortcut();
+            expect(vm.getSnapshot()).toMatchObject({
+                mode: RecordMode.VIDEO,
+                modeHint: "Video message",
+                modeAnnouncement: "Switched to video messages",
+            });
+        });
+
+        it("does nothing while the button is pressed or records", async () => {
+            vm.onPressStart(100, 100);
+            expect(vm.onSwitchShortcut()).toBe(false);
+            await vi.advanceTimersByTimeAsync(350);
+            expect(vm.onSwitchShortcut()).toBe(false);
+
+            expect(vm.getSnapshot()).toMatchObject({ mode: RecordMode.VIDEO, phase: RecordPhase.HOLDING });
+        });
+    });
+
     describe("holding in video mode", () => {
         it("records, showing the camera, the length and the ring, and pauses what plays", async () => {
             await hold();

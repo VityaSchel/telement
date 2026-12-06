@@ -9,7 +9,7 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import { vi, describe, it, expect, beforeEach } from "vitest";
-import { act, getByTestId, render, type RenderResult, waitFor } from "test-utils-rtl";
+import { act, fireEvent, getByTestId, render, type RenderResult, waitFor } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 import {
     MsgType,
@@ -39,6 +39,7 @@ import { type ComposerInsertPayload, ComposerType } from "../../dispatcher/paylo
 import { SDKContext } from "../../contexts/SDKContext.ts";
 import SettingsStore from "../../settings/SettingsStore";
 import { Layout } from "../../settings/enums/Layout";
+import { IS_MAC } from "../../Keyboard";
 
 describe("ThreadView", () => {
     const ROOM_ID = "!roomId:example.org";
@@ -240,6 +241,23 @@ describe("ThreadView", () => {
             action: Action.ViewRoom,
             room_id: room.roomId,
         });
+    });
+
+    it("switches its composer's record button between voice and video on Ctrl+Alt+V (Telement)", async () => {
+        const { container } = await getComponent();
+        const dispatch = vi.spyOn(dispatcher, "dispatch");
+
+        fireEvent.keyDown(container.querySelector(".mx_ThreadView")!, {
+            key: "v",
+            altKey: true,
+            ctrlKey: !IS_MAC,
+            metaKey: IS_MAC,
+        });
+
+        expect(dispatch).toHaveBeenCalledWith(
+            { action: "switch_record_mode", context: TimelineRenderingType.Thread },
+            true,
+        );
     });
 
     describe("handles Action.ComposerInsert", () => {

@@ -91,6 +91,36 @@ describe("KeyboardShortcutUtils", () => {
         });
     });
 
+    it("lists Ctrl+Alt+V, Cmd+Option+V on macOS, for switching voice and video messages under Room", async () => {
+        vi.doUnmock(PATH_TO_KEYBOARD_SHORTCUTS);
+        const { CATEGORIES, CategoryName, KEYBOARD_SHORTCUTS, KeyBindingAction } = await getFile();
+        const { default: strings } = await import("../i18n/strings/en_EN.json");
+        const { default: SettingsStore } = await import("../settings/SettingsStore");
+        vi.spyOn(SettingsStore, "getValue").mockReturnValue(false);
+        const { defaultBindingsProvider } = await import("../KeyBindingsDefaults");
+        const action = KeyBindingAction.SwitchRecordMode;
+
+        expect(CATEGORIES[CategoryName.ROOM].settingNames).toContain(action);
+        expect(KEYBOARD_SHORTCUTS[action].default).toEqual({ ctrlOrCmdKey: true, altKey: true, key: "v" });
+        expect(KEYBOARD_SHORTCUTS[action].displayName).toBe("telement|keyboard|switch_voice_video_messages");
+        expect(strings.telement.keyboard.switch_voice_video_messages).toBe("Switch between voice and video messages");
+        // No other shortcut takes the keys
+        const all = [
+            ...defaultBindingsProvider.getMessageComposerBindings!(),
+            ...defaultBindingsProvider.getRoomBindings!(),
+            ...defaultBindingsProvider.getNavigationBindings!(),
+            ...defaultBindingsProvider.getAutocompleteBindings!(),
+            ...defaultBindingsProvider.getRoomListBindings!(),
+            ...defaultBindingsProvider.getAccessibilityBindings!(),
+            ...defaultBindingsProvider.getCallBindings!(),
+        ];
+        expect(
+            all
+                .filter(({ keyCombo }) => keyCombo.key.toLowerCase() === "v" && keyCombo.altKey)
+                .map((binding) => binding.action),
+        ).toEqual([action]);
+    });
+
     it("binds no other composer keys to Ctrl or Cmd with Up or Down, as editing and send history use Up and Ctrl+Alt+Up", async () => {
         vi.doUnmock(PATH_TO_KEYBOARD_SHORTCUTS);
         const { KeyBindingAction } = await getFile();

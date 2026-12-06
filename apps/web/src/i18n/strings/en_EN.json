@@ -3141,7 +3141,9 @@
             "reply_to": "Reply to %(name)s",
             "send_video_message": "Send video message",
             "slide_to_cancel": "Slide to cancel",
-            "stickers": "Stickers"
+            "stickers": "Stickers",
+            "switched_to_video": "Switched to video messages",
+            "switched_to_voice": "Switched to voice messages"
         },
         "console_dev_note": "If you know what you're doing, Telement is open-source, be sure to check out its source code (https://git.hloth.dev/valegram/telement) and contribute!",
         "credits": {
@@ -3177,7 +3179,8 @@
             "reply_to_next_message": "Reply to the next message",
             "reply_to_previous_message": "Reply to the previous message",
             "space_bar_collapse_space": "Collapse a space in the space bar",
-            "space_bar_expand_space": "Expand a space in the space bar"
+            "space_bar_expand_space": "Expand a space in the space bar",
+            "switch_voice_video_messages": "Switch between voice and video messages"
         },
         "media": {
             "play_video": "Play video: %(name)s",

@@ -1201,6 +1201,11 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
                 handled = true;
                 break;
             }
+            // Telement: the composer's record button switches between voice and video
+            case KeyBindingAction.SwitchRecordMode:
+                defaultDispatcher.dispatch({ action: "switch_record_mode", context: TimelineRenderingType.Room }, true);
+                handled = true;
+                break;
         }
 
         if (handled) {

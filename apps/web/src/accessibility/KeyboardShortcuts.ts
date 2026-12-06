@@ -106,6 +106,8 @@ export enum KeyBindingAction {
     JumpToOldestUnread = "KeyBinding.jumpToOldestUnreadMessage",
     /** Upload a file */
     UploadFile = "KeyBinding.uploadFileToRoom",
+    /** Telement: switch the composer's record button between voice and video messages */
+    SwitchRecordMode = "KeyBinding.telementSwitchRecordMode",
     /** Focus search message in a room (must be enabled) */
     SearchInRoom = "KeyBinding.searchInRoom",
     /** Jump to the first (downloaded) message in the room */
@@ -257,6 +259,7 @@ export const CATEGORIES: Record<CategoryName, ICategory> = {
         settingNames: [
             KeyBindingAction.SearchInRoom,
             KeyBindingAction.UploadFile,
+            KeyBindingAction.SwitchRecordMode,
             KeyBindingAction.DismissReadMarker,
             KeyBindingAction.JumpToOldestUnread,
             KeyBindingAction.ScrollUp,
@@ -487,6 +490,16 @@ export const KEYBOARD_SHORTCUTS: IKeyboardShortcuts = {
             key: Key.U,
         },
         displayName: _td("keyboard|upload_file"),
+    },
+    // Telement: Ctrl+Alt+V, or Cmd+Option+V on macOS, which types nothing there while Option+V types "√"; Alt+V alone
+    // opens the desktop app's View menu on Windows and Linux, and Ctrl/Cmd+Shift+V pastes as plain text
+    [KeyBindingAction.SwitchRecordMode]: {
+        default: {
+            ctrlOrCmdKey: true,
+            altKey: true,
+            key: Key.V,
+        },
+        displayName: _td("telement|keyboard|switch_voice_video_messages"),
     },
     [KeyBindingAction.ScrollUp]: {
         default: {

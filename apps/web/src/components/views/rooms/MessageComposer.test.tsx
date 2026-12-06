@@ -279,6 +279,31 @@ describe("MessageComposer", () => {
             expect(drawer.style.bottom).toBe(`${UIStore.instance.windowHeight - 600 + 8}px`);
         });
 
+        describe("the room's shortcut for switching voice and video messages", () => {
+            afterEach(async () => {
+                await SettingsStore.setValue("VideoNotes.recordVideo", null, SettingLevel.DEVICE, false);
+            });
+
+            it("switches the record button of the composer in the same timeline", () => {
+                wrapAndRender({ room });
+                expect(screen.getByRole("button", { name: "Voice message" })).toBeInTheDocument();
+
+                act(() => dis.dispatch({ action: "switch_record_mode", context: TimelineRenderingType.Room }, true));
+
+                expect(screen.getByRole("button", { name: "Video message" })).toBeInTheDocument();
+                expect(screen.getByRole("status")).toHaveTextContent("Switched to video messages");
+                expect(SettingsStore.getValue("VideoNotes.recordVideo")).toBe(true);
+            });
+
+            it("leaves another timeline's composer alone", () => {
+                wrapAndRender({ room });
+
+                act(() => dis.dispatch({ action: "switch_record_mode", context: TimelineRenderingType.Thread }, true));
+
+                expect(screen.getByRole("button", { name: "Voice message" })).toBeInTheDocument();
+            });
+        });
+
         it("should not render the send button", () => {
             wrapAndRender({ room });
             expect(screen.queryByLabelText("Send message")).not.toBeInTheDocument();
@@ -292,6 +317,11 @@ describe("MessageComposer", () => {
 
             it("should render the send button", () => {
                 expect(screen.getByLabelText("Send message")).toBeInTheDocument();
+            });
+
+            it("leaves the record button's mode alone when the room's shortcut is pressed", () => {
+                act(() => dis.dispatch({ action: "switch_record_mode", context: TimelineRenderingType.Room }, true));
+                expect(SettingsStore.getValue("VideoNotes.recordVideo")).toBe(false);
             });
         });
 

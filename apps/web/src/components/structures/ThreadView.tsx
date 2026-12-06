@@ -315,6 +315,11 @@ export default class ThreadView extends React.Component<IProps, IState> {
                 handled = true;
                 break;
             }
+            // Telement: the composer's record button switches between voice and video
+            case KeyBindingAction.SwitchRecordMode:
+                dis.dispatch({ action: "switch_record_mode", context: TimelineRenderingType.Thread }, true);
+                handled = true;
+                break;
         }
 
         if (handled) {

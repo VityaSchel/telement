@@ -238,6 +238,13 @@ export class MessageComposer extends React.Component<IProps, IState> {
         }
     }
 
+    /** Telement: whether the record button takes the send slot: while the field is empty, unless it is too narrow. */
+    private get showsRecordButton(): boolean {
+        const canSendMessages = this.context.canSendMessages && !this.context.tombstone;
+        const hasSomethingToSend = !this.state.isComposerEmpty || this.state.haveRecording;
+        return canSendMessages && !hasSomethingToSend && !this.context.narrow;
+    }
+
     /** Telement: the thread this composer writes in, if any. */
     private get threadId(): string | null {
         return this.props.relation?.rel_type === THREAD_RELATION_TYPE.name
@@ -296,6 +303,13 @@ export class MessageComposer extends React.Component<IProps, IState> {
                     window.setTimeout(() => {
                         this.props.resizeNotifier.notifyTimelineHeightChanged();
                     }, 100);
+                }
+                break;
+
+            // Telement: the room's shortcut switches the record button between voice and video, while it shows
+            case "switch_record_mode":
+                if (payload.context === this.context.timelineRenderingType && this.showsRecordButton) {
+                    this.state.recorderVm?.onSwitchShortcut();
                 }
                 break;
 
@@ -648,7 +662,7 @@ export class MessageComposer extends React.Component<IProps, IState> {
                     title={this.state.haveRecording ? _t("composer|send_button_voice_message") : undefined}
                 />
             );
-        } else if (canSendMessages && !this.context.narrow && recorderVm) {
+        } else if (this.showsRecordButton && recorderVm) {
             // Element leaves voice messages out of narrow composers, where its recording controls don't fit
             sendSlot = <RecordButton vm={recorderVm} />;
         }
