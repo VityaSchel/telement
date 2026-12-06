@@ -5,11 +5,12 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-/* The note's place in the timeline, which keeps its size while the circle floats */
+/* The note's place in the timeline, which keeps its size while the circle floats; its marks follow its width */
 .root {
     position: relative;
     max-width: 100%;
     aspect-ratio: 1;
+    container-type: inline-size;
 }
 
 .circle {
@@ -127,6 +128,25 @@ Please see LICENSE files in the repository root for full details.
     line-height: var(--cpd-space-4x);
     font-variant-numeric: tabular-nums;
     pointer-events: none;
+}
+
+/* A small note, as in the pinned messages card (150px): a smaller muted mark, and the length nearer its corner */
+@container (width < 200px) {
+    .muted {
+        top: 6px;
+        width: 24px;
+        height: 24px;
+    }
+
+    .muted svg {
+        width: 14px;
+        height: 14px;
+    }
+
+    .duration {
+        inset-block-end: var(--cpd-space-1x);
+        inset-inline-start: var(--cpd-space-1x);
+    }
 }
 
 /* Telegram's upload ring: a 48px dark disc with a white ring filling as the note uploads, and a cross that cancels */

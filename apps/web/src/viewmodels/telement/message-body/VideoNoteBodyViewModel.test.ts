@@ -236,6 +236,17 @@ describe("VideoNoteBodyViewModel", () => {
             expect(second.getSnapshot().playbackState).toBe(VideoNotePlaybackState.PLAYING);
         });
 
+        it("stays within the size pictures are capped at, as in the pinned messages card", async () => {
+            const vm = createVm({ maxDiameter: 150 });
+            expect(vm.getSnapshot().diameter).toBe(150);
+
+            await vm.onToggle();
+            expect(vm.getSnapshot()).toMatchObject({ diameter: 150, playbackState: VideoNotePlaybackState.PLAYING });
+
+            vm.setMaxDiameter(undefined);
+            expect(vm.getSnapshot().diameter).toBe(360);
+        });
+
         it("goes back to its size at the end and plays the next voice or video message", async () => {
             const event = createEvent();
             const vm = createVm({ mxEvent: event });

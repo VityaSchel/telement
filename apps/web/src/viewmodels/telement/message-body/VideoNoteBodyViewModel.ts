@@ -64,6 +64,10 @@ export interface VideoNoteBodyViewModelProps {
      */
     inhibitInteraction?: boolean;
     /**
+     * The largest the circle may be, playing or not, where pictures are capped too, such as the pinned messages card.
+     */
+    maxDiameter?: number;
+    /**
      * Whether the media should currently be shown instead of the preview button.
      */
     mediaVisible: boolean;
@@ -186,7 +190,10 @@ export class VideoNoteBodyViewModel
         upload: VideoNoteUpload | null,
     ): VideoNoteBodyViewSnapshot {
         const playing = state.playbackState !== VideoNotePlaybackState.PREVIEW;
-        const diameter = playing ? VIDEO_NOTE_PLAYING_DIAMETER : VIDEO_NOTE_DIAMETER;
+        const diameter = Math.min(
+            playing ? VIDEO_NOTE_PLAYING_DIAMETER : VIDEO_NOTE_DIAMETER,
+            props.maxDiameter ?? Infinity,
+        );
         const content = props.mxEvent.getContent<MediaEventContent>();
         // A note left unsent from an earlier session, whose upload never finished, has no file
         const hasMedia = !!upload || !!content.url || !!content.file;
@@ -393,6 +400,10 @@ export class VideoNoteBodyViewModel
 
     public setInhibitInteraction(inhibitInteraction?: boolean): void {
         if (this.props.inhibitInteraction !== inhibitInteraction) this.updateProps({ inhibitInteraction });
+    }
+
+    public setMaxDiameter(maxDiameter?: number): void {
+        if (this.props.maxDiameter !== maxDiameter) this.updateProps({ maxDiameter });
     }
 
     public setMediaVisible(mediaVisible: boolean): void {

@@ -25,7 +25,7 @@ import {
     type VideoNoteBodyViewSnapshot,
 } from "./VideoNoteBodyView";
 
-const { Preview, Looping, Playing, Paused, Floating, Uploading, Hidden, ErrorState } = composeStories(stories);
+const { Preview, Looping, Small, Playing, Paused, Floating, Uploading, Hidden, ErrorState } = composeStories(stories);
 
 class TestVideoNoteViewModel implements VideoNoteBodyViewModel {
     private readonly listeners = new Set<() => void>();
@@ -86,6 +86,7 @@ describe("VideoNoteBodyView", () => {
     it.each([
         ["preview", Preview],
         ["looping", Looping],
+        ["small", Small],
         ["playing", Playing],
         ["paused", Paused],
         ["floating", Floating],
@@ -218,6 +219,19 @@ describe("VideoNoteBodyView", () => {
 
             vm.update({ loopPreview: false });
             expect(container.querySelector(`.${styles.muted}`)).toBeNull();
+        });
+
+        it("keeps its marks in proportion where it is small, as in the pinned messages card", () => {
+            const vm = new TestVideoNoteViewModel({ ...readySnapshot, diameter: 150 });
+            const { container } = render(<VideoNoteBodyView vm={vm} />);
+            const circle = box(container.querySelector(`.${styles.circle}`)!);
+            const muted = box(container.querySelector(`.${styles.muted}`)!);
+            const length = box(screen.getByText("0:07"));
+
+            expect([circle.width, circle.height]).toEqual([150, 150]);
+            expect([muted.width, muted.top - circle.top]).toEqual([24, 6]);
+            expect(box(container.querySelector(`.${styles.muted} svg`)!).width).toBe(14);
+            expect([length.left - circle.left, circle.bottom - length.bottom, length.height]).toEqual([4, 4, 20]);
         });
 
         it("grows while it plays, with a 3px white ring and no muted mark", () => {

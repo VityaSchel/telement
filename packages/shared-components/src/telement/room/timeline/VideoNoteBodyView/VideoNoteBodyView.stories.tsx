@@ -100,6 +100,11 @@ export const Looping: Story = {
     args: { loopPreview: true, src: undefined },
 };
 
+/** Where pictures are capped at 150px, as in the pinned messages card: a smaller muted mark, the length nearer the corner. */
+export const Small: Story = {
+    args: { diameter: 150, loopPreview: true, src: undefined },
+};
+
 /** Playing with sound, grown to 360px, with the thin white ring and the time played. */
 export const Playing: Story = {
     args: {

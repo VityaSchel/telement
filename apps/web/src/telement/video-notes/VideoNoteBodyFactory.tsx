@@ -20,7 +20,10 @@ export function VideoNoteBodyFactory({
     mediaEventHelper,
     forExport,
     inhibitInteraction,
-}: Readonly<Pick<IBodyProps, "mxEvent" | "mediaEventHelper" | "forExport" | "inhibitInteraction">>): JSX.Element {
+    maxImageHeight,
+}: Readonly<
+    Pick<IBodyProps, "mxEvent" | "mediaEventHelper" | "forExport" | "inhibitInteraction" | "maxImageHeight">
+>): JSX.Element {
     const [mediaVisible, setMediaVisible] = useMediaVisible(mxEvent);
 
     const vm = useCreateAutoDisposedViewModel(
@@ -30,6 +33,7 @@ export function VideoNoteBodyFactory({
                 mediaEventHelper,
                 forExport,
                 inhibitInteraction,
+                maxDiameter: maxImageHeight,
                 mediaVisible,
                 onPreviewClick: (): void => setMediaVisible(true),
             }),
@@ -50,6 +54,10 @@ export function VideoNoteBodyFactory({
     useEffect(() => {
         vm.setInhibitInteraction(inhibitInteraction);
     }, [inhibitInteraction, vm]);
+
+    useEffect(() => {
+        vm.setMaxDiameter(maxImageHeight);
+    }, [maxImageHeight, vm]);
 
     useEffect(() => {
         vm.setMediaVisible(mediaVisible);
