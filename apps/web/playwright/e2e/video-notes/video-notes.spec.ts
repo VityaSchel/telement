@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { copyFileSync } from "node:fs";
+import { copyFileSync, readFileSync } from "node:fs";
 import { type Locator, type Page } from "@playwright/test";
 import { populateLocalStorageWithCredentials, routeConfigJson } from "@element-hq/element-web-playwright-common";
 
@@ -194,5 +194,94 @@ test.describe("Video messages", () => {
         await expect(composer.getByText(/^0:0[1-9],\d\d$/)).toBeVisible({ timeout: 30_000 });
         await page.keyboard.press("Enter");
         await expect(notes(page)).toHaveCount(1);
+    });
+
+    test("switches between voice and video from the keyboard, and lists the shortcut in Settings", async ({
+        page,
+        app,
+        user,
+    }) => {
+        const roomId = await app.client.createRoom({ name: "Notes" });
+        await app.viewRoomById(roomId);
+        const composer = app.getComposer();
+
+        // The arrow keys on the focused button switch, and say how to record
+        await composer.getByRole("button", { name: "Voice message" }).focus();
+        await page.keyboard.press("ArrowRight");
+        await expect(composer.getByRole("button", { name: "Video message" })).toBeFocused();
+        await expect(page.getByRole("tooltip")).toHaveText(
+            "Press Enter to record video. Press an arrow key to switch to voice.",
+        );
+        await expect(composer.getByRole("status").filter({ hasText: "Press Enter to record video." })).toBeAttached();
+        await page.keyboard.press("ArrowLeft");
+        await expect(composer.getByRole("button", { name: "Voice message" })).toBeFocused();
+
+        // The room's shortcut switches from the message field, which keeps the focus and types nothing
+        const field = composer.getByRole("textbox");
+        await field.focus();
+        await page.keyboard.press("ControlOrMeta+Alt+KeyV");
+        await expect(composer.getByRole("button", { name: "Video message" })).toBeVisible();
+        await expect(composer.getByRole("status").filter({ hasText: "Switched to video messages" })).toBeAttached();
+        await expect(field).toBeFocused();
+        await expect(field).toHaveText("");
+
+        const tab = await app.settings.openUserSettings("Keyboard");
+        await expect(tab.getByText("Switch between voice and video messages")).toBeVisible();
+    });
+
+    test("says to hold longer when the button is let go before anything was recorded, once for quick presses", async ({
+        page,
+        app,
+        user,
+    }) => {
+        const roomId = await app.client.createRoom({ name: "Notes" });
+        await app.viewRoomById(roomId);
+        const composer = app.getComposer();
+        await composer.getByRole("button", { name: "Voice message" }).click();
+        const button = composer.getByRole("button", { name: "Video message" });
+
+        // Let go as soon as the press becomes a hold, while the camera warms up
+        for (let i = 0; i < 3; i++) {
+            await pressRecordButton(page, button);
+            await expect(composer.getByText("Slide to cancel")).toBeVisible();
+            await page.mouse.up();
+            await expect(button).toBeVisible();
+        }
+
+        await expect(page.getByRole("alert").getByText("Hold longer to record")).toBeVisible();
+        await expect(page.locator(".mx_NonUrgentToastContainer_toast")).toHaveCount(1);
+        await expect(notes(page)).toHaveCount(0);
+    });
+
+    test("shows a note in the pinned messages card at 150px, as pictures are there", async ({ page, app, user }) => {
+        const roomId = await app.client.createRoom({ name: "Notes" });
+        await app.viewRoomById(roomId);
+        const { content_uri: picture } = await app.client.uploadContent(readFileSync(getSampleFilePath("riot.png")), {
+            type: "image/png",
+        });
+        const { event_id: noteId } = await app.client.sendMessage(roomId, {
+            "msgtype": "m.video",
+            "body": "Video message.mp4",
+            "url": picture,
+            "org.interferolog.circle": true,
+            "info": {
+                mimetype: "video/mp4",
+                w: 512,
+                h: 512,
+                duration: 3000,
+                thumbnail_url: picture,
+                thumbnail_info: { mimetype: "image/png", w: 512, h: 512 },
+            },
+        });
+        await app.client.sendStateEvent(roomId, "m.room.pinned_events", { pinned: [noteId] });
+        await expect(notes(page)).toHaveCount(1);
+        expect(await width(notes(page))).toBe(280);
+
+        const panel = await app.openRoomInfoPanel();
+        await panel.getByRole("menuitem", { name: "Pinned messages" }).click();
+        const pinned = panel.locator(".mx_PinnedEventTile .mx_VideoNoteBody");
+        await expect(pinned).toBeVisible();
+        expect(await width(pinned)).toBe(150);
+        await expect(pinned.getByText("0:03")).toBeVisible();
     });
 });
