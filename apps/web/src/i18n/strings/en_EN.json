@@ -3126,6 +3126,7 @@
             "discard_voice_message": "Discard this voice message?",
             "file": "File",
             "gifs": "GIFs",
+            "hold_longer": "Hold longer to record",
             "photo_or_video": "Photo or video",
             "placeholder": "Write a message…",
             "record_video": "Video message",

@@ -23,6 +23,7 @@ import { TimelineRenderingType } from "../../../contexts/RoomContext";
 import { RecordingState } from "../../../audio/VoiceRecording";
 import { sendVideoNote } from "../../../telement/video-notes/sendVideoNote";
 import { showRecorderError } from "../../../telement/video-notes/showRecorderError";
+import { showHoldLongerToast } from "../../../telement/video-notes/holdLongerToast";
 import {
     VideoNoteRecorderError,
     VideoNoteRecorderEvent,
@@ -69,6 +70,7 @@ vi.mock("../../../telement/video-notes/VideoNoteRecorder", async (importOriginal
 }));
 vi.mock("../../../telement/video-notes/sendVideoNote", () => ({ sendVideoNote: vi.fn() }));
 vi.mock("../../../telement/video-notes/showRecorderError", () => ({ showRecorderError: vi.fn() }));
+vi.mock("../../../telement/video-notes/holdLongerToast", () => ({ showHoldLongerToast: vi.fn() }));
 
 describe("ComposerRecorderViewModel", () => {
     let client: MatrixClient;
@@ -120,6 +122,7 @@ describe("ComposerRecorderViewModel", () => {
         vi.restoreAllMocks();
         vi.mocked(sendVideoNote).mockClear();
         vi.mocked(showRecorderError).mockClear();
+        vi.mocked(showHoldLongerToast).mockClear();
     });
 
     it("formats the length as Telegram does", () => {
@@ -241,7 +244,7 @@ describe("ComposerRecorderViewModel", () => {
             expect(vm.getSnapshot()).toMatchObject({ phase: RecordPhase.IDLE, recording: false });
         });
 
-        it("sends nothing when the recording was too short to keep", async () => {
+        it("sends nothing when the recording was too short to keep, and says to hold longer", async () => {
             await hold();
             recorders[0].stop.mockResolvedValue(null);
 
@@ -249,6 +252,20 @@ describe("ComposerRecorderViewModel", () => {
             await vi.advanceTimersByTimeAsync(0);
 
             expect(sendVideoNote).not.toHaveBeenCalled();
+            expect(showHoldLongerToast).toHaveBeenCalledTimes(1);
+        });
+
+        it("says to hold longer when let go before the camera started", async () => {
+            vi.mocked(MediaDeviceHandler.getDevices).mockReturnValue(new Promise(() => {}));
+            await hold();
+            expect(vm.getSnapshot().phase).toBe(RecordPhase.HOLDING);
+
+            vm.onPressEnd();
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(recorders).toHaveLength(0);
+            expect(vm.getSnapshot().phase).toBe(RecordPhase.IDLE);
+            expect(showHoldLongerToast).toHaveBeenCalledTimes(1);
         });
 
         it("follows the pointer left and cancels past 120px", async () => {
@@ -377,6 +394,18 @@ describe("ComposerRecorderViewModel", () => {
             expect(recorders[0].cancel).toHaveBeenCalled();
             expect(vm.onKeyDown("Escape")).toBe(false);
         });
+
+        it("sends nothing from a locked recording too short to keep, without saying to hold", async () => {
+            vm.onKeyboardStart();
+            await vi.advanceTimersByTimeAsync(0);
+            recorders[0].stop.mockResolvedValue(null);
+
+            vm.onKeyDown("Enter");
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(sendVideoNote).not.toHaveBeenCalled();
+            expect(showHoldLongerToast).not.toHaveBeenCalled();
+        });
     });
 
     describe("a click elsewhere while locked", () => {
@@ -480,7 +509,7 @@ describe("ComposerRecorderViewModel", () => {
             expect(vm.getSnapshot().level).toBe(0.7);
         });
 
-        it("throws away a recording under half a second", async () => {
+        it("throws away a recording under half a second, and says to hold longer", async () => {
             voice.durationSeconds = 0.3;
             await hold();
             vm.onPressEnd();
@@ -488,6 +517,19 @@ describe("ComposerRecorderViewModel", () => {
 
             expect(sendVoiceRecording).not.toHaveBeenCalled();
             expect(VoiceRecordingStore.instance.disposeRecording).toHaveBeenCalledWith("!room:example.org");
+            expect(showHoldLongerToast).toHaveBeenCalledTimes(1);
+        });
+
+        it("says to hold longer when let go before the microphone started", async () => {
+            vi.mocked(MediaDeviceHandler.getDevices).mockReturnValue(new Promise(() => {}));
+            await hold();
+
+            vm.onPressEnd();
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(VoiceRecordingStore.instance.startRecording).not.toHaveBeenCalled();
+            expect(sendVoiceRecording).not.toHaveBeenCalled();
+            expect(showHoldLongerToast).toHaveBeenCalledTimes(1);
         });
 
         it("stops a locked recording for review in Element's tile", async () => {

@@ -40,6 +40,7 @@ import {
 } from "../../../telement/video-notes/VideoNoteRecorder";
 import { sendVideoNote } from "../../../telement/video-notes/sendVideoNote";
 import { showRecorderError } from "../../../telement/video-notes/showRecorderError";
+import { showHoldLongerToast } from "../../../telement/video-notes/holdLongerToast";
 import { VideoNoteBodyViewModel } from "../message-body/VideoNoteBodyViewModel";
 
 /** How long the button has to be held to record, as in Telegram; a shorter press is a click. */
@@ -507,27 +508,35 @@ export class ComposerRecorderViewModel
         const videoRecorder = this.videoRecorder;
         const stoppedVideo = this.stoppedVideo;
         const voiceRecording = this.voiceRecording;
+        const held = this.phase === RecordPhase.HOLDING;
+        // The button was let go before the camera or microphone started, or under the shortest length kept
+        const tooShort = (): void => {
+            if (held) showHoldLongerToast();
+        };
         this.reset({ keepVoice: true, keepVideo: true });
 
         if (videoRecorder) {
-            const recording = await (stoppedVideo ?? videoRecorder.stop()).catch((error) => {
+            let recording: VideoNoteRecording | null;
+            try {
+                recording = await (stoppedVideo ?? videoRecorder.stop());
+            } catch (error) {
                 logger.error("Unable to finish a video message", error);
-                return null;
-            });
-            if (!recording) return;
+                return;
+            }
+            if (!recording) return tooShort();
             sendVideoNote({ client, room, recording, relation, replyToEvent });
         } else if (voiceRecording) {
             voiceRecording.off(RecordingState.Ended, this.onVoiceEnded);
             await voiceRecording.stop();
             if (voiceRecording.durationSeconds < VIDEO_NOTE_MIN_SECONDS) {
                 await VoiceRecordingStore.instance.disposeRecording(this.voiceRecordingId);
-                return;
+                return tooShort();
             }
             // The voice message tile replies and clears the reply itself
             await this.props.sendVoiceRecording();
             return;
         } else {
-            return;
+            return tooShort();
         }
 
         if (replyToEvent) {
