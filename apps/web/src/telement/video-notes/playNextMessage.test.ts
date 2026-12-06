@@ -14,7 +14,7 @@ import { mkEvent, stubClient } from "test-utils";
 import { PlaybackQueue } from "../../audio/PlaybackQueue";
 import { PlaybackManager } from "../../audio/PlaybackManager";
 import { playMessageAfter } from "./playNextMessage";
-import { pauseVideoNotes, registerVideoNote, setPlayingVideoNote } from "./videoNotePlayback";
+import { pauseVideoNotes, playVideoNote, registerVideoNote, setPlayingVideoNote } from "./videoNotePlayback";
 
 const ROOM = "!room:example.org";
 
@@ -109,6 +109,25 @@ describe("videoNotePlayback", () => {
         PlaybackManager.instance.pauseAllExcept();
 
         expect(player.pause).toHaveBeenCalled();
+    });
+
+    it("keeps a note in the timeline playable after another view of it, such as its thread's root, goes away", () => {
+        const event = note("$1");
+        const inTimeline = { pause: vi.fn(), playFromStart: vi.fn() };
+        const inThread = { pause: vi.fn(), playFromStart: vi.fn() };
+        const unregisterTimeline = registerVideoNote(event, inTimeline);
+        const unregisterThread = registerVideoNote(event, inThread);
+
+        expect(playVideoNote(event)).toBe(true);
+        expect(inTimeline.playFromStart).toHaveBeenCalledTimes(1);
+        expect(inThread.playFromStart).not.toHaveBeenCalled();
+
+        unregisterThread();
+        expect(playVideoNote(event)).toBe(true);
+        expect(inTimeline.playFromStart).toHaveBeenCalledTimes(2);
+
+        unregisterTimeline();
+        expect(playVideoNote(event)).toBe(false);
     });
 
     it("pauses nothing when no note plays", () => {

@@ -21,18 +21,21 @@ export interface VideoNotePlayer {
     playFromStart(): void;
 }
 
-const notesInTimeline = new Map<MatrixEvent, VideoNotePlayer>();
+const notesInTimeline = new Map<MatrixEvent, VideoNotePlayer[]>();
 let playingWithSound: VideoNotePlayer | null = null;
 
 /**
  * Lists a note shown in the timeline under its event, which keeps being the same object when a note this device sent
- * gets its ID from the server.
+ * gets its ID from the server. Other views of the note, such as its thread's root or the pinned messages card, are
+ * listed after it, so that they come and go without taking it off the list.
  * @returns a function that takes it off the list.
  */
 export function registerVideoNote(event: MatrixEvent, player: VideoNotePlayer): () => void {
-    notesInTimeline.set(event, player);
+    notesInTimeline.set(event, [...(notesInTimeline.get(event) ?? []), player]);
     return () => {
-        if (notesInTimeline.get(event) === player) notesInTimeline.delete(event);
+        const players = notesInTimeline.get(event)?.filter((listed) => listed !== player) ?? [];
+        if (players.length > 0) notesInTimeline.set(event, players);
+        else notesInTimeline.delete(event);
     };
 }
 
@@ -56,7 +59,7 @@ export function pauseVideoNotes(): void {
  * @returns whether it did.
  */
 export function playVideoNote(event: MatrixEvent): boolean {
-    const player = notesInTimeline.get(event);
+    const player = notesInTimeline.get(event)?.[0];
     player?.playFromStart();
     return !!player;
 }
