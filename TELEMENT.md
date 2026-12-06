@@ -885,15 +885,19 @@ Do not repeat:
       `gray-1100` and links underlined in the text's color, 4.5:1 or more over each preset's darkest color under a
       doodle (its brightest in dark themes). The typing notice keeps its avatars in the avatar column. Other people's
       bubbles are white in light themes. Pattern only keeps the plain page's look.
+    - **Marks on the wallpaper** (2026-12-02): the times that sit on it, beside a video message, under a sticker and
+      under large emoji, and a video message's length, are the same pills in place of the dark badges (black at 55%,
+      which nearly vanished on dark Blue): 24px tall, the text 4px from the top and bottom and 8px from the ends, in
+      the primary color, opaque with Reduce transparency. A picture's time stays a dark badge over the picture.
     - **Motion:** sending a message, sticker or poll in a timeline moves its gradient one step over 0.5 s (ease-out,
       repainted only while it moves); reactions, edits and redactions don't, and reduced motion keeps it still.
     - **Accessibility:** high contrast themes and forced colors draw no wallpaper and keep today's pills and bubbles;
       Reduce transparency keeps the wallpaper and makes the pills opaque (the page's color, the raised gray in dark
       themes).
     - **Tests:** presets, gradient math and both views (shared-components, with stories), the view models (unit),
-      `ChatWallpaper.test.browser.ts` (pills' geometry, contrast, themes, high contrast, forced colors, Reduce
-      transparency) and `playwright/e2e/wallpapers/wallpapers.spec.ts` (choosing Blue, room and thread, one step on
-      send).
+      `ChatWallpaper.test.browser.ts` (pills' and marks' geometry, contrast, themes, high contrast, forced colors,
+      Reduce transparency) and `playwright/e2e/wallpapers/wallpapers.spec.ts` (choosing Blue, room and thread, one
+      step on send, the marks of a video message and a sticker).
 - Later: sender names sit on the wallpaper above the bubbles (Telegram draws them inside); the right panel's timeline
   of video rooms and the labs timeline have no wallpaper; per-chat wallpapers would need an account data event of
   Telement's own; dark pills are nearly the canvas's color, as picked; the mention band is opaque over the wallpaper.
@@ -917,6 +921,15 @@ Do not repeat:
   Telegram for macOS's interface where it has one, except that cancelling stays Telegram mobile's drag to the left
   (Telegram for macOS cancels by letting go outside the round button) and a locked recording has no preview (Telegram
   for iOS and Android show one). A note playing with sound grows, as on Telegram for iOS.
+- Decided (2026-12-02, the follow-ups the user left to the defaults): the record button switches from the keyboard
+  too, the pinned messages card shows video messages at 150px, and letting go too early says so. The shortcut is
+  Ctrl+Alt+V, Cmd+Option+V on macOS, the "Alt+V" the user agreed to with Ctrl or Cmd added: Alt+V alone types "√" on
+  macOS and opens the desktop app's View menu on Windows and Linux (its menu's access key), Ctrl/Cmd+Shift+V pastes
+  as plain text, Ctrl+Option is VoiceOver's modifier on macOS, and nothing in Element, Chromium or Electron uses
+  Ctrl/Cmd+Alt+V. Holding Cmd, macOS types nothing. Option still changes the key's character there ("√"), so
+  `KeyBindingsManager` matches a letter typed with Option on macOS by the key's position. On Windows Ctrl+Alt is AltGr:
+  layouts where AltGr+V types a character, such as "@" in Hungarian, Czech and Slovak, keep typing it and don't get
+  the shortcut; the arrow keys on the button work everywhere.
 - Built (2026-12-02):
     - **The record button** (`ComposerRecorderViewModel`, with the shared `RecordButtonView`, `RecordingRowView` and
       `VideoNoteCameraView`, hosted by `telement/composer/ComposerRecorder.tsx`) takes the send slot while the field is
@@ -928,7 +941,13 @@ Do not repeat:
       composer row's "‹ Slide to cancel", fading it, and cancels at 120px; dragging up shrinks the capsule and locks
       at 100px. A locked recording's disc is Send, and a click anywhere else asks "Discard this video message?" with
       Discard. Escape cancels and Enter sends a locked recording; Enter or Space on the focused button starts a locked
-      recording. A recording under half a second is thrown away. At 60 seconds a video message stops and waits, as if
+      recording. The arrow keys on the focused button switch between voice and video, its tooltip and a status message
+      saying "Press Enter to record video. Press an arrow key to switch to voice." (or the voice twin); Ctrl+Alt+V,
+      Cmd+Option+V on macOS, switches from anywhere in the room or the thread while the button shows, its tooltip
+      naming the mode and screen readers hearing "Switched to video messages" (Settings › Keyboard › Room). A
+      recording under half a second is thrown away, and letting go of the button before anything was recorded (the
+      camera or microphone still starting, or under half a second) says "Hold longer to record" in a toast, which
+      quick presses keep up rather than repeat. At 60 seconds a video message stops and waits, as if
       locked, for Send or a discard; nothing is sent by itself.
     - **While recording** the composer's row shows Telegram's 14px accent dot, pulsing (steady with reduced motion
       and once stopped), the length as `0:05,42` and the hint in the middle; screen readers hear what is recorded
@@ -968,7 +987,9 @@ Do not repeat:
       Resend uploads it again. One left unsent by an earlier session has no recording any more, and Resend removes it.
       A direct message not created yet gets the note once it exists, without an echo.
     - **In the chat** (`VideoNoteBodyView`, `VideoNoteBodyViewModel`) a note is a 280px circle without a bubble in
-      every layout and whatever the size of pictures (narrower timelines shrink it). Its length is in a pill at its
+      every layout and whatever the size of pictures (narrower timelines shrink it), except in the pinned messages card,
+      which caps it at 150px as it caps pictures, playing too, with a 24px muted mark and the length 4px from the
+      corner. Its length is in a pill at its
       bottom left, the time and checks at its bottom right, and a 30px muted mark at its top while it loops. It loops
       silently while it is in the part of the timeline that shows and the window is visible, when "Autoplay video
       messages" is on (the default); otherwise, and under reduced motion, it shows its first frame and loops while
@@ -983,7 +1004,8 @@ Do not repeat:
     - **Elsewhere**: the room list, notifications, thread summaries, the pinned banner and the threads activity say
       "Video message" ("Leo: Video message" in groups); a reply quotes a note with a 30px round still and "Video
       message", in the timeline and in the composer's "Reply to" bar (a plain circle while media is hidden). Search
-      results, the Forward dialog and the pinned messages card show the whole circle; export keeps the attachment.
+      results and the Forward dialog show the whole circle, the pinned messages card at 150px; export keeps the
+      attachment.
 - Measured (2026-12-02, Chromium's fake camera playing a drawn scene): a 16-second note is 302 KB (about 150 kbit/s);
   a real camera's noise pushes it towards the 1 Mbit/s cap, about 7.5 MB a minute. Not checked by hand yet: playback in
   Element X iOS and Android and FluffyChat, the macOS permission prompt's words and the Open System Settings button
@@ -991,8 +1013,9 @@ Do not repeat:
 - Tests: unit tests for the recorder, the MP4 rewrite (with two Chromium recordings in
   `test/unit-tests/video-notes`), sending, the view models and the dialogs; browser tests recording from Chromium's fake
   camera and microphone and playing the rewritten files; shared-component view tests with real pointer drags; and
-  `playwright/e2e/video-notes/video-notes.spec.ts` (record by holding, lock, cancel, keyboard; another user sees and
-  plays the note). Element's voice message e2e tests hold the button.
+  `playwright/e2e/video-notes/video-notes.spec.ts` (record by holding, lock, cancel, keyboard, switching by the arrow
+  keys and the shortcut, the toast after letting go too early, the pinned messages card; another user sees and plays
+  the note). Element's voice message e2e tests hold the button.
 
 ### Stickers pane
 
@@ -2680,6 +2703,10 @@ Deferred work:
 | 2026-12-02 | A wallpaper's gradient moves one step over 0.5 s when you send a message in its timeline; reduced motion keeps it still.                        | [Chat wallpapers](#chat-wallpapers)                                                  |
 | 2026-12-02 | With Reduce transparency the wallpaper's pills are opaque and the wallpaper stays.                                                              | [Chat wallpapers](#chat-wallpapers)                                                  |
 | 2026-12-02 | Telegram Web A's pattern.svg ships unmodified under GPL-3.0-or-later with a NOTICE.md and a desktop notices entry.                              | [Chat wallpapers](#chat-wallpapers)                                                  |
+| 2026-12-02 | Ctrl+Alt+V, Cmd+Option+V on macOS, switches voice and video messages (Settings › Keyboard › Room); so do arrow keys on the record button.       | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-02 | Letting go of the record button before anything was recorded says "Hold longer to record" in one toast, however often it happens.               | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-02 | Video messages in the pinned messages card are 150px, as pictures there are, with a 24px muted mark and the length nearer the corner.           | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-02 | On a colored wallpaper the times beside video messages and under stickers and large emoji, and a note's length, are frosted pills like dates.   | [Chat wallpapers](#chat-wallpapers)                                                  |
 
 ## Upstream merge log
 
