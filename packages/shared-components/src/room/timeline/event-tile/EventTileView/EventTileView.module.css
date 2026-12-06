@@ -2471,6 +2471,37 @@
 }
 
 /*
+ * Telement: over a colored chat wallpaper, the time badges that sit on the wallpaper rather than over a picture, beside
+ * a round video note, under a sticker and under large emoji, are frosted pills as dates are (tokens.css): 24px tall,
+ * the time 4px from the top and bottom and 8px from the ends, rounded by half the height, in the primary text color,
+ * which keeps 4.5:1 or more over every wallpaper. The video note's length beside it matches (VideoNoteBodyView).
+ */
+@media (forced-colors: none) {
+    :is(:global(.cpd-theme-light), :global(.cpd-theme-dark)) :has(> [data-tl-wallpaper="gradient"]) {
+        .root
+            .line.lineTimestampOverMedia:has(
+                > .slotBody :is(:global(.mx_VideoNoteBody), :global(.mx_MStickerBody_wrapper))
+            )
+            .slotBody
+            > .slotTimestamp,
+        .root.layoutBubble:not(.stateHasReply)
+            .line:not(.lineEmote, .lineMedia):has(
+                > .slotBody > :global(.mx_EventTile_content) :global(.mx_EventTile_bigEmoji)
+            )
+            > .slotTimestamp {
+            padding: var(--cpd-space-1x) var(--cpd-space-2x);
+            border-radius: calc(var(--cpd-space-6x) / 2);
+            background-color: var(--tl-color-bg-wallpaper-pill);
+            backdrop-filter: var(--tl-wallpaper-pill-backdrop-filter);
+
+            > * {
+                color: var(--cpd-color-text-primary);
+            }
+        }
+    }
+}
+
+/*
  * The message the keyboard is on, when focus is inside it from the keyboard or the composer's keys chose it to reply to
  * (.stateKeyboardTarget), takes the selected band, a tint of the accent, as Telegram marks the message being acted on,
  * while the focused link, chip or button keeps its ring. The tint stands apart from the page, from other people's gray

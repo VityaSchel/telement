@@ -32,6 +32,8 @@ import timelineSeparatorStyles from "../../../../packages/shared-components/src/
 // eslint-disable-next-line no-restricted-imports
 import dateSeparatorStyles from "../../../../packages/shared-components/src/room/timeline/DateSeparatorView/DateSeparatorView.module.css?raw";
 // eslint-disable-next-line no-restricted-imports
+import videoNoteBodyViewStyles from "../../../../packages/shared-components/src/telement/room/timeline/VideoNoteBodyView/VideoNoteBodyView.module.css?raw";
+// eslint-disable-next-line no-restricted-imports
 import chatWallpaperViewStyles from "../../../../packages/shared-components/src/telement/wallpaper/ChatWallpaperView/ChatWallpaperView.module.css?raw";
 // eslint-disable-next-line no-restricted-imports
 import {
@@ -66,6 +68,40 @@ const infoRow = (text: string): string => `
         <div class="line mx_EventTile_line">
             <div class="slotBody"><div class="textualEvent mx_TextualEvent" data-event-layout="bubble">${text}</div></div>
             <div class="slotTimestamp"><a class="mx_MessageTimestamp content">16:35</a></div>
+        </div>
+    </li>`;
+
+/** A message whose time is a badge over its media, as EventTileView draws a picture, a sticker or a video note. */
+const mediaTile = (testId: string, media: string): string => `
+    <li class="root mx_EventTile layoutBubble" data-testid="${testId}">
+        <div class="line mx_EventTile_line lineMedia lineTimestampOverMedia">
+            <div class="slotBody">
+                ${media}
+                <div class="slotTimestamp"><a class="mx_MessageTimestamp content">16:36</a></div>
+            </div>
+        </div>
+    </li>`;
+
+/** Media whose time sits on the wallpaper, a round video note with its length and a sticker, and a picture. */
+const MEDIA = `
+    ${mediaTile(
+        "note",
+        `<div class="mx_VideoNoteBody VideoNoteBodyView_root" style="width: 280px">
+            <div class="VideoNoteBodyView_circle"></div>
+            <span class="VideoNoteBodyView_duration" data-testid="length">0:03</span>
+        </div>`,
+    )}
+    ${mediaTile(
+        "sticker",
+        `<div class="mx_MImageBody"><div class="mx_MStickerBody_wrapper" style="width: 208px; height: 208px"></div></div>`,
+    )}
+    ${mediaTile("picture", `<div class="mx_MImageBody" style="width: 300px; height: 200px; background: #888"></div>`)}
+    <li class="root mx_EventTile layoutBubble" data-testid="emoji">
+        <div class="line mx_EventTile_line">
+            <div class="slotBody"><div class="mx_EventTile_content">
+                <span class="mx_EventTile_body mx_EventTile_bigEmoji">🎉</span>
+            </div></div>
+            <div class="slotTimestamp"><a class="mx_MessageTimestamp content">16:37</a></div>
         </div>
     </li>`;
 
@@ -104,7 +140,8 @@ const MESSAGES = `
     <li class="mx_WhoIsTypingTile" data-testid="typing">
         <div class="mx_WhoIsTypingTile_avatars">${avatar(24)}</div>
         <div class="mx_WhoIsTypingTile_label">Mira is typing…</div>
-    </li>`;
+    </li>
+    ${MEDIA}`;
 
 /**
  * The room's timeline and an open thread's, as RoomView and ThreadView lay them out in the bubble layout, with the
@@ -205,6 +242,39 @@ function hardestBackdrop(look: ChatWallpaperLook): string {
 /** A CSS module's stylesheet as it applies outside the module: its `:global()` selectors as written. */
 const unglobal = (css: string): string => css.replace(/:global\(([^)]*)\)/g, "$1");
 
+/**
+ * A CSS module with its local class names prefixed by the module's name, as the library build names them, so that its
+ * `.root` doesn't collide with EventTileView's, whose names stay unprefixed.
+ */
+function moduleCss(source: string, name: string): string {
+    const globals: string[] = [];
+    return source
+        .replace(/:global\(([^)]*)\)/g, (_match, selector: string) => `@global${globals.push(selector) - 1}@`)
+        .replace(/\.(-?[_a-zA-Z][\w-]*)/g, `.${name}_$1`)
+        .replace(/@global(\d+)@/g, (_match, index: string) => globals[Number(index)]);
+}
+
+/** The marks that sit on the wallpaper, by name: the times of a video note, a sticker and large emoji, and the note's
+ * length. */
+function marks(): [string, HTMLElement][] {
+    const time = (testId: string): HTMLElement => element(testId).querySelector<HTMLElement>(".slotTimestamp")!;
+    return [
+        ["video note's time", time("note")],
+        ["video note's length", element("length")],
+        ["sticker's time", time("sticker")],
+        ["large emoji's time", time("emoji")],
+    ];
+}
+
+/** The text of each mark. */
+function markTexts(): [string, HTMLElement][] {
+    return marks().map(([name, mark]) => [name, mark.querySelector<HTMLElement>(".mx_MessageTimestamp") ?? mark]);
+}
+
+/** The time badge over a picture, which stays dark as it sits on the picture. */
+const pictureTime = (): HTMLElement => element("picture").querySelector<HTMLElement>(".slotTimestamp")!;
+const DARK_BADGE = "rgba(0, 0, 0, 0.55)";
+
 let stylesheet: HTMLStyleElement;
 let unloadInter: () => void;
 
@@ -228,6 +298,7 @@ describe("Chat wallpapers in the timeline", () => {
                 ${unglobal(timelineSeparatorStyles)}
                 ${unglobal(dateSeparatorStyles)}
                 ${unglobal(chatWallpaperViewStyles)}
+                ${moduleCss(videoNoteBodyViewStyles, "VideoNoteBodyView")}
             }
             /* In the order of _components.pcss, which puts Telement's own files before the views' */
             @layer app-web {
@@ -272,6 +343,17 @@ describe("Chat wallpapers in the timeline", () => {
             );
             expect(style(element("threadMessages")).backgroundColor).toBe(
                 tokenColor("--cpd-color-bg-canvas-default", theme()),
+            );
+        });
+
+        it("keeps the dark badges of video notes, stickers and large emoji", () => {
+            render("cpd-theme-light");
+
+            expect(eachPill((mark) => [style(mark).backgroundColor, style(mark).backdropFilter], marks())).toEqual(
+                eachPill(() => [DARK_BADGE, "none"], marks()),
+            );
+            expect(eachPill((text) => style(text).color, markTexts())).toEqual(
+                eachPill(() => "rgb(255, 255, 255)", markTexts()),
             );
         });
     });
@@ -372,6 +454,7 @@ describe("Chat wallpapers in the timeline", () => {
             const texts = {
                 primary: tokenColor("--cpd-color-text-primary", theme()),
                 time: style(rows()[0].querySelector(".mx_MessageTimestamp")!).color,
+                mark: style(markTexts()[0][1]).color,
             };
 
             expect(texts.time).toBe(tokenColor("--tl-color-text-wallpaper-pill-secondary", theme()));
@@ -383,7 +466,44 @@ describe("Chat wallpapers in the timeline", () => {
                 }
             }
             expect(Object.entries(contrasts).filter(([, contrast]) => contrast < 4.5)).toEqual([]);
-            expect(Object.keys(contrasts)).toHaveLength(8);
+            expect(Object.keys(contrasts)).toHaveLength(12);
+        });
+
+        it("draws the times of video notes, stickers and large emoji, and a note's length, as frosted pills", () => {
+            render(themeClass, "gradient");
+            const pillColor = tokenColor("--tl-color-bg-wallpaper-pill", theme());
+            const primary = tokenColor("--cpd-color-text-primary", theme());
+
+            expect(eachPill((mark) => [style(mark).backgroundColor, style(mark).backdropFilter], marks())).toEqual(
+                eachPill(() => [pillColor, "blur(12px) saturate(1.6)"], marks()),
+            );
+            expect(eachPill((text) => style(text).color, markTexts())).toEqual(eachPill(() => primary, markTexts()));
+            // A picture's time stays a dark badge over the picture
+            expect(style(pictureTime()).backgroundColor).toBe(DARK_BADGE);
+            expect(style(pictureTime().firstElementChild!).color).toBe("rgb(255, 255, 255)");
+        });
+
+        it("makes each mark as tall as a date pill, with its corners and the date's paddings", () => {
+            render(themeClass, "gradient");
+
+            expect(
+                eachPill((mark) => {
+                    const { borderTopLeftRadius, paddingTop, paddingRight, paddingBottom, paddingLeft } = style(mark);
+                    return [
+                        box(mark).height,
+                        borderTopLeftRadius,
+                        paddingTop,
+                        paddingRight,
+                        paddingBottom,
+                        paddingLeft,
+                    ];
+                }, marks()),
+            ).toEqual(eachPill(() => [24, "12px", "4px", "8px", "4px", "8px"], marks()));
+            // Still in the note's bottom corners, 8px in
+            const note = box(element("note").querySelector(".mx_VideoNoteBody")!);
+            const [time, length] = [box(marks()[0][1]), box(element("length"))];
+            expect([note.right - time.right, note.bottom - time.bottom]).toEqual([8, 8]);
+            expect([length.left - note.left, note.bottom - length.bottom]).toEqual([8, 8]);
         });
 
         it("writes a link in a pill in the pill's text color, underlined", () => {
@@ -416,6 +536,7 @@ describe("Chat wallpapers in the timeline", () => {
         expect(style(element("bubble").querySelector(".line")!).backgroundColor).toBe(
             tokenColor("--cpd-color-gray-300", theme()),
         );
+        expect(eachPill((mark) => style(mark).backgroundColor, marks())).toEqual(eachPill(() => DARK_BADGE, marks()));
         // The pattern still shows in the thread
         expect(style(element("threadMessages")).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     });
@@ -430,6 +551,7 @@ describe("Chat wallpapers in the timeline", () => {
             tokenColor("--cpd-color-gray-300", theme()),
         );
         expect(style(element("threadMessages")).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+        expect(eachPill((mark) => style(mark).backgroundColor, marks())).toEqual(eachPill(() => DARK_BADGE, marks()));
     });
 
     it("draws no wallpaper with forced colors", async () => {
@@ -440,6 +562,7 @@ describe("Chat wallpapers in the timeline", () => {
         expect(style(element("wallpaper")).display).toBe("none");
         expect(style(rows()[0]).backdropFilter).toBe("none");
         expect(box(rows()[0]).right).toBe(box(room().querySelector("ol")!).right - 12);
+        expect(eachPill((mark) => style(mark).backdropFilter, marks())).toEqual(eachPill(() => "none", marks()));
     });
 
     it.each<Theme>(["cpd-theme-light", "cpd-theme-dark"])(
@@ -461,6 +584,9 @@ describe("Chat wallpapers in the timeline", () => {
             );
             expect(colorChannels(tokenColor(opaque, theme()))[3]).toBe(1);
             expect(eachPill((pill) => box(pill).height)).toEqual(eachPill((_, name) => (name === "intro" ? 27 : 24)));
+            expect(eachPill((mark) => [style(mark).backgroundColor, style(mark).backdropFilter], marks())).toEqual(
+                eachPill(() => [tokenColor(opaque, theme()), "none"], marks()),
+            );
         },
     );
 });

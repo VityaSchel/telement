@@ -149,6 +149,17 @@ Please see LICENSE files in the repository root for full details.
     }
 }
 
+/* Over a colored chat wallpaper, a frosted pill like the time beside it and the dates (EventTileView, tokens.css) */
+@media (forced-colors: none) {
+    :is(:global(.cpd-theme-light), :global(.cpd-theme-dark)) :has(> [data-tl-wallpaper="gradient"]) .duration {
+        padding-block: var(--cpd-space-1x);
+        border-radius: calc(var(--cpd-space-6x) / 2);
+        background-color: var(--tl-color-bg-wallpaper-pill);
+        backdrop-filter: var(--tl-wallpaper-pill-backdrop-filter);
+        color: var(--cpd-color-text-primary);
+    }
+}
+
 /* Telegram's upload ring: a 48px dark disc with a white ring filling as the note uploads, and a cross that cancels */
 .upload {
     position: absolute;
