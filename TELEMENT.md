@@ -498,6 +498,18 @@ What Telement changes in Element's behavior, apart from the features described f
   so they move at the speed (`audio/PlaybackClock.ts`). As the element is the browser's media, the keyboard's media
   keys and the browser's or the system's media controls can pause and play it, and the player follows them. Checked in
   Chromium, where a browser test hears a 440 Hz tone at 2× stay at 440 Hz; not yet by hand in Firefox or Safari.
+- **Replying doesn't interrupt a voice message** (2026-12-06), Element's bug
+  [element-web#22911](https://github.com/element-hq/element-web/issues/22911), open since 2022: with two voice
+  messages, playing the first and clicking Reply or Reply in thread paused it and played the second. The reply quote
+  in the composer, the thread's root and the sent reply's quote each loaded the message into a playback of their own,
+  and the voice message queue took that playback getting ready as the end of the message. Now every view of a voice
+  message or audio file shares one playback (`PlaybackManager.acquireEventPlayback`), so a quote or a thread shows the
+  message playing, at its place, and its own player pauses it; the playback goes once the last view does. The queue
+  plays the next message only when one that was playing stops (`PlaybackQueue`), and a playback whose views all went,
+  as when the timeline scrolls far from it, stops without saying so: showing it again picks up where it was. A video
+  message's other views, such as its thread's root or the pinned messages card, no longer take it out of the list of
+  notes the queue plays after a voice message. `playwright/e2e/voice-messages` replies, quotes, sends and replies in a
+  thread while one plays. An upstream fix is prepared, not yet proposed.
 - **Settings tabs** (2026-11-23): the user settings keep Element's tab names in a new order: Account, Notifications,
   Appearance (with a theme icon), Sidebar, Preferences, Voice & video, Security & privacy, Encryption, Devices,
   Keyboard, Labs, Ignored users (a lab) and Help & about. Within Preferences, the five desktop toggles moved to the
@@ -2731,6 +2743,7 @@ Deferred work:
 | 2026-12-02 | Voice messages have a speed pill after their length: 1×, 1.5×, 2×, 3×; one speed for voice and video messages, kept per device.                 | [Behavior changes](#behavior-changes)                                                |
 | 2026-12-02 | A video message playing with sound shows the same speed pill after its length, frosted on a wallpaper; it loops silently at its own speed.      | [Video messages](#video-messages-round-video-notes)                                  |
 | 2026-12-02 | Voice messages and audio files play through an audio element, which keeps their pitch at any speed; the clock follows it.                       | [Behavior changes](#behavior-changes)                                                |
+| 2026-12-06 | Every view of a voice message shares its playback, so replying, quoting or opening its thread keeps it playing; only its end plays the next.    | [Behavior changes](#behavior-changes)                                                |
 
 ## Upstream merge log
 
