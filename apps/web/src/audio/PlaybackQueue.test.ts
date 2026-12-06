@@ -151,6 +151,15 @@ describe("PlaybackQueue", () => {
             expect(shownAgain.skipTo).toHaveBeenCalledWith(4);
             expect(secondPlayback.play).not.toHaveBeenCalled();
         });
+
+        it("listens once to a playback that several views of its message share", () => {
+            playbackQueue.unsortedEnqueue(first, firstPlayback as unknown as Playback);
+            const onState = vi.spyOn(playbackQueue as any, "onPlaybackStateChange");
+
+            firstPlayback.setState(PlaybackState.Paused);
+
+            expect(onState).toHaveBeenCalledTimes(1);
+        });
     });
 
     // Telement

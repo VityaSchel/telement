@@ -124,4 +124,59 @@ describe("<MAudioBody />", () => {
         expect(screen.getByText("recording.ogg")).toBeInTheDocument();
         expect(screen.queryByText("Listen to this!")).not.toBeInTheDocument();
     });
+
+    // Telement
+    describe("shown more than once, as in the timeline and its reply quote", () => {
+        const withId = (): MatrixEvent => new MatrixEvent({ ...event.event, event_id: "$audio" });
+
+        it("shares one playback between the views of a message, which goes once the last one does", async () => {
+            const playback = new MockedPlayback(PlaybackState.Playing, 50, 10);
+            vi.mocked(PlaybackManager.instance.createPlaybackInstance).mockReturnValue(playback as unknown as Playback);
+            const second = { sourceBlob: { value: new Promise(() => {}) } } as unknown as MediaEventHelper;
+
+            const timeline = await act(() =>
+                render(<MAudioBody mxEvent={withId()} mediaEventHelper={mediaEventHelper} />),
+            );
+            const quote = await act(() => render(<MAudioBody mxEvent={withId()} mediaEventHelper={second} />));
+
+            // The second view shows the clip the first one plays, without downloading it again
+            expect(PlaybackManager.instance.createPlaybackInstance).toHaveBeenCalledTimes(1);
+            expect(screen.getAllByRole("button", { name: "Pause" })).toHaveLength(2);
+
+            quote.unmount();
+            expect(playback.destroy).not.toHaveBeenCalled();
+            expect(playback.pause).not.toHaveBeenCalled();
+
+            timeline.unmount();
+            expect(playback.destroy).toHaveBeenCalled();
+        });
+
+        it("holds one share of the playback when React mounts it twice, as the app's strict mode does", async () => {
+            const playback = new MockedPlayback(PlaybackState.Stopped, 50, 0);
+            vi.mocked(PlaybackManager.instance.createPlaybackInstance).mockReturnValue(playback as unknown as Playback);
+
+            const view = await act(() =>
+                render(
+                    <React.StrictMode>
+                        <MAudioBody mxEvent={withId()} mediaEventHelper={mediaEventHelper} />
+                    </React.StrictMode>,
+                ),
+            );
+            expect(await screen.findByRole("button", { name: "Play" })).toBeInTheDocument();
+
+            view.unmount();
+            expect(playback.destroy).toHaveBeenCalled();
+        });
+
+        it("keeps no playback for a view that went away while the file downloaded", async () => {
+            const download = Promise.withResolvers<{ arrayBuffer: () => ArrayBuffer }>();
+            const downloading = { sourceBlob: { value: download.promise } } as unknown as MediaEventHelper;
+            const view = await act(() => render(<MAudioBody mxEvent={withId()} mediaEventHelper={downloading} />));
+
+            view.unmount();
+            await act(async () => download.resolve({ arrayBuffer: () => new ArrayBuffer(8) }));
+
+            expect(PlaybackManager.instance.createPlaybackInstance).not.toHaveBeenCalled();
+        });
+    });
 });

@@ -32,7 +32,8 @@ export default class PlaybackWaveform extends React.PureComponent<IProps, IState
 
         this.state = {
             heights: this.toHeights(this.props.playback.waveform),
-            progress: 0, // default no progress
+            // Telement: another view of the message may already play it
+            progress: percentageOf(this.props.playback.timeSeconds, 0, this.props.playback.durationSeconds),
         };
     }
 

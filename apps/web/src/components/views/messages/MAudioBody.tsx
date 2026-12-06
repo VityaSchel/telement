@@ -32,7 +32,12 @@ export default class MAudioBody extends React.PureComponent<IBodyProps, IState> 
     /** Telement: whether the user cancelled the file's download, which then fails without being an error. */
     private downloadCancelled = false;
 
+    /** Telement: the share of its event's playback this view holds, which it gives back as it unmounts. */
+    private heldPlayback?: Playback;
+    private unmounted = false;
+
     public componentDidMount(): Promise<void> {
+        this.unmounted = false;
         return this.loadPlayback();
     }
 
@@ -46,6 +51,15 @@ export default class MAudioBody extends React.PureComponent<IBodyProps, IState> 
     };
 
     private async loadPlayback(): Promise<void> {
+        // Telement: another view of this message, such as the timeline's while this is its reply quote, may already
+        // play it. This view shows that playback rather than a second one, which would stop it as it got ready.
+        const eventId = this.props.mxEvent.getId();
+        const shared = eventId ? PlaybackManager.instance.acquireEventPlayback(eventId) : undefined;
+        if (shared) {
+            this.showPlayback(shared);
+            return;
+        }
+
         let buffer: ArrayBuffer;
         try {
             try {
@@ -64,6 +78,9 @@ export default class MAudioBody extends React.PureComponent<IBodyProps, IState> 
             return; // stop processing the audio file
         }
 
+        // Telement: the view went away while the file downloaded
+        if (this.unmounted) return;
+
         // We should have a buffer to work with now: let's set it up
 
         // Note: we don't actually need a waveform to render an audio event, but voice messages do.
@@ -71,18 +88,31 @@ export default class MAudioBody extends React.PureComponent<IBodyProps, IState> 
         const waveform = content?.["org.matrix.msc1767.audio"]?.waveform?.map((p: number) => p / 1024);
 
         // We should have a buffer to work with now: let's set it up
-        const playback = PlaybackManager.instance.createPlaybackInstance(buffer, waveform);
+        const playback = eventId
+            ? PlaybackManager.instance.createEventPlayback(eventId, buffer, waveform)
+            : PlaybackManager.instance.createPlaybackInstance(buffer, waveform);
         playback.clockInfo.populatePlaceholdersFrom(this.props.mxEvent);
-        this.setState({ playback });
-
-        this.onMount(playback);
+        this.showPlayback(playback);
         // Note: the components later on will handle preparing the Playback class for us
+    }
+
+    private showPlayback(playback: Playback): void {
+        // A view that went away, or that loaded the playback twice as React mounted it twice, gives back the share
+        if (this.unmounted || this.heldPlayback) {
+            PlaybackManager.instance.releasePlayback(playback);
+            return;
+        }
+        this.heldPlayback = playback;
+        this.setState({ playback });
+        this.onMount(playback);
     }
 
     protected onMount(playback: Playback): void {}
 
     public componentWillUnmount(): void {
-        this.state.playback?.destroy();
+        this.unmounted = true;
+        if (this.heldPlayback) PlaybackManager.instance.releasePlayback(this.heldPlayback);
+        this.heldPlayback = undefined;
     }
 
     public render(): React.ReactNode {

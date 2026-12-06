@@ -326,6 +326,22 @@ describe("Playback", () => {
             // only called once in first prepare
             expect(mockAudioContext.decodeAudioData).toHaveBeenCalledTimes(1);
         });
+
+        it("leaves a clip that plays alone when another view of it prepares it again", async () => {
+            const playback = new Playback(new ArrayBuffer(8));
+            await playback.prepare();
+            await playback.play();
+            element.currentTime = 3;
+            const onState = vi.fn();
+            playback.on(UPDATE_EVENT, onState);
+
+            await playback.prepare();
+
+            expect(onState).not.toHaveBeenCalled();
+            expect(playback.currentState).toEqual(PlaybackState.Playing);
+            expect(element.pause).not.toHaveBeenCalled();
+            expect(playback.timeSeconds).toEqual(3);
+        });
     });
 
     describe("speed", () => {

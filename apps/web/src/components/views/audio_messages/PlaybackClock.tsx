@@ -41,8 +41,14 @@ export default class PlaybackClock extends React.PureComponent<IProps, IState> {
             // updates as much as possible. This is just the easiest way to avoid a forceUpdate() or
             // member property to track "did we get a duration".
             durationSeconds: this.props.playback.clockInfo.durationSeconds,
-            playbackPhase: PlaybackState.Stopped, // assume not started, so full clock
+            // Telement: another view of the message may already play it
+            playbackPhase: PlaybackClock.toPhase(this.props.playback.currentState),
         };
+    }
+
+    /** The phase the clock shows: before the clip is ready, it shows its full length, as when stopped. */
+    private static toPhase(state: PlaybackState): PlaybackState {
+        return state === PlaybackState.Decoding || state === PlaybackState.Preparing ? PlaybackState.Stopped : state;
     }
 
     public componentDidMount(): void {
@@ -55,9 +61,7 @@ export default class PlaybackClock extends React.PureComponent<IProps, IState> {
     }
 
     private onPlaybackUpdate = (ev: PlaybackState): void => {
-        // Convert Decoding -> Stopped because we don't care about the distinction here
-        if (ev === PlaybackState.Decoding) ev = PlaybackState.Stopped;
-        this.setState({ playbackPhase: ev });
+        this.setState({ playbackPhase: PlaybackClock.toPhase(ev) });
     };
 
     private onTimeUpdate = (time: number[]): void => {

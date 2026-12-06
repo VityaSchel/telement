@@ -35,7 +35,7 @@ export class PlaybackQueue {
     private static queues = new Map<string, PlaybackQueue>(); // keyed by room ID
 
     private playbacks = new Map<string, Playback>(); // keyed by event ID
-    private lastStates = new WeakMap<Playback, PlaybackState>(); // the last state each playback told us about
+    private lastStates = new WeakMap<Playback, PlaybackState | null>(); // the last state each playback told us about
     private clockStates = new Map<string, number>(); // keyed by event ID
     private playbackIdOrder: string[] = []; // event IDs, last == current
     private currentPlaybackId: string | null = null; // event ID, broken out from above for ease of use
@@ -115,8 +115,11 @@ export class PlaybackQueue {
     }
 
     public unsortedEnqueue(mxEvent: MatrixEvent, playback: Playback): void {
-        // We don't ever detach our listeners: we expect the Playback to clean up for us
         this.playbacks.set(mxEvent.getId()!, playback);
+        // Telement: every view of a message shares its playback, which is listened to once
+        if (this.lastStates.has(playback)) return;
+        this.lastStates.set(playback, null);
+        // We don't ever detach our listeners: we expect the Playback to clean up for us
         playback.on(UPDATE_EVENT, (state) => this.onPlaybackStateChange(playback, mxEvent, state));
         playback.clockInfo.liveData.onUpdate((clock) => this.onPlaybackClock(playback, mxEvent, clock));
     }
