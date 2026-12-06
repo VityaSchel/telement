@@ -90,6 +90,9 @@ function formatAnnouncedTime(seconds: number): string {
     return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
+/** How the mode was switched, which decides what the hint after it says. */
+type SwitchedBy = "pointer" | "keyboard";
+
 interface Press {
     x: number;
     y: number;
@@ -100,11 +103,11 @@ interface Press {
 /**
  * Records voice and video messages from the composer's record button, as in Telegram.
  *
- * A click switches between voice and video, which each device remembers. Holding the button records until it is let
- * go, which sends the message; dragging left cancels and dragging up locks the recording, so it goes on without
- * holding until the round button sends it, Escape cancels it, or a click elsewhere asks whether to discard it. Enter or
- * Space on the button starts a locked recording. A locked voice recording can be stopped for review in Element's voice
- * message tile. A video message stops at a minute and waits to be sent.
+ * A click switches between voice and video, which each device remembers, as do the arrow keys on the button. Holding
+ * the button records until it is let go, which sends the message; dragging left cancels and dragging up locks the
+ * recording, so it goes on without holding until the round button sends it, Escape cancels it, or a click elsewhere
+ * asks whether to discard it. Enter or Space on the button starts a locked recording. A locked voice recording can be
+ * stopped for review in Element's voice message tile. A video message stops at a minute and waits to be sent.
  */
 export class ComposerRecorderViewModel
     extends BaseViewModel<ComposerRecorderViewSnapshot, ComposerRecorderViewModelProps>
@@ -128,6 +131,7 @@ export class ComposerRecorderViewModel
             mode,
             label: ComposerRecorderViewModel.label(mode),
             modeHint: undefined,
+            modeAnnouncement: undefined,
         });
         this.disposables.track(() => this.tearDown());
     }
@@ -140,7 +144,35 @@ export class ComposerRecorderViewModel
         return mode === RecordMode.VIDEO ? _t("telement|composer|record_video") : _t("telement|composer|record_voice");
     }
 
-    private static idleSnapshot(mode: RecordMode): Omit<ComposerRecorderViewSnapshot, "mode" | "label" | "modeHint"> {
+    /**
+     * What explains the mode just switched to: after a click, how to record with the pointer; after an arrow key, or
+     * assistive technology, how to record and switch from the keyboard, which screen readers hear too.
+     */
+    private static switchedHint(
+        mode: RecordMode,
+        by: SwitchedBy,
+    ): Pick<ComposerRecorderViewSnapshot, "modeHint" | "modeAnnouncement"> {
+        const video = mode === RecordMode.VIDEO;
+        switch (by) {
+            case "pointer":
+                return {
+                    modeHint: video
+                        ? _t("telement|composer|record_video_hint")
+                        : _t("telement|composer|record_voice_hint"),
+                    modeAnnouncement: undefined,
+                };
+            case "keyboard": {
+                const hint = video
+                    ? _t("telement|composer|record_video_keyboard_hint")
+                    : _t("telement|composer|record_voice_keyboard_hint");
+                return { modeHint: hint, modeAnnouncement: hint };
+            }
+        }
+    }
+
+    private static idleSnapshot(
+        mode: RecordMode,
+    ): Omit<ComposerRecorderViewSnapshot, "mode" | "label" | "modeHint" | "modeAnnouncement"> {
         return {
             phase: RecordPhase.IDLE,
             recording: false,
@@ -208,7 +240,7 @@ export class ComposerRecorderViewModel
         if (!press) return;
         this.forgetPress();
         if (press.holdTimer) {
-            this.toggleMode();
+            this.toggleMode("pointer");
         } else if (this.phase === RecordPhase.HOLDING) {
             void this.send();
         }
@@ -222,11 +254,12 @@ export class ComposerRecorderViewModel
 
     public onKeyboardStart = (): void => {
         if (this.phase !== RecordPhase.IDLE || this.press) return;
+        this.hideModeHint();
         void this.start(true);
     };
 
     public onToggleMode = (): void => {
-        if (this.phase === RecordPhase.IDLE) this.toggleMode();
+        if (this.phase === RecordPhase.IDLE) this.toggleMode("keyboard");
     };
 
     public onSend = (): void => {
@@ -292,17 +325,14 @@ export class ComposerRecorderViewModel
         this.press = null;
     }
 
-    private toggleMode(): void {
+    private toggleMode(by: SwitchedBy): void {
         const mode = this.mode === RecordMode.VIDEO ? RecordMode.VOICE : RecordMode.VIDEO;
         void SettingsStore.setValue("VideoNotes.recordVideo", null, SettingLevel.DEVICE, mode === RecordMode.VIDEO);
         this.snapshot.merge({
             ...ComposerRecorderViewModel.idleSnapshot(mode),
             mode,
             label: ComposerRecorderViewModel.label(mode),
-            modeHint:
-                mode === RecordMode.VIDEO
-                    ? _t("telement|composer|record_video_hint")
-                    : _t("telement|composer|record_voice_hint"),
+            ...ComposerRecorderViewModel.switchedHint(mode, by),
         });
         if (this.modeHintTimer) clearTimeout(this.modeHintTimer);
         this.modeHintTimer = setTimeout(() => this.hideModeHint(), MODE_HINT_MS);
@@ -311,7 +341,7 @@ export class ComposerRecorderViewModel
     private hideModeHint(): void {
         if (this.modeHintTimer) clearTimeout(this.modeHintTimer);
         this.modeHintTimer = null;
-        this.snapshot.merge({ modeHint: undefined });
+        this.snapshot.merge({ modeHint: undefined, modeAnnouncement: undefined });
     }
 
     private async start(locked: boolean): Promise<void> {

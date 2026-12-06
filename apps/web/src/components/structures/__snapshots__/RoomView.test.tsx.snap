@@ -661,6 +661,10 @@ exports[`RoomView > for a local room > in state NEW > should match the snapshot 
                       />
                     </svg>
                   </button>
+                  <span
+                    class="_announcement"
+                    role="status"
+                  />
                 </span>
               </span>
             </div>
@@ -1072,6 +1076,10 @@ exports[`RoomView > for a local room > in state NEW > that is encrypted > should
                       />
                     </svg>
                   </button>
+                  <span
+                    class="_announcement"
+                    role="status"
+                  />
                 </span>
               </span>
             </div>
@@ -1770,6 +1778,10 @@ exports[`RoomView > should hide the header when hideHeader=true 1`] = `
                         />
                       </svg>
                     </button>
+                    <span
+                      class="_announcement"
+                      role="status"
+                    />
                   </span>
                 </span>
               </div>
@@ -2316,6 +2328,10 @@ exports[`RoomView > should hide the pinned message banner when hidePinnedMessage
                         />
                       </svg>
                     </button>
+                    <span
+                      class="_announcement"
+                      role="status"
+                    />
                   </span>
                 </span>
               </div>
@@ -2862,6 +2878,10 @@ exports[`RoomView > should hide the right panel when hideRightPanel=true 1`] = `
                         />
                       </svg>
                     </button>
+                    <span
+                      class="_announcement"
+                      role="status"
+                    />
                   </span>
                 </span>
               </div>
@@ -3701,6 +3721,10 @@ exports[`RoomView > should not display the timeline when the room encryption is 
                         />
                       </svg>
                     </button>
+                    <span
+                      class="_announcement"
+                      role="status"
+                    />
                   </span>
                 </span>
               </div>
@@ -4294,6 +4318,10 @@ exports[`RoomView > video rooms > should render joined video room view 1`] = `
                             />
                           </svg>
                         </button>
+                        <span
+                          class="_announcement"
+                          role="status"
+                        />
                       </span>
                     </span>
                   </div>

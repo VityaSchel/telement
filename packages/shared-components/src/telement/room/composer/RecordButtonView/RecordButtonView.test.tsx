@@ -116,6 +116,45 @@ describe("RecordButtonView", () => {
         expect(vm.onToggleMode).not.toHaveBeenCalled();
     });
 
+    it("switches the mode from the arrow keys, but not while recording", async () => {
+        const vm = renderButton();
+        screen.getByRole("button", { name: "Video message" }).focus();
+
+        await userEvent.keyboard("{ArrowLeft}{ArrowRight}{ArrowUp}{ArrowDown}");
+        expect(vm.onToggleMode).toHaveBeenCalledTimes(4);
+        expect(vm.onKeyboardStart).not.toHaveBeenCalled();
+        cleanup();
+
+        const recording = renderButton({ phase: RecordPhase.LOCKED });
+        screen.getByRole("button", { name: "Video message" }).focus();
+        await userEvent.keyboard("{ArrowLeft}");
+        expect(recording.onToggleMode).not.toHaveBeenCalled();
+    });
+
+    it("tells screen readers that the mode switched, in a status message there while it doesn't record", () => {
+        renderButton();
+        expect(screen.getByRole("status")).toBeEmptyDOMElement();
+        cleanup();
+
+        // The recording row says what is recorded
+        renderButton({ phase: RecordPhase.HOLDING });
+        expect(screen.queryByRole("status")).toBeNull();
+        cleanup();
+
+        renderButton({
+            mode: RecordMode.VOICE,
+            label: "Voice message",
+            modeAnnouncement: "Press Enter to record voice. Press an arrow key to switch to video.",
+        });
+
+        expect(screen.getByRole("button", { name: "Voice message" })).toBeInTheDocument();
+        expect(screen.getByRole("status")).toHaveTextContent(
+            "Press Enter to record voice. Press an arrow key to switch to video.",
+        );
+        // Read by screen readers only
+        expect(screen.getByRole("status").getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    });
+
     it("switches the mode when assistive technology clicks it", () => {
         const vm = renderButton();
         fireEvent.click(screen.getByRole("button", { name: "Video message" }), { detail: 0 });

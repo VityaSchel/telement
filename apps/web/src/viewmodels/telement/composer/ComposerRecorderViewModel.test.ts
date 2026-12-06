@@ -173,11 +173,6 @@ describe("ComposerRecorderViewModel", () => {
             expect(recorders).toHaveLength(0);
         });
 
-        it("from assistive technology switches too", () => {
-            vm.onToggleMode();
-            expect(vm.getSnapshot().mode).toBe(RecordMode.VOICE);
-        });
-
         it("does nothing once the pointer has moved away", async () => {
             vm.onPressStart(100, 100);
             vm.onPressMove(106, 100);
@@ -186,6 +181,55 @@ describe("ComposerRecorderViewModel", () => {
 
             expect(vm.getSnapshot()).toMatchObject({ mode: RecordMode.VIDEO, phase: RecordPhase.IDLE });
             expect(recorders).toHaveLength(0);
+        });
+
+        it("says nothing to screen readers, as the tooltip shows the hint", () => {
+            vm.onPressStart(100, 100);
+            vm.onPressEnd();
+            expect(vm.getSnapshot().modeAnnouncement).toBeUndefined();
+        });
+    });
+
+    describe("the arrow keys on the button, or assistive technology", () => {
+        it("switch between video and voice, saying how to record and switch from the keyboard", async () => {
+            vm.onToggleMode();
+
+            expect(SettingsStore.setValue).toHaveBeenCalledWith(
+                "VideoNotes.recordVideo",
+                null,
+                SettingLevel.DEVICE,
+                false,
+            );
+            const hint = "Press Enter to record voice. Press an arrow key to switch to video.";
+            expect(vm.getSnapshot()).toMatchObject({
+                mode: RecordMode.VOICE,
+                label: "Voice message",
+                modeHint: hint,
+                modeAnnouncement: hint,
+            });
+
+            vm.onToggleMode();
+            expect(vm.getSnapshot()).toMatchObject({
+                mode: RecordMode.VIDEO,
+                label: "Video message",
+                modeAnnouncement: "Press Enter to record video. Press an arrow key to switch to voice.",
+            });
+            await vi.advanceTimersByTimeAsync(3000);
+            expect(vm.getSnapshot()).toMatchObject({ modeHint: undefined, modeAnnouncement: undefined });
+        });
+
+        it("take the hint away once a recording starts", async () => {
+            vm.onToggleMode();
+            vm.onToggleMode();
+            expect(vm.getSnapshot().modeHint).toBeDefined();
+            vm.onKeyboardStart();
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(vm.getSnapshot()).toMatchObject({
+                phase: RecordPhase.LOCKED,
+                modeHint: undefined,
+                modeAnnouncement: undefined,
+            });
         });
     });
 

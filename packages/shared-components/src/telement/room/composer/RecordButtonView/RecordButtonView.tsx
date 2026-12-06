@@ -54,8 +54,10 @@ export interface RecordButtonViewSnapshot {
     phase: RecordPhase;
     /** Accessible name of the button, such as "Video message". */
     label: string;
-    /** Shown in a tooltip after a click switched the mode, explaining how to record: "Hold to record video…". */
+    /** Shown in a tooltip after the mode switched, explaining how to record: "Hold to record video…". */
     modeHint?: string;
+    /** Said to screen readers after the mode switched, such as how to record from the keyboard. */
+    modeAnnouncement?: string;
     /** Accessible name of the round button that sends a locked recording. */
     sendLabel: string;
     /** Accessible name of the button that stops a locked voice recording, which shows only then. */
@@ -79,7 +81,7 @@ export interface RecordButtonViewActions {
     onPressCancel: () => void;
     /** Enter or Space on the button: starts a locked recording. */
     onKeyboardStart: () => void;
-    /** Activated by assistive technology without a pointer or a key: switches the mode. */
+    /** Switches the mode: an arrow key on the button, or assistive technology activating it without a pointer or key. */
     onToggleMode: () => void;
     /** The round button of a locked recording: sends it. */
     onSend: () => void;
@@ -96,13 +98,17 @@ export interface RecordButtonViewProps {
     className?: string;
 }
 
+/** Keys that switch between voice and video on the focused button, as they move between a radio group's options. */
+const SWITCH_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+
 /**
- * The composer's record button, as in Telegram: a click switches between voice and video, holding it records. While
- * recording, an accent disc covers it, with a capsule above it showing that dragging up locks the recording; a
- * locked recording's disc sends it.
+ * The composer's record button, as in Telegram: a click switches between voice and video, holding it records. From
+ * the keyboard, Enter or Space records and the arrow keys switch. While recording, an accent disc covers it, with a
+ * capsule above it showing that dragging up locks the recording; a locked recording's disc sends it.
  */
 export function RecordButtonView({ vm, className }: Readonly<RecordButtonViewProps>): JSX.Element {
-    const { mode, phase, label, modeHint, sendLabel, stopLabel, level, dragX, lockProgress } = useViewModel(vm);
+    const { mode, phase, label, modeHint, modeAnnouncement, sendLabel, stopLabel, level, dragX, lockProgress } =
+        useViewModel(vm);
     const video = mode === RecordMode.VIDEO;
 
     const onPointerDown = (event: PointerEvent<HTMLButtonElement>): void => {
@@ -118,6 +124,11 @@ export function RecordButtonView({ vm, className }: Readonly<RecordButtonViewPro
         if (event.buttons & 1) vm.onPressMove(event.clientX, event.clientY);
     };
     const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
+        if (SWITCH_KEYS.has(event.key) && phase === RecordPhase.IDLE) {
+            event.preventDefault();
+            vm.onToggleMode();
+            return;
+        }
         if (event.key !== "Enter" && event.key !== " ") return;
         event.preventDefault();
         if (!event.repeat) vm.onKeyboardStart();
@@ -202,6 +213,12 @@ export function RecordButtonView({ vm, className }: Readonly<RecordButtonViewPro
                 >
                     <StopSolidIcon width="20" height="20" />
                 </button>
+            )}
+            {/* The recording row says what is recorded */}
+            {!recording && (
+                <span className={styles.announcement} role="status">
+                    {modeAnnouncement}
+                </span>
             )}
         </span>
     );
