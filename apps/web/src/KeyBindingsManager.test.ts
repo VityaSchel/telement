@@ -187,6 +187,23 @@ describe("KeyBindingsManager", () => {
         expect(new Set(lowerCased).size).toBe(lowerCased.length);
     });
 
+    it("matches a letter typed with Option on macOS by its key's position, as Option changes the character", () => {
+        const combo: KeyCombo = { key: "v", ctrlOrCmdKey: true, altKey: true };
+        const optionV = (key: string, code: string, modifiers: Parameters<typeof mockKeyEvent>[1]): KeyboardEvent =>
+            ({ ...mockKeyEvent(key, modifiers), code }) as KeyboardEvent;
+
+        // MAC: Cmd+Option+V reports "√"
+        expect(isKeyComboMatch(optionV("√", "KeyV", { metaKey: true, altKey: true }), combo, true)).toBe(true);
+        expect(isKeyComboMatch(optionV("ß", "KeyS", { metaKey: true, altKey: true }), combo, true)).toBe(false);
+        expect(
+            isKeyComboMatch(optionV("◊", "KeyV", { metaKey: true, altKey: true, shiftKey: true }), combo, true),
+        ).toBe(false);
+        expect(isKeyComboMatch(optionV("v", "KeyV", { metaKey: true }), combo, true)).toBe(false);
+        // PC: Ctrl+Alt is AltGr on Windows, where some layouts type a character, such as "@" in Hungarian, left alone
+        expect(isKeyComboMatch(optionV("v", "KeyV", { ctrlKey: true, altKey: true }), combo, false)).toBe(true);
+        expect(isKeyComboMatch(optionV("@", "KeyV", { ctrlKey: true, altKey: true }), combo, false)).toBe(false);
+    });
+
     it("should not match, rather than throw, when the event carries no key", () => {
         // Dropdown, RoomGeneralContextMenu, RoomNotificationContextMenu and EditableText all hand
         // getAccessibilityAction a ButtonEvent, which for a mouse activation has no `key` at all.

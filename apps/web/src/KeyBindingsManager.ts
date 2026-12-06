@@ -34,6 +34,20 @@ export type KeyBinding = {
 };
 
 /**
+ * Telement: whether the event is a combo's letter typed with Option on macOS, which reports the character Option
+ * makes rather than the letter, "√" for V, even with Cmd held. The key's position on the keyboard tells the letter.
+ */
+function isOptionLetter(ev: KeyboardEvent | React.KeyboardEvent, combo: KeyCombo, onMac: boolean): boolean {
+    return (
+        onMac &&
+        !!combo.altKey &&
+        ev.altKey &&
+        /^[a-z]$/i.test(combo.key) &&
+        ev.code === `Key${combo.key.toUpperCase()}`
+    );
+}
+
+/**
  * Helper method to check if a KeyboardEvent matches a KeyCombo
  *
  * Note, this method is only exported for testing.
@@ -47,7 +61,7 @@ export function isKeyComboMatch(ev: KeyboardEvent | React.KeyboardEvent, combo: 
     // getAccessibilityAction cast as a KeyboardEvent, so the event's `key` can genuinely be absent at
     // runtime. Such an event must match no combo, as it did before the comparison became case
     // insensitive.
-    if (ev.key?.toLowerCase() !== combo.key.toLowerCase()) {
+    if (ev.key?.toLowerCase() !== combo.key.toLowerCase() && !isOptionLetter(ev, combo, onMac)) {
         return false;
     }
 
