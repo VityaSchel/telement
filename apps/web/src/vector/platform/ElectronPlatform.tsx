@@ -26,6 +26,9 @@ import BasePlatform, {
     type GifFrame,
     type MediaAccessKind,
     type MediaAccessStatus,
+    type TelegramImportAvailability,
+    type TelegramImportConnection,
+    type TelegramImportEvent,
     UpdateCheckStatus,
     type UpdateStatus,
 } from "../../BasePlatform";
@@ -106,6 +109,7 @@ export default class ElectronPlatform extends BasePlatform {
     private config!: IConfigOptions;
     private supportedSettings?: Record<string, boolean>;
     private clientStartedPromiseWithResolvers = Promise.withResolvers<void>();
+    private onTelegramEvent?: (event: TelegramImportEvent) => void;
 
     public constructor() {
         super();
@@ -154,6 +158,9 @@ export default class ElectronPlatform extends BasePlatform {
         });
 
         this.electron.on("update-downloaded", this.onUpdateDownloaded);
+
+        // Telement: the desktop app's Telegram session, for the one import that listens at a time
+        this.electron.on("telegramEvent", (_ev, event: TelegramImportEvent) => this.onTelegramEvent?.(event));
 
         this.electron.on("preferences", () => {
             dis.fire(Action.ViewUserSettings);
@@ -526,6 +533,34 @@ export default class ElectronPlatform extends BasePlatform {
         } finally {
             if (!finished) await this.ipc.call("cancelGifFrames", session).catch(() => {});
         }
+    }
+
+    public async telegramImportAvailability(): Promise<TelegramImportAvailability> {
+        try {
+            return await this.ipc.call("telegramAvailability");
+        } catch (e) {
+            logger.warn("Couldn't ask whether Telegram import is available", e);
+            return "noHelper";
+        }
+    }
+
+    public async startTelegramImport(
+        onEvent: (event: TelegramImportEvent) => void,
+    ): Promise<TelegramImportConnection | Exclude<TelegramImportAvailability, "available">> {
+        this.onTelegramEvent = onEvent;
+        const availability: TelegramImportAvailability = await this.ipc.call("telegramStart");
+        if (availability !== "available") {
+            this.onTelegramEvent = undefined;
+            return availability;
+        }
+        return {
+            send: async (command) => (await this.ipc.call("telegramCommand", command)) === true,
+            takeFile: async (kind, id) => (await this.ipc.call("telegramTakeFile", kind, id)) ?? null,
+            end: async () => {
+                if (this.onTelegramEvent === onEvent) this.onTelegramEvent = undefined;
+                await this.ipc.call("telegramEnd");
+            },
+        };
     }
 
     public async openMediaPrivacySettings(kind: MediaAccessKind): Promise<void> {

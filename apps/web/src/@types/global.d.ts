@@ -57,7 +57,9 @@ type ElectronChannel =
     | "userAccessToken"
     | "homeserverUrl"
     | "serverSupportedVersions"
-    | "showToast";
+    | "showToast"
+    // Telement: what the desktop app's Telegram session tells the web app
+    | "telegramEvent";
 
 declare global {
     /**

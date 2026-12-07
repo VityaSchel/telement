@@ -92,6 +92,22 @@ export interface GifFrame {
     duration: number;
 }
 
+/** Whether the desktop app can import from the user's own Telegram account: it needs its helper and the app's credentials. */
+export type TelegramImportAvailability = "available" | "noHelper" | "notConfigured";
+
+/** What the desktop app's Telegram session tells the web app, by its `event` (see the helper's `protocol.rs`). */
+export type TelegramImportEvent = { event: string } & Record<string, unknown>;
+
+/** A running Telegram session in the desktop app, signed in to the user's account in memory. */
+export interface TelegramImportConnection {
+    /** Sends a command; false when the session is gone or the command isn't one the web app may send. */
+    send(command: Record<string, unknown>): Promise<boolean>;
+    /** Takes a downloaded file or preview, once. */
+    takeFile(kind: "file" | "thumb", id: string): Promise<Uint8Array<ArrayBuffer> | null>;
+    /** Logs out and deletes what was downloaded. */
+    end(): Promise<void>;
+}
+
 const UPDATE_DEFER_KEY = "mx_defer_update";
 
 /**
@@ -411,6 +427,24 @@ export default abstract class BasePlatform {
         frames: AsyncIterable<GifFrame>,
     ): Promise<CompressedMedia | null> {
         return null;
+    }
+
+    /**
+     * Whether this platform can import saved GIFs and sticker sets from the user's own Telegram account, which the
+     * desktop app does in its helper. A browser can't.
+     */
+    public async telegramImportAvailability(): Promise<TelegramImportAvailability> {
+        return "noHelper";
+    }
+
+    /**
+     * Starts a Telegram session in the desktop app. Its events go to `onEvent` from before it starts.
+     * @returns the session, or why the platform has none
+     */
+    public async startTelegramImport(
+        onEvent: (event: TelegramImportEvent) => void,
+    ): Promise<TelegramImportConnection | Exclude<TelegramImportAvailability, "available">> {
+        return "noHelper";
     }
 
     public overrideBrowserShortcuts(): boolean {
