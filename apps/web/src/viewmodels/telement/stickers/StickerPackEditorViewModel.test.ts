@@ -385,7 +385,7 @@ describe("StickerPackEditorViewModel", () => {
         expect(vm.getSnapshot().stickers).toHaveLength(MAX_STICKERS_PER_PACK);
         expect(vm.getSnapshot()).toMatchObject({
             canAdd: false,
-            note: { text: "120 of 120 stickers: a pack holds no more.", kind: "default" },
+            note: { text: "120 of 120 stickers", kind: "default" },
         });
     });
 
