@@ -70,8 +70,14 @@ vi.mock("./displayMediaCallback.js", () => ({
     consumeDisplayMediaCallback: vi.fn(),
 }));
 vi.mock("./config.js");
+vi.mock("./telement/mediaHelper.js", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("./telement/mediaHelper.js")>()),
+    findMediaHelper: vi.fn(() => "/resources/telement-media"),
+    compressMedia: vi.fn(),
+}));
 
 await import("./ipc.js");
+const { compressMedia, findMediaHelper } = await import("./telement/mediaHelper.js");
 
 const ARGS = ["@alice:example.org", "DEVICEID"];
 
@@ -441,5 +447,34 @@ describe("ipcCall: camera and microphone access", () => {
 
             expect(send).toHaveBeenCalledWith("ipcReply", { id: 29, reply: false, error: undefined });
         });
+    });
+});
+
+describe("ipcCall: compressMedia", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        (global as unknown as { mainWindow: unknown }).mainWindow = { webContents: { send } };
+    });
+
+    it("replies with what the media helper made of the file", async () => {
+        const compressed = { data: new Uint8Array([1]), mimetype: "image/jpeg", width: 2, height: 1 };
+        vi.mocked(compressMedia).mockResolvedValue(compressed);
+        const input = new Uint8Array([1, 2, 3]);
+
+        await callIpc("compressMedia", 30, ["image", input]);
+
+        expect(findMediaHelper).toHaveBeenCalled();
+        expect(compressMedia).toHaveBeenCalledExactlyOnceWith("/resources/telement-media", "image", input);
+        expect(send).toHaveBeenCalledWith("ipcReply", { id: 30, reply: compressed, error: undefined });
+    });
+
+    it("replies with an error for anything but a media kind and the file's bytes", async () => {
+        await callIpc("compressMedia", 31, ["video", new Uint8Array([1])]);
+        await callIpc("compressMedia", 32, ["gif", "/etc/passwd"]);
+
+        expect(compressMedia).not.toHaveBeenCalled();
+        const error = "Expected a media kind and the file's bytes";
+        expect(send).toHaveBeenCalledWith("ipcReply", { id: 31, reply: undefined, error });
+        expect(send).toHaveBeenCalledWith("ipcReply", { id: 32, reply: undefined, error });
     });
 });
