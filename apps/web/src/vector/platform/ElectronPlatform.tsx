@@ -23,12 +23,14 @@ import { uniqueId } from "lodash";
 import BasePlatform, {
     type CompressedMedia,
     type CompressibleMediaKind,
+    type GifFrame,
     type MediaAccessKind,
     type MediaAccessStatus,
     UpdateCheckStatus,
     type UpdateStatus,
 } from "../../BasePlatform";
 import type BaseEventIndexManager from "../../indexing/BaseEventIndexManager";
+import { frameRecordParts } from "../../telement/media/gifFrameRecords";
 import dis from "../../dispatcher/dispatcher";
 import SdkConfig from "../../SdkConfig";
 import { type IConfigOptions } from "../../IConfigOptions";
@@ -495,6 +497,34 @@ export default class ElectronPlatform extends BasePlatform {
         } catch (e) {
             logger.warn(`Failed to compress a ${kind}`, e);
             return null;
+        }
+    }
+
+    public async canMakeGifs(): Promise<boolean> {
+        try {
+            return (await this.ipc.call("hasMediaHelper")) === true;
+        } catch (e) {
+            logger.warn("Couldn't ask for the media helper", e);
+            return false;
+        }
+    }
+
+    public async makeGifFromFrames(
+        width: number,
+        height: number,
+        frames: AsyncIterable<GifFrame>,
+    ): Promise<CompressedMedia | null> {
+        const session: string | null = await this.ipc.call("beginGifFrames", width, height);
+        if (!session) return null;
+        let finished = false;
+        try {
+            for await (const part of frameRecordParts(width, height, frames)) {
+                if (!(await this.ipc.call("appendGifFrames", session, part))) return null;
+            }
+            finished = true;
+            return (await this.ipc.call("finishGifFrames", session)) ?? null;
+        } finally {
+            if (!finished) await this.ipc.call("cancelGifFrames", session).catch(() => {});
         }
     }
 

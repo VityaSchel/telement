@@ -84,6 +84,14 @@ export interface CompressedMedia {
     height: number;
 }
 
+/** A frame of an animation for the desktop app's media helper to make a GIF of. */
+export interface GifFrame {
+    /** Its pixels, row by row, as straight-alpha RGBA bytes. */
+    rgba: Uint8Array;
+    /** How long it shows, in seconds. */
+    duration: number;
+}
+
 const UPDATE_DEFER_KEY = "mx_defer_update";
 
 /**
@@ -379,6 +387,29 @@ export default abstract class BasePlatform {
      * @returns the compressed file, or null when there is no helper, or it left the file as it is or failed
      */
     public async compressMedia(kind: CompressibleMediaKind, file: Blob): Promise<CompressedMedia | null> {
+        return null;
+    }
+
+    /**
+     * Whether the desktop app's media helper can make GIFs, such as of the videos Telegram keeps GIFs as. A browser
+     * has no helper.
+     */
+    public async canMakeGifs(): Promise<boolean> {
+        return false;
+    }
+
+    /**
+     * Makes a GIF of decoded frames in the desktop app's media helper, which takes them a part at a time.
+     * @param width - the frames' width, in pixels
+     * @param height - the frames' height, in pixels
+     * @param frames - the frames, each of that size
+     * @returns the GIF, or null when there is no helper or it failed
+     */
+    public async makeGifFromFrames(
+        width: number,
+        height: number,
+        frames: AsyncIterable<GifFrame>,
+    ): Promise<CompressedMedia | null> {
         return null;
     }
 
