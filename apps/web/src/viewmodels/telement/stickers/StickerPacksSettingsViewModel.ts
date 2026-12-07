@@ -32,6 +32,8 @@ import {
 } from "../../../telement/stickers";
 import { importStickerZip, STICKER_ZIP_BOT } from "../../../telement/stickers/importStickerZip";
 import { openPackEditor } from "../../../telement/stickers/openPackEditor";
+import { openTelegramImportDialog } from "../../../telement/telegramImport/TelegramImportDialog";
+import PlatformPeg from "../../../PlatformPeg";
 import { openStickerPackSheet } from "../../../telement/stickers/StickerPackSheet";
 import { packIcon } from "./stickerItem";
 
@@ -49,7 +51,8 @@ type Row =
     | { kind: "legacy"; pack: ImagePack; item: StickerPackListItem };
 
 /**
- * View model of Settings › Stickers' pack list: "Create a pack", "Import from Telegram", then the packs the Stickers tab offers from the
+ * View model of Settings › Stickers' pack list: "Create a pack", "Import from your Telegram account" in the desktop app
+ * that can sign in to Telegram, "Import a zip from @bot", then the packs the Stickers tab offers from the
  * user's packs, in its order (the packs they made, their copies and the packs other clients enabled, then the legacy
  * personal pack until it is moved). Packs the user made open in the editor and are deleted after asking; the others
  * open in the pack preview and are removed with a toast. Moving a pack writes the order of every enabled pack
@@ -69,6 +72,13 @@ export class StickerPacksSettingsViewModel
         this.store = ImagePackStore.of(props.client);
         this.update();
         this.disposables.trackListener(this.store, ImagePackStoreEvent.Update, this.update);
+        void this.offerAccountImport();
+    }
+
+    /** Shows Import from your Telegram account where the desktop app can sign in to Telegram. */
+    private async offerAccountImport(): Promise<void> {
+        const availability = await PlatformPeg.get()?.telegramImportAvailability();
+        if (!this.isDisposed && availability === "available") this.snapshot.merge({ accountImport: true });
     }
 
     private description(pack: ImagePack, from?: string): string {
@@ -174,6 +184,10 @@ export class StickerPacksSettingsViewModel
 
     public importZip = (file: File): void => {
         void importStickerZip(this.props.client, file);
+    };
+
+    public importFromAccount = (): void => {
+        openTelegramImportDialog(this.props.client);
     };
 
     public openPack = (id: string): void => {

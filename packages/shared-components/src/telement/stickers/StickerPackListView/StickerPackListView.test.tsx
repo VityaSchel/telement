@@ -31,6 +31,7 @@ const { Default, UnavailableAndLegacy, RoomPacksReadOnly } = composeStories(stor
 class TestListViewModel implements StickerPackListViewModel {
     public readonly createPack = vi.fn();
     public readonly importZip = vi.fn<NonNullable<StickerPackListViewActions["importZip"]>>();
+    public readonly importFromAccount = vi.fn<NonNullable<StickerPackListViewActions["importFromAccount"]>>();
     public readonly openPack = vi.fn<StickerPackListViewActions["openPack"]>();
     public readonly runAction = vi.fn<StickerPackListViewActions["runAction"]>();
     public readonly movePack = vi.fn<StickerPackListViewActions["movePack"]>();
@@ -80,9 +81,16 @@ function textBox(node: Node): DOMRect {
 /** A pack's row by its name. */
 const row = (name: string): HTMLElement => screen.getByText(name).closest("li")!;
 
-/** The Import from Telegram row. */
+const ZIP_ROW = "Import a zip from @StickerZipBot";
+const ACCOUNT_ROW = "Import from your Telegram account";
+
+/** The bot's row. */
 const importRow = (): HTMLElement =>
-    screen.getByRole("button", { name: "Import from Telegram" }).closest<HTMLElement>("[data-settings-row]")!;
+    screen.getByRole("button", { name: ZIP_ROW }).closest<HTMLElement>("[data-settings-row]")!;
+
+/** The Import from your Telegram account row. */
+const accountRow = (): HTMLElement =>
+    screen.getByRole("button", { name: ACCOUNT_ROW }).closest<HTMLElement>("[data-settings-row]")!;
 
 /** Dispatches a drag event as the browser does, with a real DataTransfer that keeps what the drag set. */
 function drag(type: string, target: Element, transfer: DataTransfer, init: MouseEventInit = {}): void {
@@ -112,14 +120,36 @@ describe("StickerPackListView", () => {
         expect(card.bottom - row("Party time").getBoundingClientRect().bottom).toBe(4);
     });
 
-    it("puts Import from Telegram under Create a pack, in its style, over a line whose bot name links to the bot", () => {
+    it("puts the account's row under Create a pack, in its style, saying it signs in, and opens the dialog", async () => {
+        const { vm } = renderList({ importBot: "StickerZipBot", accountImport: true });
+        const create = screen.getByRole("button", { name: "Create a pack" });
+        const button = screen.getByRole("button", { name: ACCOUNT_ROW });
+        const box = accountRow().getBoundingClientRect();
+
+        expect(box.top).toBe(create.getBoundingClientRect().bottom);
+        expect(importRow().getBoundingClientRect().top).toBe(box.bottom);
+        expect(textBox(button).left).toBe(textBox(screen.getByText("Create a pack")).left);
+        expect(getComputedStyle(button).color).toBe(getComputedStyle(screen.getByText("Create a pack")).color);
+        expect(button).toHaveAccessibleDescription("Sign in to import your sticker sets and saved GIFs.");
+
+        await userEvent.click(button);
+        expect(vm.importFromAccount).toHaveBeenCalledTimes(1);
+    });
+
+    it("has no account's row outside the desktop app that can sign in to Telegram", () => {
+        renderList({ importBot: "StickerZipBot", accountImport: false });
+        expect(screen.queryByRole("button", { name: ACCOUNT_ROW })).toBeNull();
+        expect(screen.getByRole("button", { name: ZIP_ROW })).toBeVisible();
+    });
+
+    it("puts the bot's row under the account's, in Create a pack's style, over a line whose bot name links to the bot", () => {
         render(<Default />);
         const card = screen.getByTestId("card").getBoundingClientRect();
         const create = screen.getByRole("button", { name: "Create a pack" });
-        const button = screen.getByRole("button", { name: "Import from Telegram" });
+        const button = screen.getByRole("button", { name: ZIP_ROW });
         const box = importRow().getBoundingClientRect();
 
-        expect(box.top).toBe(create.getBoundingClientRect().bottom);
+        expect(box.top).toBe(accountRow().getBoundingClientRect().bottom);
         expect([box.left - card.left, card.right - box.right]).toEqual([4, 4]);
         // The icon and the label where Create a pack has its own, the icon centered on the two lines
         const createIcon = create.querySelector("svg")!.getBoundingClientRect();
@@ -164,7 +194,7 @@ describe("StickerPackListView", () => {
         expect(externalIcon.getBoundingClientRect().left).toBeGreaterThan(textBox(link.firstChild!).right);
     });
 
-    it("picks a zip from anywhere on the Import from Telegram row but the bot's link, and imports it", async () => {
+    it("picks a zip from anywhere on the bot's row but the bot's link, and imports it", async () => {
         await page.viewport(1024, 768);
         const { vm } = renderList({ importBot: "StickerZipBot" });
         const input = importRow().querySelector<HTMLInputElement>("input[type=file]")!;
@@ -175,7 +205,7 @@ describe("StickerPackListView", () => {
         const box = importRow().getBoundingClientRect();
         const end = document.elementFromPoint(box.right - 8, box.top + box.height / 2);
         const link = screen.getByRole("link", { name: "@StickerZipBot" }).getBoundingClientRect();
-        expect(end).toBe(screen.getByRole("button", { name: "Import from Telegram" }));
+        expect(end).toBe(screen.getByRole("button", { name: ZIP_ROW }));
         expect(document.elementFromPoint(link.left + link.width / 2, link.top + link.height / 2)).toBe(
             screen.getByRole("link"),
         );
@@ -221,7 +251,8 @@ describe("StickerPackListView", () => {
 
         render(<RoomPacksReadOnly />);
         expect(screen.getAllByRole("button", { name: "Create a pack" })).toHaveLength(1);
-        expect(screen.queryByRole("button", { name: "Import from Telegram" })).toBeNull();
+        expect(screen.queryByRole("button", { name: ZIP_ROW })).toBeNull();
+        expect(screen.queryByRole("button", { name: ACCOUNT_ROW })).toBeNull();
         expect(screen.getByRole("button", { name: "Add to my stickers Trail days" })).toBeVisible();
     });
 

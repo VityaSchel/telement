@@ -42,12 +42,20 @@ const PACKS: StickerPackListItem[] = [
 const StickerPackListViewWrapperImpl = ({
     createPack,
     importZip,
+    importFromAccount,
     openPack,
     runAction,
     movePack,
     ...snapshot
 }: StickerPackListViewProps): ReactNode => {
-    const vm = useMockedViewModel(snapshot, { createPack, importZip, openPack, runAction, movePack });
+    const vm = useMockedViewModel(snapshot, {
+        createPack,
+        importZip,
+        importFromAccount,
+        openPack,
+        runAction,
+        movePack,
+    });
     return (
         <SettingsStoryCard>
             <StickerPackListView vm={vm} />
@@ -66,6 +74,7 @@ const meta = {
         packs: PACKS,
         createPack: fn(),
         importZip: fn(),
+        importFromAccount: fn(),
         openPack: fn(),
         runAction: fn(),
         movePack: fn(),
@@ -76,11 +85,12 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * Settings › Stickers: Create a pack, Import from Telegram with how to get a zip from the bot, whose name is a link
- * leaving the app, underlined with the external icon, the packs the user made with Delete, and a copy with Remove.
+ * Settings › Stickers in the desktop app: Create a pack, Import from your Telegram account, Import a zip from the bot
+ * with how to get one, whose name is a link leaving the app, underlined with the external icon, the packs the user made
+ * with Delete, and a copy with Remove.
  */
 export const Default: Story = {
-    args: { importBot: "StickerZipBot" },
+    args: { importBot: "StickerZipBot", accountImport: true },
 };
 
 /** A pack in a room the user isn't in, and the legacy personal pack of older apps. */

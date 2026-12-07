@@ -8,6 +8,7 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mockPlatformPeg, unmockPlatformPeg } from "test-utils";
 import { EventType } from "matrix-js-sdk/src/matrix";
 
 import Modal from "../../../Modal";
@@ -20,6 +21,7 @@ import { moveLegacyPack, removeStickerPack } from "../../../telement/stickers/st
 import { openPackEditor } from "../../../telement/stickers/openPackEditor";
 import { importStickerZip } from "../../../telement/stickers/importStickerZip";
 import { openStickerPackSheet } from "../../../telement/stickers/StickerPackSheet";
+import { openTelegramImportDialog } from "../../../telement/telegramImport/TelegramImportDialog";
 import {
     makeRoom,
     ME,
@@ -37,6 +39,7 @@ vi.mock("../../../telement/stickers/importStickerZip", async (importOriginal) =>
     importStickerZip: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("../../../telement/stickers/StickerPackSheet", () => ({ openStickerPackSheet: vi.fn() }));
+vi.mock("../../../telement/telegramImport/TelegramImportDialog", () => ({ openTelegramImportDialog: vi.fn() }));
 vi.mock("../../../telement/stickers/stickerPackActions", async (importOriginal) => ({
     ...(await importOriginal<object>()),
     removeStickerPack: vi.fn(() => Promise.resolve()),
@@ -192,6 +195,22 @@ describe("StickerPacksSettingsViewModel", () => {
         vm.importZip(zip);
 
         expect(importStickerZip).toHaveBeenCalledWith(test.client, zip);
+    });
+
+    it("offers Import from your Telegram account only where the desktop app can sign in to Telegram", async () => {
+        const telegramImportAvailability = vi.fn(async () => "notConfigured");
+        mockPlatformPeg({ telegramImportAvailability });
+        createVm();
+        await vi.waitFor(() => expect(telegramImportAvailability).toHaveBeenCalled());
+        expect(vm.getSnapshot().accountImport).toBeUndefined();
+        vm.dispose();
+
+        telegramImportAvailability.mockResolvedValue("available");
+        createVm();
+        await vi.waitFor(() => expect(vm.getSnapshot().accountImport).toBe(true));
+        vm.importFromAccount();
+        expect(openTelegramImportDialog).toHaveBeenCalledWith(test.client);
+        unmockPlatformPeg();
     });
 
     it("removes a copy at once, saying so", async () => {

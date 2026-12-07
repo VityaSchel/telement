@@ -58,6 +58,11 @@ export interface StickerPackListViewSnapshot {
      * the Create a pack row, saying to send it a sticker; absent where packs aren't imported, as in a room's settings.
      */
     importBot?: string;
+    /**
+     * Whether an "Import from your Telegram account" row shows above the bot's row, in the desktop app that can sign in
+     * to Telegram.
+     */
+    accountImport?: boolean;
     packs: StickerPackListItem[];
     /** What the card says when there are no packs and no Create a pack row. */
     emptyText?: string;
@@ -67,8 +72,10 @@ export interface StickerPackListViewSnapshot {
 
 export interface StickerPackListViewActions {
     createPack: () => void;
-    /** Imports the zip the Telegram bot sent, picked from the Import from Telegram row. */
+    /** Imports the zip the Telegram bot sent, picked from the bot's row. */
     importZip?: (file: File) => void;
+    /** Opens the Import from Telegram dialog, from the Import from your Telegram account row. */
+    importFromAccount?: () => void;
     openPack: (id: string) => void;
     /** Runs a pack's {@link StickerPackListItem.action}. */
     runAction: (id: string) => void;
@@ -88,9 +95,36 @@ interface ImportRowProps {
 }
 
 /**
- * The Import from Telegram row: its label in the accent, as the Create a pack row's, over a line saying to send a
- * sticker to the bot, whose name links to the bot in Telegram, underlined with the external icon as every link that
- * leaves the app. The label is the button that picks the zip, and the whole row takes its clicks but for the link's.
+ * The Import from your Telegram account row: its label in the accent, as the Create a pack row's, over a line saying it
+ * signs in to import the sticker sets and saved GIFs. The label is the button that opens the dialog.
+ */
+function AccountImportRow({ onImport }: Readonly<{ onImport: () => void }>): JSX.Element {
+    const descriptionId = useId();
+    return (
+        <div className={classNames(rowStyles.row, rowStyles.twoLine, styles.importRow)} data-settings-row="">
+            <DownloadIcon className={styles.importIcon} aria-hidden />
+            <span className={rowStyles.text}>
+                <button
+                    type="button"
+                    className={classNames(rowStyles.label, styles.importButton)}
+                    aria-describedby={descriptionId}
+                    onClick={onImport}
+                >
+                    {_t("telement|stickers|import_from_account")}
+                </button>
+                <span id={descriptionId} className={classNames(rowStyles.description, styles.importDescription)}>
+                    {_t("telement|stickers|import_from_account_description")}
+                </span>
+            </span>
+        </div>
+    );
+}
+
+/**
+ * The bot's row, "Import a zip from @bot": its label in the accent, as the Create a pack row's, over a line saying to
+ * send a sticker to the bot, whose name links to the bot in Telegram, underlined with the external icon as every link
+ * that leaves the app. The label is the button that picks the zip, and the whole row takes its clicks but for the
+ * link's.
  */
 function ImportRow({ bot, onImport }: Readonly<ImportRowProps>): JSX.Element {
     const input = useRef<HTMLInputElement>(null);
@@ -105,7 +139,7 @@ function ImportRow({ bot, onImport }: Readonly<ImportRowProps>): JSX.Element {
                     aria-describedby={descriptionId}
                     onClick={() => input.current?.click()}
                 >
-                    {_t("telement|stickers|import_from_telegram")}
+                    {_t("telement|stickers|import_zip_from_bot", { bot })}
                 </button>
                 <span id={descriptionId} className={classNames(rowStyles.description, styles.importDescription)}>
                     {_t(
@@ -141,12 +175,12 @@ function ImportRow({ bot, onImport }: Readonly<ImportRowProps>): JSX.Element {
 
 /**
  * A list of sticker packs on a settings card, as Telegram lists its sticker sets: an optional "Create a pack" row in
- * the accent at the top, and an optional "Import from Telegram" row under it, then each pack as a 52px row with its 36px icon, its name and a second line, which opens the
+ * the accent at the top, and optional "Import from your Telegram account" and "Import a zip from @bot" rows under it, then each pack as a 52px row with its 36px icon, its name and a second line, which opens the
  * pack, and a text button at its end (Delete in red, Remove, Edit or Add in the accent). Packs that can move are
  * dragged to another place, or moved with Alt and the up and down arrow keys.
  */
 export function StickerPackListView({ vm }: Readonly<StickerPackListViewProps>): JSX.Element {
-    const { createLabel, importBot, packs, emptyText, busyId } = useViewModel(vm);
+    const { createLabel, importBot, accountImport, packs, emptyText, busyId } = useViewModel(vm);
     const movable = packs.filter((pack) => pack.movable).map((pack) => pack.id);
     const { getItemProps } = useReorder({ ids: movable, onMove: vm.movePack });
 
@@ -157,6 +191,7 @@ export function StickerPackListView({ vm }: Readonly<StickerPackListViewProps>):
                     {createLabel}
                 </ActionRowView>
             )}
+            {accountImport && vm.importFromAccount && <AccountImportRow onImport={vm.importFromAccount} />}
             {importBot && vm.importZip && <ImportRow bot={importBot} onImport={vm.importZip} />}
             {packs.length === 0 && !createLabel && emptyText && (
                 <p className={classNames(rowStyles.row, styles.empty)}>{emptyText}</p>
