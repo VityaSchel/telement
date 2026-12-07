@@ -1888,36 +1888,78 @@ Do not repeat:
   test's drawer screenshot have Linux baselines (2026-11-30), made as the sticker ones were. Retry is accent text, so
   the stories with it turn off axe's contrast rule (the accent's accepted 4.1:1).
 
-- **Importing GIFs from Telegram** (2026-12-07, pick 4 a of the media compression picks): the user forwards GIFs to
-  @stickerszipbot, which sends them back as `gifs.zip` a few seconds after the last one (version 2 of its format:
-  `"content": "gifs"` and a `gifs` list; past 200 GIFs or 48 MB as `gifs-1.zip`, `gifs-2.zip`…), and imports the zip
-  from the same "Import from Telegram" row of Settings › Stickers as a sticker set's, whose text is unchanged.
-    - `importStickerZip` reads only the manifest first (`isGifZip`) and hands a zip of GIFs to `importGifZip`;
-      `parseGifZip` checks every entry before extracting any (the bot's names `001.mp4`/`001.gif`, 201 entries, 20 MB
-      an entry, 64 MB in all) and each file's first bytes against its kind. A Telement without version 2 refuses the
-      zip as "This zip needs a newer version of Telement."
-    - Telegram keeps GIFs as H.264 MP4s. `mp4Samples.ts` reads a flat MP4's sample tables (`avc1`/`avc3` only,
-      every box and table checked against the file), and `decodeMp4Frames.ts` decodes them with the browser's own
-      decoder (WebCodecs, which Electron builds with H.264), scaled within 480 pixels and at most 30 frames a second,
-      a few frames ahead of the media helper. The platform's `makeGifFromFrames` sends the frames in parts of about
-      16 MB (`gifFrameRecords.ts`) to the main process, which writes them to one raw frames file (`FrameSessions` in
-      `mediaHelper.ts`, 640 MB at most, dropped after two idle minutes) for the helper's `frames` command. A GIF that
-      Telegram kept as a GIF is re-encoded with `compressMedia` and kept as it was when that isn't smaller. The web
-      app, which has no helper, says "Importing GIFs needs the Telement desktop app."
-    - Each GIF is uploaded unencrypted, as the user's GIFs are account data, and recorded with `source`:
-      `sha256:` and the hash of Telegram's file, so that a later import skips it. The new ones join the user's GIFs
-      first, in the zip's order, in one account data write. The list now keeps 200 GIFs, as Telegram does with
-      Premium (25 without), about 60 KB of account data.
-    - A toast counts the GIFs as they are made ("Importing GIFs… 3 of 12"), then says how it went: "12 GIFs added to
-      your GIFs.", with "2 couldn't be imported." after it when some failed, "These GIFs are already in your GIFs."
-      or "None of these GIFs could be imported."
-    - Measured with the helper on six GIPHY MP4s decoded to frames: 577 KB → 191 KB, 3.3 MB → 1.3 MB and
-      5.9 MB → 2.0 MB against GIPHY's own GIFs; a busy 25-frame one came out at 613 KB from a 498 KB MP4.
-    - Tests: unit tests of the zip (`parseGifZip.test.ts`), the MP4 tables on a small ffmpeg-made H.264 file with
-      B-frames (`test/unit-tests/gifs/telegram-gif.mp4`), the frame records, the user's GIFs and the import
-      (`importGifZip.test.ts`, with the decoder and platform mocked), the routing in `importStickerZip.test.ts`, a
-      browser test decoding the MP4 (`decodeMp4Frames.test.browser.ts`), and Desktop tests of the frame sessions with
-      a stand-in helper and with the real one.
+- **Importing from a Telegram account** (2026-12-07, the user's decision after pick 4 a of the media compression
+  picks): Desktop signs in to the user's own Telegram account with Telegram's user API and imports their saved GIFs
+  and installed sticker sets. The bot route for GIFs (forwarded GIFs sent back as a zip) was dropped before it shipped.
+    - Dialog (the user's picks of 2026-12-07, https://claude.ai/artifact/MV5PFuTAqYDBrqfUk7mbBe): Settings › Stickers has
+      two rows under Create a pack, "Import from your Telegram account" ("Sign in to import your sticker sets and saved
+      GIFs.", only in the desktop app that has the helper and the credentials) and "Import a zip from @stickerszipbot"
+      (the bot's row, renamed). The first opens "Import from Telegram" (560px), which opens on a QR code on a white tile
+      beside three steps (Open Telegram on your phone, Settings › Devices › Link Desktop Device, point the phone at the
+      code), "Sign in with phone number" at the start of the button row and Cancel at its end; the phone number (its
+      calling code first, from the locale's country), the code and the 2FA password are the other way, with "Sign in
+      with a QR code" back. A line under sign-in says "Telement signs in only to read your sticker sets and saved GIFs.
+      The session stays in memory and ends when the import does." Signed in, "Signed in as +49 151 •••• 4417. Choose
+      what to import." over a checklist: Saved GIFs first (the first GIF's frame with a GIF badge, "124 GIFs"), then
+      each sticker set (its first sticker's preview, title, "18 stickers" and "· Animated" or "· Video"), everything new
+      ticked, what was imported before unticked and marked Imported, and "Import N", with "Select all" above the list's
+      end (2026-12-07, the user's ask after the first real import), "Deselect all" once everything new is ticked, shown
+      when there are two items or more. Then the download's and the import's progress, and what was added, ending
+      "Telement signed out of Telegram." Closing the dialog at any point signs out (the user's pick: always). Sets go in
+      at once as new packs, without the pack editor's review a zip's set gets (the user's decision of 2026-12-07: they
+      are the user's own Telegram sets, editable later in Settings › Stickers). The import belongs to the dialog, not
+      its view (`openTelegramImportDialog` makes it and ends it when the dialog closes), since a dialog opened over this
+      one unmounts its view: the first real import opened the pack editor per set, which unmounted the view, ended the
+      session and came back to the QR code after the first set. The view is `TelegramImportView` in shared-components; the view model
+      (`viewmodels/telement/telegramImport/TelegramImportViewModel.ts`) draws the QR code with `qrcode` and masks the
+      phone number; `static/telegramLoginQr.png` is only the stories' stand-in QR code.
+    - Native: the media helper's `telegram` command (grammers 0.12, MIT or Apache-2.0) speaks JSON lines on stdin and
+      stdout (`native/telement-media/src/telegram/protocol.rs`): `start` (the app's API ID and hash, the download
+      folder), sign-in by phone number, code and 2FA password (SRP), or by QR code (`tg://login?token=…`, a new one
+      when it expires, moving to the account's data center), `library` (`messages.getSavedGifs`,
+      `messages.getAllStickers`, then `messages.getStickerSet` for each set's stickers and emoji; custom emoji sets from
+      `messages.getEmojiStickers` are only listed, for a later feature; three sets asked for at once), `thumbs`,
+      `download` (five files at once, with progress, and one retry with a fresh file reference when Telegram says it
+      expired), `cancel` and `logout`. Previews download beside whatever command runs (four at once), so the list fills
+      while the sets still load and Import is never refused as busy. A preview is the smallest of Telegram's preview
+      files that is at least 96px (else the largest), else a cached image, else the stripped preview made a whole JPEG
+      again (`stripped.rs`), else the document itself when it is at most 1 MB, whose type is read from its first
+      bytes: a GIF's MP4 then shows its first frame (`videoStill.ts`, the browser's decoder), a TGS nothing. The first
+      file of each data center goes alone, as it copies the session's authorization there. A flood wait of up to 60
+      seconds is sat out (a `waiting` event, up to three times per call), a longer one ends the step with its seconds.
+      grammers asks for 512 KB per request, its largest, which already covers a sticker or most GIFs in one request. Errors are codes the
+      dialog can word: `invalidPhone`, `codeInvalid`, `codeExpired`, `passwordInvalid`, `floodWait` with its seconds,
+      `network` and so on. The Telegram calls sit behind a trait, so `cargo test` drives the whole protocol with a
+      fake; one ignored test asks Telegram for a QR token when `TELEMENT_TELEGRAM_API_ID` and `_HASH` are set.
+    - Privacy: the session lives in memory only (grammers' `MemorySession`), never on disk, and logs out
+      (`auth.logOut`) on `logout`, when its stdin closes and on SIGTERM, SIGHUP or Ctrl-C. The helper never writes
+      phone numbers, codes, passwords, tokens or files' contents to its logs, and its output to Desktop carries only the
+      account's phone number (for the masked "Signed in as") and an unknown error's name as Telegram gives it. Telegram shows the user a new login from "Telement Desktop", which ends with the import.
+    - The app's API ID and hash come from my.telegram.org, as `telegram_api_id` and `telegram_api_hash` in
+      `release/config.local.json` or `TELEMENT_TELEGRAM_API_ID` and `TELEMENT_TELEGRAM_API_HASH`, as the GIPHY key
+      does; a build without them says so, and Desktop answers `notConfigured`.
+    - Desktop: `TelegramBridge` (`src/telement/telegramSession.ts`) runs one session at a time in a temporary folder,
+      lets the web app send only the sign-in, library, thumbs, download and cancel commands (checked field by field;
+      `start` and `logout` are its own), passes the helper's events on the `telegramEvent` channel without the files'
+      paths, and hands each downloaded file or preview over once (`telegramTakeFile`), deleting it. Ending writes
+      `logout` and waits up to 12 seconds; when the app quits it writes `logout`, closes the helper's input and deletes
+      the folder at once, and the helper logs out on its own.
+    - Web: `TelegramImport` (`src/telement/telegramImport/`) is the state machine the dialog will drive: unsupported,
+      starting, phone, qr, code, password, loading, choosing (each set's stickers fill in as they come, then
+      `complete`), downloading, importing, done and error, with `subscribe` for `useSyncExternalStore`. Saved GIFs go
+      through `importTelegramGifs`: an MP4 is decoded with WebCodecs (`mp4Samples.ts`, `decodeMp4Frames.ts`) and the
+      helper's `frames` command makes the GIF; a GIF Telegram kept as a GIF is re-encoded, kept as it was when that
+      isn't smaller. Each is uploaded unencrypted and recorded with `source` `telegram:` and the document's ID, so a
+      later import skips it before downloading; the new ones join the user's GIFs first, in one write (200 kept, as
+      Telegram does with Premium). A sticker set becomes the same parsed set a zip gives (`telegramStickerSet`) and is
+      saved by `saveImportedSet` (`stickers/saveImportedSet.ts`): split into packs as a zip's set is, its stickers made
+      ready and uploaded four at a time as the editor does, a sticker that fails left out, each pack written new. The
+      importing progress counts GIFs and stickers. The session logs out when the import is done.
+    - Tests: `cargo test` (the protocol and the session with a fake Telegram), Desktop tests of the bridge with a
+      stand-in helper (`telegramSession.test.ts`) and of the config, and unit tests of the state machine
+      (`TelegramImport.test.ts`), the sets (`telegramStickerSet.test.ts`), the GIFs (`importGifs.test.ts`), the view
+      model and the settings rows, browser tests of `TelegramImportView` and the rows, and Storybook baselines of every
+      step of the dialog; the MP4 decode's browser test and the frame sessions' tests are kept from the GIF zip work.
 
 ### One emoji / stickers / GIF drawer and the composer
 
@@ -2903,8 +2945,9 @@ Deferred work:
 | 2026-12-07 | Releases are numbered on Element's version from 1 (1.12.37-1): the updaters rank a bare 1.12.37 above 1.12.37-2.                                | [Versions and release tags](#versions-and-release-tags)                              |
 | 2026-12-07 | Desktop updates from the latest Forgejo release: Squirrel.Mac on macOS, electron-updater on Windows, apt from Forgejo for the deb.              | [Updates](#updates)                                                                  |
 | 2026-12-07 | Desktop compresses pictures and GIFs (gifski) in a native Rust helper before sending them; the original goes when it is smaller.                | [Media helper](#media-helper)                                                        |
-| 2026-12-07 | Upload dialog: ticked "Compress images", "4.82 MB → 412 KB", last choice kept per device; GIF zips via Settings › Stickers.                     | [Media helper](#media-helper)                                                        |
-| 2026-12-07 | GIFs forwarded to @stickerszipbot import from the Import from Telegram row into the user's GIFs (200 kept), made into GIFs by the helper.       | [GIFs](#gifs)                                                                        |
+| 2026-12-07 | Upload dialog: ticked "Compress images", "4.82 MB → 412 KB", last choice kept per device; Telegram import in Settings › Stickers.               | [Media helper](#media-helper)                                                        |
+| 2026-12-07 | Saved GIFs and sticker sets import from the user's own Telegram account, signed in in memory in Desktop's helper; no bot zip.                   | [GIFs](#gifs)                                                                        |
+| 2026-12-07 | Sets from the Telegram account import go in at once as new packs, without the pack editor; the checklist has Select all.                       | [GIFs](#gifs)                                                                        |
 
 ## Upstream merge log
 
