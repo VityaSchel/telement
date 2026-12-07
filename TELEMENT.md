@@ -478,7 +478,10 @@ What Telement changes in Element's behavior, apart from the features described f
 - **Compressed pictures and GIFs** (2026-12-07): Desktop compresses what the user sends as Telegram does, in a native
   helper (see [media helper](#media-helper)): a still picture is scaled down to at most 2560 pixels and re-encoded, and
   a GIF, picked from GIPHY or sent as a file, re-encoded with gifski. Whichever file is smaller goes, so a picture or
-  GIF that wouldn't shrink is sent as it is. The browser build has no helper and sends files as they are.
+  GIF that wouldn't shrink is sent as it is. The browser build has no helper and sends files as they are. The upload
+  dialog of a picture or a GIF has a "Compress images" checkbox at the start of its button row, ticked by default, and
+  shows what the upload will weigh ("4.82 MB → 412 KB"); unticking it sends the original, and the next uploads on that
+  device start as it was left.
 - **Defaults:** GIFs and video messages autoplay (video messages since 2026-12-02), and the message layout is bubbles.
   With reduced motion, "Autoplay GIFs" is off and can't be turned on, as "Autoplay video messages", "Show chat effects"
   and the sticker looping switch: GIFs and video messages in chats show their first frame and play while hovered
@@ -855,7 +858,17 @@ Desktop compresses pictures and GIFs before they are sent (2026-12-07) in `telem
   renamed for its type (`Screenshot.png` → `Screenshot.jpg`). Files the user sends are compressed after the upload
   dialog, before their upload starts; a GIF from GIPHY while the upload bar says "Preparing GIF…", and the user's GIFs
   keep the copy that was sent. GIFs sent again from the user's GIFs aren't compressed again. The device setting
-  `Media.compress` (on) turns it off; nothing shows it yet, as the send dialog's choice to send the original will.
+  `Media.compress` (on) turns it off.
+- **Compress images** (2026-12-07, the user's picks from the media compression picks page): `UploadConfirmDialog`
+  shows a "Compress images" checkbox (`StyledCheckbox`, Compound's) in the footer's start slot, as Telegram Desktop's
+  send dialog does, for a still picture or a GIF on Desktop (`canCompress`: not in a browser, not for video, audio and
+  other files, not for an animated PNG or WebP). It is ticked as `Media.compress` is, and ticking or unticking it sets
+  that setting, so each device remembers the last choice. While it is ticked, `useUploadCompression` has the helper
+  compress the file as the dialog opens: the file line shows its size until the copy is ready, then "4.82 MB → 412 KB",
+  or only the size when the copy isn't smaller. Upload hands the dialog's file to `ContentMessages` (the third value
+  of its `onFinished`): the copy, waited for if Upload comes first, or the original when it is unticked, so nothing is
+  compressed twice. Unticking shows the original's size again and keeps the copy for ticking again. Files after "Upload
+  all" skip the dialog and follow `Media.compress`.
 - **Building:** `build.sh` runs `node telement/native.ts`, which builds the helper for every target Telement releases
   into `native/bin/<os>-<arch>` (ignored by git): `mac-arm64` and `mac-x64` with cargo (macOS 12 and later),
   `win-x64` (`x86_64-pc-windows-gnu`) and `linux-x64` (`x86_64-unknown-linux-musl`, a static binary for any
@@ -2859,6 +2872,7 @@ Deferred work:
 | 2026-12-07 | Releases are numbered on Element's version from 1 (1.12.37-1): the updaters rank a bare 1.12.37 above 1.12.37-2.                                | [Versions and release tags](#versions-and-release-tags)                              |
 | 2026-12-07 | Desktop updates from the latest Forgejo release: Squirrel.Mac on macOS, electron-updater on Windows, apt from Forgejo for the deb.              | [Updates](#updates)                                                                  |
 | 2026-12-07 | Desktop compresses pictures and GIFs (gifski) in a native Rust helper before sending them; the original goes when it is smaller.                | [Media helper](#media-helper)                                                        |
+| 2026-12-07 | Upload dialog: ticked "Compress images", "4.82 MB → 412 KB", last choice kept per device; GIF zips via Settings › Stickers.                     | [Media helper](#media-helper)                                                        |
 
 ## Upstream merge log
 
