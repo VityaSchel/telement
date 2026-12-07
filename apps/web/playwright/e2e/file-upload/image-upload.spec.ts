@@ -21,7 +21,7 @@ test.describe("Image Upload", () => {
         // Wait until configuration is finished
         await expect(
             page
-                .locator(".mx_GenericEventListSummary[data-layout='group'] .mx_GenericEventListSummary_summary")
+                .locator(".mx_GenericEventListSummary .mx_GenericEventListSummary_summary")
                 .getByText(`${user.displayName} created and configured the room.`),
         ).toBeVisible();
     });
