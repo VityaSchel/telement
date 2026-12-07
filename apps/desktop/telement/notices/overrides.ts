@@ -89,6 +89,7 @@ const PACKAGES_WITHOUT_LICENSE_FILE: Record<string, Override> = {
     "html-parse-stringify": { license: "MIT", texts: ["texts/html-parse-stringify.txt"] },
     "indexof": { license: "MIT", texts: ["texts/indexof.txt"] },
     "jsrsasign": { texts: ["texts/jsrsasign.txt"] },
+    "lazy-val": { texts: [MIT], copyright: "Copyright (c) Vladimir Krivosheev" },
     "matrix-web-i18n": APACHE_LICENSED,
     "react-blurhash": { texts: [MIT], copyright: "Copyright (c) nygardk" },
     "react-property": { sameAs: "react" },

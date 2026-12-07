@@ -5,14 +5,15 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import { app, autoUpdater, ipcMain } from "electron";
-import fs from "node:fs/promises";
+import { app, ipcMain } from "electron";
 import os from "node:os";
 
-import { getSquirrelExecutable } from "./squirrelhooks.js";
 import { _t } from "./language-helper.js";
 import { initialisePromise } from "./ipc.js";
 import { getConfig } from "./config.js";
+import { autoUpdater } from "./telement/autoUpdater.js";
+import { isInstalledByNsis } from "./telement/nsisUpdater.js";
+import { updateFeedUrl } from "./telement/updateFeed.js";
 
 const UPDATE_POLL_INTERVAL_MS = 60 * 60 * 1000;
 const INITIAL_UPDATE_DELAY_MS = 30 * 1000;
@@ -80,26 +81,12 @@ export async function start(updateBaseUrl: string): Promise<void> {
     }
 
     try {
-        let url: string;
-        let serverType: "json" | undefined;
+        // Telement: the feeds are assets of the latest release, see telement/updateFeed.ts
+        const feed = updateFeedUrl(updateBaseUrl, process.platform, process.arch);
 
-        if (process.platform === "darwin") {
-            // On macOS it takes a JSON file with a map between versions and their URLs
-            url = `${updateBaseUrl}macos/releases.json`;
-            serverType = "json";
-        } else if (process.platform === "win32") {
-            // On windows it takes a base path and looks for files under that path.
-            url = `${updateBaseUrl}win32/${process.arch}/`;
-        } else {
-            // Squirrel / electron only supports auto-update on these two platforms.
-            // I'm not even going to try to guess which feed style they'd use if they
-            // implemented it on Linux, or if it would be different again.
-            return;
-        }
-
-        if (url) {
-            console.log(`Update URL: ${url}`);
-            autoUpdater.setFeedURL({ url, serverType });
+        if (feed) {
+            console.log(`Update URL: ${feed.url}`);
+            autoUpdater.setFeedURL(feed);
             // We check for updates ourselves rather than using 'updater' because we need to
             // do it in the main process (and we don't really need to check every 10 minutes:
             // every hour should be just fine for a desktop app)
@@ -128,16 +115,12 @@ async function available(): Promise<boolean> {
         return false;
     }
 
-    if (process.platform === "win32") {
-        try {
-            await fs.access(getSquirrelExecutable());
-        } catch {
-            console.warn("Squirrel not found, auto update not supported");
-            return false;
-        }
+    if (process.platform === "win32" && !isInstalledByNsis(process.execPath, app.getName())) {
+        console.warn("Not installed by the installer, auto update not supported");
+        return false;
     }
 
-    // Otherwise we're either on macOS or Windows with Squirrel
+    // Otherwise we're either on macOS or Windows installed by the installer
     if (process.platform === "darwin") {
         // OS release returns the Darwin kernel version, not the macOS version, see
         // https://en.wikipedia.org/wiki/Darwin_(operating_system)#Release_history to interpret it

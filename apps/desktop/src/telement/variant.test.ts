@@ -39,6 +39,7 @@ interface PackagingConfig {
     mac: { extendInfo: Record<string, unknown> };
     dmg: { format: string };
     toolsets: { nsis: string };
+    win: { publish: { provider: string; url: string; channel: string } };
     linux: { executableName: string; extraFiles: { from: string; to: string }[] };
     deb: { depends: string[]; recommends: string[]; synopsis: string; fpm: string[] };
 }
@@ -192,8 +193,12 @@ describe("Telement desktop variant", () => {
         expect(branding?.logo_link_url).toBe(config.oidc_metadata.client_uri);
     });
 
-    it.each(["update_base_url", "map_style_url"])("does not use Element's %s", (key) => {
-        expect(config[key]).toBeUndefined();
+    it("does not use Element's map_style_url", () => {
+        expect(config.map_style_url).toBeUndefined();
+    });
+
+    it("takes updates from Telement's releases, not Element's", () => {
+        expect(config.update_base_url).toMatch(/^https:\/\/git\.hloth\.dev\/valegram\/telement\/releases\//);
     });
 
     it("names the homeserver matrix.org even when an offline start can't look it up, like Element's config", () => {
@@ -427,6 +432,16 @@ describe("Telement desktop variant", () => {
         // The default toolset's makensis for macOS is x86_64 only, and needs Rosetta on Apple silicon
         it("makes Windows installers with NSIS 3.12, whose makensis runs natively on either Mac architecture", () => {
             expect(packaging.toolsets.nsis).toBe("1.2.1");
+        });
+
+        // electron-updater finds its cache directory in the app-update.yml that the publish configuration makes
+        // electron-builder write. The feed it names is the one updater.ts sets.
+        it("has Windows installers check the feed of the latest release", () => {
+            expect(packaging.win.publish).toEqual({
+                provider: "generic",
+                url: config.update_base_url,
+                channel: "telement-windows-x86_64",
+            });
         });
 
         // Seshat loads the build for the architecture that the app runs on, which is the app's own, also under Rosetta

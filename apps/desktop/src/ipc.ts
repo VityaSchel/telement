@@ -7,7 +7,6 @@ Please see LICENSE files in the repository root for full details.
 
 import {
     app,
-    autoUpdater,
     desktopCapturer,
     ipcMain,
     powerSaveBlocker,
@@ -23,6 +22,8 @@ import { randomArray } from "./utils.js";
 import { consumeDisplayMediaCallback } from "./displayMediaCallback.js";
 import Store, { clearData } from "./store.js";
 import { getConfig } from "./config.js";
+// Telement: the updater that has the feed, which isn't Electron's on Windows
+import { autoUpdater } from "./telement/autoUpdater.js";
 
 // Telement: the panes of System Settings that allow the app to use the camera or the microphone
 const MAC_MEDIA_PRIVACY_SETTINGS = {

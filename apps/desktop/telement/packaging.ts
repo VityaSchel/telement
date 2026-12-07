@@ -11,6 +11,8 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+import { WINDOWS_CHANNEL } from "../src/telement/updateFeed.ts";
+
 /** The parts of electron-builder's configuration that Telement changes. */
 interface PackagingConfiguration {
     extraMetadata: { name: string; productName: string; description: string; version?: string };
@@ -18,6 +20,7 @@ interface PackagingConfiguration {
     beforePack?: Configuration["beforePack"];
     afterPack?: Configuration["afterPack"];
     mac?: { extendInfo?: Record<string, unknown> };
+    win?: { publish?: Configuration["publish"] };
     dmg?: { format?: DmgOptions["format"] };
     toolsets?: Configuration["toolsets"];
     linux: { extraFiles?: Configuration["extraFiles"] };
@@ -38,6 +41,12 @@ const DEB_DESCRIPTION = [
     "Telement is a Matrix client with Telegram's look, based on Element. It keeps",
     "Element's features and adds Telegram-style chats, panes and settings.",
 ];
+
+/** Where the app looks for updates, which the config embedded in it sets. */
+function updateBaseUrl(): string {
+    const config = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "release", "config.json"), "utf8"));
+    return config.update_base_url;
+}
 
 /** The version of the app, as a build may set it in place of the one package.json gives. */
 function appVersion(config: PackagingConfiguration): string {
@@ -123,6 +132,13 @@ export function configureTelementPackaging(config: PackagingConfiguration): void
     // NSIS 3.12, whose makensis has a build for each Mac architecture. That of the default toolset, NSIS 3.0.4, is x86_64
     // only, so an installer for Windows built on Apple silicon would need Rosetta.
     config.toolsets = { ...config.toolsets, nsis: "1.2.1" };
+
+    // electron-updater, which updates what the NSIS installer installed, takes the name of its cache directory from the
+    // app-update.yml that electron-builder writes only for a publish configuration. It doesn't publish anything.
+    config.win = {
+        ...config.win,
+        publish: { provider: "generic", url: updateBaseUrl(), channel: WINDOWS_CHANNEL },
+    };
 
     // macOS shows these when it asks to allow the camera and microphone. Electron's own only say that the app needs them.
     config.mac = {
