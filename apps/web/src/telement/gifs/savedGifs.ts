@@ -13,8 +13,11 @@ import type { ImageInfo } from "matrix-js-sdk/src/types";
  */
 export const SAVED_GIFS_EVENT_TYPE = "dev.hloth.telement.saved_gifs";
 
-/** GIFs kept; Telegram keeps 25, 200 with Premium. */
-export const MAX_SAVED_GIFS = 50;
+/**
+ * GIFs kept, as many as Telegram keeps with Premium (25 without), so that a Telegram import fits. At about 300 bytes a
+ * GIF, the list stays near 60 KB of account data.
+ */
+export const MAX_SAVED_GIFS = 200;
 
 /**
  * One of the user's GIFs: an unencrypted copy on their homeserver with the info its `m.image` had, so that it shows and
@@ -24,6 +27,8 @@ export interface SavedGif {
     url: string;
     body: string;
     info: ImageInfo;
+    /** For a GIF imported from Telegram, `sha256:` and the hash of Telegram's file, which tells it on a later import. */
+    source?: string;
 }
 
 /** A GIF's media as a message carries it: its URL when it isn't encrypted, and its info. */
@@ -49,11 +54,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function readGif(value: unknown): SavedGif | null {
     if (!isRecord(value) || typeof value.url !== "string" || !value.url.startsWith("mxc://")) return null;
-    return {
+    const gif: SavedGif = {
         url: value.url,
         body: typeof value.body === "string" ? value.body : "",
         info: isRecord(value.info) ? value.info : {},
     };
+    if (typeof value.source === "string") gif.source = value.source;
+    return gif;
 }
 
 function readList(client: MatrixClient): SavedGif[] {
@@ -112,6 +119,25 @@ export async function addSavedGif(client: MatrixClient, gif: SavedGif): Promise<
         return [gif, ...others.slice(0, MAX_SAVED_GIFS - 1)];
     });
     return replaced;
+}
+
+/**
+ * Puts GIFs first among the user's GIFs, in their order, in place of any copies of them they had, in one write. At
+ * {@link MAX_SAVED_GIFS} the oldest make room.
+ */
+export async function addSavedGifs(client: MatrixClient, added: SavedGif[]): Promise<void> {
+    if (added.length === 0) return;
+    await writeList(client, (gifs) => {
+        const others = gifs.filter((kept) => !added.some((gif) => isSameGif(kept, gif)));
+        return [...added, ...others].slice(0, MAX_SAVED_GIFS);
+    });
+}
+
+/**
+ * The sources of the user's GIFs imported from Telegram, which a later import skips.
+ */
+export function savedGifSources(client: MatrixClient): Set<string> {
+    return new Set(readList(client).flatMap((gif) => (gif.source ? [gif.source] : [])));
 }
 
 /**

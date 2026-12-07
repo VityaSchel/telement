@@ -10,12 +10,14 @@ import { type MatrixClient, MatrixEvent } from "matrix-js-sdk/src/matrix";
 
 import {
     addSavedGif,
+    addSavedGifs,
     findSavedGif,
     getSavedGifs,
     MAX_SAVED_GIFS,
     removeSavedGif,
     SAVED_GIFS_EVENT_TYPE,
     type SavedGif,
+    savedGifSources,
 } from "./savedGifs";
 
 const gif = (name: string, size = [...name].reduce((sum, char) => sum * 31 + char.charCodeAt(0), 7)): SavedGif => ({
@@ -96,5 +98,31 @@ describe("the user's GIFs", () => {
         await removeSavedGif(client, { url: "mxc://example.org/encrypted", info: gif("a", 5000).info });
 
         expect(names(getSavedGifs(client))).toEqual(["b"]);
+    });
+
+    it("keeps as many GIFs as Telegram does with Premium", () => {
+        expect(MAX_SAVED_GIFS).toBe(200);
+    });
+
+    it("adds imported GIFs first, in their order and in one write, keeping where each came from", async () => {
+        setList({ gifs: [gif("a"), gif("b")] });
+        const imported = [{ ...gif("x"), source: "sha256:1" }, { ...gif("y"), source: "sha256:2" }, gif("a")];
+
+        await addSavedGifs(client, imported);
+
+        expect(client.setAccountData).toHaveBeenCalledTimes(1);
+        expect(names(getSavedGifs(client))).toEqual(["x", "y", "a", "b"]);
+        expect(getSavedGifs(client)[0].source).toBe("sha256:1");
+        expect(savedGifSources(client)).toEqual(new Set(["sha256:1", "sha256:2"]));
+    });
+
+    it("adds nothing without a write, and keeps the newest when imports fill the list", async () => {
+        setList({ gifs: [gif("old")] });
+        await addSavedGifs(client, []);
+        expect(client.setAccountData).not.toHaveBeenCalled();
+
+        const many = Array.from({ length: MAX_SAVED_GIFS }, (_, index) => gif(`n${index}`, index + 1));
+        await addSavedGifs(client, many);
+        expect(names(getSavedGifs(client))).toEqual(names(many));
     });
 });
