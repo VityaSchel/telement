@@ -8,14 +8,17 @@ Please see LICENSE files in the repository root for full details.
 import { type LinuxPackager } from "app-builder-lib";
 import { LinuxTargetHelper } from "app-builder-lib/out/targets/LinuxTargetHelper.js";
 import { type AfterPackContext, Arch } from "electron-builder";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { configureTelementPackaging } from "../../telement/packaging.ts";
+import { TARGETS } from "../../telement/native.ts";
+import { MEDIA_HELPER_CRATE, rustPackages } from "../../telement/notices/rustPackages.ts";
+import { configureTelementPackaging, NATIVE_BIN_DIR_VARIABLE } from "../../telement/packaging.ts";
+import { helperBinFolder, helperFileName } from "./mediaHelper.ts";
 
 const desktopDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const variantDir = path.join(desktopDir, "telement", "release");
@@ -80,6 +83,31 @@ function loadPackagingConfig(): PackagingConfig {
     return JSON.parse(output.slice(output.lastIndexOf("\n")));
 }
 
+const BUILT_PLATFORMS = [
+    ["darwin", "arm64"],
+    ["darwin", "x64"],
+    ["win32", "x64"],
+    ["linux", "x64"],
+] as const;
+
+/** A folder with stand-ins for the media helper's builds, which packing needs, for every platform the tests pack. */
+function makeNativeBinDir(): string {
+    const binDir = fs.mkdtempSync(path.join(os.tmpdir(), "native-bin-"));
+    const platforms = ["darwin", "linux", "win32"] as const;
+    for (const [platform, arch] of platforms.flatMap(
+        (platform) =>
+            [
+                [platform, "x64"],
+                [platform, "arm64"],
+            ] as const,
+    )) {
+        const helper = path.join(binDir, helperBinFolder(platform, arch), helperFileName(platform));
+        fs.mkdirSync(path.dirname(helper), { recursive: true });
+        fs.writeFileSync(helper, `helper for ${platform}-${arch}`);
+    }
+    return binDir;
+}
+
 /** An app that electron-builder has packed, as it describes it to `afterPack`. */
 interface PackedApp {
     platform: "darwin" | "linux" | "win32";
@@ -121,12 +149,21 @@ function listSearchModulesAfterPacking(apps: PackedApp[]): string[][] {
         }
         process.stdout.write("\\n" + JSON.stringify(results));
     `;
-    const output = execFileSync(process.execPath, ["--input-type=module", "--eval", script], {
-        cwd: desktopDir,
-        env: { ...process.env, VARIANT_PATH: path.join(variantDir, "build.json") },
-        encoding: "utf8",
-    });
-    return JSON.parse(output.slice(output.lastIndexOf("\n")));
+    const binDir = makeNativeBinDir();
+    try {
+        const output = execFileSync(process.execPath, ["--input-type=module", "--eval", script], {
+            cwd: desktopDir,
+            env: {
+                ...process.env,
+                VARIANT_PATH: path.join(variantDir, "build.json"),
+                [NATIVE_BIN_DIR_VARIABLE]: binDir,
+            },
+            encoding: "utf8",
+        });
+        return JSON.parse(output.slice(output.lastIndexOf("\n")));
+    } finally {
+        fs.rmSync(binDir, { recursive: true });
+    }
 }
 
 /** Generates the desktop file the deb installs, as electron-builder does when building it. */
@@ -469,6 +506,17 @@ describe("Telement desktop variant", () => {
         // pkcs11js loads a binary that is compiled on install for the system that installs it. The app runs without it.
         describe("pkcs11js", () => {
             const platforms = ["darwin", "linux", "win32"] as const;
+            let binDir: string;
+
+            beforeAll(() => {
+                binDir = makeNativeBinDir();
+                vi.stubEnv(NATIVE_BIN_DIR_VARIABLE, binDir);
+            });
+
+            afterAll(() => {
+                vi.unstubAllEnvs();
+                fs.rmSync(binDir, { recursive: true });
+            });
 
             afterEach(() => {
                 vi.restoreAllMocks();
@@ -503,6 +551,59 @@ describe("Telement desktop variant", () => {
                     expect(appsWithPkcs11).toEqual([host]);
                 },
             );
+        });
+
+        describe("media helper", () => {
+            let binDir: string;
+
+            beforeAll(() => {
+                binDir = makeNativeBinDir();
+            });
+
+            afterAll(() => {
+                vi.unstubAllEnvs();
+                fs.rmSync(binDir, { recursive: true });
+            });
+
+            async function pack(platform: NodeJS.Platform, arch: Arch): Promise<string> {
+                const config = minimalPackagingConfig();
+                configureTelementPackaging(config);
+                const afterPack = config.afterPack as (context: AfterPackContext) => Promise<void>;
+                const appOutDir = fs.mkdtempSync(path.join(os.tmpdir(), "packed-"));
+                const packager = { platform: {}, packagerOptions: {}, getResourcesDir: (dir: string) => dir };
+                await afterPack({
+                    electronPlatformName: platform,
+                    arch,
+                    appOutDir,
+                    packager,
+                } as unknown as AfterPackContext);
+                return appOutDir;
+            }
+
+            it.each(BUILT_PLATFORMS)("puts the %s %s build in the resources, runnable", async (platform, arch) => {
+                vi.stubEnv(NATIVE_BIN_DIR_VARIABLE, binDir);
+                const appOutDir = await pack(platform, Arch[arch]);
+
+                const helper = path.join(appOutDir, helperFileName(platform));
+                expect(fs.readFileSync(helper, "utf8")).toBe(`helper for ${platform}-${arch}`);
+                expect(fs.statSync(helper).mode & 0o111).toBe(0o111);
+                fs.rmSync(appOutDir, { recursive: true });
+            });
+
+            it("is built for the targets whose crates the notices list, into the folders packing takes it from", () => {
+                expect(Object.values(TARGETS).map(({ triple }) => triple)).toEqual(
+                    rustPackages[MEDIA_HELPER_CRATE].targets,
+                );
+                expect(Object.keys(TARGETS)).toEqual(
+                    BUILT_PLATFORMS.map(([platform, arch]) => helperBinFolder(platform, arch)),
+                );
+            });
+
+            it("stops packing an app whose helper wasn't built, naming the command that builds it", async () => {
+                vi.stubEnv(NATIVE_BIN_DIR_VARIABLE, path.join(binDir, "nothing"));
+
+                await expect(pack("linux", Arch.arm64)).rejects.toThrow("Run telement/native.ts linux-arm64");
+            });
         });
 
         describe("tar.gz", () => {

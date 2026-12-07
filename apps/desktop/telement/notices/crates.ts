@@ -6,9 +6,9 @@ Please see LICENSE files in the repository root for full details.
 */
 
 /*
- * Records the Rust crates that packages were built from, which the packages don't tell, in crates.json.
- * Needs cargo, and downloads the sources of the packages and crates.
- * Usage: node crates.ts <name>@<version>..., with all the packages that contain Rust code
+ * Records the Rust crates that packages were built from, which the packages don't tell, in crates.json, in place of
+ * what it had for those packages. Needs cargo, and downloads the sources of the packages and crates.
+ * Usage: node crates.ts <name>@<version>...
  */
 
 import { execFileSync } from "node:child_process";
@@ -70,6 +70,7 @@ export function chooseLicenseFiles(license: string, files: string[]): string[] {
 
 async function downloadSources(rustPackage: RustPackage, version: string, directory: string): Promise<void> {
     const { repository, tagPrefix = "" } = rustPackage;
+    if (!repository) throw new Error(`No repository to download version ${version} from`);
     const url = `https://codeload.github.com/${repository}/tar.gz/refs/tags/${tagPrefix}${version}`;
     const response = await fetch(url);
     if (!response.ok) throw new Error(`${url}: ${response.statusText}`);
@@ -91,8 +92,20 @@ function readMetadata({ manifest, features = [], targets }: RustPackage, directo
     });
 }
 
+/** Leaves out the crates and texts that no package has any longer. */
+export function pruneCrates({ packages, crates, texts }: Crates): Crates {
+    const keptCrates = new Set(Object.values(packages).flat());
+    const prunedCrates = Object.fromEntries(Object.entries(crates).filter(([key]) => keptCrates.has(key)));
+    const keptTexts = new Set(Object.values(prunedCrates).flatMap((crate) => crate.texts));
+    const prunedTexts = Object.fromEntries(Object.entries(texts).filter(([id]) => keptTexts.has(id)));
+    return { packages, crates: prunedCrates, texts: prunedTexts };
+}
+
+const repositoryDir = path.join(import.meta.dirname, "..", "..", "..", "..");
+const output = path.join(import.meta.dirname, "crates.json");
+
 async function main(keys: string[]): Promise<void> {
-    const result: Crates = { packages: {}, crates: {}, texts: {} };
+    const result: Crates = JSON.parse(fs.readFileSync(output, "utf8"));
     const temporaryDir = fs.mkdtempSync(path.join(os.tmpdir(), "crates-"));
 
     function addText(text: string): string {
@@ -116,9 +129,18 @@ async function main(keys: string[]): Promise<void> {
 
     for (const key of keys.toSorted()) {
         const [, name, version] = /^(.+)@(.+)$/.exec(key)!;
-        const directory = path.join(temporaryDir, key.replaceAll("/", "+"));
+        const { local } = rustPackages[name];
+        for (const recorded of Object.keys(result.packages).filter((other) => other.startsWith(`${name}@`))) {
+            delete result.packages[recorded];
+        }
         console.log(`Reading the crates of ${key}`);
-        await downloadSources(rustPackages[name], version, directory);
+        let directory: string;
+        if (local) {
+            directory = path.join(repositoryDir, local);
+        } else {
+            directory = path.join(temporaryDir, key.replaceAll("/", "+"));
+            await downloadSources(rustPackages[name], version, directory);
+        }
 
         const crates = readMetadata(rustPackages[name], directory).flatMap(listBuiltInCrates);
         const crateKeys = new Set(crates.map((crate) => `${crate.name}@${crate.version}`));
@@ -130,8 +152,11 @@ async function main(keys: string[]): Promise<void> {
 
     const sort = <T>(entries: Record<string, T>): Record<string, T> =>
         Object.fromEntries(Object.entries(entries).toSorted(([a], [b]) => (a < b ? -1 : 1)));
-    const output = path.join(import.meta.dirname, "crates.json");
-    fs.writeFileSync(output, JSON.stringify({ ...result, crates: sort(result.crates), texts: sort(result.texts) }));
+    const pruned = pruneCrates(result);
+    fs.writeFileSync(
+        output,
+        JSON.stringify({ packages: sort(pruned.packages), crates: sort(pruned.crates), texts: sort(pruned.texts) }),
+    );
     execFileSync("pnpm", ["exec", "oxfmt", output], { cwd: import.meta.dirname });
     fs.rmSync(temporaryDir, { recursive: true });
 }

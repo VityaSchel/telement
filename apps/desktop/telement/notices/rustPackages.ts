@@ -7,8 +7,10 @@ Please see LICENSE files in the repository root for full details.
 
 /** Where the sources of a package that contains Rust code are, and what it's built for. */
 export interface RustPackage {
-    /** Repository on GitHub. */
-    repository: string;
+    /** Repository on GitHub, for a package of others. */
+    repository?: string;
+    /** Directory in this repository, for Telement's own crates. */
+    local?: string;
     /** What a release's tag has before the version. */
     tagPrefix?: string;
     /** Path of the Cargo.toml in the repository. */
@@ -26,6 +28,17 @@ const NATIVE_TARGETS = [
     "aarch64-pc-windows-msvc",
     "x86_64-pc-windows-msvc",
 ];
+
+/** The targets of telement-media, which Desktop ships: see telement/native.ts. */
+const MEDIA_HELPER_TARGETS = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-gnu",
+    "x86_64-unknown-linux-musl",
+];
+
+/** The crate of Desktop's media helper, which isn't a package, by its name in Cargo.toml. */
+export const MEDIA_HELPER_CRATE = "telement-media";
 
 /** Packages that contain Rust code, by their names. */
 export const rustPackages: Record<string, RustPackage> = {
@@ -47,6 +60,11 @@ export const rustPackages: Record<string, RustPackage> = {
         manifest: "bindings/wysiwyg-wasm/Cargo.toml",
         targets: WASM_TARGETS,
     },
+    [MEDIA_HELPER_CRATE]: {
+        local: "apps/desktop/native/telement-media",
+        manifest: "Cargo.toml",
+        targets: MEDIA_HELPER_TARGETS,
+    },
 };
 
 /** Files with the license texts of crates that come without one, from their repositories. */
@@ -54,6 +72,7 @@ export const cratesWithoutLicenseFile: Record<string, string> = {
     "decancer": "texts/decancer.txt",
     "eyeball": "texts/MPL-2.0.txt",
     "eyeball-im": "texts/MPL-2.0.txt",
+    "gifski": "texts/gifski.txt",
     "inotify": "texts/inotify.txt",
     "matrix_indexed_db_futures": "texts/rust-indexed-db.txt",
     "murmurhash32": "texts/murmurhash32.txt",

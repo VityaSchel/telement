@@ -11,6 +11,7 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+import { helperBinFolder, helperFileName } from "../src/telement/mediaHelper.ts";
 import { WINDOWS_CHANNEL } from "../src/telement/updateFeed.ts";
 
 /** The parts of electron-builder's configuration that Telement changes. */
@@ -88,6 +89,27 @@ async function removePkcs11OfOtherPlatform(context: AfterPackContext): Promise<v
     await fsp.rm(unpackedDir, { recursive: true, force: true });
 }
 
+/** The environment variable that sets where the media helper's builds are, in place of native/bin. */
+export const NATIVE_BIN_DIR_VARIABLE = "TELEMENT_NATIVE_BIN_DIR";
+
+/**
+ * Puts the media helper that telement/native.ts built for the app's platform and architecture in its resources, where
+ * the app runs it to compress media and the Mac app's signing finds it. A universal Mac app takes it from its halves.
+ */
+async function copyMediaHelper(context: AfterPackContext): Promise<void> {
+    const { electronPlatformName, arch, appOutDir, packager } = context;
+    if (arch === Arch.universal) return;
+    const platform = electronPlatformName as NodeJS.Platform;
+    const folder = helperBinFolder(platform, Arch[arch]);
+    const name = helperFileName(platform);
+    const binDir = process.env[NATIVE_BIN_DIR_VARIABLE] ?? path.join(import.meta.dirname, "..", "native", "bin");
+    const built = path.join(binDir, folder, name);
+    if (!fs.existsSync(built)) throw new Error(`Run telement/native.ts ${folder}, which builds ${built}`);
+    const packed = path.join(packager.getResourcesDir(appOutDir), name);
+    await fsp.copyFile(built, packed);
+    await fsp.chmod(packed, 0o755);
+}
+
 /** Changes upstream's electron-builder configuration where Telement's packages differ from Element's. */
 export function configureTelementPackaging(config: PackagingConfiguration): void {
     const { name, productName } = config.extraMetadata;
@@ -126,6 +148,7 @@ export function configureTelementPackaging(config: PackagingConfiguration): void
     config.afterPack = async (context: AfterPackContext) => {
         await removeOtherMacSearchModules(context);
         await removePkcs11OfOtherPlatform(context);
+        await copyMediaHelper(context);
         if (typeof upstreamAfterPack === "function") await upstreamAfterPack(context);
     };
 

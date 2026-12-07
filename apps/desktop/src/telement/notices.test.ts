@@ -18,6 +18,7 @@ import {
     chooseLicenseFiles,
     isApacheLicensed,
     listBuiltInCrates,
+    pruneCrates,
 } from "../../telement/notices/crates.ts";
 import { generate } from "../../telement/notices/generate.ts";
 import { collectNotices, type NoticesResult } from "../../telement/notices/notices.ts";
@@ -331,11 +332,52 @@ describe("third-party notices", () => {
             ]);
         });
 
+        it("are those recorded for Desktop's media helper, by the version in its Cargo.toml", () => {
+            write(
+                "apps/desktop/native/telement-media/Cargo.toml",
+                '[package]\nname = "telement-media"\nversion = "0.3.0"\n',
+            );
+            const crates = {
+                packages: { "telement-media@0.3.0": ["gifski@1.34.0"] },
+                crates: { "gifski@1.34.0": { license: "AGPL-3.0-or-later", texts: ["5678abcd"] } },
+                texts: { "5678abcd": "GNU Affero General Public License" },
+            };
+
+            const { notices, problems } = collect({ rustPackages: ["telement-media"] }, crates);
+            expect(problems).toEqual([]);
+            expect(notices).toContainEqual(
+                expect.objectContaining({
+                    name: "gifski",
+                    version: "1.34.0",
+                    license: "Rust crate, AGPL-3.0-or-later",
+                }),
+            );
+
+            const outdated = collect({ rustPackages: ["telement-media"] }, { ...crates, packages: {} });
+            expect(outdated.problems).toEqual([expect.stringMatching(/in telement-media@0\.3\.0 are unknown/)]);
+        });
+
         it("are reported for a version that they weren't recorded for, with the command that records them", () => {
             const { problems } = collect({ rustPackages: ["module"] }, { packages: { "module@0.9.0": [] } });
             expect(problems).toEqual([
                 expect.stringMatching(/in module@1\.0\.0 are unknown.*crates\.ts module@1\.0\.0$/),
             ]);
+        });
+
+        it("leave out what no package has any longer when recorded again", () => {
+            const recorded = pruneCrates({
+                packages: { "module@2.0.0": ["a@1.0.0"] },
+                crates: {
+                    "a@1.0.0": { license: "MIT", texts: ["1111aaaa"] },
+                    "b@1.0.0": { license: "ISC", texts: ["2222bbbb"] },
+                },
+                texts: { "1111aaaa": "MIT License", "2222bbbb": "ISC License" },
+            });
+            expect(recorded).toEqual({
+                packages: { "module@2.0.0": ["a@1.0.0"] },
+                crates: { "a@1.0.0": { license: "MIT", texts: ["1111aaaa"] } },
+                texts: { "1111aaaa": "MIT License" },
+            });
         });
 
         it("are recorded for the crates that a build contains, without those that only build it", () => {

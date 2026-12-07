@@ -18,3 +18,4 @@ yarn-error.log
 .DS_Store
 /playwright-report
 .pnpm-store
+/native/bin

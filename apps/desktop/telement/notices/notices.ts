@@ -19,6 +19,7 @@ import {
     type Webapp,
 } from "./scan.ts";
 import { type InstalledPackage, isInSameRange, type PackageReference, PackageStore, parsePackageKey } from "./store.ts";
+import { MEDIA_HELPER_CRATE } from "./rustPackages.ts";
 import { type Crates, type Notice, type Override, type Overrides } from "./types.ts";
 
 export interface NoticesInput {
@@ -63,6 +64,14 @@ function readOwnTexts({ directory }: InstalledPackage): string[] {
 }
 
 /** Leaves each version of a work once, and the works without a version only if no version of them is known. */
+/** Desktop's native helper, which Desktop's builds contain with its crates, if the checkout has it. */
+function listNativeHelpers(desktopDir: string): ShippedWork[] {
+    const manifest = path.join(desktopDir, "native", MEDIA_HELPER_CRATE, "Cargo.toml");
+    if (!fs.existsSync(manifest)) return [];
+    const version = /^version\s*=\s*"([^"]+)"/m.exec(fs.readFileSync(manifest, "utf8"))?.[1];
+    return [{ name: MEDIA_HELPER_CRATE, version, foundIn: "desktop" }];
+}
+
 function mergeWorks(works: ShippedWork[]): ShippedWork[] {
     const withVersion = new Set(works.filter(({ version }) => version).map(({ name }) => name));
     const merged = new Map<string, ShippedWork>();
@@ -104,7 +113,10 @@ class NoticeCollector {
             return notice ? { ...notice, within: this.describeContainers(work, works) } : [];
         });
         return {
-            notices: [...notices, ...this.listCrates(mergeWorks(works))],
+            notices: [
+                ...notices,
+                ...this.listCrates([...mergeWorks(works), ...listNativeHelpers(this.input.desktopDir)]),
+            ],
             problems: this.problems,
             unusedOverrides: this.listOverrides().filter((override) => !this.appliedOverrides.has(override)),
         };

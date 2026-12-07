@@ -18,6 +18,8 @@ node "$desktop_dir/telement/webapp.ts" copy "$web_dir" "$desktop_dir/webapp"
 node "$desktop_dir/telement/webapp.ts" config "$desktop_dir/telement/release" "$desktop_dir/webapp/config.json"
 
 cd "$desktop_dir"
+# The native media helper for every target that Telement releases, which packaging puts in the app
+node telement/native.ts
 # Ends the build if something would ship without its license notice
 node telement/notices/generate.ts
 # The notices are found through the source maps, which aren't shipped
