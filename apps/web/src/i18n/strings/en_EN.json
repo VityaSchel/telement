@@ -3397,6 +3397,9 @@
             "video_unreadable": "This video can't be played",
             "view_pack": "View pack"
         },
+        "telegram_import": {
+            "title": "Import from Telegram"
+        },
         "threads": {
             "empty_description": "Right-click a message and choose “%(replyInThread)s”."
         },
