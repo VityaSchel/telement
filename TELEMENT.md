@@ -475,6 +475,10 @@ What Telement changes in Element's behavior, apart from the features described f
   tab's list of the user's GIFs or take it out; in that list, right-clicking a GIF, or Shift+F10 or the context menu
   key on it, opens a menu with Remove from GIFs too. When one of several uploads ends, the upload bar drops that one;
   Element dropped the first one listed.
+- **Compressed pictures and GIFs** (2026-12-07): Desktop compresses what the user sends as Telegram does, in a native
+  helper (see [media helper](#media-helper)): a still picture is scaled down to at most 2560 pixels and re-encoded, and
+  a GIF, picked from GIPHY or sent as a file, re-encoded with gifski. Whichever file is smaller goes, so a picture or
+  GIF that wouldn't shrink is sent as it is. The browser build has no helper and sends files as they are.
 - **Defaults:** GIFs and video messages autoplay (video messages since 2026-12-02), and the message layout is bubbles.
   With reduced motion, "Autoplay GIFs" is off and can't be turned on, as "Autoplay video messages", "Show chat effects"
   and the sticker looping switch: GIFs and video messages in chats show their first frame and play while hovered
@@ -744,8 +748,8 @@ electron-builder with `VARIANT_PATH=telement/release/build.json`. Extra argument
   in `resources`, what only the tar.gz holds (`install.txt` with a desktop file and icon, since the tarball has no
   installer), the DMG's format, the NSIS toolset, the Windows publish configuration that electron-updater needs (see
   [updates](#updates)), and an `afterPack` that removes the other Mac architecture's seshat build before upstream's
-  `afterPack` removes other platforms' (it keeps both Mac ones for universal apps), and `pkcs11js` from apps for
-  another platform than the building system's. The deb depends on
+  `afterPack` removes other platforms' (it keeps both Mac ones for universal apps), removes `pkcs11js` from apps for
+  another platform than the building system's, and adds the [media helper](#media-helper). The deb depends on
   `libasound2t64 | libasound2`: apt would otherwise take OSS's emulation on Ubuntu 24.04 and the app would not start.
 - macOS asks for the camera and the microphone in Telement's words (2026-12-02): `packaging.ts` sets the app's
   `NSCameraUsageDescription`, "Telement uses the camera for video messages and calls.", and
@@ -764,11 +768,11 @@ electron-builder with `VARIANT_PATH=telement/release/build.json`. Extra argument
   and GPL-3.0 that diff-dom needs, which the credits in Help & about name (LGPL-3.0 section 4c).
 - `apps/desktop/src/telement/variant.test.ts` checks the variant, the config and the packaging: no Element URL schemes
   or services, the homeserver config, the OAuth rules below, the deb's dependencies and description, the license files,
-  the tar.gz files, the DMG's format, the NSIS toolset, the Windows update feed, the seshat builds each app keeps and
-  the apps that keep `pkcs11js`. The upstream merge must keep `electron-builder.ts`'s `libasound2` line, its
-  `afterPack` and the call to `configureTelementPackaging`, `updater.ts`'s and `ipc.ts`'s updater from
-  `src/telement/autoUpdater.ts`, and the desktop file in `telement/release` must follow the one electron-builder makes
-  for the deb.
+  the tar.gz files, the DMG's format, the NSIS toolset, the Windows update feed, the seshat builds each app keeps,
+  the apps that keep `pkcs11js` and the media helper each app gets. The upstream merge must keep
+  `electron-builder.ts`'s `libasound2` line, its `afterPack` and the call to `configureTelementPackaging`,
+  `updater.ts`'s and `ipc.ts`'s updater from `src/telement/autoUpdater.ts`, and the desktop file in `telement/release`
+  must follow the one electron-builder makes for the deb.
 
 ### Updates
 
@@ -825,6 +829,48 @@ feed, so it is updated by hand once.
   installed app: within a minute the update toast offers the next version; Update restarts into it, and Help & about
   shows it. Use `localhost` on the Mac, the Mac's address from the Windows machine, and sign the Mac test build
   (notarizing it isn't needed). Delete the local config afterwards.
+
+### Media helper
+
+Desktop compresses pictures and GIFs before they are sent (2026-12-07) in `telement-media`, a Rust program in
+`apps/desktop/native/telement-media`, rather than in the web app's JavaScript or WebAssembly.
+
+- **What it does:** `telement-media image <in> <out>` turns a still picture as its EXIF orientation says, scales it
+  down to at most 2560 pixels on its longer side (Lanczos3) and re-encodes it: as a progressive JPEG at quality 85 when
+  it is opaque (also when its alpha channel is opaque everywhere, as screenshots' often is), else as a PNG. It keeps
+  the color profile and drops the rest of the metadata. Animated PNGs and WebPs, GIFs and unknown formats exit with 3,
+  for the file to go as it is. `telement-media gif <in> <out>` re-encodes a GIF with gifski at quality 80, lossy 60 and
+  motion 60, keeping each frame's delay (a delay of 0 or 1 hundredths becomes 10, as browsers play it) and the loop
+  count. `telement-media frames <in> <out>` encodes raw RGBA frames, each with how long it shows, as a GIF, for
+  animations that Chromium decodes, such as the MP4s Telegram sends as GIFs (the format is described in
+  `src/frames.rs`). Each prints the width, height, size and type of what it wrote as JSON; 1 is a failure and 2 wrong
+  arguments.
+- **Measured** on six trending GIPHY originals: 5.9 MB → 2.3 MB, 3.3 MB → 1.3 MB, 577 KB → 163 KB, 388 KB → 241 KB and
+  236 KB → 49 KB, in under 0.4 s each on an M-series Mac; a 779 KB one came out at 803 KB and goes as it is. A 1280 ×
+  720 screenshot of about 1.1 MB becomes a JPEG of about 190 KB; an already compressed JPEG photo and a PNG with
+  transparency came out larger and go as they are.
+- **Keep the smaller:** the web app's `src/telement/media/compressForSending.ts` asks the platform's `compressMedia`
+  (an `ipcCall` that `src/telement/mediaHelper.ts` answers in the main process, through a temporary directory, 60 s
+  for a picture and 120 s for a GIF, files over 200 MB skipped) and sends the helper's file only when it is smaller,
+  renamed for its type (`Screenshot.png` → `Screenshot.jpg`). Files the user sends are compressed after the upload
+  dialog, before their upload starts; a GIF from GIPHY while the upload bar says "Preparing GIF…", and the user's GIFs
+  keep the copy that was sent. GIFs sent again from the user's GIFs aren't compressed again. The device setting
+  `Media.compress` (on) turns it off; nothing shows it yet, as the send dialog's choice to send the original will.
+- **Building:** `build.sh` runs `node telement/native.ts`, which builds the helper for every target Telement releases
+  into `native/bin/<os>-<arch>` (ignored by git): `mac-arm64` and `mac-x64` with cargo (macOS 12 and later),
+  `win-x64` (`x86_64-pc-windows-gnu`) and `linux-x64` (`x86_64-unknown-linux-musl`, a static binary for any
+  distribution) cross-compiled on the Mac with cargo-zigbuild. This needs rustup's four targets,
+  `cargo install cargo-zigbuild` and zig. Building all four takes about six minutes the first time and seconds after.
+  The `afterPack` in `packaging.ts` puts the build for the app's platform and architecture in its `resources`, where
+  the Mac app's signing finds and signs it with the app; packing stops if the build is missing, also in the Linux
+  container, which takes the one built on the host. `TELEMENT_NATIVE_BIN_DIR` points packing at other builds.
+  `pnpm start` finds the helper in `native/bin` or in the crate's `target/release`.
+- **Licenses:** gifski is AGPL-3.0-or-later and the libimagequant it uses GPL-3.0-or-later. Both fit Telement, which as
+  a whole is AGPL-3.0-only (see [what makes it Telement](#what-makes-it-telement)), but a fork that wants another
+  license for its Desktop builds has to leave the helper out. The helper's 56 crates are in `crates.json` under
+  `telement-media@<version>`, recorded with `node telement/notices/crates.ts telement-media@<version>` (which now
+  replaces only the packages it is given), and gifski's license text, which its crate leaves out, is
+  `notices/texts/gifski.txt` from its repository.
 
 ### Keychain on macOS
 
@@ -886,6 +932,8 @@ icon and keeps its name by choice.
   is unsigned.
 - [Updates](#updates) (2026-12-07) are covered by unit tests only, which read the feeds as electron-updater does: no
   app has updated itself yet, on any platform, and the apt repository is still empty.
+- The [media helper](#media-helper) (2026-12-07) has run only on macOS arm64. Its Windows and Linux builds are
+  cross-compiled on the Mac and have never run, and the x86_64 Mac build hasn't run either.
 
 ## CI
 
@@ -2810,6 +2858,7 @@ Deferred work:
 | 2026-12-06 | Every view of a voice message shares its playback, so replying, quoting or opening its thread keeps it playing; only its end plays the next.    | [Behavior changes](#behavior-changes)                                                |
 | 2026-12-07 | Releases are numbered on Element's version from 1 (1.12.37-1): the updaters rank a bare 1.12.37 above 1.12.37-2.                                | [Versions and release tags](#versions-and-release-tags)                              |
 | 2026-12-07 | Desktop updates from the latest Forgejo release: Squirrel.Mac on macOS, electron-updater on Windows, apt from Forgejo for the deb.              | [Updates](#updates)                                                                  |
+| 2026-12-07 | Desktop compresses pictures and GIFs (gifski) in a native Rust helper before sending them; the original goes when it is smaller.                | [Media helper](#media-helper)                                                        |
 
 ## Upstream merge log
 
