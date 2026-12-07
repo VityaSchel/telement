@@ -147,7 +147,7 @@ test.describe("Chat wallpapers", () => {
             }
 
             // The sticker's picture loads after the timeline settles at its end
-            await expect(sticker.locator("img")).toHaveJSProperty("complete", true);
+            await expect(sticker.locator("img.mx_MImageBody_thumbnail")).toHaveJSProperty("complete", true);
             await timeline
                 .locator(".mx_RoomView_messagePanel")
                 .evaluate((panel) => panel.scrollTo({ top: panel.scrollHeight }));
