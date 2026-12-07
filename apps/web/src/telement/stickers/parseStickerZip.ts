@@ -57,7 +57,11 @@ export type TelegramStickerKind = "still" | "animated" | "video";
 const EXTENSIONS: Record<TelegramStickerKind, string> = { still: "webp", animated: "tgs", video: "webm" };
 
 /** The type of each kind's file, which its first bytes must show. */
-const TYPES: Record<TelegramStickerKind, string> = { still: "image/webp", animated: TGS, video: WEBM };
+export const STICKER_KIND_TYPES: Record<TelegramStickerKind, string> = {
+    still: "image/webp",
+    animated: TGS,
+    video: WEBM,
+};
 
 /**
  * What a Telegram set holds: stickers, masks (stickers placed on faces in photos) or custom emoji.
@@ -210,7 +214,7 @@ function parseManifest(bytes: Uint8Array): Record<string, unknown> {
  * A title fit to name a pack: without control characters or direction overrides, spaces collapsed, as long as
  * Telegram allows at most, else the set's short name.
  */
-function cleanTitle(title: string, name: string): string {
+export function cleanTitle(title: string, name: string): string {
     const text = title.replace(UNSAFE_TITLE_CHARACTERS, " ").replace(/\s+/gu, " ").trim();
     return Array.from(text).slice(0, MAX_TITLE_LENGTH).join("").trim() || name;
 }
@@ -286,8 +290,8 @@ export async function parseStickerZip(file: Blob): Promise<ParsedStickerZip> {
     const extracted = async (entry: string, kind: TelegramStickerKind): Promise<Blob | undefined> => {
         const bytes = files[entry];
         if (bytes?.length !== sizes.get(entry)) return undefined;
-        const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: TYPES[kind] });
-        return (await sniffStickerType(blob)) === TYPES[kind] ? blob : undefined;
+        const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: STICKER_KIND_TYPES[kind] });
+        return (await sniffStickerType(blob)) === STICKER_KIND_TYPES[kind] ? blob : undefined;
     };
 
     const parsed: ZipSticker[] = [];

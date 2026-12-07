@@ -3158,21 +3158,15 @@
             "gif_saved": "GIF saved",
             "gif_saved_replacing": "GIF saved in place of the oldest one",
             "import_already": "These GIFs are already in your GIFs.",
-            "import_damaged": "This zip of GIFs is damaged and can't be imported.",
             "import_done": {
                 "one": "%(count)s GIF added to your GIFs.",
                 "other": "%(count)s GIFs added to your GIFs."
             },
-            "import_failed": "Couldn't import the GIFs",
-            "import_needs_desktop": "Importing GIFs needs the Telement desktop app.",
             "import_none": "None of these GIFs could be imported.",
-            "import_progress": "Importing GIFs… %(done)s of %(count)s",
             "import_some_failed": {
                 "one": "%(count)s couldn't be imported.",
                 "other": "%(count)s couldn't be imported."
             },
-            "import_too_large": "This zip of GIFs is too large to import.",
-            "import_unreadable": "None of the GIFs in this zip can be read.",
             "preparing": "Preparing GIF…",
             "remove_failed": "Couldn't remove the GIF",
             "remove_from_gifs": "Remove from GIFs",

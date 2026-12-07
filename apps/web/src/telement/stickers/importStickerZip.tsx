@@ -25,8 +25,6 @@ import {
 import { openImportEditor } from "./openPackEditor";
 import { type ParsedStickerZip, parseStickerZip, StickerZipError, StickerZipProblem } from "./parseStickerZip";
 import { showStickerToast } from "./stickerToast";
-import { importGifZip } from "../gifs/importGifZip";
-import { isGifZip } from "../gifs/parseGifZip";
 
 /**
  * The username of the telegram-stickers-zip bot, which sends a Telegram sticker set as the zip Telement imports. A
@@ -98,21 +96,10 @@ async function askToImportAgain(name: string, count: number, deleted: string[]):
 }
 
 /**
- * Imports the zip the telegram-stickers-zip bot sent, from Settings › Stickers: a zip of forwarded GIFs goes to the
- * user's GIFs ({@link importGifZip}), and a sticker set's as follows.
- *
- * Imports a Telegram sticker set from the zip the telegram-stickers-zip bot sent. A zip that
- * can't be imported is refused in a toast saying why. For a set imported before, it asks whether to update the import
- * written last or import the set as a new one, naming the import's packs that Update deletes as the set now fills
- * fewer. Then the pack editor opens on the set at once, titled Import a pack, its stickers uploading in their tiles, for
- * the user to review before Done saves it. A set split into several packs is reviewed one pack at a time, "Title (1)"
- * first, each opening once the one before is saved; closing one without saving stops there, deleting nothing.
+ * Imports a Telegram sticker set from the zip the telegram-stickers-zip bot sent, from Settings › Stickers. A zip that
+ * can't be imported is refused in a toast saying why; one that can goes on as {@link importStickerSet} says.
  */
 export async function importStickerZip(client: MatrixClient, file: File): Promise<void> {
-    if (await isGifZip(file)) {
-        await importGifZip(client, file);
-        return;
-    }
     let parsed: ParsedStickerZip;
     try {
         parsed = await parseStickerZip(file);
@@ -121,7 +108,20 @@ export async function importStickerZip(client: MatrixClient, file: File): Promis
         showStickerToast(problemText(e));
         return;
     }
+    await importStickerSet(client, parsed);
+}
 
+/**
+ * Imports a Telegram sticker set, read from the bot's zip or from the user's own account. For a set imported before, it
+ * asks whether to update the import written last or import the set as a new one, naming the import's packs that Update
+ * deletes as the set now fills fewer. Then the pack editor opens on the set at once, titled Import a pack, its stickers
+ * uploading in their tiles, for the user to review before Done saves it. A set split into several packs is reviewed one
+ * pack at a time, "Title (1)" first, each opening once the one before is saved; closing one without saving stops there,
+ * deleting nothing.
+ *
+ * @returns whether every pack of the set was saved
+ */
+export async function importStickerSet(client: MatrixClient, parsed: ParsedStickerZip): Promise<boolean> {
     let plan: StickerPackDraft[] | undefined;
     let leftovers: ImagePack[] = [];
     // Of a set imported more than once, an update writes over the import written last
@@ -135,7 +135,7 @@ export async function importStickerZip(client: MatrixClient, file: File): Promis
             parsed.stickers.length,
             unneeded.map((pack) => pack.name ?? parsed.title),
         );
-        if (!choice) return;
+        if (!choice) return false;
         if (choice === "update") {
             plan = update;
             leftovers = unneeded;
@@ -143,9 +143,10 @@ export async function importStickerZip(client: MatrixClient, file: File): Promis
     }
 
     for (const draft of plan ?? planStickerPackImport(client, parsed)) {
-        if (!(await openImportEditor(client, draft))) return;
+        if (!(await openImportEditor(client, draft))) return false;
     }
     if (latest && leftovers.length > 0 && !(await deleteLeftoverImportedPacks(client, latest, leftovers))) {
         showStickerToast(_t("telement|stickers|pack_remove_failed"));
     }
+    return true;
 }

@@ -20,7 +20,6 @@ import { ImagePackRoomType } from "./imagePackRoom";
 import { ImagePackStore } from "./ImagePackStore";
 import { importStickerZip, STICKER_ZIP_BOT } from "./importStickerZip";
 import { openImportEditor } from "./openPackEditor";
-import { importGifZip } from "../gifs/importGifZip";
 import {
     fakeTgs,
     fakeWebm,
@@ -39,7 +38,6 @@ import {
 } from "./__mocks__/stickerTestClient";
 
 vi.mock("./openPackEditor", () => ({ openImportEditor: vi.fn() }));
-vi.mock("../gifs/importGifZip", () => ({ importGifZip: vi.fn() }));
 
 const MINE = "!mine:example.org";
 const IMPORTED_FROM = "dev.hloth.telement.imported_from";
@@ -133,17 +131,6 @@ describe("importStickerZip", () => {
         ImagePackStore.of(test.client).destroy();
         vi.restoreAllMocks();
         vi.mocked(openImportEditor).mockReset();
-    });
-
-    it("hands a zip of forwarded GIFs to the GIF import", async () => {
-        const manifest = { format: "telegram-stickers-zip", version: 2, source: "telegram", content: "gifs", gifs: [] };
-        const zip = telegramStickersZip(manifest, {});
-        const file = new File([zip], "gifs.zip", { type: "application/zip" });
-
-        await importStickerZip(test.client, file);
-
-        expect(importGifZip).toHaveBeenCalledWith(test.client, file);
-        expect(openImportEditor).not.toHaveBeenCalled();
     });
 
     it("opens the editor on the set at once, to review before saving", async () => {

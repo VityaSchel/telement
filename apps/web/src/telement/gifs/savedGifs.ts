@@ -27,7 +27,7 @@ export interface SavedGif {
     url: string;
     body: string;
     info: ImageInfo;
-    /** For a GIF imported from Telegram, `sha256:` and the hash of Telegram's file, which tells it on a later import. */
+    /** For a GIF imported from Telegram, `telegram:` and the document's ID, which tells it on a later import. */
     source?: string;
 }
 
