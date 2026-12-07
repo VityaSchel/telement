@@ -55,6 +55,7 @@ import { attachMentions, attachRelation } from "./utils/messages.ts";
 import { doMaybeLocalRoomAction } from "./utils/local-room";
 import { blobIsAnimated } from "./utils/Image.ts";
 import { cacheUploadedMedia } from "./utils/UploadedMediaCache";
+import { compressForSending } from "./telement/media/compressForSending";
 
 // scraped out of a macOS hidpi (5660ppm) screenshot png
 //                  5669 px (x-axis)      , 5669 px (y-axis)      , per metre
@@ -506,11 +507,13 @@ export default class ContentMessages {
                 }
             }
 
+            // Telement: pictures and GIFs are compressed first, as in Telegram, unless that wouldn't make them smaller
+            const sending = compressForSending(file);
             promBefore = doMaybeLocalRoomAction(
                 roomId,
-                (actualRoomId) =>
+                async (actualRoomId) =>
                     this.sendContentToRoom(
-                        file,
+                        await sending,
                         actualRoomId,
                         relation,
                         matrixClient,

@@ -416,6 +416,33 @@ describe("ElectronPlatform", () => {
             await expect(promise).resolves.toBeUndefined();
             expect(logger.warn).toHaveBeenCalled();
         });
+
+        it("compresses a file in the desktop app's media helper over ipc", async () => {
+            const platform = tearDownAfterTest(new ElectronPlatform());
+            mockElectron.send.mockClear();
+            const promise = platform.compressMedia("image", new Blob([new Uint8Array([1, 2, 3])]));
+
+            await vi.waitFor(() => expect(mockElectron.send).toHaveBeenCalled());
+            const [, { name, args }] = mockElectron.send.mock.calls[0];
+            expect(name).toEqual("compressMedia");
+            expect(args).toEqual(["image", new Uint8Array([1, 2, 3])]);
+            const compressed = { data: new Uint8Array([1]), mimetype: "image/jpeg", width: 2, height: 1 };
+            replyToIpcCall({ reply: compressed });
+
+            await expect(promise).resolves.toEqual(compressed);
+        });
+
+        it("sends a file as it is when the desktop app can't compress it", async () => {
+            const platform = tearDownAfterTest(new ElectronPlatform());
+            mockElectron.send.mockClear();
+            const promise = platform.compressMedia("gif", new Blob([new Uint8Array([1])]));
+
+            await vi.waitFor(() => expect(mockElectron.send).toHaveBeenCalled());
+            replyToIpcCall({ error: "Unknown IPC Call: compressMedia" });
+
+            await expect(promise).resolves.toBeNull();
+            expect(logger.warn).toHaveBeenCalled();
+        });
     });
 
     describe("versions", () => {

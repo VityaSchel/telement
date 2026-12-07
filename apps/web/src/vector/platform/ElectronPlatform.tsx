@@ -21,6 +21,8 @@ import { logger } from "matrix-js-sdk/src/logger";
 import { uniqueId } from "lodash";
 
 import BasePlatform, {
+    type CompressedMedia,
+    type CompressibleMediaKind,
     type MediaAccessKind,
     type MediaAccessStatus,
     UpdateCheckStatus,
@@ -481,6 +483,15 @@ export default class ElectronPlatform extends BasePlatform {
     // The desktop app opens them only on macOS
     public canOpenMediaPrivacySettings(): boolean {
         return platformFriendlyName() === "macOS";
+    }
+
+    public async compressMedia(kind: CompressibleMediaKind, file: Blob): Promise<CompressedMedia | null> {
+        try {
+            return (await this.ipc.call("compressMedia", kind, new Uint8Array(await file.arrayBuffer()))) ?? null;
+        } catch (e) {
+            logger.warn(`Failed to compress a ${kind}`, e);
+            return null;
+        }
     }
 
     public async openMediaPrivacySettings(kind: MediaAccessKind): Promise<void> {

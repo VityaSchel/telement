@@ -31,6 +31,7 @@ import ErrorDialog from "./components/views/dialogs/ErrorDialog";
 import { _t } from "./languageHandler";
 import dis from "./dispatcher/dispatcher";
 import { Action } from "./dispatcher/actions";
+import { compressForSending } from "./telement/media/compressForSending";
 
 vi.mock("matrix-encrypt-attachment", () => ({ default: { encryptAttachment: vi.fn().mockResolvedValue({}) } }));
 
@@ -44,6 +45,10 @@ vi.mock("./BlurhashEncoder", () => ({
 
 vi.mock("./utils/local-room", () => ({
     doMaybeLocalRoomAction: vi.fn(),
+}));
+
+vi.mock("./telement/media/compressForSending", () => ({
+    compressForSending: vi.fn(async (file: File) => file),
 }));
 
 const createElement = document.createElement.bind(document);
@@ -417,6 +422,32 @@ describe("ContentMessages", () => {
                 }),
             );
             dialogSpy.mockRestore();
+        });
+    });
+
+    describe("sendContentListToRoom", () => {
+        it("sends each file as compressForSending made it, in order", async () => {
+            vi.mocked(client.getMediaConfig).mockResolvedValue({});
+            await contentMessages.ensureMediaConfigFetched(client);
+            vi.mocked(doMaybeLocalRoomAction).mockImplementation(
+                <T>(roomId: string, fn: (actualRoomId: string) => Promise<T>) => fn(roomId),
+            );
+            vi.spyOn(Modal, "createDialog").mockReturnValue({
+                finished: Promise.resolve([true, true]),
+                close: vi.fn(),
+            } as unknown as ReturnType<typeof Modal.createDialog>);
+            const send = vi.spyOn(contentMessages, "sendContentToRoom").mockResolvedValue(undefined);
+            const screenshot = new File([new Uint8Array(5000)], "Screenshot.png", { type: "image/png" });
+            const smaller = new File([new Uint8Array(300)], "Screenshot.jpg", { type: "image/jpeg" });
+            const notes = new File(["notes"], "notes.txt", { type: "text/plain" });
+            vi.mocked(compressForSending).mockImplementation(async (file) => (file === screenshot ? smaller : file));
+
+            await contentMessages.sendContentListToRoom([screenshot, notes], roomId, undefined, undefined, client);
+            await flushPromises();
+
+            expect(compressForSending).toHaveBeenCalledWith(screenshot);
+            expect(send.mock.calls.map(([file]) => file)).toEqual([smaller, notes]);
+            vi.mocked(Modal.createDialog).mockRestore();
         });
     });
 

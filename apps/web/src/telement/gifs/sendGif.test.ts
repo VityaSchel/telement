@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "vitest-canvas-mock";
 import encrypt, { type IEncryptedFile } from "matrix-encrypt-attachment";
 import { EventType, type IContent, type MatrixClient, Room } from "matrix-js-sdk/src/matrix";
-import { createTestClient, mkEvent } from "test-utils";
+import { createTestClient, mkEvent, mockPlatformPeg, unmockPlatformPeg } from "test-utils";
 
 import ContentMessages from "../../ContentMessages";
 import Modal from "../../Modal";
@@ -105,6 +105,22 @@ describe("sendGif", () => {
         fetchMock.mockReset();
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
+    });
+
+    it("sends the copy that Desktop's media helper re-encoded when it is smaller", async () => {
+        const compressMedia = vi.fn().mockResolvedValue({
+            data: new Uint8Array(300_000),
+            mimetype: "image/gif",
+            width: 480,
+            height: 270,
+        });
+        mockPlatformPeg({ compressMedia });
+
+        await sendGif(room, gif);
+
+        expect(compressMedia).toHaveBeenCalledWith("gif", expect.objectContaining({ size: GIF_BYTES }));
+        expect(sentContent().info).toMatchObject({ mimetype: "image/gif", size: 300_000 });
+        unmockPlatformPeg();
     });
 
     it("uploads the GIF without asking, and sends it as an animated picture whose text is GIF", async () => {

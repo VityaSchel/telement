@@ -26,6 +26,7 @@ import { mediaFromMxc } from "../../customisations/Media";
 import { doMaybeLocalRoomAction } from "../../utils/local-room";
 import { attachMentions, attachRelation } from "../../utils/messages";
 import { addReplyToMessageContent } from "../../utils/Reply";
+import { compressForSending } from "../media/compressForSending";
 import { downloadGifFile, GIF_BODY } from "./downloadGifFile";
 import { keepSentGif } from "./gifLibrary";
 import type { GiphyGif } from "./parseGiphyResponse";
@@ -124,7 +125,8 @@ function uploadGif(
  * Sends a GIF from GIPHY to a room, or to a thread of it, as a reply if asked, as a copy uploaded to the homeserver:
  * an `m.image` that every Matrix client shows, encrypted in an encrypted room, with the body "GIF". A local room (a chat
  * not yet created) gets it once it exists. As the composer does with a message, it clears the reply being written and
- * scrolls to the bottom at once, as the GIF takes a moment to download. The GIF then goes first among the user's GIFs.
+ * scrolls to the bottom at once, as the GIF takes a moment to download. On Desktop it is re-encoded before it is sent,
+ * unless that wouldn't make it smaller. The GIF then goes first among the user's GIFs, as the copy that was sent.
  *
  * Unlike Element's uploads it asks for no confirmation. The room's upload bar says "Preparing GIF…" while the GIF
  * downloads, and its cancel button stops the download, then shows the upload; Element's dialog says when it fails.
@@ -144,7 +146,8 @@ export async function sendGif(
     const relation = options.threadId ? threadRelation(room, options.threadId) : undefined;
     const prepared = await prepareGif(room.roomId, relation, async (signal) => {
         await contentMessages.ensureMediaConfigFetched(client);
-        return downloadGifFile(gif, { uploadLimit: contentMessages.getUploadLimit(), signal });
+        const file = await downloadGifFile(gif, { uploadLimit: contentMessages.getUploadLimit(), signal });
+        return compressForSending(file, signal);
     });
     if (!prepared) return undefined;
 

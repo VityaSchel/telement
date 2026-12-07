@@ -70,6 +70,20 @@ export type MediaAccessKind = "camera" | "microphone";
  */
 export type MediaAccessStatus = "not-determined" | "granted" | "denied" | "restricted" | "unknown";
 
+/**
+ * What the desktop app's media helper compresses: a GIF, which it re-encodes, or a still picture, which it scales down
+ * to at most 2560 pixels and re-encodes.
+ */
+export type CompressibleMediaKind = "gif" | "image";
+
+/** A file that the desktop app's media helper compressed, and what it says of it. */
+export interface CompressedMedia {
+    data: Uint8Array<ArrayBuffer>;
+    mimetype: string;
+    width: number;
+    height: number;
+}
+
 const UPDATE_DEFER_KEY = "mx_defer_update";
 
 /**
@@ -348,6 +362,18 @@ export default abstract class BasePlatform {
      * @param kind - the device whose settings to open
      */
     public async openMediaPrivacySettings(kind: MediaAccessKind): Promise<void> {}
+
+    // Telement: compressing pictures and GIFs before they are sent, which the desktop app does natively
+
+    /**
+     * Compresses a file in the desktop app's media helper. A browser has none and sends files as they are.
+     * @param kind - what the file is
+     * @param file - the file
+     * @returns the compressed file, or null when there is no helper, or it left the file as it is or failed
+     */
+    public async compressMedia(kind: CompressibleMediaKind, file: Blob): Promise<CompressedMedia | null> {
+        return null;
+    }
 
     public overrideBrowserShortcuts(): boolean {
         return false;

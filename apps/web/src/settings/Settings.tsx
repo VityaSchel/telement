@@ -293,6 +293,7 @@ export interface Settings {
     "Stickers.encryptionNoticeDismissed": IBaseSetting<boolean>;
     "Gifs.privacyNoticeDismissed": IBaseSetting<boolean>;
     "ChatWallpaper.preset": IBaseSetting<ChatWallpaperPresetId>;
+    "Media.compress": IBaseSetting<boolean>;
     "showMediaEventIds": IBaseSetting<{ [eventId: string]: boolean }>;
     "pdfViewerState": IBaseSetting<{ [mxcUri: string]: PdfViewerState }>;
     "SpotlightSearch.recentSearches": IBaseSetting<string[]>;
@@ -1050,6 +1051,12 @@ export const SETTINGS: Settings = {
         // Telement: the wallpaper behind the timelines, kept on each device; none until one is chosen
         supportedLevels: LEVELS_DEVICE_ONLY_SETTINGS,
         default: "none",
+    },
+    "Media.compress": {
+        // Telement: whether Desktop's media helper compresses pictures and GIFs before they are sent, which then go
+        // as they are when that isn't smaller, as in Telegram. Nothing shows it yet: the send dialog will set it
+        supportedLevels: LEVELS_DEVICE_ONLY_SETTINGS,
+        default: true,
     },
     "SpotlightSearch.recentSearches": {
         // not really a setting
