@@ -134,13 +134,16 @@ git merge-tree --write-tree --name-only main upstream/develop
 
 ### Versions and release tags
 
-- Telement uses Element's version numbers. A release built from upstream `v1.12.34` plus Telement's changes is
-  Telement 1.12.34. The `version` fields in the `package.json` files stay as upstream sets them.
-- Another release on the same upstream version adds `-2`, `-3` and so on (2026-11-30): Telement 1.12.36-2, tagged
-  `telement-v1.12.36-2`, is the second release based on 1.12.36. That version goes in the `version` fields of
-  `apps/web/package.json` and `apps/desktop/package.json`, which Help & about and the packages show, until the next
-  upstream merge takes upstream's again. In the deb, `-2` is the Debian revision, so apt sees it as newer than 1.12.36;
-  electron-builder would have written 1.12.36~2, older than 1.12.36 to apt, so `packaging.ts` sets it.
+- Telement uses Element's version numbers with the number of the release on it, from 1 (2026-12-07): Telement
+  1.12.37-1, tagged `telement-v1.12.37-1`, is the first release based on upstream `v1.12.37`, and 1.12.37-2 the
+  second. That version goes in the `version` fields of `apps/web/package.json` and `apps/desktop/package.json`, which
+  Help & about, the packages and the updaters read; an upstream merge brings upstream's bare version, which a release
+  replaces. Releases up to 1.12.36-3 had no number for the first release on an upstream version (1.12.36, then
+  1.12.36-2), but semver ranks a bare 1.12.37 above 1.12.37-2, and the [Windows updater](#updates) would never go
+  from one to the other. `apps/desktop/telement/release.ts` refuses a version without the number.
+- In the deb, the release number is the Debian revision (1.12.37-1), which apt sorts after a bare 1.12.37 such as
+  Telement 1.12.36 was. electron-builder would have written 1.12.37~1, a prerelease of 1.12.37 to apt, so
+  `packaging.ts` sets it.
 - Tag a release on the `main` commit that was released, with the `telement-` prefix:
 
     ```sh
@@ -722,13 +725,14 @@ electron-builder with `VARIANT_PATH=telement/release/build.json`. Extra argument
   schemes: the second one counts as the legacy `scheme://` form, and Telement has none.
 - `apps/desktop/telement/release/config.json` is the web app config embedded in Desktop. Compared with Element's
   (`element.io/release/config.json`) it keeps the matrix.org homeserver, Element's identity server (`vector.im`) and
-  integration manager (Scalar), and drops the update feed, crash report upload (`bug_report_endpoint_url`), PostHog
-  analytics, the map tile key and Element's terms and privacy links. Without them there are no automatic updates, no
-  "submit debug logs", and location sharing maps only work on homeservers that advertise a tile server. Like Element's,
-  it names the homeserver with both `default_server_name` and `default_server_config` (2026-11-29). The first is
-  deprecated and logs a warning in the developer console on every start, but without it a start with no session and no
-  network names the server `matrix-client.matrix.org` on the login page instead of matrix.org: the app takes a
-  `server_name` from the server config only once the homeserver has answered.
+  integration manager (Scalar), replaces Element's update feed with Telement's (`update_base_url`, see
+  [updates](#updates)), and drops crash report upload (`bug_report_endpoint_url`), PostHog analytics, the map tile key
+  and Element's terms and privacy links. Without them there is no "submit debug logs", and location sharing maps only
+  work on homeservers that advertise a tile server. Like Element's, it names the homeserver with both
+  `default_server_name` and `default_server_config` (2026-11-29). The first is deprecated and logs a warning in the
+  developer console on every start, but without it a start with no session and no network names the server
+  `matrix-client.matrix.org` on the login page instead of matrix.org: the app takes a `server_name` from the server
+  config only once the homeserver has answered.
 - `web_base_url` and `help_url` keep Element's defaults (`app.element.io`, Element's help centre) until Telement hosts
   its own. `web_base_url` is used for Jitsi widget links and for links copied from inside the app.
 - `apps/desktop/package.json` sets the product name, so `pnpm start` in `apps/desktop` uses the Telement profile and
@@ -738,9 +742,10 @@ electron-builder with `VARIANT_PATH=telement/release/build.json`. Extra argument
   the variant JSON can't: the deb's recommendations (none), synopsis, description, copyright file and the version of
   another release on an upstream version (see [versions](#versions-and-release-tags)), the license files
   in `resources`, what only the tar.gz holds (`install.txt` with a desktop file and icon, since the tarball has no
-  installer), the DMG's format, the NSIS toolset, and an `afterPack` that removes the other Mac architecture's seshat
-  build before upstream's `afterPack` removes other platforms' (it keeps both Mac ones for universal apps), and
-  `pkcs11js` from apps for another platform than the building system's. The deb depends on
+  installer), the DMG's format, the NSIS toolset, the Windows publish configuration that electron-updater needs (see
+  [updates](#updates)), and an `afterPack` that removes the other Mac architecture's seshat build before upstream's
+  `afterPack` removes other platforms' (it keeps both Mac ones for universal apps), and `pkcs11js` from apps for
+  another platform than the building system's. The deb depends on
   `libasound2t64 | libasound2`: apt would otherwise take OSS's emulation on Ubuntu 24.04 and the app would not start.
 - macOS asks for the camera and the microphone in Telement's words (2026-12-02): `packaging.ts` sets the app's
   `NSCameraUsageDescription`, "Telement uses the camera for video messages and calls.", and
@@ -759,10 +764,67 @@ electron-builder with `VARIANT_PATH=telement/release/build.json`. Extra argument
   and GPL-3.0 that diff-dom needs, which the credits in Help & about name (LGPL-3.0 section 4c).
 - `apps/desktop/src/telement/variant.test.ts` checks the variant, the config and the packaging: no Element URL schemes
   or services, the homeserver config, the OAuth rules below, the deb's dependencies and description, the license files,
-  the tar.gz files, the DMG's format, the NSIS toolset, the seshat builds each app keeps and the apps that keep
-  `pkcs11js`. The upstream merge must keep `electron-builder.ts`'s `libasound2` line, its `afterPack` and the call to
-  `configureTelementPackaging`, and the desktop file in `telement/release` must follow the one electron-builder makes
+  the tar.gz files, the DMG's format, the NSIS toolset, the Windows update feed, the seshat builds each app keeps and
+  the apps that keep `pkcs11js`. The upstream merge must keep `electron-builder.ts`'s `libasound2` line, its
+  `afterPack` and the call to `configureTelementPackaging`, `updater.ts`'s and `ipc.ts`'s updater from
+  `src/telement/autoUpdater.ts`, and the desktop file in `telement/release` must follow the one electron-builder makes
   for the deb.
+
+### Updates
+
+From 1.12.37-1 (2026-12-07), Desktop updates itself from the latest release on Forgejo. An earlier version has no
+feed, so it is updated by hand once.
+
+- `update_base_url` in `telement/release/config.json` is
+  `https://git.hloth.dev/valegram/telement/releases/download/latest/`, where Forgejo serves the files of the newest
+  release that isn't a draft or a prerelease (`/releases/latest/download/` doesn't exist). The feeds are files of
+  every release with names that never change; they point at the release's other files by its tag, which stay where
+  they are when newer releases come out. `src/telement/updateFeed.ts` picks the feed of the platform and architecture.
+- **macOS:** Electron's updater (Squirrel.Mac) reads `telement-macos-arm64.json` or `telement-macos-x86_64.json`, in
+  Squirrel's JSON format: `currentRelease`, and under the same version `updateTo.url`, the zip. It updates when
+  `currentRelease` is above the app's version (a numeric comparison) and the new app is signed by the same Developer ID.
+- **Windows:** Electron's updater only knows Squirrel.Windows, and Telement's installer is NSIS, so
+  `src/telement/nsisUpdater.ts` updates with electron-updater's NSIS updater (generic provider) behind the events
+  `updater.ts` already handles. It reads `telement-windows-x86_64.yml` (its channel), downloads the installer, checks
+  its SHA-512 against the feed and runs it silently (`--updated /S --force-run`); the installer installs per user, so
+  nothing asks for admin rights. electron-updater checks the installer's signature only against a `publisherName` in
+  `resources/app-update.yml`, which electron-builder writes only for signed builds, so unsigned updates install.
+  `packaging.ts` gives Windows builds a publish configuration only so that electron-builder writes that
+  `app-update.yml`, where electron-updater finds the name of its cache directory (`telement-desktop-updater`); nothing
+  is published. The app unpacked from the zip doesn't update, as an installer would install a second copy: only an app
+  with `Uninstall Telement.exe` next to it does.
+- Both check 30 seconds after start and then every hour, and "Check for update" in Settings › Help & about checks at
+  once. The update downloads in the background, then the update toast offers it, with "See changes" when the release
+  has notes; Update restarts into it, and quitting installs it as well.
+- **Linux:** Electron has no updater there. The deb is in Forgejo's apt repository of the valegram organization
+  (distribution `stable`, component `main`), which apt updates with the rest of the system:
+
+    ```sh
+    sudo curl -fsSL https://git.hloth.dev/api/packages/valegram/debian/repository.key -o /etc/apt/keyrings/telement.asc
+    echo "deb [signed-by=/etc/apt/keyrings/telement.asc] https://git.hloth.dev/api/packages/valegram/debian stable main" | sudo tee /etc/apt/sources.list.d/telement.list
+    sudo apt update && sudo apt install telement-desktop
+    ```
+
+    Forgejo signs the repository with a key it keeps for the organization. The tar.gz doesn't update.
+
+- **Releasing:** put the release's files, named as before (`telement-v<version>-macos-arm64.zip` and so on), in one
+  directory and run `node apps/desktop/telement/release.ts <directory> --notes <file>`. It refuses a version without
+  the release number, writes the three feeds with the files' URLs under the release's tag, the installer's SHA-512 and
+  size and the notes (plain text, which "See changes" shows as is, so the bullets of the release notes without the
+  signed checksums), and lists what to attach to the release: the files, then the feeds, last, so that `latest` never
+  names a file that isn't there yet. If electron-builder made `<setup>.exe.blockmap`, attach it as
+  `telement-v<version>-windows-x86_64-setup.exe.blockmap`: electron-updater then downloads only the changed blocks
+  of later installers. The script ends with the `curl` that uploads the deb to the apt repository, which needs a
+  Forgejo token that may write packages.
+- **Testing an update before publishing it:** build and install the release, then build the same commit as the next
+  version (both `package.json` versions, not committed), put its files in a directory under release names and run
+  `release.ts <directory> --file-base http://<address>:8765/`, which points the feeds at that server and writes them
+  only for the files there. Serve the directory (`python3 -m http.server 8765 -d <directory>`) and put
+  `{ "update_base_url": "http://<address>:8765/" }` in the installed app's local config (`config.json` in
+  `~/Library/Application Support/Telement` or `%APPDATA%\Telement`), which Desktop applies over its own. Start the
+  installed app: within a minute the update toast offers the next version; Update restarts into it, and Help & about
+  shows it. Use `localhost` on the Mac, the Mac's address from the Windows machine, and sign the Mac test build
+  (notarizing it isn't needed). Delete the local config afterwards.
 
 ### Keychain on macOS
 
@@ -822,6 +884,8 @@ icon and keeps its name by choice.
 - Built and checked on 2026-11-17: the signed and notarized macOS arm64 app, and Linux x64 `deb` and `tar.gz`. Windows
   has only the installer and zip built on a Mac (2026-11-29), checked by their files but never run on Windows, and
   is unsigned.
+- [Updates](#updates) (2026-12-07) are covered by unit tests only, which read the feeds as electron-updater does: no
+  app has updated itself yet, on any platform, and the apt repository is still empty.
 
 ## CI
 
@@ -2744,6 +2808,8 @@ Deferred work:
 | 2026-12-02 | A video message playing with sound shows the same speed pill after its length, frosted on a wallpaper; it loops silently at its own speed.      | [Video messages](#video-messages-round-video-notes)                                  |
 | 2026-12-02 | Voice messages and audio files play through an audio element, which keeps their pitch at any speed; the clock follows it.                       | [Behavior changes](#behavior-changes)                                                |
 | 2026-12-06 | Every view of a voice message shares its playback, so replying, quoting or opening its thread keeps it playing; only its end plays the next.    | [Behavior changes](#behavior-changes)                                                |
+| 2026-12-07 | Releases are numbered on Element's version from 1 (1.12.37-1): the updaters rank a bare 1.12.37 above 1.12.37-2.                                | [Versions and release tags](#versions-and-release-tags)                              |
+| 2026-12-07 | Desktop updates from the latest Forgejo release: Squirrel.Mac on macOS, electron-updater on Windows, apt from Forgejo for the deb.              | [Updates](#updates)                                                                  |
 
 ## Upstream merge log
 

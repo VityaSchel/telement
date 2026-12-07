@@ -49,8 +49,17 @@ Get the latest release from the [releases page](https://git.hloth.dev/valegram/t
 Each release's notes hold the files' SHA-256 checksums, signed with key `299E9A450132A28C`: save the signed block to a
 file, check it with `gpg --verify`, then compare `shasum -a 256 <file>` with its line.
 
-Telement doesn't update itself yet: new versions appear on the releases page. It installs next to Element Desktop and
-keeps its own data.
+From 1.12.37-1, Telement updates itself on macOS and with the Windows installer: it downloads a new release in the
+background and offers to restart into it. Install 1.12.37-1 by hand once; earlier versions don't look for updates.
+On Debian and Ubuntu, install the deb from Telement's apt repository instead, and apt keeps it up to date:
+
+```sh
+sudo curl -fsSL https://git.hloth.dev/api/packages/valegram/debian/repository.key -o /etc/apt/keyrings/telement.asc
+echo "deb [signed-by=/etc/apt/keyrings/telement.asc] https://git.hloth.dev/api/packages/valegram/debian stable main" | sudo tee /etc/apt/sources.list.d/telement.list
+sudo apt update && sudo apt install telement-desktop
+```
+
+The Windows zip and the Linux tar.gz don't update. Telement installs next to Element Desktop and keeps its own data.
 
 ## Building
 

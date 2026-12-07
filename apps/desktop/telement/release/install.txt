@@ -15,3 +15,7 @@ them. Do one of these:
   - Use the deb instead, which sets this up.
   - Run: sudo chown root:root chrome-sandbox && sudo chmod 4755 chrome-sandbox
   - Run ./telement-desktop --no-sandbox, which turns Chromium's sandbox off.
+
+This copy doesn't update itself: get new versions from the releases page. On
+Debian and Ubuntu, Telement's apt repository installs it and keeps it up to
+date: https://git.hloth.dev/valegram/telement#download
