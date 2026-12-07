@@ -1888,6 +1888,37 @@ Do not repeat:
   test's drawer screenshot have Linux baselines (2026-11-30), made as the sticker ones were. Retry is accent text, so
   the stories with it turn off axe's contrast rule (the accent's accepted 4.1:1).
 
+- **Importing GIFs from Telegram** (2026-12-07, pick 4 a of the media compression picks): the user forwards GIFs to
+  @stickerszipbot, which sends them back as `gifs.zip` a few seconds after the last one (version 2 of its format:
+  `"content": "gifs"` and a `gifs` list; past 200 GIFs or 48 MB as `gifs-1.zip`, `gifs-2.zip`…), and imports the zip
+  from the same "Import from Telegram" row of Settings › Stickers as a sticker set's, whose text is unchanged.
+    - `importStickerZip` reads only the manifest first (`isGifZip`) and hands a zip of GIFs to `importGifZip`;
+      `parseGifZip` checks every entry before extracting any (the bot's names `001.mp4`/`001.gif`, 201 entries, 20 MB
+      an entry, 64 MB in all) and each file's first bytes against its kind. A Telement without version 2 refuses the
+      zip as "This zip needs a newer version of Telement."
+    - Telegram keeps GIFs as H.264 MP4s. `mp4Samples.ts` reads a flat MP4's sample tables (`avc1`/`avc3` only,
+      every box and table checked against the file), and `decodeMp4Frames.ts` decodes them with the browser's own
+      decoder (WebCodecs, which Electron builds with H.264), scaled within 480 pixels and at most 30 frames a second,
+      a few frames ahead of the media helper. The platform's `makeGifFromFrames` sends the frames in parts of about
+      16 MB (`gifFrameRecords.ts`) to the main process, which writes them to one raw frames file (`FrameSessions` in
+      `mediaHelper.ts`, 640 MB at most, dropped after two idle minutes) for the helper's `frames` command. A GIF that
+      Telegram kept as a GIF is re-encoded with `compressMedia` and kept as it was when that isn't smaller. The web
+      app, which has no helper, says "Importing GIFs needs the Telement desktop app."
+    - Each GIF is uploaded unencrypted, as the user's GIFs are account data, and recorded with `source`:
+      `sha256:` and the hash of Telegram's file, so that a later import skips it. The new ones join the user's GIFs
+      first, in the zip's order, in one account data write. The list now keeps 200 GIFs, as Telegram does with
+      Premium (25 without), about 60 KB of account data.
+    - A toast counts the GIFs as they are made ("Importing GIFs… 3 of 12"), then says how it went: "12 GIFs added to
+      your GIFs.", with "2 couldn't be imported." after it when some failed, "These GIFs are already in your GIFs."
+      or "None of these GIFs could be imported."
+    - Measured with the helper on six GIPHY MP4s decoded to frames: 577 KB → 191 KB, 3.3 MB → 1.3 MB and
+      5.9 MB → 2.0 MB against GIPHY's own GIFs; a busy 25-frame one came out at 613 KB from a 498 KB MP4.
+    - Tests: unit tests of the zip (`parseGifZip.test.ts`), the MP4 tables on a small ffmpeg-made H.264 file with
+      B-frames (`test/unit-tests/gifs/telegram-gif.mp4`), the frame records, the user's GIFs and the import
+      (`importGifZip.test.ts`, with the decoder and platform mocked), the routing in `importStickerZip.test.ts`, a
+      browser test decoding the MP4 (`decodeMp4Frames.test.browser.ts`), and Desktop tests of the frame sessions with
+      a stand-in helper and with the real one.
+
 ### One emoji / stickers / GIF drawer and the composer
 
 - The composer is still a legacy class component (`MessageComposer.tsx`), and upstream has no composer MVVM rewrite
@@ -2873,6 +2904,7 @@ Deferred work:
 | 2026-12-07 | Desktop updates from the latest Forgejo release: Squirrel.Mac on macOS, electron-updater on Windows, apt from Forgejo for the deb.              | [Updates](#updates)                                                                  |
 | 2026-12-07 | Desktop compresses pictures and GIFs (gifski) in a native Rust helper before sending them; the original goes when it is smaller.                | [Media helper](#media-helper)                                                        |
 | 2026-12-07 | Upload dialog: ticked "Compress images", "4.82 MB → 412 KB", last choice kept per device; GIF zips via Settings › Stickers.                     | [Media helper](#media-helper)                                                        |
+| 2026-12-07 | GIFs forwarded to @stickerszipbot import from the Import from Telegram row into the user's GIFs (200 kept), made into GIFs by the helper.       | [GIFs](#gifs)                                                                        |
 
 ## Upstream merge log
 
