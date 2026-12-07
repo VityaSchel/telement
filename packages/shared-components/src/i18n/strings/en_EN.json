@@ -20,6 +20,7 @@
         "new_conversation": "New",
         "new_room": "New room",
         "new_video_room": "New video room",
+        "next": "Next",
         "no": "No",
         "open_menu": "Open menu",
         "pause": "Pause",
@@ -339,6 +340,89 @@
             "uploading": "Uploading",
             "use_first_sticker": "Use first sticker",
             "view_pack": "View pack"
+        },
+        "telegram_import": {
+            "animated": "Animated",
+            "change_phone": "Change phone number",
+            "choose_lead": "Choose what to import.",
+            "choose_lead_account": "Signed in as %(account)s. Choose what to import.",
+            "choose_list": "What to import",
+            "code": "Code",
+            "code_lead_app": "Telegram sent a code to your Telegram app.",
+            "code_lead_call": "Telegram is calling you with the code.",
+            "code_lead_email": "Telegram sent a code to your email.",
+            "code_lead_other": "Enter the code Telegram sent you.",
+            "code_lead_sms": "Telegram sent a code by SMS.",
+            "country_code": "Country code",
+            "deselect_all": "Deselect all",
+            "done_failed": {
+                "one": "%(count)s item couldn't be imported.",
+                "other": "%(count)s items couldn't be imported."
+            },
+            "done_gifs": {
+                "one": "%(count)s GIF added to your GIFs.",
+                "other": "%(count)s GIFs added to your GIFs."
+            },
+            "done_nothing": "Nothing new to import.",
+            "done_sets": {
+                "one": "%(count)s sticker set imported.",
+                "other": "%(count)s sticker sets imported."
+            },
+            "done_signed_out": "Telement signed out of Telegram.",
+            "downloading": "Downloading from Telegram… %(done)s of %(total)s",
+            "error_code_expired": "That code expired. Change the phone number to get a new one.",
+            "error_code_invalid": "That code isn't right.",
+            "error_invalid_phone": "That phone number isn't valid.",
+            "error_network": "Can't reach Telegram. Check your connection.",
+            "error_no_account": "This phone number has no Telegram account.",
+            "error_password_invalid": "That password isn't right.",
+            "error_phone_banned": "Telegram has banned this phone number.",
+            "error_too_many_attempts": "Too many attempts. Try again later.",
+            "error_unknown": "Something went wrong with Telegram. Try again.",
+            "error_wait_minutes": {
+                "one": "Too many attempts. Try again in %(count)s minute.",
+                "other": "Too many attempts. Try again in %(count)s minutes."
+            },
+            "error_wait_seconds": {
+                "one": "Too many attempts. Try again in %(count)s second.",
+                "other": "Too many attempts. Try again in %(count)s seconds."
+            },
+            "gif_badge": "GIF",
+            "gifs_count": {
+                "one": "%(count)s GIF",
+                "other": "%(count)s GIFs"
+            },
+            "import_count": {
+                "one": "Import %(count)s",
+                "other": "Import %(count)s"
+            },
+            "imported": "Imported",
+            "importing": "Importing… %(done)s of %(total)s",
+            "loading": "Reading your sticker sets and saved GIFs…",
+            "nothing_to_import": "Your Telegram account has no sticker sets or saved GIFs.",
+            "password": "Password",
+            "password_hint": "Password (hint: %(hint)s)",
+            "password_lead": "Your account is protected with a password.",
+            "phone_lead": "Telegram sends a code to your Telegram app.",
+            "phone_number": "Phone number",
+            "privacy": "Telement signs in only to read your sticker sets and saved GIFs. The session stays in memory and ends when the import does.",
+            "qr_alt": "QR code to sign in to Telegram",
+            "qr_loading": "Getting a QR code from Telegram",
+            "qr_step_devices": "Go to Settings › Devices › Link Desktop Device",
+            "qr_step_open": "Open Telegram on your phone",
+            "qr_step_point": "Point your phone at this code",
+            "saved_gifs": "Saved GIFs",
+            "select_all": "Select all",
+            "starting": "Connecting to Telegram…",
+            "stickers_count": {
+                "one": "%(count)s sticker",
+                "other": "%(count)s stickers"
+            },
+            "unsupported_no_helper": "Importing from a Telegram account needs the Telement desktop app.",
+            "unsupported_not_configured": "This build of Telement can't sign in to Telegram.",
+            "use_phone": "Sign in with phone number",
+            "use_qr": "Sign in with a QR code",
+            "video": "Video"
         },
         "timeline": {
             "next_unread_mention": "Next unread mention",

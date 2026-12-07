@@ -1,0 +1,228 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+.view {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-4x);
+    min-inline-size: 0;
+}
+
+.lead,
+.message {
+    margin: 0;
+    font: var(--cpd-font-body-md-regular);
+    color: var(--cpd-color-text-secondary);
+}
+
+.message {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+    padding-block: var(--cpd-space-4x);
+}
+
+.privacy {
+    margin: 0;
+    font: var(--cpd-font-body-sm-regular);
+    color: var(--cpd-color-text-secondary);
+}
+
+.error {
+    margin: 0;
+    font: var(--cpd-font-body-sm-regular);
+    color: var(--cpd-color-text-critical-primary);
+}
+
+/* The QR code on a white tile, which phones scan best in either theme, beside the three steps */
+.qr {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-8x);
+    padding-block: var(--cpd-space-2x);
+}
+
+.qrTile {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    inline-size: 184px;
+    block-size: 184px;
+    padding: var(--cpd-space-3x);
+    border-radius: var(--cpd-space-3x);
+    background-color: #ffffff;
+}
+
+.qrImage {
+    inline-size: 100%;
+    block-size: 100%;
+    image-rendering: pixelated;
+}
+
+.steps {
+    margin: 0;
+    padding-inline-start: var(--cpd-space-5x);
+    font: var(--cpd-font-body-lg-regular);
+    color: var(--cpd-color-text-primary);
+}
+
+.steps li + li {
+    margin-block-start: var(--cpd-space-2x);
+}
+
+.fields {
+    display: flex;
+    gap: var(--cpd-space-3x);
+}
+
+.countryCode {
+    flex: none;
+    inline-size: 88px;
+}
+
+.phone,
+.code,
+.password {
+    flex: 1;
+    min-inline-size: 0;
+}
+
+/* The lead with Select all at its end, the button's label on the list's end edge as the footer's last one is */
+.chooseHeader {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-4x);
+}
+
+.chooseHeader > .lead {
+    flex: 1;
+}
+
+.selectAll {
+    flex: none;
+    margin-inline-end: calc(-1 * var(--cpd-space-3x));
+}
+
+.items {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-block-size: 360px;
+    overflow-y: auto;
+}
+
+.item {
+    display: block;
+}
+
+.itemLabel {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-4x);
+    min-block-size: 56px;
+    cursor: pointer;
+}
+
+.check {
+    display: flex;
+    flex: none;
+    inline-size: 20px;
+}
+
+.thumb {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: 40px;
+    block-size: 40px;
+}
+
+.thumb img {
+    max-inline-size: 100%;
+    max-block-size: 100%;
+}
+
+.gifThumb {
+    inline-size: 100%;
+    block-size: 100%;
+    border-radius: var(--cpd-space-2x);
+    object-fit: cover;
+}
+
+.gifBadge {
+    position: absolute;
+    inset-block-end: 2px;
+    inset-inline-start: 2px;
+    padding: 0 3px;
+    border-radius: 4px;
+    background-color: rgb(0 0 0 / 55%);
+    font: var(--cpd-font-body-xs-semibold);
+    color: #ffffff;
+}
+
+.itemText {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-inline-size: 0;
+}
+
+.itemTitle {
+    overflow: hidden;
+    font: var(--cpd-font-body-md-medium);
+    color: var(--cpd-color-text-primary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.itemSubtitle,
+.imported {
+    font: var(--cpd-font-body-sm-regular);
+    color: var(--cpd-color-text-secondary);
+}
+
+.imported {
+    flex: none;
+}
+
+.bar {
+    block-size: 4px;
+    border-radius: 2px;
+    overflow: hidden;
+    background-color: var(--cpd-color-bg-subtle-primary);
+}
+
+.bar > span {
+    display: block;
+    block-size: 100%;
+    background-color: var(--cpd-color-bg-accent-rest);
+    transition: inline-size 0.2s;
+}
+
+.summary {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-1x);
+    font: var(--cpd-font-body-md-regular);
+    color: var(--cpd-color-text-primary);
+}
+
+.summary p {
+    margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bar > span {
+        transition: none;
+    }
+}
