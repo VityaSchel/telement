@@ -25,7 +25,7 @@ import { getConfig } from "./config.js";
 // Telement: the updater that has the feed, which isn't Electron's on Windows
 import { autoUpdater } from "./telement/autoUpdater.js";
 // Telement: the native helper that compresses pictures and GIFs before they are sent
-import { compressMedia, findMediaHelper, isMediaKind } from "./telement/mediaHelper.js";
+import { compressMedia, findMediaHelper, FrameSessions, isMediaKind } from "./telement/mediaHelper.js";
 
 // Telement: the panes of System Settings that allow the app to use the camera or the microphone
 const MAC_MEDIA_PRIVACY_SETTINGS = {
@@ -41,6 +41,11 @@ function isMediaAccessKind(kind: unknown): kind is MediaAccessKind {
 
 let focusHandlerAttached = false;
 let mediaHelper: string | null | undefined;
+function getMediaHelper(): string | null {
+    mediaHelper ??= findMediaHelper(process.resourcesPath, app.isPackaged);
+    return mediaHelper;
+}
+const frameSessions = new FrameSessions(getMediaHelper);
 ipcMain.on("loudNotification", function (): void {
     if (process.platform === "win32" || process.platform === "linux") {
         if (global.mainWindow && !global.mainWindow.isFocused() && !focusHandlerAttached) {
@@ -235,9 +240,29 @@ ipcMain.on("ipcCall", async function (_ev: IpcMainEvent, payload) {
             if (!isMediaKind(args[0]) || !(args[1] instanceof Uint8Array)) {
                 error = "Expected a media kind and the file's bytes";
             } else {
-                mediaHelper ??= findMediaHelper(process.resourcesPath, app.isPackaged);
-                ret = await compressMedia(mediaHelper, args[0], args[1]);
+                ret = await compressMedia(getMediaHelper(), args[0], args[1]);
             }
+            break;
+
+        case "hasMediaHelper":
+            ret = getMediaHelper() !== null;
+            break;
+
+        case "beginGifFrames":
+            ret = await frameSessions.begin(args[0], args[1]);
+            break;
+
+        case "appendGifFrames":
+            ret = await frameSessions.append(args[0], args[1]);
+            break;
+
+        case "finishGifFrames":
+            ret = await frameSessions.finish(args[0]);
+            break;
+
+        case "cancelGifFrames":
+            await frameSessions.cancel(args[0]);
+            ret = true;
             break;
 
         case "breadcrumbs": {
