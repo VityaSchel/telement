@@ -26,7 +26,7 @@ import path from "node:path";
 import windowStateKeeper from "electron-window-state";
 import { URL, fileURLToPath } from "node:url";
 
-import "./ipc.js";
+import { telegramBridge } from "./ipc.js";
 import "./seshat.js";
 import "./settings.js";
 import "./badge.js";
@@ -397,6 +397,8 @@ app.on("activate", () => {
 function beforeQuit(): void {
     global.appQuitting = true;
     global.mainWindow?.webContents.send("before-quit");
+    // Telement: the Telegram helper logs out on its own once its input closes, even after the app is gone
+    void telegramBridge.end({ quitting: true });
 }
 
 app.on("before-quit", beforeQuit);

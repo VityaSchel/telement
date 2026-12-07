@@ -35,6 +35,8 @@ const CHANNELS = [
     "homeserverUrl",
     "serverSupportedVersions",
     "showToast",
+    // Telement: what the helper signed in to the user's Telegram account tells the web app
+    "telegramEvent",
 ];
 
 contextBridge.exposeInMainWorld("electron", {

@@ -26,6 +26,8 @@ import { getConfig } from "./config.js";
 import { autoUpdater } from "./telement/autoUpdater.js";
 // Telement: the native helper that compresses pictures and GIFs before they are sent
 import { compressMedia, findMediaHelper, FrameSessions, isMediaKind } from "./telement/mediaHelper.js";
+// Telement: importing saved GIFs and sticker sets from the user's own Telegram account, through the same helper
+import { TelegramBridge, telegramCredentials } from "./telement/telegramSession.js";
 
 // Telement: the panes of System Settings that allow the app to use the camera or the microphone
 const MAC_MEDIA_PRIVACY_SETTINGS = {
@@ -46,6 +48,8 @@ function getMediaHelper(): string | null {
     return mediaHelper;
 }
 const frameSessions = new FrameSessions(getMediaHelper);
+/** The app's one Telegram session, which electron-main ends as the app quits. */
+export const telegramBridge = new TelegramBridge(getMediaHelper, () => telegramCredentials(getConfig()));
 ipcMain.on("loudNotification", function (): void {
     if (process.platform === "win32" || process.platform === "linux") {
         if (global.mainWindow && !global.mainWindow.isFocused() && !focusHandlerAttached) {
@@ -262,6 +266,29 @@ ipcMain.on("ipcCall", async function (_ev: IpcMainEvent, payload) {
 
         case "cancelGifFrames":
             await frameSessions.cancel(args[0]);
+            ret = true;
+            break;
+
+        case "telegramAvailability":
+            ret = telegramBridge.availability();
+            break;
+
+        case "telegramStart":
+            ret = await telegramBridge.start(app.getVersion(), app.getLocale().split("-")[0] || "en", (event) =>
+                global.mainWindow?.webContents.send("telegramEvent", event),
+            );
+            break;
+
+        case "telegramCommand":
+            ret = telegramBridge.send(args[0]);
+            break;
+
+        case "telegramTakeFile":
+            ret = await telegramBridge.take(args[0], args[1]);
+            break;
+
+        case "telegramEnd":
+            await telegramBridge.end();
             ret = true;
             break;
 
