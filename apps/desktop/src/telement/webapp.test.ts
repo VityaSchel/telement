@@ -138,6 +138,7 @@ describe("web app of Desktop", () => {
 
     describe("config", () => {
         const releaseDir = (): string => path.join(directory, "release");
+        const TELEGRAM_HASH = "0123456789abcdef0123456789abcdef";
 
         beforeEach(() => {
             write("release/config.json", {
@@ -191,12 +192,42 @@ describe("web app of Desktop", () => {
         });
 
         it("is written as JSON, saying where the GIPHY key came from without printing it", () => {
-            writeConfig(releaseDir(), path.join(directory, "config.json"), { TELEMENT_GIPHY_API_KEY: "env-key" });
+            writeConfig(releaseDir(), path.join(directory, "config.json"), {
+                TELEMENT_GIPHY_API_KEY: "env-key",
+                TELEMENT_TELEGRAM_API_ID: "12345",
+                TELEMENT_TELEGRAM_API_HASH: TELEGRAM_HASH,
+            });
             expect(JSON.parse(read("config.json")).giphy).toEqual({ api_key: "env-key" });
             expect(console.log).toHaveBeenCalledWith(
                 "GIF search is on in this build, with the GIPHY key from TELEMENT_GIPHY_API_KEY.",
             );
             expect(console.warn).not.toHaveBeenCalled();
+        });
+
+        it("takes the Telegram API ID and hash from the environment over config.local.json, and says where from", () => {
+            write("release/config.local.json", { telegram_api_id: "1", telegram_api_hash: "0".repeat(32) });
+            const fromEnv = buildConfig(releaseDir(), {
+                TELEMENT_TELEGRAM_API_ID: " 12345 ",
+                TELEMENT_TELEGRAM_API_HASH: TELEGRAM_HASH,
+            });
+            expect([fromEnv.telegram_api_id, fromEnv.telegram_api_hash]).toEqual(["12345", TELEGRAM_HASH]);
+            const halfEnv = buildConfig(releaseDir(), { TELEMENT_TELEGRAM_API_ID: "12345" });
+            expect([halfEnv.telegram_api_id, halfEnv.telegram_api_hash]).toEqual(["1", "0".repeat(32)]);
+            writeConfig(releaseDir(), path.join(directory, "config.json"), {});
+            expect(console.log).toHaveBeenCalledWith(
+                "Importing from a Telegram account is on in this build, with the API ID and hash from config.local.json.",
+            );
+            expect(JSON.stringify(vi.mocked(console.log).mock.calls)).not.toContain("0".repeat(32));
+        });
+
+        it("warns, without failing, that a build without Telegram credentials can't import from a Telegram account", () => {
+            write("release/config.local.json", { telegram_api_id: "12345", telegram_api_hash: "short" });
+            writeConfig(releaseDir(), path.join(directory, "config.json"), {});
+            expect(console.warn).toHaveBeenCalledWith(
+                expect.stringMatching(
+                    /^Warning: importing from a Telegram account is off in this build, as it has no Telegram API ID and hash\. /,
+                ),
+            );
         });
 
         it("warns, without failing, that a build without a GIPHY key has no GIF search", () => {
@@ -219,9 +250,10 @@ describe("web app of Desktop", () => {
             expect(config).toBeGreaterThan(copy);
             expect(commands.filter((command) => command.includes("/webapp/config.json"))).toHaveLength(1);
 
-            write("release/config.local.json", { giphy: { api_key: "local-key" } });
+            const telegram = { telegram_api_id: "12345", telegram_api_hash: TELEGRAM_HASH };
+            write("release/config.local.json", { giphy: { api_key: "local-key" }, ...telegram });
             const destination = path.join(directory, "config.json");
-            const env = { ...process.env, TELEMENT_GIPHY_API_KEY: "" };
+            const env = { ...process.env, TELEMENT_GIPHY_API_KEY: "", TELEMENT_TELEGRAM_API_ID: "" };
             const { status, stdout, stderr } = spawnSync(
                 process.execPath,
                 [script, "config", releaseDir(), destination],
@@ -232,10 +264,14 @@ describe("web app of Desktop", () => {
             );
             expect(stderr).toBe("");
             expect(status).toBe(0);
-            expect(stdout).toBe("GIF search is on in this build, with the GIPHY key from config.local.json.\n");
+            expect(stdout).toBe(
+                "GIF search is on in this build, with the GIPHY key from config.local.json.\n" +
+                    "Importing from a Telegram account is on in this build, with the API ID and hash from config.local.json.\n",
+            );
             expect(JSON.parse(read("config.json"))).toEqual({
                 ...JSON.parse(read("release/config.json")),
                 giphy: { api_key: "local-key" },
+                ...telegram,
             });
         });
     });
