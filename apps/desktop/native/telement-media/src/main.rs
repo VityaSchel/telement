@@ -13,6 +13,7 @@ Usage:
   telement-media gif <input.gif> <output.gif> [--quality N] [--lossy-quality N] [--motion-quality N]
   telement-media frames <input.frames> <output.gif> [the gif options] [--repeat N]
   telement-media image <input> <output> [--max-side N] [--jpeg-quality N]
+  telement-media telegram   (JSON lines on stdin and stdout, see src/telegram/protocol.rs)
   telement-media --version
 
 Prints what it wrote as JSON. Exits with 1 when it fails, 2 on wrong arguments and 3 when the input is something it
@@ -20,9 +21,13 @@ leaves as it is, such as an animated PNG.";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.first().map(String::as_str) == Some("--version") {
-        println!("{}", env!("CARGO_PKG_VERSION"));
-        return ExitCode::SUCCESS;
+    match args.first().map(String::as_str) {
+        Some("--version") => {
+            println!("{}", env!("CARGO_PKG_VERSION"));
+            return ExitCode::SUCCESS;
+        }
+        Some("telegram") => return telement_media::telegram::run(),
+        _ => {}
     }
     let (command, input, output, options) = match args.as_slice() {
         [command, input, output, options @ ..] => (command.as_str(), Path::new(input), Path::new(output), options),

@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 //! Compresses media before Telement Desktop sends it: GIFs are re-encoded with gifski, still images are scaled down
-//! and re-encoded, and raw frames decoded elsewhere are encoded as GIFs.
+//! and re-encoded, and raw frames decoded elsewhere are encoded as GIFs. It also reads the user's saved GIFs and sticker
+//! sets from their own Telegram account for Desktop to import.
 
 mod animation;
 mod error;
 mod frames;
 mod still;
+pub mod telegram;
 
 pub use animation::{GifOptions, encode_gif, reencode_gif};
 pub use error::MediaError;

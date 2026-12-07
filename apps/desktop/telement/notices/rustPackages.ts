@@ -69,7 +69,9 @@ export const rustPackages: Record<string, RustPackage> = {
 
 /** Files with the license texts of crates that come without one, from their repositories. */
 export const cratesWithoutLicenseFile: Record<string, string> = {
+    "block2": "texts/objc2.txt",
     "decancer": "texts/decancer.txt",
+    "dispatch2": "texts/objc2.txt",
     "eyeball": "texts/MPL-2.0.txt",
     "eyeball-im": "texts/MPL-2.0.txt",
     "gifski": "texts/gifski.txt",
@@ -77,6 +79,10 @@ export const cratesWithoutLicenseFile: Record<string, string> = {
     "matrix_indexed_db_futures": "texts/rust-indexed-db.txt",
     "murmurhash32": "texts/murmurhash32.txt",
     "notify": "texts/CC0-1.0.txt",
+    "objc2": "texts/objc2.txt",
+    "objc2-core-foundation": "texts/objc2.txt",
+    "objc2-encode": "texts/objc2.txt",
+    "objc2-foundation": "texts/objc2.txt",
     "readlock": "texts/MPL-2.0.txt",
     "readlock-tokio": "texts/MPL-2.0.txt",
     "ruma": "texts/MIT.txt",
