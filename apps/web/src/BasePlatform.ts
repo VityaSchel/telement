@@ -366,6 +366,13 @@ export default abstract class BasePlatform {
     // Telement: compressing pictures and GIFs before they are sent, which the desktop app does natively
 
     /**
+     * Whether this platform has the desktop app's media helper, which compresses pictures and GIFs. A browser has none.
+     */
+    public supportsMediaCompression(): boolean {
+        return false;
+    }
+
+    /**
      * Compresses a file in the desktop app's media helper. A browser has none and sends files as they are.
      * @param kind - what the file is
      * @param file - the file

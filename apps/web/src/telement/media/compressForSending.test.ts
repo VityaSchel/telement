@@ -12,7 +12,13 @@ import { mockPlatformPeg, unmockPlatformPeg } from "test-utils";
 
 import type { CompressedMedia } from "../../BasePlatform";
 import SettingsStore from "../../settings/SettingsStore";
-import { compressForSending } from "./compressForSending";
+import { blobIsAnimated } from "../../utils/Image";
+import { canCompress, compressedCopy, compressForSending } from "./compressForSending";
+
+vi.mock("../../utils/Image", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../../utils/Image")>()),
+    blobIsAnimated: vi.fn(async () => false),
+}));
 
 function fileOf(size: number, name: string, type: string): File {
     return new File([new Uint8Array(size)], name, { type, lastModified: 1234 });
@@ -26,7 +32,7 @@ describe("compressForSending", () => {
     const compressMedia = vi.fn<(kind: string, file: Blob) => Promise<CompressedMedia | null>>();
 
     beforeEach(() => {
-        mockPlatformPeg({ compressMedia });
+        mockPlatformPeg({ compressMedia, supportsMediaCompression: () => true });
         vi.spyOn(SettingsStore, "getValue").mockImplementation((name) => name === "Media.compress");
     });
 
@@ -98,5 +104,31 @@ describe("compressForSending", () => {
         });
 
         await expect(compressForSending(fileOf(1000, "GIF", "image/gif"), controller.signal)).rejects.toThrow();
+    });
+
+    it("gives the helper's copy only when it is smaller, whatever the setting says", async () => {
+        vi.mocked(SettingsStore.getValue).mockReturnValue(false);
+        const screenshot = fileOf(5000, "shot.png", "image/png");
+
+        compressMedia.mockResolvedValue(compressed(300, "image/jpeg"));
+        expect(await compressedCopy(screenshot)).toMatchObject({ name: "shot.jpg", size: 300 });
+
+        compressMedia.mockResolvedValue(compressed(5000, "image/jpeg"));
+        expect(await compressedCopy(screenshot)).toBeNull();
+        expect(await compressedCopy(fileOf(10, "clip.mp4", "video/mp4"))).toBeNull();
+    });
+
+    it("offers compression on Desktop for GIFs and still pictures only", async () => {
+        expect(await canCompress(fileOf(10, "dance.gif", "image/gif"))).toBe(true);
+        expect(await canCompress(fileOf(10, "lake.jpg", "image/jpeg"))).toBe(true);
+        expect(await canCompress(fileOf(10, "shot.png", "image/png"))).toBe(true);
+        expect(await canCompress(fileOf(10, "clip.mp4", "video/mp4"))).toBe(false);
+        expect(await canCompress(fileOf(10, "logo.svg", "image/svg+xml"))).toBe(false);
+
+        vi.mocked(blobIsAnimated).mockResolvedValueOnce(true);
+        expect(await canCompress(fileOf(10, "spinner.png", "image/png"))).toBe(false);
+
+        mockPlatformPeg({ compressMedia, supportsMediaCompression: () => false });
+        expect(await canCompress(fileOf(10, "dance.gif", "image/gif"))).toBe(false);
     });
 });

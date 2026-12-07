@@ -485,6 +485,10 @@ export default class ElectronPlatform extends BasePlatform {
         return platformFriendlyName() === "macOS";
     }
 
+    public supportsMediaCompression(): boolean {
+        return true;
+    }
+
     public async compressMedia(kind: CompressibleMediaKind, file: Blob): Promise<CompressedMedia | null> {
         try {
             return (await this.ipc.call("compressMedia", kind, new Uint8Array(await file.arrayBuffer()))) ?? null;

@@ -419,6 +419,7 @@ describe("ElectronPlatform", () => {
 
         it("compresses a file in the desktop app's media helper over ipc", async () => {
             const platform = tearDownAfterTest(new ElectronPlatform());
+            expect(platform.supportsMediaCompression()).toBe(true);
             mockElectron.send.mockClear();
             const promise = platform.compressMedia("image", new Blob([new Uint8Array([1, 2, 3])]));
 
