@@ -494,21 +494,24 @@ export default class ContentMessages {
             const file = okFiles[i];
             const loopPromiseBefore = promBefore;
 
+            let sending: Promise<File> | undefined;
             if (!uploadAll) {
                 const { finished } = Modal.createDialog(UploadConfirmDialog, {
                     file,
                     currentIndex: i,
                     totalFiles: okFiles.length,
                 });
-                const [shouldContinue, shouldUploadAll] = await finished;
+                const [shouldContinue, shouldUploadAll, confirmed] = await finished;
                 if (!shouldContinue) break;
                 if (shouldUploadAll) {
                     uploadAll = true;
                 }
+                sending = confirmed;
             }
 
-            // Telement: pictures and GIFs are compressed first, as in Telegram, unless that wouldn't make them smaller
-            const sending = compressForSending(file);
+            // Telement: pictures and GIFs are compressed first, as in Telegram, unless that wouldn't make them smaller.
+            // The dialog may have compressed this one already, or been told to send it as it is
+            sending ??= compressForSending(file);
             promBefore = doMaybeLocalRoomAction(
                 roomId,
                 async (actualRoomId) =>

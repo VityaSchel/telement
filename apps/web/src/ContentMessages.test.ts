@@ -449,6 +449,29 @@ describe("ContentMessages", () => {
             expect(send.mock.calls.map(([file]) => file)).toEqual([smaller, notes]);
             vi.mocked(Modal.createDialog).mockRestore();
         });
+
+        it("sends the file the upload dialog prepared with Compress images, without compressing it again", async () => {
+            vi.mocked(client.getMediaConfig).mockResolvedValue({});
+            await contentMessages.ensureMediaConfigFetched(client);
+            vi.mocked(doMaybeLocalRoomAction).mockImplementation(
+                <T>(roomId: string, fn: (actualRoomId: string) => Promise<T>) => fn(roomId),
+            );
+            const screenshot = new File([new Uint8Array(5000)], "Screenshot.png", { type: "image/png" });
+            const prepared = new File([new Uint8Array(300)], "Screenshot.jpg", { type: "image/jpeg" });
+            vi.spyOn(Modal, "createDialog").mockReturnValue({
+                finished: Promise.resolve([true, false, Promise.resolve(prepared)]),
+                close: vi.fn(),
+            } as unknown as ReturnType<typeof Modal.createDialog>);
+            const send = vi.spyOn(contentMessages, "sendContentToRoom").mockResolvedValue(undefined);
+            vi.mocked(compressForSending).mockClear();
+
+            await contentMessages.sendContentListToRoom([screenshot], roomId, undefined, undefined, client);
+            await flushPromises();
+
+            expect(compressForSending).not.toHaveBeenCalled();
+            expect(send.mock.calls.map(([file]) => file)).toEqual([prepared]);
+            vi.mocked(Modal.createDialog).mockRestore();
+        });
     });
 
     describe("getCurrentUploads", () => {

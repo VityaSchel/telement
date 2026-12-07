@@ -8,11 +8,23 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import React from "react";
-import { render, waitFor } from "test-utils-rtl";
+import { render, screen, waitFor } from "test-utils-rtl";
+import userEvent from "@testing-library/user-event";
 import { secureRandomString } from "matrix-js-sdk/src/randomstring";
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
+import { mockPlatformPeg, unmockPlatformPeg } from "test-utils";
 
 import UploadConfirmDialog from "./UploadConfirmDialog.tsx";
+import type { CompressedMedia } from "../../../BasePlatform";
+import SettingsStore from "../../../settings/SettingsStore";
+import { SettingLevel } from "../../../settings/SettingLevel";
+import { fileSize } from "../../../utils/FileUtils";
+
+// happy-dom has no ImageDecoder, which the animated picture check tries first
+vi.mock("../../../utils/Image", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../../../utils/Image")>()),
+    blobIsAnimated: vi.fn(async () => false),
+}));
 
 /**
  * The shared media preview tile hides the image until it has loaded it once out of band, which jsdom
@@ -109,5 +121,114 @@ describe("<UploadConfirmDialog />", () => {
 
         expect(getByText("notes.txt")).toBeInTheDocument();
         expect(container.querySelector("img, video, audio")).toBeNull();
+    });
+
+    describe("Compress images", () => {
+        const screenshot = new File([new Uint8Array(5_000_000)], "Screenshot.png", { type: "image/png" });
+        const original = fileSize(screenshot.size);
+        const compressMedia = vi.fn<(kind: string, file: Blob) => Promise<CompressedMedia | null>>();
+
+        function jpeg(size: number): CompressedMedia {
+            return { data: new Uint8Array(size), mimetype: "image/jpeg", width: 2560, height: 1440 };
+        }
+
+        function renderDialog(file = screenshot, onFinished = vi.fn()): ReturnType<typeof vi.fn> {
+            render(<UploadConfirmDialog file={file} currentIndex={0} totalFiles={1} onFinished={onFinished} />);
+            return onFinished;
+        }
+
+        const checkbox = (): Promise<HTMLElement> => screen.findByRole("checkbox", { name: "Compress images" });
+
+        beforeEach(async () => {
+            vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:null/1234");
+            mockPlatformPeg({ compressMedia, supportsMediaCompression: () => true });
+            await SettingsStore.setValue("Media.compress", null, SettingLevel.DEVICE, true);
+        });
+
+        afterEach(async () => {
+            compressMedia.mockReset();
+            unmockPlatformPeg();
+            await SettingsStore.setValue("Media.compress", null, SettingLevel.DEVICE, null);
+        });
+
+        it("shows the original size while the helper compresses, then what the upload will weigh", async () => {
+            let done!: (media: CompressedMedia) => void;
+            compressMedia.mockReturnValue(new Promise((resolve) => (done = resolve)));
+            renderDialog();
+
+            expect(await checkbox()).toBeChecked();
+            expect(screen.getByText(original)).toBeInTheDocument();
+            expect(compressMedia).toHaveBeenCalledExactlyOnceWith("image", screenshot);
+
+            done(jpeg(420_000));
+            expect(await screen.findByText(`${original} → ${fileSize(420_000)}`)).toBeInTheDocument();
+        });
+
+        it("uploads the compressed copy without compressing it again", async () => {
+            compressMedia.mockResolvedValue(jpeg(420_000));
+            const onFinished = renderDialog();
+            await screen.findByText(`${original} → ${fileSize(420_000)}`);
+
+            await userEvent.click(screen.getByRole("button", { name: "Upload" }));
+
+            expect(onFinished).toHaveBeenCalledWith(true, false, expect.any(Promise));
+            const sent: File = await onFinished.mock.calls[0][2];
+            expect(sent).toMatchObject({ name: "Screenshot.jpg", type: "image/jpeg", size: 420_000 });
+            expect(compressMedia).toHaveBeenCalledTimes(1);
+        });
+
+        it("shows and uploads the original when the copy isn't smaller", async () => {
+            compressMedia.mockResolvedValue(jpeg(6_000_000));
+            const onFinished = renderDialog();
+            await waitFor(() => expect(compressMedia).toHaveBeenCalled());
+
+            await userEvent.click(screen.getByRole("button", { name: "Upload" }));
+
+            expect(screen.getByText(original)).toBeInTheDocument();
+            expect(await onFinished.mock.calls[0][2]).toBe(screenshot);
+        });
+
+        it("remembers unticking for the next uploads and sends the original, keeping the copy for ticking again", async () => {
+            compressMedia.mockResolvedValue(jpeg(420_000));
+            const onFinished = renderDialog();
+            await screen.findByText(`${original} → ${fileSize(420_000)}`);
+
+            await userEvent.click(await checkbox());
+
+            expect(await checkbox()).not.toBeChecked();
+            expect(SettingsStore.getValue("Media.compress")).toBe(false);
+            expect(screen.getByText(original)).toBeInTheDocument();
+            await userEvent.click(screen.getByRole("button", { name: "Upload" }));
+            expect(await onFinished.mock.calls[0][2]).toBe(screenshot);
+
+            await userEvent.click(await checkbox());
+            expect(await screen.findByText(`${original} → ${fileSize(420_000)}`)).toBeInTheDocument();
+            expect(compressMedia).toHaveBeenCalledTimes(1);
+        });
+
+        it("starts unticked when it was unticked last time, and compresses only once ticked", async () => {
+            await SettingsStore.setValue("Media.compress", null, SettingLevel.DEVICE, false);
+            compressMedia.mockResolvedValue(jpeg(420_000));
+            renderDialog();
+
+            expect(await checkbox()).not.toBeChecked();
+            expect(compressMedia).not.toHaveBeenCalled();
+
+            await userEvent.click(await checkbox());
+            expect(await screen.findByText(`${original} → ${fileSize(420_000)}`)).toBeInTheDocument();
+        });
+
+        it("isn't offered for a video, nor in a browser, which leaves the file to the upload", async () => {
+            renderDialog(new File([new Uint8Array(100)], "clip.mp4", { type: "video/mp4" }));
+            await waitFor(() => expect(screen.getByRole("button", { name: "Upload" })).toBeInTheDocument());
+            expect(screen.queryByRole("checkbox", { name: "Compress images" })).not.toBeInTheDocument();
+
+            mockPlatformPeg({ compressMedia, supportsMediaCompression: () => false });
+            const onFinished = renderDialog();
+            await userEvent.click(screen.getAllByRole("button", { name: "Upload" })[1]);
+            expect(screen.queryByRole("checkbox", { name: "Compress images" })).not.toBeInTheDocument();
+            expect(onFinished).toHaveBeenCalledWith(true, false, undefined);
+            expect(compressMedia).not.toHaveBeenCalled();
+        });
     });
 });

@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { useCallback, type JSX } from "react";
+import React, { useCallback, useEffect, type JSX } from "react";
 
 import { _t } from "../../../languageHandler";
 import BaseDialog from "./BaseDialog";
@@ -22,6 +22,8 @@ import {
     useCreateAutoDisposedViewModel,
 } from "@element-hq/web-shared-components";
 import { MediaPreviewGroupViewModel } from "../../../viewmodels/message-body/MediaPreviewGroupViewModel";
+import StyledCheckbox from "../elements/StyledCheckbox";
+import { useUploadCompression } from "../../../telement/media/useUploadCompression";
 
 interface IProps {
     file: File;
@@ -29,7 +31,11 @@ interface IProps {
     currentIndex?: number;
     /** Defaults to 1. */
     totalFiles?: number;
-    onFinished: (uploadConfirmed: boolean, uploadAll?: boolean) => void;
+    /**
+     * Telement: `sending` is the file to send when the dialog compressed it, or chose to send it as it is, with
+     * "Compress images"; undefined leaves the file to the upload's own rule.
+     */
+    onFinished: (uploadConfirmed: boolean, uploadAll?: boolean, sending?: Promise<File>) => void;
 }
 
 const previewableFormats = ["video", "audio", "image"];
@@ -80,7 +86,9 @@ function computePreviewContent(mimeType: string, fileName: string, objectUrl?: s
  * view-model: it is revoked when the view-model is disposed, i.e. when the dialog unmounts.
  */
 class UploadPreviewViewModel extends MediaPreviewGroupViewModel {
-    public constructor(file: File) {
+    private readonly preview: MediaPreviewGroupEntry;
+
+    public constructor(private readonly file: File) {
         const mimeType = file.type;
         const objectUrl = formatIsPreviewable(mimeType) ? URL.createObjectURL(file) : undefined;
 
@@ -93,8 +101,22 @@ class UploadPreviewViewModel extends MediaPreviewGroupViewModel {
         };
 
         super({ entries: [preview] });
+        this.preview = preview;
 
         if (objectUrl !== undefined) this.disposables.track(() => URL.revokeObjectURL(objectUrl));
+    }
+
+    /**
+     * Telement: shows what the upload will weigh after compression ("4.82 MB → 412 KB"), or only the file's own size.
+     * @param compressedSize - the compressed copy's size, or undefined to show the file's own
+     */
+    public setCompressedSize(compressedSize?: number): void {
+        const size = fileSize(this.file.size);
+        const body =
+            compressedSize === undefined
+                ? size
+                : _t("upload_file|compressed_size", { original: size, compressed: fileSize(compressedSize) });
+        this.setProps({ entries: [{ ...this.preview, body }] });
     }
 }
 
@@ -105,6 +127,12 @@ export default function UploadConfirmDialog({
     onFinished,
 }: IProps): JSX.Element {
     const vm = useCreateAutoDisposedViewModel(() => new UploadPreviewViewModel(file));
+    const compression = useUploadCompression(file);
+    const { compressedSize, fileToSend } = compression;
+
+    useEffect(() => {
+        vm.setCompressedSize(compressedSize);
+    }, [vm, compressedSize]);
 
     let title: string;
     if (totalFiles > 1 && currentIndex !== undefined) {
@@ -121,12 +149,12 @@ export default function UploadConfirmDialog({
     }, [onFinished]);
 
     const onUploadClick = useCallback((): void => {
-        onFinished(true);
-    }, [onFinished]);
+        onFinished(true, false, fileToSend());
+    }, [onFinished, fileToSend]);
 
     const onUploadAllClick = useCallback((): void => {
-        onFinished(true, true);
-    }, [onFinished]);
+        onFinished(true, true, fileToSend());
+    }, [onFinished, fileToSend]);
 
     let uploadAllButton: JSX.Element | undefined;
     if (currentIndex + 1 < totalFiles) {
@@ -156,6 +184,16 @@ export default function UploadConfirmDialog({
                 hasCancel={false}
                 onPrimaryButtonClick={onUploadClick}
                 focus={true}
+                additive={
+                    compression.available && (
+                        <StyledCheckbox
+                            checked={compression.compress}
+                            onChange={(ev) => compression.setCompress(ev.target.checked)}
+                        >
+                            {_t("upload_file|compress_images")}
+                        </StyledCheckbox>
+                    )
+                }
             >
                 {uploadAllButton}
             </DialogButtons>

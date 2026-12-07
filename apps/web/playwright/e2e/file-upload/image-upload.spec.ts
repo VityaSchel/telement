@@ -31,6 +31,8 @@ test.describe("Image Upload", () => {
 
         await expect(page.getByRole("button", { name: "Upload" })).toBeEnabled();
         await expect(page.getByRole("button", { name: "Close dialog" })).toBeEnabled();
+        // Telement: "Compress images" needs Desktop's media helper, which a browser doesn't have
+        await expect(page.getByRole("checkbox", { name: "Compress images" })).toHaveCount(0);
         await expect(page.locator(".mx_Dialog")).toMatchScreenshot("image-upload-preview.png");
     });
 
