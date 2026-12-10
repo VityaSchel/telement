@@ -8,7 +8,6 @@ Please see LICENSE files in the repository root for full details.
 import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
 
-import { _t } from "../../languageHandler";
 import PlatformPeg from "../../PlatformPeg";
 import type { CompressedMedia } from "../../BasePlatform";
 import { decodeMp4Frames } from "./decodeMp4Frames";
@@ -116,12 +115,4 @@ export async function importTelegramGifs(
     await addSavedGifs(client, added);
     result.added = added.length;
     return result;
-}
-
-/** The toast that says how an import of GIFs went. */
-export function gifImportResultText({ added, failed, repeated }: GifImportResult): string {
-    if (added === 0 && failed === 0 && repeated > 0) return _t("telement|gifs|import_already");
-    if (added === 0) return _t("telement|gifs|import_none");
-    const done = _t("telement|gifs|import_done", { count: added });
-    return failed > 0 ? `${done} ${_t("telement|gifs|import_some_failed", { count: failed })}` : done;
 }

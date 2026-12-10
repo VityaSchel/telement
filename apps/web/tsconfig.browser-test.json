@@ -6,6 +6,8 @@
     "exclude": [],
     "include": [
         "./src/**/*.test.browser.ts",
+        "./src/@types/css.d.ts",
+        "./src/@types/pcss.d.ts",
         "./src/@types/png.d.ts",
         "./src/@types/raw.d.ts",
         "./src/@types/svg.d.ts",

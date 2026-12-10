@@ -26,7 +26,11 @@ interface TelegramImportDialogProps {
  * The Import from Telegram dialog, a 560px dialog that signs in to the user's own Telegram account and imports their
  * saved GIFs and sticker sets. Closing it, by Cancel, Done, its × or Escape, ends the session, which signs out.
  */
-export function TelegramImportDialog({ client, telegram, onFinished }: Readonly<TelegramImportDialogProps>): JSX.Element {
+export function TelegramImportDialog({
+    client,
+    telegram,
+    onFinished,
+}: Readonly<TelegramImportDialogProps>): JSX.Element {
     const vm = useCreateAutoDisposedViewModel(
         () => new TelegramImportViewModel({ client, telegram, onClose: onFinished }),
     );

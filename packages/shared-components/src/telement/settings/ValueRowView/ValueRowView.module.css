@@ -38,7 +38,8 @@ Please see LICENSE files in the repository root for full details.
     block-size: calc(var(--tl-menu-row-size) * 8.5 + var(--tl-inset-menu));
     padding-block: var(--tl-inset-menu);
     /* The arrow keys keep the highlight clear of the fade Compound ends a list that scrolls with */
-    scroll-padding-block: var(--tl-inset-menu) calc(var(--cpd-space-4x) + var(--cpd-space-6x));
+    --cpd-menu-scroll-header-clearance: var(--tl-inset-menu);
+    --cpd-menu-scroll-footer-clearance: calc(var(--cpd-space-4x) + var(--cpd-space-6x));
 
     > * {
         flex: none;

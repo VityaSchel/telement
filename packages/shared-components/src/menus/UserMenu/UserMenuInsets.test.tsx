@@ -22,13 +22,6 @@ const { Default, Open } = composeStories(stories);
 const SPACE_PANEL_WIDTH = 68;
 const SPACE_AVATAR_AXIS = 18 + 32 / 2;
 
-/** Where an icon's drawing, rather than its box, ends on the screen. */
-function inkRight(svg: SVGSVGElement): number {
-    const path = svg.querySelector("path")!;
-    const box = path.getBBox();
-    return new DOMPoint(box.x + box.width, box.y).matrixTransform(path.getScreenCTM()!).x;
-}
-
 describe("User menu insets", () => {
     afterEach(() => {
         delete document.documentElement.dataset.whatintent;
@@ -88,18 +81,6 @@ describe("User menu insets", () => {
             }
         },
     );
-
-    it("ends the hover chevron's drawing 16px from the menu's edge", async () => {
-        render(<Open />);
-        const menu = await screen.findByRole("menu");
-        await Promise.all(menu.getAnimations().map((animation) => animation.finished));
-        const item = screen.getAllByRole("menuitem")[0];
-        await userEvent.hover(item);
-
-        const chevron = item.querySelector<SVGSVGElement>(":scope > svg:last-child")!;
-        expect(chevron.getBoundingClientRect().height).toBe(16);
-        expect(menu.getBoundingClientRect().right - inkRight(chevron)).toBeCloseTo(16, 1);
-    });
 
     it("draws the keyboard focus ring inside the focused item's highlight", async () => {
         render(<Open />);

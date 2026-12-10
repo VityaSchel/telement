@@ -40,6 +40,8 @@ export type RoomListViewSnapshot = {
     emptyStateAction?: ReactNode;
     /** Whether the user can create rooms */
     canCreateRoom?: boolean;
+    /** Whether the user can start a chat */
+    canStartChat: boolean;
     /** The toast to display (if any) */
     toast?: ToastType;
 };

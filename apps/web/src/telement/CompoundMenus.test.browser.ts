@@ -250,7 +250,8 @@ describe("Compound's menus", () => {
         const check = chosen.querySelector("svg")!.getBoundingClientRect();
         expect(edge.right - check.right).toBe(16);
         expect(check.top + check.height / 2).toBe(rowBox.top + rowBox.height / 2);
-        expect(other.querySelector("svg")).toBeNull();
+        // Only Compound's chevron, which shows where an item opens a submenu
+        for (const icon of other.querySelectorAll("svg")) expect(getComputedStyle(icon).display).toBe("none");
     });
 
     it("draws the keyboard focus ring inside the focused item's highlight", async () => {

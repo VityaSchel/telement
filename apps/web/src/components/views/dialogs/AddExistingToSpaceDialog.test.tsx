@@ -11,15 +11,20 @@ Please see LICENSE files in the repository root for full details.
 import { render } from "test-utils-rtl";
 import { type MatrixClient } from "matrix-js-sdk/src/matrix";
 import React from "react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 import { mkRoom, mkSpace, stubClient } from "test-utils";
 import AddExistingToSpaceDialog from "./AddExistingToSpaceDialog";
 import DMRoomMap from "../../../utils/DMRoomMap";
+import { RoomNotificationStateStore } from "../../../stores/notifications/RoomNotificationStateStore";
 
 describe("<AddExistingToSpaceDialog />", () => {
     beforeEach(() => {
         vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+    });
+
+    afterEach(() => {
+        RoomNotificationStateStore.instance.clearRoomStates();
     });
 
     it("looks as expected", () => {

@@ -349,7 +349,7 @@ export default class SecurityUserSettingsTab extends React.Component<EmptyObject
         );
 
         // Telement: the privacy settings first, then message search without the "Encryption" label it shared with the
-        // offline device (now on the Devices tab), and the integration manager last
+        // offline device (now on the Encryption tab), and the integration manager last
         return (
             <SettingsTab>
                 {warning}

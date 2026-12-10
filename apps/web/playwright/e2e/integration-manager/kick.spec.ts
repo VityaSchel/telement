@@ -141,10 +141,6 @@ test.describe("Integration Manager: Kick", () => {
         await app.viewRoomByName(ROOM_NAME);
     });
 
-    test.beforeEach(async ({ page, user, app, room }) => {
-        // Close the release announcement about the new room list sections
-    });
-
     test("should kick the target", async ({ page, app, bot: targetUser, room }) => {
         await app.viewRoomByName(ROOM_NAME);
         await app.client.inviteUser(room.roomId, targetUser.credentials!.userId);

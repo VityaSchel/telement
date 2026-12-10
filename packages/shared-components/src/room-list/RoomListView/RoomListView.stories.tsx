@@ -91,6 +91,7 @@ const meta = {
         },
         roomIds: mockRoomIds,
         canCreateRoom: true,
+        canStartChat: true,
         // Action properties (callbacks)
         onToggleFilter: fn(),
         createChatRoom: fn(),

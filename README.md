@@ -1,7 +1,7 @@
 # Telement
 
 Telement is a Matrix client that looks and works like Telegram for macOS. It is a fork of
-[Element Web and Element Desktop](https://github.com/element-hq/element-web) 1.12.36 that keeps every Element feature
+[Element Web and Element Desktop](https://github.com/element-hq/element-web) 1.12.37 that keeps every Element feature
 and works with any Matrix homeserver.
 
 ![A group chat in the light theme, next to the chat list](telement/readme/conversation-light.webp)
@@ -40,11 +40,11 @@ Get the latest release from the [releases page](https://git.hloth.dev/valegram/t
 
 | Platform             | File                                                                                       | Notes                                                                                       |
 | -------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| macOS, Apple silicon | `telement-v1.12.36-3-macos-arm64.dmg` or `telement-v1.12.36-3-macos-arm64.zip`             | Signed and notarized                                                                        |
-| macOS, Intel         | `telement-v1.12.36-3-macos-x86_64.zip`                                                     | Signed and notarized                                                                        |
-| Debian, Ubuntu       | `telement-v1.12.36-3-linux-x86_64.deb`                                                     | Debian 12, Ubuntu 22.04 or newer: `sudo apt install ./telement-v1.12.36-3-linux-x86_64.deb` |
-| Other Linux          | `telement-v1.12.36-3-linux-x86_64.tar.gz`                                                  | Unpack and run `telement-desktop`; `install.txt` inside adds the desktop entry              |
-| Windows              | `telement-v1.12.36-3-windows-x86_64-setup.exe` or `telement-v1.12.36-3-windows-x86_64.zip` | Windows 10 or newer; unsigned, so SmartScreen asks: More info, then Run anyway              |
+| macOS, Apple silicon | `telement-v1.12.37-1-macos-arm64.dmg` or `telement-v1.12.37-1-macos-arm64.zip`             | Signed and notarized                                                                        |
+| macOS, Intel         | `telement-v1.12.37-1-macos-x86_64.zip`                                                     | Signed and notarized                                                                        |
+| Debian, Ubuntu       | `telement-v1.12.37-1-linux-x86_64.deb`                                                     | Debian 12, Ubuntu 22.04 or newer: `sudo apt install ./telement-v1.12.37-1-linux-x86_64.deb` |
+| Other Linux          | `telement-v1.12.37-1-linux-x86_64.tar.gz`                                                  | Unpack and run `telement-desktop`; `install.txt` inside adds the desktop entry              |
+| Windows              | `telement-v1.12.37-1-windows-x86_64-setup.exe` or `telement-v1.12.37-1-windows-x86_64.zip` | Windows 10 or newer; unsigned, so SmartScreen asks: More info, then Run anyway              |
 
 Each release's notes hold the files' SHA-256 checksums, signed with key `299E9A450132A28C`: save the signed block to a
 file, check it with `gpg --verify`, then compare `shasum -a 256 <file>` with its line.

@@ -32,6 +32,10 @@ export interface RoomListHeaderViewSnapshot {
      */
     displaySpaceMenu: boolean;
     /**
+     * Whether the user can start a chat
+     */
+    canStartChat: boolean;
+    /**
      * Whether the user can create rooms
      */
     canCreateRoom: boolean;
@@ -119,8 +123,10 @@ interface RoomListHeaderViewProps {
  */
 export function RoomListHeaderView({ vm }: Readonly<RoomListHeaderViewProps>): JSX.Element {
     const { translate: _t } = useI18n();
-    const { title, displaySpaceMenu, canCreateRoom, canCreateVideoRoom, syncStatus } = useViewModel(vm);
-    const canOnlyStartChat = !canCreateRoom && !canCreateVideoRoom;
+    const { title, displaySpaceMenu, canStartChat, canCreateRoom, canCreateVideoRoom, syncStatus } = useViewModel(vm);
+    // Without any other option, the compose menu is replaced by a single start chat button
+    const canOnlyStartChat = !canCreateRoom && !canCreateVideoRoom && canStartChat;
+    const canCreate = canStartChat || canCreateRoom || canCreateVideoRoom;
 
     return (
         <Flex
@@ -142,19 +148,20 @@ export function RoomListHeaderView({ vm }: Readonly<RoomListHeaderViewProps>): J
                 </Flex>
                 <Flex align="center" gap="var(--cpd-space-2x)">
                     <OptionMenuView vm={vm} />
-                    {canOnlyStartChat ? (
-                        <IconButton
-                            // A 36px control with a 24px icon, like the room header's
-                            size="var(--tl-control-size)"
-                            style={{ padding: "var(--cpd-space-1-5x)" }}
-                            onClick={(e) => vm.createChatRoom(e.nativeEvent)}
-                            tooltip={_t("action|start_chat")}
-                        >
-                            <ComposeIcon color="var(--cpd-color-icon-secondary)" aria-hidden />
-                        </IconButton>
-                    ) : (
-                        <ComposeMenuView vm={vm} />
-                    )}
+                    {canCreate &&
+                        (canOnlyStartChat ? (
+                            <IconButton
+                                // A 36px control with a 24px icon, like the room header's
+                                size="var(--tl-control-size)"
+                                style={{ padding: "var(--cpd-space-1-5x)" }}
+                                onClick={(e) => vm.createChatRoom(e.nativeEvent)}
+                                tooltip={_t("action|start_chat")}
+                            >
+                                <ComposeIcon color="var(--cpd-color-icon-secondary)" aria-hidden />
+                            </IconButton>
+                        ) : (
+                            <ComposeMenuView vm={vm} />
+                        ))}
                 </Flex>
             </Flex>
         </Flex>

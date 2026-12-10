@@ -499,6 +499,10 @@
 
         padding-top: 0;
 
+        .slotFooter {
+            margin-inline-start: var(--event-tile-group-line-padding-inline-start);
+        }
+
         /* Telement: the avatar's and the padlock's boxes are the text's first line, which they are centered on at every
            font size */
         .slotAvatar,
@@ -523,6 +527,7 @@
 
         .line {
             padding-block: 3px 2px;
+            line-height: normal;
         }
 
         /* The timestamp's box is the text's last line, which the time's digits are centered on at every font size,
@@ -1758,6 +1763,11 @@
     &.stateOwnEvent .slotThreadInfo {
         margin-inline-start: auto;
         margin-inline-end: var(--event-tile-bubble-line-margin-inline-end);
+
+        /* A long reply preview stretches the slot to the full tile width, which
+           leaves the auto margin nothing to absorb, while the summary itself
+           stops at its maximum width. Keep it at the bubble edge in that case. */
+        justify-content: flex-end;
     }
 
     /* A selected bubble of your own, right-clicked, takes the highlighted fill, as in Telegram. */
@@ -2285,6 +2295,7 @@
         );
 
         display: flex;
+        flex-wrap: wrap;
         align-items: flex-start;
         justify-content: flex-start;
         margin-block: 0;
@@ -2321,15 +2332,29 @@
         /* The line ends at the row's end, the content edge, beside the avatar. Its text and time flow as one
            paragraph. */
         .line {
+            flex: 1 1 0;
             display: block;
             box-sizing: border-box;
-            width: 100%;
+            width: auto;
             min-width: 0;
             max-width: 100%;
             margin: 0;
             padding: 0;
             background: transparent;
             line-height: normal;
+        }
+
+        /* Keep reactions below the info row instead of beside the message. */
+        .slotFooter {
+            flex: 0 0 calc(100% - 14px - var(--event-tile-bubble-gap));
+            margin-inline: calc(14px + var(--event-tile-bubble-gap)) 0;
+        }
+
+        /* Informational rows stay left-aligned even for own events. Keep the
+           reaction controls in their natural order, with add-reaction last. */
+        &.stateOwnEvent .slotFooter {
+            justify-content: flex-start;
+            --event-tile-reactions-add-button-order: 0;
         }
 
         /* Text in a block of its own (TextualEventView and most other bodies) flows inline, so that the time can follow
@@ -2388,8 +2413,9 @@
             margin-block: auto;
         }
 
-        /* The body and reply slots have no box of their own here, so the areas go to what they hold. */
-        .slotBody > * {
+        /* The body and reply slots have no box of their own here, so the areas go to what they hold. The body goes beside
+           the shield; without one, as in a thread, it keeps the first column. */
+        .slotPadlock ~ .slotBody > * {
             grid-area: body;
         }
 
@@ -2416,7 +2442,7 @@
             margin-inline-end: 9px;
         }
 
-        &.stateInfo .slotBody > * {
+        &.stateInfo .slotPadlock ~ .slotBody > * {
             grid-area: source;
         }
 
@@ -2770,6 +2796,10 @@
             .line .slotBody {
                 margin-inline-start: calc(var(--event-tile-irc-icon-width) + 6px);
             }
+        }
+
+        &.layoutGroup .slotFooter {
+            margin-inline-start: calc(var(--event-tile-thread-spacing-inline-start) + 14px + 6px);
         }
 
         /* As in the room: the row starts on the bubble column with its avatar beside the text's first line, and the

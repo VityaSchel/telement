@@ -29,6 +29,7 @@ function renderSearchBox(containers: string[], focused = false): HTMLElement {
         : "";
     const searchBox = `
         <div class="mx_SearchBox mx_textinput">
+            <svg class="mx_SearchBox_icon" width="1em" height="1em" fill="currentColor" viewBox="0 0 24 24"></svg>
             <input type="text" class="mx_textinput_icon mx_textinput_search" placeholder="Search for rooms or people" />
             ${clearButton}
         </div>
@@ -91,15 +92,15 @@ describe("SearchBox styles", () => {
     // The numbers of SearchFieldView, the room list's search field
     it("draws a 20px gray magnifier 12px from the start of the pill and 8px from the text", () => {
         const searchBox = renderSearchBox(["cpd-theme-light", "mx_Dialog"]);
-        const style = getComputedStyle(searchBox);
-        const icon = getComputedStyle(searchBox, "::before");
+        const pill = searchBox.getBoundingClientRect();
+        const magnifier = searchBox.querySelector(".mx_SearchBox_icon")!;
+        const icon = magnifier.getBoundingClientRect();
         const input = searchBox.querySelector("input")!;
 
-        const border = parseFloat(style.borderLeftWidth);
-        expect([icon.width, icon.height]).toEqual(["20px", "20px"]);
-        expect(border + parseFloat(icon.left)).toBe(12);
-        expect(border + parseFloat(icon.top)).toBe((36 - 20) / 2);
-        expect(icon.backgroundColor).toBe(tokenColor("--cpd-color-icon-secondary"));
+        expect([icon.width, icon.height]).toEqual([20, 20]);
+        expect(icon.left - pill.left).toBe(12);
+        expect(icon.top - pill.top).toBe((36 - 20) / 2);
+        expect(getComputedStyle(magnifier).color).toBe(tokenColor("--cpd-color-icon-secondary"));
         // The input's own icon is gone, and its text starts after the magnifier and the gap
         expect(getComputedStyle(input).backgroundImage).toBe("none");
         const textStart = input.getBoundingClientRect().left + parseFloat(getComputedStyle(input).paddingLeft);
@@ -164,7 +165,7 @@ describe("SearchBox styles", () => {
         try {
             expect(matchMedia("(forced-colors: active)").matches).toBe(true);
             const canvasText = getComputedStyle(probe).color;
-            expect(getComputedStyle(searchBox, "::before").backgroundColor).toBe(canvasText);
+            expect(getComputedStyle(searchBox.querySelector(".mx_SearchBox_icon")!).color).toBe(canvasText);
             expect(getComputedStyle(cross).color).toBe(canvasText);
         } finally {
             await cdp().send("Emulation.setEmulatedMedia", { features: [] });

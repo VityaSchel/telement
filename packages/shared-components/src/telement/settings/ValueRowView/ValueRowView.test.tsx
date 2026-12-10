@@ -71,6 +71,10 @@ function textBox(element: Element): DOMRect {
     return range.getBoundingClientRect();
 }
 
+/** The check of the chosen item. Compound ends every item with a chevron, hidden unless it opens a submenu. */
+const checkOf = (item: HTMLElement): SVGSVGElement | null =>
+    item.querySelector<SVGSVGElement>('svg:not([class*="_nav-hint_"])');
+
 const card = (): DOMRect => screen.getByTestId("card").getBoundingClientRect();
 
 describe("ValueRowView", () => {
@@ -84,8 +88,8 @@ describe("ValueRowView", () => {
         expect(items.map((item) => item.textContent)).toEqual(["Default", "Moderator", "Admin"]);
         expect(items.map((item) => item.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
         // The check ends the chosen item, after its label
-        expect(items[0].lastElementChild?.tagName).toBe("svg");
-        expect(items[1].querySelector("svg")).toBeNull();
+        expect(checkOf(items[0])?.previousElementSibling).toHaveTextContent("Default");
+        expect(checkOf(items[1])).toBeNull();
         expect(screen.getByRole("menu")).toBeInTheDocument();
     });
 
@@ -401,12 +405,11 @@ describe("ValueRowView", () => {
         it("highlights the current choice, checked and in view, and then the first match", async () => {
             await openMenu({ selectedKey: "zone-20" });
             const current = screen.getByRole("menuitemradio", { name: "America/Somewhere/Zone_20" });
-            const check = current.querySelector("svg")!;
 
             expect(highlighted()).toEqual(["America/Somewhere/Zone_20"]);
             expect(pill()).toHaveAttribute("aria-activedescendant", current.id);
             expect(current).toHaveAttribute("aria-checked", "true");
-            expect(current.lastElementChild).toBe(check);
+            expect(checkOf(current)).toBeVisible();
             // In the middle of what the list shows
             const middle = (box: DOMRect): number => box.top + box.height / 2;
             expect(

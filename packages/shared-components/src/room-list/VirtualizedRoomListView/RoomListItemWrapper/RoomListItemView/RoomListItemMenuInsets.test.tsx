@@ -68,7 +68,9 @@ describe("Room menu insets", () => {
         await user.click(screen.getByRole("button", { name: "More Options" }));
         const menu = screen.getByRole("menu", { name: "More Options" }).getBoundingClientRect();
         const toggleItem = screen.getByRole("menuitemcheckbox", { name: "Low priority" });
-        const toggle = toggleItem.querySelector(":scope > :last-child")!.getBoundingClientRect();
+        const toggle = toggleItem
+            .querySelector(':scope > :not([class*="_nav-hint_"]):nth-last-child(2)')!
+            .getBoundingClientRect();
         const chevron = screen
             .getByRole("menuitem", { name: "Notifications" })
             .querySelector<SVGSVGElement>(":scope > svg:last-child")!;

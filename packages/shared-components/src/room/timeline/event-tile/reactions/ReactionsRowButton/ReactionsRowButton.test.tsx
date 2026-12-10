@@ -9,9 +9,9 @@ import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.
 import "@vector-im/compound-web/dist/style.css";
 import "../../../../../telement/tokens.css";
 import { composeStories } from "@storybook/react-vite";
-import { render, screen } from "@test-utils";
+import { fireEvent, render, screen } from "@test-utils";
 import React from "react";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
 import * as stories from "./ReactionsRowButton.stories";
 
@@ -101,5 +101,17 @@ describe("ReactionsRowButton", () => {
                 for (const avatar of avatars) expect(getComputedStyle(avatar).boxShadow).toBe("none");
             },
         );
+    });
+
+    it("reports hover and focus changes", () => {
+        const setHoveredOrFocused = vi.fn();
+        const { getByRole } = render(<Default setHoveredOrFocused={setHoveredOrFocused} />);
+        const button = getByRole("button");
+
+        fireEvent.mouseEnter(button);
+        fireEvent.mouseLeave(button);
+        fireEvent.focus(button);
+        fireEvent.blur(button);
+        expect(setHoveredOrFocused.mock.calls).toEqual([[true], [false], [true], [false]]);
     });
 });

@@ -22,7 +22,6 @@ test.describe("Roles & Permissions room settings tab", () => {
     test.beforeEach(async ({ user, app, page }) => {
         await rejectToast(page, "Verify this device");
         await rejectToast(page, "Notifications");
-        // Close the release announcement about the new room list sections
 
         await app.client.createRoom({
             name: roomName,

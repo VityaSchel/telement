@@ -197,7 +197,11 @@ describe("TelegramImportView", () => {
         expect(vm.setAllChecked).toHaveBeenCalledWith(true);
 
         const all = new TestViewModel({
-            screen: { name: "choose", items: [item("a", true), item("b", true), item("c", false, true)], loading: false },
+            screen: {
+                name: "choose",
+                items: [item("a", true), item("b", true), item("c", false, true)],
+                loading: false,
+            },
         });
         rerender(<TelegramImportView vm={all} />);
         await userEvent.click(screen.getByRole("button", { name: "Deselect all" }));

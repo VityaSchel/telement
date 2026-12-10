@@ -35,7 +35,7 @@ interface ComposeMenuViewProps {
 export function ComposeMenuView({ vm }: ComposeMenuViewProps): JSX.Element {
     const { translate: _t } = useI18n();
     const [open, setOpen] = useState(false);
-    const { canCreateRoom, canCreateVideoRoom } = useViewModel(vm);
+    const { canStartChat, canCreateRoom, canCreateVideoRoom } = useViewModel(vm);
 
     // A 36px control with a 24px icon, like the room header's
     const button = (
@@ -58,7 +58,9 @@ export function ComposeMenuView({ vm }: ComposeMenuViewProps): JSX.Element {
             align="end"
             trigger={button}
         >
-            <MenuItem Icon={ChatIcon} label={_t("action|start_chat")} onSelect={vm.createChatRoom} hideChevron />
+            {canStartChat && (
+                <MenuItem Icon={ChatIcon} label={_t("action|start_chat")} onSelect={vm.createChatRoom} hideChevron />
+            )}
             {canCreateRoom && (
                 <MenuItem Icon={RoomIcon} label={_t("action|new_room")} onSelect={vm.createRoom} hideChevron />
             )}

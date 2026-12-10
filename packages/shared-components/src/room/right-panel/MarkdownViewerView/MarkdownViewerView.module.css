@@ -104,6 +104,7 @@ Please see LICENSE in the repository root for full details.
 
 .content blockquote {
     position: relative;
+    padding: 0;
     padding-inline-start: var(--cpd-space-3x);
     color: var(--cpd-color-text-secondary);
 }

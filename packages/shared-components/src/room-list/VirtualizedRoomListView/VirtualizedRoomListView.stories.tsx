@@ -72,6 +72,7 @@ const meta = {
         roomIds: mock10RoomsIds,
         roomListState: defaultRoomListState,
         canCreateRoom: true,
+        canStartChat: true,
         onToggleFilter: fn(),
         createChatRoom: fn(),
         createRoom: fn(),

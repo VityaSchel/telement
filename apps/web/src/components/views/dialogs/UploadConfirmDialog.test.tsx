@@ -80,9 +80,10 @@ describe("<UploadConfirmDialog />", () => {
         }) as typeof document.createElement);
     });
 
-    afterEach(() => {
+    afterEach(async () => {
         window.Image = originalImage;
         vi.mocked(document.createElement).mockRestore();
+        await SettingsStore.setValue("feature_strip_upload_metadata", null, SettingLevel.DEVICE, null);
     });
 
     it("should display image preview", async () => {
@@ -171,8 +172,8 @@ describe("<UploadConfirmDialog />", () => {
 
             await userEvent.click(screen.getByRole("button", { name: "Upload" }));
 
-            expect(onFinished).toHaveBeenCalledWith(true, false, expect.any(Promise));
-            const sent: File = await onFinished.mock.calls[0][2];
+            expect(onFinished).toHaveBeenCalledWith(true, false, undefined, expect.any(Promise));
+            const sent: File = await onFinished.mock.calls[0][3];
             expect(sent).toMatchObject({ name: "Screenshot.jpg", type: "image/jpeg", size: 420_000 });
             expect(compressMedia).toHaveBeenCalledTimes(1);
         });
@@ -185,7 +186,7 @@ describe("<UploadConfirmDialog />", () => {
             await userEvent.click(screen.getByRole("button", { name: "Upload" }));
 
             expect(screen.getByText(original)).toBeInTheDocument();
-            expect(await onFinished.mock.calls[0][2]).toBe(screenshot);
+            expect(await onFinished.mock.calls[0][3]).toBe(screenshot);
         });
 
         it("remembers unticking for the next uploads and sends the original, keeping the copy for ticking again", async () => {
@@ -199,7 +200,7 @@ describe("<UploadConfirmDialog />", () => {
             expect(SettingsStore.getValue("Media.compress")).toBe(false);
             expect(screen.getByText(original)).toBeInTheDocument();
             await userEvent.click(screen.getByRole("button", { name: "Upload" }));
-            expect(await onFinished.mock.calls[0][2]).toBe(screenshot);
+            expect(await onFinished.mock.calls[0][3]).toBe(screenshot);
 
             await userEvent.click(await checkbox());
             expect(await screen.findByText(`${original} → ${fileSize(420_000)}`)).toBeInTheDocument();
@@ -227,8 +228,66 @@ describe("<UploadConfirmDialog />", () => {
             const onFinished = renderDialog();
             await userEvent.click(screen.getAllByRole("button", { name: "Upload" })[1]);
             expect(screen.queryByRole("checkbox", { name: "Compress images" })).not.toBeInTheDocument();
-            expect(onFinished).toHaveBeenCalledWith(true, false, undefined);
+            expect(onFinished).toHaveBeenCalledWith(true, false, undefined, undefined);
             expect(compressMedia).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("metadata option", () => {
+        const image = (): File => new File(["image"], "image.jpg", { type: "image/jpeg" });
+        const checkbox = (): HTMLElement =>
+            screen.getByRole("checkbox", { name: "Remove location and other metadata" });
+
+        beforeEach(async () => {
+            await SettingsStore.setValue("feature_strip_upload_metadata", null, SettingLevel.DEVICE, true);
+        });
+
+        it("is offered, ticked, for media whose metadata can be removed", () => {
+            render(<UploadConfirmDialog file={image()} onFinished={vi.fn()} />);
+
+            expect(checkbox()).toBeEnabled();
+            expect(checkbox()).toBeChecked();
+        });
+
+        it("is not shown when the labs feature is disabled", async () => {
+            await SettingsStore.setValue("feature_strip_upload_metadata", null, SettingLevel.DEVICE, false);
+            const onFinished = vi.fn();
+            render(<UploadConfirmDialog file={image()} onFinished={onFinished} />);
+
+            expect(screen.queryByRole("checkbox")).toBeNull();
+            await userEvent.click(screen.getByRole("button", { name: "Upload" }));
+            expect(onFinished).toHaveBeenCalledWith(true, false, undefined, undefined);
+        });
+
+        it.each([
+            ["media whose metadata can't be removed", new File(["audio"], "voice.ogg", { type: "audio/ogg" })],
+            ["files which are not media", new File(["hello"], "notes.txt", { type: "text/plain" })],
+        ])("is not shown for %s", async (_, file) => {
+            const onFinished = vi.fn();
+            render(<UploadConfirmDialog file={file} onFinished={onFinished} />);
+
+            expect(screen.queryByRole("checkbox")).toBeNull();
+            await userEvent.click(screen.getByRole("button", { name: "Upload" }));
+            expect(onFinished).toHaveBeenCalledWith(true, false, undefined, undefined);
+        });
+
+        it("passes on the choice to keep the metadata", async () => {
+            const onFinished = vi.fn();
+            render(<UploadConfirmDialog file={image()} onFinished={onFinished} />);
+
+            await userEvent.click(checkbox());
+            await userEvent.click(screen.getByRole("button", { name: "Upload" }));
+
+            expect(onFinished).toHaveBeenCalledWith(true, false, false, undefined);
+        });
+
+        it("passes on the choice when uploading all files", async () => {
+            const onFinished = vi.fn();
+            render(<UploadConfirmDialog file={image()} currentIndex={0} totalFiles={2} onFinished={onFinished} />);
+
+            await userEvent.click(screen.getByRole("button", { name: "Upload all" }));
+
+            expect(onFinished).toHaveBeenCalledWith(true, true, true, undefined);
         });
     });
 });

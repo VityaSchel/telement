@@ -140,6 +140,7 @@ function listSearchModulesAfterPacking(apps: PackedApp[]): string[][] {
             const target = { nodeName: platform };
             const packager = {
                 platform: target,
+                appInfo: { productFilename: "Telement" },
                 packagerOptions: { targets: new Map([[target, new Map(builtArchs.map((name) => [Arch[name], []]))]]) },
                 getResourcesDir: (dir) => path.join(dir, "resources"),
             };

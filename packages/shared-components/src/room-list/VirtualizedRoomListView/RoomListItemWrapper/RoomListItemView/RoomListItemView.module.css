@@ -419,13 +419,20 @@
         grid-template-rows: minmax(calc(var(--cpd-font-size-body-md) * var(--cpd-font-line-height-regular)), auto) auto;
         align-content: center;
 
+        /* Compound makes an icon's box at least 24px, and gray until the item is hovered */
         > svg:first-child {
+            min-inline-size: 0;
+            min-block-size: 0;
             inline-size: 16px;
             block-size: 16px;
         }
 
         > [class*="_icon_"] {
             margin-inline-end: var(--tl-menu-icon-gap);
+        }
+
+        &[data-kind="primary"] > [class*="_icon_"] {
+            color: var(--cpd-color-icon-primary);
         }
 
         > span {
@@ -469,7 +476,7 @@
 
     /* The check of the current notification setting is drawn 4.275 of its 24 units inside its box: pulled out by
        them, it ends where the toggle and the chevron of the menu that opened it do */
-    > [role="menuitemradio"] > svg:last-child {
+    > [role="menuitemradio"] > .check {
         margin-inline-end: calc(-16px * 4.275 / 24);
     }
 }

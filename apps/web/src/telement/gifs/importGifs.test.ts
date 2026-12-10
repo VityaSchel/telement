@@ -13,7 +13,7 @@ import { mockPlatformPeg, unmockPlatformPeg } from "test-utils";
 
 import type { GifFrame } from "../../BasePlatform";
 import { decodeMp4Frames } from "./decodeMp4Frames";
-import { gifImportResultText, importTelegramGifs, telegramGifSource, type TelegramGif } from "./importGifs";
+import { importTelegramGifs, telegramGifSource, type TelegramGif } from "./importGifs";
 import { getSavedGifs, SAVED_GIFS_EVENT_TYPE } from "./savedGifs";
 
 vi.mock("./decodeMp4Frames", () => ({ decodeMp4Frames: vi.fn() }));
@@ -107,16 +107,5 @@ describe("importTelegramGifs", () => {
     it("counts a GIF whose MP4 can't be decoded as failed", async () => {
         vi.mocked(decodeMp4Frames).mockRejectedValue(new Error("Can't decode"));
         expect(await importTelegramGifs(client, [mp4("1")], take)).toEqual({ added: 0, failed: 1, repeated: 0 });
-    });
-});
-
-describe("gifImportResultText", () => {
-    it("says how many were added, failed, or were there already", () => {
-        expect(gifImportResultText({ added: 2, failed: 0, repeated: 0 })).toBe("2 GIFs added to your GIFs.");
-        expect(gifImportResultText({ added: 1, failed: 1, repeated: 3 })).toBe(
-            "1 GIF added to your GIFs. 1 couldn't be imported.",
-        );
-        expect(gifImportResultText({ added: 0, failed: 0, repeated: 4 })).toBe("These GIFs are already in your GIFs.");
-        expect(gifImportResultText({ added: 0, failed: 2, repeated: 0 })).toBe("None of these GIFs could be imported.");
     });
 });

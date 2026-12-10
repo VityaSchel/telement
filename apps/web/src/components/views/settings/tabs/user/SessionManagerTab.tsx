@@ -79,6 +79,13 @@ const useSignOut = (
             undefined, // className
             false, // isPriority
             true, // isStatic
+            {
+                onBeforeClose: async (reason) => {
+                    // Inhibit closure due to clicking in the background.
+                    // Recovery key steps must be cancelled via their own buttons (element-meta#3413)
+                    return reason !== "backgroundClick";
+                },
+            },
         );
     };
 
@@ -129,6 +136,8 @@ const useSignOut = (
 const SessionManagerTab: React.FC<{
     showMsc4108QrCode?: boolean;
 }> = ({ showMsc4108QrCode }) => {
+    const sdkContext = useContext(SDKContext);
+    const matrixClient = sdkContext.client!;
     const {
         devices,
         dehydratedDeviceId,
@@ -141,15 +150,12 @@ const SessionManagerTab: React.FC<{
         saveDeviceName,
         setPushNotifications,
         supportsMSC3881,
-    } = useOwnDevices();
+    } = useOwnDevices(matrixClient);
     const [filter, setFilter] = useState<FilterVariation>();
     const [expandedDeviceIds, setExpandedDeviceIds] = useState<ExtendedDevice["device_id"][]>([]);
     const [selectedDeviceIds, setSelectedDeviceIds] = useState<ExtendedDevice["device_id"][]>([]);
     const filteredDeviceListRef = useRef<HTMLDivElement>(null);
     const scrollIntoViewTimeoutRef = useRef<number>(undefined);
-
-    const sdkContext = useContext(SDKContext);
-    const matrixClient = sdkContext.client!;
     /**
      * If we have a delegated auth account management URL, all sessions but the current session need to be managed in the
      * delegated auth provider.
@@ -336,16 +342,7 @@ const SessionManagerTab: React.FC<{
                         />
                     </SettingsSubsection>
                 )}
-                {/* Telement: this device's offline backup and what devices record about themselves, which were on the
-                    Security & privacy tab */}
-                {dehydratedDeviceId && (
-                    <SettingsSubsection
-                        heading={_t("common|secure_backup")}
-                        description={_t("settings|security|dehydrated_device_description")}
-                    >
-                        <div className="mx_SettingsFlag_label">{_t("settings|security|dehydrated_device_enabled")}</div>
-                    </SettingsSubsection>
-                )}
+                {/* Telement: what devices record about themselves, which was on the Security & privacy tab */}
                 <SettingsSubsection formWrap>
                     <SettingsFlag name="deviceClientInformationOptIn" level={SettingLevel.ACCOUNT} />
                 </SettingsSubsection>

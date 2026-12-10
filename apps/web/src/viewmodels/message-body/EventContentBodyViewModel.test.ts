@@ -9,7 +9,7 @@
 
 import { MatrixEventEvent, MsgType, PushRuleKind, type MatrixEvent, type Room } from "matrix-js-sdk/src/matrix";
 import { type JSX } from "react";
-import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
+import { vi, describe, it, expect, beforeEach, afterEach, onTestFinished } from "vitest";
 import { stubClient, mkStubRoom, mkEvent, tearDownAfterTest } from "test-utils";
 
 import { EventContentBodyViewModel, type EventContentBodyViewModelProps } from "./EventContentBodyViewModel";
@@ -21,6 +21,7 @@ import {
     ambiguousLinkTooltipRenderer,
     spoilerRenderer,
     codeBlockRenderer,
+    emoticonRenderer,
 } from "../../renderer";
 import PlatformPeg from "../../PlatformPeg";
 import type BasePlatform from "../../BasePlatform";
@@ -38,6 +39,7 @@ vi.mock("../../renderer", () => ({
     keywordPillRenderer: vi.fn(),
     ambiguousLinkTooltipRenderer: vi.fn(),
     codeBlockRenderer: vi.fn(),
+    emoticonRenderer: vi.fn(),
     spoilerRenderer: vi.fn(),
 }));
 
@@ -420,7 +422,17 @@ describe("EventContentBodyViewModel", () => {
         expect(vm.getSnapshot()).toEqual(previousSnapshot);
     });
 
+    /** Telement's GIFs play by themselves by default, which leaves emoticons without a renderer. */
+    function withoutAutoplay(): void {
+        const getValue = SettingsStore.getValue;
+        const spy = vi
+            .spyOn(SettingsStore, "getValue")
+            .mockImplementation((name, ...rest) => name !== "autoplayGifs" && getValue(name, ...rest));
+        onTestFinished(() => spy.mockRestore());
+    }
+
     it("includes renderers based on options and platform capabilities", () => {
+        withoutAutoplay();
         const replacer = vi.fn();
         mockedCombineRenderers.mockReturnValue(() => replacer);
         mockedBodyToNode.mockReturnValue({
@@ -466,10 +478,12 @@ describe("EventContentBodyViewModel", () => {
             ambiguousLinkTooltipRenderer,
             spoilerRenderer,
             codeBlockRenderer,
+            emoticonRenderer,
         );
     });
 
     it("skips tooltip renderer when platform does not need URL tooltips", () => {
+        withoutAutoplay();
         const replacer = vi.fn();
         mockedCombineRenderers.mockReturnValue(() => replacer);
         mockedBodyToNode.mockReturnValue({
@@ -488,6 +502,6 @@ describe("EventContentBodyViewModel", () => {
         );
         tearDownAfterTest(vm);
 
-        expect(mockedCombineRenderers).toHaveBeenCalledWith(mentionPillRenderer);
+        expect(mockedCombineRenderers).toHaveBeenCalledWith(mentionPillRenderer, emoticonRenderer);
     });
 });

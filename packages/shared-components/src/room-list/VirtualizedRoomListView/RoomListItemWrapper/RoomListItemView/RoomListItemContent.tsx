@@ -33,6 +33,10 @@ export interface RoomListItemContentProps {
     renderAvatar: (room: Room) => ReactNode;
     /** Whether the room is the one open, whose draft is in its composer rather than shown in the list */
     isSelected?: boolean;
+    /** Whether to mount the hover menu, which the row reveals on hover, keyboard focus or an open menu */
+    showHoverMenu?: boolean;
+    /** Reports the hover menu's popover opening and closing to the row */
+    onMenuOpenChange?: (open: boolean) => void;
 }
 
 /** The check or clock before the time, as Telegram shows for the user's own last message */
@@ -59,6 +63,8 @@ export const RoomListItemContent = memo(function RoomListItemContent({
     vm,
     renderAvatar,
     isSelected,
+    showHoverMenu = false,
+    onMenuOpenChange,
 }: RoomListItemContentProps): JSX.Element {
     const item = useViewModel(vm);
     // Like Telegram, a pinned room shows a pin where its unread badge would be, unless it has one
@@ -128,7 +134,9 @@ export const RoomListItemContent = memo(function RoomListItemContent({
                                 </time>
                             </span>
                         )}
-                        {item.showMoreOptionsMenu && <RoomListItemHoverMenu vm={vm} />}
+                        {showHoverMenu && item.showMoreOptionsMenu && (
+                            <RoomListItemHoverMenu vm={vm} onMenuOpenChange={onMenuOpenChange} />
+                        )}
                     </div>
                 </div>
                 {/* Like Telegram's, the decorations float at the end of both preview lines, centered on the second, so

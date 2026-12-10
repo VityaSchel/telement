@@ -75,6 +75,7 @@ describe("<AccountUserSettingsTab />", () => {
         mockClient = getMockClientWithEventEmitter({
             ...mockClientMethodsUser(userId),
             ...mockClientMethodsServer(),
+            baseUrl: "https://example.org",
             getCapabilities: vi.fn(),
             getThreePids: vi.fn(),
             getIdentityServerUrl: vi.fn(),
@@ -138,7 +139,7 @@ describe("<AccountUserSettingsTab />", () => {
         expect(screen.getByText("Alice")).toBeInTheDocument();
         expect(screen.getByRole("group", { name: "Profile picture" }).querySelector("img")).toHaveAttribute(
             "src",
-            "mock-mxcUrlToHttp",
+            expect.stringContaining("/thumbnail/server.org/photo?"),
         );
 
         displayName.mockReturnValue("Alicia");

@@ -12,7 +12,7 @@ import {
     routeConfigJson,
 } from "@element-hq/element-web-playwright-common";
 
-import { test, expect } from "../../element-web-test";
+import { test, expect, hideReleaseAnnouncements } from "../../element-web-test";
 
 /**
  * A real call between two users through the real Element Call, against a real MatrixRTC backend (Synapse +
@@ -120,7 +120,7 @@ for (const embedding of ["widget", "react"] as const) {
                     permissions: ["microphone", "camera"],
                 });
                 const bobPage = await bobContext.newPage();
-                await routeConfigJson(bobContext, homeserver.baseUrl, config);
+                await routeConfigJson(bobContext, homeserver.baseUrl, hideReleaseAnnouncements(config));
                 await populateLocalStorageWithCredentials(bobPage, bob);
 
                 // A plain, unencrypted room with both in it. Element Web's own room creation lets everyone

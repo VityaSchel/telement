@@ -9,8 +9,8 @@ import React, { type JSX, useState } from "react";
 import classNames from "classnames";
 import { type DOMNode, type Element as ParserElement, domToReact } from "html-react-parser";
 import { textContent, getInnerHTML } from "domutils";
-import { IconButton } from "@vector-im/compound-web";
 import { CollapseIcon, CopyIcon, ExpandIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
+import { IconButton } from "@vector-im/compound-web";
 
 import { useSettingValue } from "../../../hooks/useSettings.ts";
 import { CopyTextButton } from "../elements/CopyableText.tsx";
@@ -146,9 +146,10 @@ const CodeBlock: React.FC<Props> = ({ preNode }) => {
             <pre
                 ref={setPre}
                 className={classNames({
-                    mx_EventTile_collapsedCodeBlock: !expanded,
-                    mx_EventTile_codeBlock_hiddenAtStart: scrollEdges.hiddenAtStart,
-                    mx_EventTile_codeBlock_hiddenAtEnd: scrollEdges.hiddenAtEnd,
+                    "mx_EventTile_collapsedCodeBlock": !expanded,
+                    "mx_EventTile_codeBlock_hiddenAtStart": scrollEdges.hiddenAtStart,
+                    "mx_EventTile_codeBlock_hiddenAtEnd": scrollEdges.hiddenAtEnd,
+                    "mx_EventTile_pre--lineNumbers": !!lineNumbers,
                 })}
             >
                 {lineNumbers}

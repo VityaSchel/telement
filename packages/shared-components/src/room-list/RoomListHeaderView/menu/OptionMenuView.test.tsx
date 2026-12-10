@@ -86,7 +86,8 @@ describe("<OptionMenuView />", () => {
         // Telegram marks the chosen option with a check at its end, in the text color
         const check = screen.getByRole("menuitemradio", { name: "Unread first" }).querySelector("svg")!;
         expect(check).toBeInTheDocument();
-        expect(check.nextElementSibling).toBeNull();
+        // Only Compound's chevron, which shows where an item opens a submenu, comes after it
+        expect(check.nextElementSibling).not.toBeVisible();
         const { width, height } = check.getBoundingClientRect();
         expect([width, height]).toEqual([16, 16]);
         const textColor = document.createElement("span");
@@ -94,7 +95,9 @@ describe("<OptionMenuView />", () => {
         menu.append(textColor);
         expect(getComputedStyle(check).color).toBe(getComputedStyle(textColor).color);
         for (const name of ["Latest activity", "A-Z"]) {
-            expect(screen.getByRole("menuitemradio", { name }).querySelector("svg")).toBeNull();
+            expect(
+                screen.getByRole("menuitemradio", { name }).querySelector('svg:not([class*="_nav-hint_"])'),
+            ).toBeNull();
         }
     });
 

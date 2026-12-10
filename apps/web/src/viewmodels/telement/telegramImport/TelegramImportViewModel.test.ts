@@ -258,7 +258,10 @@ describe("TelegramImportViewModel", () => {
         // The view made again once that dialog closes picks the import up where it is, without a new QR code
         vm = new TelegramImportViewModel({ client, telegram: telegram as unknown as TelegramImport, onClose });
         expect(screen()).toEqual({ name: "progress", phase: "importing", done: 3, total: 10, fraction: 0.3 });
-        telegram.set({ step: "done", result: { gifs: { added: 0, failed: 0, repeated: 0 }, sets: { imported: 2, failed: 0 } } });
+        telegram.set({
+            step: "done",
+            result: { gifs: { added: 0, failed: 0, repeated: 0 }, sets: { imported: 2, failed: 0 } },
+        });
         expect(screen()).toMatchObject({ name: "done", setsImported: 2 });
         expect(telegram.useQr).not.toHaveBeenCalled();
 

@@ -59,13 +59,20 @@ Please see LICENSE files in the repository root for full details.
         grid-template-rows: minmax(calc(var(--cpd-font-size-body-md) * var(--cpd-font-line-height-regular)), auto) auto;
         align-content: center;
 
+        /* Compound makes an icon's box at least 24px, and gray until the item is hovered */
         > svg:first-child {
+            min-inline-size: 0;
+            min-block-size: 0;
             inline-size: 16px;
             block-size: 16px;
         }
 
         > [class*="_icon_"] {
             margin-inline-end: var(--tl-menu-icon-gap);
+        }
+
+        &[data-kind="primary"] > [class*="_icon_"] {
+            color: var(--cpd-color-icon-primary);
         }
 
         > span {
@@ -77,8 +84,9 @@ Please see LICENSE files in the repository root for full details.
             min-block-size: 0;
         }
 
-        /* The chevron shown on hover, cropped to its width like Compound's and as tall as the icons. The crop leaves
-           one of its 24 units after the stroke: pulled out by it, the chevron ends 16px from the menu's edge */
+        /* The chevron of an item that opens a submenu, cropped to its width like Compound's and as tall as the icons.
+           The crop leaves one of its 24 units after the stroke: pulled out by it, the chevron ends 16px from the menu's
+           edge */
         > [class*="_nav-hint_"] {
             inline-size: auto;
             block-size: 16px;

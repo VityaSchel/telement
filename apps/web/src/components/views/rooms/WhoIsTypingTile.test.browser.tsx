@@ -26,6 +26,10 @@ import { toBrowserCss } from "../../../test/telement/browserCss";
 // tests can't import, so the load would fail with an unhandled error during a later test.
 vi.mock("../../../contexts/SDKContextClass", () => ({ SDKContextClass: { instance: {} } }));
 
+vi.mock("../../../customisations/Media", () => ({
+    mediaFromMxc: () => ({ getThumbnailOfSourceHttp: pictureUrl }),
+}));
+
 const ROOM_ID = "!room:example.org";
 const MY_USER_ID = "@me:example.org";
 
@@ -90,7 +94,6 @@ describe("WhoIsTypingTile", () => {
         ({ default: WhoIsTypingTile } = await import("./WhoIsTypingTile"));
         const { MatrixClientPeg } = await import("../../../MatrixClientPeg");
         client = createClient({ baseUrl: "https://matrix.example.org", userId: MY_USER_ID });
-        vi.spyOn(client, "mxcUrlToHttp").mockReturnValue(pictureUrl());
         vi.spyOn(MatrixClientPeg, "get").mockReturnValue(client);
         vi.spyOn(MatrixClientPeg, "safeGet").mockReturnValue(client);
         stylesheet = document.createElement("style");

@@ -135,6 +135,7 @@ export function SeenByMenuItem({ readers, onFinished }: Props): JSX.Element {
                                     dis.dispatch({
                                         action: Action.ViewUser,
                                         // The right panel takes a user where the reader is no longer a member
+                                        // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
                                         member: roomMember ?? ({ userId } as User),
                                         push: false,
                                     });

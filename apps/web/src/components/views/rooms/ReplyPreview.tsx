@@ -89,7 +89,7 @@ export default class ReplyPreview extends React.Component<IProps> {
         );
 
         return (
-            <div className="mx_ReplyPreview">
+            <div className="mx_ReplyPreview mx_ReplyQuote">
                 <div className={classNames("mx_ReplyPreview_section", getUserNameColorClass(senderId))}>
                     <div className="mx_ReplyPreview_header">
                         <span className="mx_ReplyPreview_title">{_t("telement|composer|reply_to", { name })}</span>

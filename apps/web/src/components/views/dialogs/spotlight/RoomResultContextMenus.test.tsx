@@ -10,7 +10,7 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import React from "react";
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { Room, type MatrixClient, PendingEventOrdering } from "matrix-js-sdk/src/matrix";
 import { render, screen, type RenderResult } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
@@ -20,6 +20,7 @@ import { RoomResultContextMenus } from "./RoomResultContextMenus";
 import { shouldShowComponent } from "../../../../customisations/helpers/UIComponents";
 import { UIComponent } from "../../../../settings/UIFeature";
 import DMRoomMap from "../../../../utils/DMRoomMap";
+import { RoomNotificationStateStore } from "../../../../stores/notifications/RoomNotificationStateStore";
 
 vi.mock("../../../../customisations/helpers/UIComponents", () => ({
     shouldShowComponent: vi.fn(),
@@ -37,6 +38,10 @@ describe("RoomResultContextMenus", () => {
         // irrelevant for this test
         "Room !1:example.org does not have an m.room.create event",
     );
+
+    afterEach(() => {
+        RoomNotificationStateStore.instance.clearRoomStates();
+    });
 
     beforeEach(() => {
         client = stubClient();

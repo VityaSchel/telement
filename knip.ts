@@ -19,6 +19,9 @@ export default {
                 "!scripts/**!",
                 "!src/test/**!",
                 "!src/**/test-*!",
+                // Telement: used by its stories and tests only
+                "!src/telement/core/Avatar/loadAvatarPhotos.ts!",
+                "!src/telement/settings/SettingsStoryCard.tsx!",
                 "!src/**/*-{mock,mocks,snapshot,actions}.*!",
             ],
             ignoreDependencies: [
@@ -40,7 +43,6 @@ export default {
                 // Used in playwright-screenshots.sh
                 "wait-on",
             ],
-            ignoreBinaries: ["awk"],
         },
         "packages/module-api": {},
         "apps/web": {
@@ -56,6 +58,7 @@ export default {
                 "I18nWebpackPlugin.ts!",
                 "supportedBrowsers.ts!",
                 "src/telement/build/asciiCss.ts!",
+                "emojiData.ts!",
                 // Keep for now
                 "src/hooks/useLocalStorageState.ts!",
                 "src/hooks/useIsReleaseAnnouncementOpen.ts!",
@@ -89,7 +92,7 @@ export default {
             ],
         },
         "apps/desktop": {
-            entry: ["src/preload.cts!", "electron-builder.ts!"],
+            entry: ["src/preload.cts!"],
             project: ["**/*.{js,ts,pcss}"],
             ignoreBinaries: [
                 // Used by the fetch-package script (optional)

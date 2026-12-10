@@ -35,6 +35,7 @@ const ReactionsRowButtonViewWrapperImpl = ({
     tooltipOpen,
     onClick,
     layout,
+    setHoveredOrFocused,
     ...snapshotProps
 }: WrapperProps): JSX.Element => {
     const tooltipVm = useMockedViewModel(
@@ -53,6 +54,7 @@ const ReactionsRowButtonViewWrapperImpl = ({
         },
         {
             onClick: onClick ?? fn(),
+            setHoveredOrFocused: setHoveredOrFocused ?? fn(),
         },
     );
 

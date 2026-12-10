@@ -124,7 +124,7 @@ describe("SpaceRoomView", () => {
             await expect(screen.findByText("Welcome to")).resolves.toBeVisible();
 
             // Telement: the empty space's own "Add existing room" and "New room" buttons are beside it
-            const addButton = screen.getByRole("button", { name: "Add" });
+            const addButton = await screen.findByRole("button", { name: "Add" });
             fireEvent.click(addButton);
 
             const menu = await screen.findByRole("menu");

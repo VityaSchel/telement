@@ -6,7 +6,13 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React, { type ChangeEvent, type JSX, useEffect, useRef, useState } from "react";
-import { type IEventRelation, M_POLL_START, type Room, THREAD_RELATION_TYPE } from "matrix-js-sdk/src/matrix";
+import {
+    type IEventRelation,
+    M_POLL_START,
+    type MatrixEvent,
+    type Room,
+    THREAD_RELATION_TYPE,
+} from "matrix-js-sdk/src/matrix";
 import { UploadButton, useCreateAutoDisposedViewModel } from "@element-hq/web-shared-components";
 
 import { _t } from "../../languageHandler";
@@ -25,6 +31,10 @@ interface AttachButtonProps {
      * Thread or other relation of the composer.
      */
     relation?: IEventRelation;
+    /**
+     * The message the composer is replying to, which a shared location replies to as well.
+     */
+    replyToEvent?: MatrixEvent;
     /**
      * Where menus opened from the composer should appear.
      */
@@ -57,6 +67,7 @@ function openPollDialog(room: Room, userId: string): void {
 export function AttachButton({
     room,
     relation,
+    replyToEvent,
     menuPosition,
     showPolls,
     showLocation,
@@ -126,6 +137,7 @@ export function AttachButton({
                     roomId={room.roomId}
                     openMenu={() => setLocationMenuOpen(true)}
                     relation={relation}
+                    replyToEvent={replyToEvent}
                 />
             )}
         </>

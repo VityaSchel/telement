@@ -42,14 +42,6 @@ export function getFilterExpandButton(page: Page): Locator {
 }
 
 /**
- * Get the filter list collapse button in the room list header
- * @param page
- */
-export function getFilterCollapseButton(page: Page): Locator {
-    return getPrimaryFilters(page).getByRole("button", { name: "Collapse filter list" });
-}
-
-/**
  * Get the header section of the room list
  * @param page
  */

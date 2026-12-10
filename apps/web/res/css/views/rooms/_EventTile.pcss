@@ -136,9 +136,12 @@ $left-gutter: 64px;
     */
     overflow-y: hidden;
     overflow-x: hidden;
+    /* Formatted event bodies use GitHub's `.markdown-body` styles but inherit typography from the event tile. */
+    /* This rule compiles to the more specific .mx_EventTile_content .markdown-body. */
+    /* Its normal declaration therefore wins even though GitHub Markdown CSS is imported later. */
     .markdown-body {
-        font: var(--cpd-font-body-md-regular) !important;
-        letter-spacing: var(--cpd-font-letter-spacing-body-md);
+        font: inherit;
+        letter-spacing: inherit;
         font-family: inherit !important;
         white-space: normal !important;
         line-height: inherit !important;
@@ -148,6 +151,11 @@ $left-gutter: 64px;
         /* Telement: github-markdown-css rings a focused link in its own variable, which nothing defines, so the ring
            was dropped; it takes the focus color, which your own bubbles make white */
         --borderColor-accent-emphasis: var(--cpd-color-border-focused);
+
+        > p:last-child {
+            /* GitHub Markdown sets margin-bottom: 10px on paragraphs. */
+            margin-bottom: 0;
+        }
 
         pre,
         code {
@@ -423,7 +431,7 @@ $left-gutter: 64px;
     color: var(--cpd-color-text-secondary);
 
     & span {
-        text-align: right;
+        text-align: end;
         display: block;
     }
 }

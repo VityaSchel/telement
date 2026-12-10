@@ -47,6 +47,7 @@ import { RoomSettingsTab } from "./RoomSettingsDialog-tab.ts";
 import SdkConfig from "../../../SdkConfig";
 import { RoomStickersSettingsTab } from "../../../telement/settings/RoomStickersSettingsTab";
 import { offersRoomPacks } from "../../../telement/stickers/offersRoomPacks";
+import { isKnockJoinRule } from "../../../utils/room/isKnockJoinRule";
 
 interface IProps {
     roomId: string;
@@ -160,7 +161,7 @@ class RoomSettingsDialog extends React.Component<IProps, IState> {
                 <SecurityRoomSettingsTab room={this.state.room} closeSettingsFn={() => this.props.onFinished(true)} />,
             ),
         );
-        if (SettingsStore.getValue("feature_ask_to_join") && this.state.room.getJoinRule() === "knock") {
+        if (SettingsStore.getValue("feature_ask_to_join") && isKnockJoinRule(this.state.room.getJoinRule())) {
             tabs.push(
                 new Tab(
                     RoomSettingsTab.People,

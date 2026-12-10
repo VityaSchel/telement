@@ -25,9 +25,7 @@ test.describe("Composer", () => {
         },
     });
 
-    test.beforeEach(async ({ room, page }) => {
-        // trigger room fixture
-    });
+    test.beforeEach(async ({ room /* trigger room fixture */ }) => {});
 
     test.describe("Rich text editor", () => {
         test.use({

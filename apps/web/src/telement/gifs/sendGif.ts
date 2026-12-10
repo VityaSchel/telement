@@ -118,7 +118,17 @@ function uploadGif(
     // A chat created meanwhile has its own upload bar
     const prepared = roomId === upload.roomId ? upload : undefined;
     if (!prepared) contentMessages.discardPreparedUpload(upload);
-    return contentMessages.sendContentToRoom(file, roomId, relation, client, replyTo, undefined, GIF_INFO, prepared);
+    return contentMessages.sendContentToRoom(
+        file,
+        roomId,
+        relation,
+        client,
+        replyTo,
+        undefined,
+        undefined,
+        GIF_INFO,
+        prepared,
+    );
 }
 
 /**

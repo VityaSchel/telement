@@ -104,10 +104,11 @@ describe("<RoomListItemNotificationMenu />", () => {
         expect(checked).toHaveLength(1);
         expect(checked[0]).toHaveAccessibleName(label);
         // Marked with a check at its end, as the sort menu marks its option, rather than a radio
-        expect(checked[0].querySelector("svg")).toBeVisible();
+        const checkOf = (option: HTMLElement): Element | null => option.querySelector('svg:not([class*="_nav-hint_"])');
+        expect(checkOf(checked[0])).toBeVisible();
         for (const option of screen.getAllByRole("menuitemradio")) {
             expect(option.querySelector('input[type="radio"]')).toBeNull();
-            if (option !== checked[0]) expect(option.querySelector("svg")).toBeNull();
+            if (option !== checked[0]) expect(checkOf(option)).toBeNull();
         }
     });
 

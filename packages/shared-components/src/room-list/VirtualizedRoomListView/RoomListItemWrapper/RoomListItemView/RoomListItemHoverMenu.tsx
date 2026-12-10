@@ -17,16 +17,18 @@ import styles from "./RoomListItemView.module.css";
 export interface RoomListItemHoverMenuProps {
     /** The room item view model */
     vm: RoomListItemViewModel;
+    /** Reports each menu opening and closing to the row, which keeps this mounted meanwhile */
+    onMenuOpenChange?: (open: boolean) => void;
 }
 
 /**
  * The hover menu for room list items.
  * Displays the more options menu, which holds the notification settings too.
  */
-export const RoomListItemHoverMenu: React.FC<RoomListItemHoverMenuProps> = ({ vm }): JSX.Element => {
+export const RoomListItemHoverMenu: React.FC<RoomListItemHoverMenuProps> = ({ vm, onMenuOpenChange }): JSX.Element => {
     return (
         <Flex className={styles.hoverMenu} align="center" gap="var(--cpd-space-1x)">
-            <RoomListItemMoreOptionsMenu vm={vm} />
+            <RoomListItemMoreOptionsMenu vm={vm} onOpenChange={onMenuOpenChange} />
         </Flex>
     );
 };

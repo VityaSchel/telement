@@ -107,7 +107,6 @@ test.describe("Integration Manager: Send Event", () => {
     test.beforeEach(async ({ page, user, app, room }) => {
         await rejectToast(page, "Verify this device");
         await rejectToast(page, "Notifications");
-        // Close the release announcement about the new room list sections
 
         await app.client.setAccountData("m.widgets", {
             "m.integration_manager": {

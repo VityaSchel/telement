@@ -43,7 +43,9 @@ describe("stickerItem", () => {
                 info: { ...animated.info, thumbnail_url: "mxc://example.org/still" },
             }).stillSrc,
         ).toBe("https://example.org/still");
-        expect(stickerItem(client, "a", animated).stillSrc).toBe("https://example.org/gif?thumb=128");
+        const thumbnail = new URL(stickerItem(client, "a", animated).stillSrc!);
+        expect(thumbnail.pathname).toMatch(/\/thumbnail\/example\.org\/gif$/);
+        expect(thumbnail.searchParams.get("width")).toBe("128");
     });
 
     it("plays a video sticker as a video, with the still it carries, or none as the server can't make one", () => {

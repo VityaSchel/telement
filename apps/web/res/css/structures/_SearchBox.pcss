@@ -10,6 +10,7 @@ Please see LICENSE files in the repository root for full details.
     flex: 1 1 0;
     min-width: 0;
     min-height: 36px; /* to avoid jumping when the X to clear shows/hides */
+    position: relative;
 
     /* Same specificity as the 4px of `.mx_Dialog .mx_textinput` and `.mx_MatrixChat_wrapper .mx_textinput` in
        _common.pcss; this wins because it loads later */
@@ -28,22 +29,20 @@ Please see LICENSE files in the repository root for full details.
            the clear button focuses it, and the magnifier and the clear button sit over its padding */
         position: relative;
 
-        /* A mask rather than the input's background image, which can only be black. 12px from the start of the pill,
-           counting its 1px border, and centered by the flex container */
-        &::before {
-            content: "";
+        /* 12px from the start of the pill, counting its 1px border */
+        .mx_SearchBox_icon {
             position: absolute;
             inset-inline-start: calc(var(--cpd-space-3x) - 1px);
+            inset-block: 0;
+            margin-block: auto;
             width: var(--cpd-space-5x);
             height: var(--cpd-space-5x);
-            background-color: var(--cpd-color-icon-secondary);
-            mask: url("@vector-im/compound-design-tokens/icons/search.svg") center / contain no-repeat;
+            color: var(--cpd-color-icon-secondary);
             pointer-events: none;
 
-            /* Forced colors would paint the background, and so the icon, in the page's background color */
+            /* An icon keeps its own color in forced colors, which may not show on the page's background */
             @media (forced-colors: active) {
-                forced-color-adjust: none;
-                background-color: CanvasText;
+                color: CanvasText;
             }
         }
 

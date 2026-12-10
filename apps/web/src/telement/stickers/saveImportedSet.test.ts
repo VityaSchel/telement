@@ -106,10 +106,7 @@ describe("saveImportedSet", () => {
             inFlight--;
             return { url: "mxc://example.org/x", info: {} };
         });
-        await saveImportedSet(
-            client,
-            set(Array.from({ length: 10 }, (_, index) => sticker(String(index)))),
-        );
+        await saveImportedSet(client, set(Array.from({ length: 10 }, (_, index) => sticker(String(index)))));
         expect(most).toBe(4);
         expect(createPack.mock.calls[0][0].stickers).toHaveLength(10);
     });

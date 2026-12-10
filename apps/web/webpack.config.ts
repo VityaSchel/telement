@@ -29,6 +29,7 @@ import postcssNested from "postcss-nested";
 import pkgJson from "./package.json" with { type: "json" };
 import { I18nWebpackPlugin } from "./I18nWebpackPlugin.ts";
 import { getMinimumBrowserVersions } from "./supportedBrowsers.ts";
+import { parseEmojiDataWithoutSkins } from "./emojiData.ts";
 import { asciiCss } from "./src/telement/build/asciiCss.ts";
 
 // Environment variables
@@ -161,8 +162,9 @@ export default (env: string, argv: Record<string, any>): webpack.Configuration =
                 },
             },
 
-            // Readable IDs for better debugging
-            moduleIds: "named",
+            // Readable IDs for better debugging in development. Production uses short hashed IDs instead, as file
+            // paths add ~640KB to the bundles, and its source maps already map stack traces back to the files.
+            moduleIds: devMode ? "named" : "deterministic",
 
             // Minification is normally enabled by default for webpack in production mode, but
             // we use a CSS optimizer too and need to manage it ourselves.
@@ -217,15 +219,8 @@ export default (env: string, argv: Record<string, any>): webpack.Configuration =
                 "@vector-im/compound-web": getPackageRoot("@vector-im/compound-web", ""),
             },
             fallback: {
-                // Mock out the NodeFS module: The opus decoder imports this wrongly.
-                "fs": false,
-                "net": false,
-                "tls": false,
-                "crypto": false,
                 "events": import.meta.resolve("events/"),
 
-                // Polyfill needed by counterpart
-                "util": import.meta.resolve("util/"),
                 // Polyfill for the `process` global provided below
                 "process/browser": import.meta.resolve("process/browser"),
             },
@@ -264,6 +259,12 @@ export default (env: string, argv: Record<string, any>): webpack.Configuration =
                     // component runs, so the warning is noise: this rule stops webpack treating it as critical.
                     test: /element-call-component[\\/]dist[\\/]element-call\.js$/,
                     parser: { exprContextCritical: false },
+                },
+                {
+                    // Drop the unused skin tone variations from the emoji data, which is loaded at startup
+                    test: /emojibase-data[\\/]en[\\/]compact\.json$/,
+                    type: "json",
+                    parser: { parse: parseEmojiDataWithoutSkins },
                 },
                 {
                     // Match imports containing the ?raw query string

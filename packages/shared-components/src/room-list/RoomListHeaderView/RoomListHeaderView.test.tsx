@@ -57,6 +57,16 @@ describe("RoomListHeaderView", () => {
         expect(screen.queryByRole("status")).toBeNull();
         expect(screen.getByRole("heading", { name: "Rooms" }).getBoundingClientRect().width).toBeGreaterThan(1);
     });
+
+    it("renders the start chat button only when the user can start a chat", () => {
+        const { getByRole, queryByRole, rerender } = render(<NoComposeMenu />);
+        expect(getByRole("button", { name: "Start chat" })).toBeInTheDocument();
+
+        rerender(<NoComposeMenu canStartChat={false} />);
+        expect(queryByRole("button", { name: "Start chat" })).not.toBeInTheDocument();
+        // Nothing can be created, so the compose menu is not rendered either
+        expect(queryByRole("button", { name: "New" })).not.toBeInTheDocument();
+    });
 });
 
 /** The color a token resolves to in the theme of the document's root. */

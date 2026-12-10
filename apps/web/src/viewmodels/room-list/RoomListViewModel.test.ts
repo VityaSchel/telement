@@ -7,12 +7,12 @@
 
 // @vitest-environment happy-dom
 
-import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
+import { vi, describe, it, expect, beforeAll, beforeEach, afterEach } from "vitest";
 import { KnownMembership, type MatrixClient, type Room } from "matrix-js-sdk/src/matrix";
 import { waitFor } from "test-utils-rtl";
 import { createTestClient, flushPromises, mkStubRoom, stubClient, TestSDKContext } from "test-utils";
 
-import RoomListStoreV3, { RoomListStoreV3Event } from "../../stores/room-list-v3/RoomListStoreV3";
+import { RoomListStoreV3Event } from "../../stores/room-list-v3/RoomListStoreV3";
 import { FilterEnum } from "../../stores/room-list-v3/skip-list/filters";
 import { DefaultTagID } from "../../stores/room-list-v3/skip-list/tag";
 import { type FilterId } from "@element-hq/web-shared-components";
@@ -28,8 +28,14 @@ import { PreviewRoomListItemViewModel } from "./PreviewRoomListItemViewModel";
 import { type RoomViewStore } from "../../stores/RoomViewStore";
 import { UPDATE_EVENT } from "../../stores/AsyncStore";
 import { hasCreateRoomRights } from "./utils";
+import { shouldShowComponent } from "../../customisations/helpers/UIComponents";
+import { UIComponent } from "../../settings/UIFeature";
 import { RoomNotificationStateStore } from "../../stores/notifications/RoomNotificationStateStore";
 import { type RoomNotificationState } from "../../stores/notifications/RoomNotificationState";
+
+vi.mock("../../customisations/helpers/UIComponents", () => ({
+    shouldShowComponent: vi.fn().mockReturnValue(true),
+}));
 
 vi.mock("./utils", () => ({
     hasCreateRoomRights: vi.fn().mockReturnValue(false),
@@ -76,20 +82,27 @@ describe("RoomListViewModel", () => {
         } as unknown as DMRoomMap;
         DMRoomMap.setShared(dmRoomMap);
 
-        vi.spyOn(RoomListStoreV3.instance, "getSortedRoomsInActiveSpace").mockReturnValue({
+        vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
             spaceId: "home",
             rooms: [room1, room2, room3],
         });
 
-        vi.spyOn(RoomListStoreV3.instance, "isLoadingRooms", "get").mockReturnValue(false);
-        vi.spyOn(SDKContextClass.instance.spaceStore, "activeSpaceRoom", "get").mockReturnValue(null);
-        vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue(null);
+        vi.spyOn(sdkContext.roomListStore, "isLoadingRooms", "get").mockReturnValue(false);
+        vi.spyOn(sdkContext.spaceStore, "activeSpaceRoom", "get").mockReturnValue(null);
+        vi.spyOn(sdkContext.roomViewStore, "getRoomId").mockReturnValue(null);
 
         vi.mocked(hasCreateRoomRights).mockReturnValue(false);
     });
 
+    beforeAll(() => {
+        // The global RoomViewStore lives for the whole file, so create it before any test runs rather than
+        // have it look like one which a test made and never tore down.
+        SDKContextClass.instance.constructEagerStores();
+    });
+
     afterEach(() => {
         viewModel?.dispose();
+        RoomNotificationStateStore.instance.clearRoomStates();
         vi.restoreAllMocks();
     });
 
@@ -97,8 +110,9 @@ describe("RoomListViewModel", () => {
         it("should initialize with correct snapshot", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             const snapshot = viewModel.getSnapshot();
@@ -111,30 +125,35 @@ describe("RoomListViewModel", () => {
         });
 
         it("should initialize with empty room list", () => {
-            vi.spyOn(RoomListStoreV3.instance, "getSortedRoomsInActiveSpace").mockReturnValue({
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
                 spaceId: "home",
                 rooms: [],
             });
 
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             expect(viewModel.getSnapshot().roomIds).toEqual([]);
             expect(viewModel.getSnapshot().isRoomListEmpty).toBe(true);
         });
 
-        it("should set canCreateRoom based on user rights", () => {
-            vi.mocked(hasCreateRoomRights).mockReturnValue(true);
+        it.each([true, false])("should set canCreateRoom and canStartChat based on user rights (%s)", (rights) => {
+            vi.mocked(hasCreateRoomRights).mockReturnValue(rights);
+            vi.mocked(shouldShowComponent).mockReturnValue(rights);
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
-            expect(viewModel.getSnapshot().canCreateRoom).toBe(true);
+            expect(viewModel.getSnapshot().canCreateRoom).toBe(rights);
+            expect(viewModel.getSnapshot().canStartChat).toBe(rights);
+            expect(shouldShowComponent).toHaveBeenCalledWith(UIComponent.CreateDM);
         });
     });
 
@@ -142,17 +161,18 @@ describe("RoomListViewModel", () => {
         it("should update room list when ListsUpdate event fires", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             const newRoom = mkStubRoom("!room4:server", "Room 4", matrixClient);
-            vi.spyOn(RoomListStoreV3.instance, "getSortedRoomsInActiveSpace").mockReturnValue({
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
                 spaceId: "home",
                 rooms: [room1, room2, room3, newRoom],
             });
 
-            RoomListStoreV3.instance.emit(RoomListStoreV3Event.ListsUpdate);
+            sdkContext.roomListStore.emit(RoomListStoreV3Event.ListsUpdate);
 
             expect(viewModel.getSnapshot().roomIds).toEqual([
                 "!room1:server",
@@ -163,16 +183,17 @@ describe("RoomListViewModel", () => {
         });
 
         it("should update loading state when ListsLoaded event fires", () => {
-            vi.spyOn(RoomListStoreV3.instance, "isLoadingRooms", "get").mockReturnValue(true);
+            vi.spyOn(sdkContext.roomListStore, "isLoadingRooms", "get").mockReturnValue(true);
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             expect(viewModel.getSnapshot().isLoadingRooms).toBe(true);
 
-            RoomListStoreV3.instance.emit(RoomListStoreV3Event.ListsLoaded);
+            sdkContext.roomListStore.emit(RoomListStoreV3Event.ListsLoaded);
 
             expect(viewModel.getSnapshot().isLoadingRooms).toBe(false);
         });
@@ -181,15 +202,16 @@ describe("RoomListViewModel", () => {
         it("should keep existing view model when ListsUpdate event fires", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             // Create view model for room1
             const room1VM = viewModel.getRoomItemViewModel("!room1:server");
             expect(room1VM).toBeDefined();
 
-            RoomListStoreV3.instance.emit(RoomListStoreV3Event.ListsUpdate);
+            sdkContext.roomListStore.emit(RoomListStoreV3Event.ListsUpdate);
 
             // View model should be still valid
             expect(room1VM!.isDisposed).toBe(false);
@@ -200,22 +222,21 @@ describe("RoomListViewModel", () => {
         it("should update room list when space changes", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             const spaceRoomList = [room1, room2];
 
-            vi.spyOn(RoomListStoreV3.instance, "getSortedRoomsInActiveSpace").mockReturnValue({
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
                 spaceId: "!space:server",
                 rooms: spaceRoomList,
             });
 
-            vi.spyOn(SDKContextClass.instance.spaceStore, "getLastSelectedRoomIdForSpace").mockReturnValue(
-                "!room1:server",
-            );
+            vi.spyOn(sdkContext.spaceStore, "getLastSelectedRoomIdForSpace").mockReturnValue("!room1:server");
 
-            RoomListStoreV3.instance.emit(RoomListStoreV3Event.ListsUpdate);
+            sdkContext.roomListStore.emit(RoomListStoreV3Event.ListsUpdate);
 
             expect(viewModel.getSnapshot().roomListState.spaceId).toBe("!space:server");
             expect(viewModel.getSnapshot().roomIds).toEqual(["!room1:server", "!room2:server"]);
@@ -224,8 +245,9 @@ describe("RoomListViewModel", () => {
         it("should clear view models when space changes", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             // Get view models for visible rooms
@@ -236,12 +258,12 @@ describe("RoomListViewModel", () => {
             const disposeSpy2 = vi.spyOn(vm2, "dispose");
 
             // Change space
-            vi.spyOn(RoomListStoreV3.instance, "getSortedRoomsInActiveSpace").mockReturnValue({
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
                 spaceId: "!space:server",
                 rooms: [room3],
             });
 
-            RoomListStoreV3.instance.emit(RoomListStoreV3Event.ListsUpdate);
+            sdkContext.roomListStore.emit(RoomListStoreV3Event.ListsUpdate);
 
             expect(disposeSpy1).toHaveBeenCalled();
             expect(disposeSpy2).toHaveBeenCalled();
@@ -250,19 +272,20 @@ describe("RoomListViewModel", () => {
         it("should clear roomsMap when space changes and repopulate with new rooms", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             const newSpaceRoom = mkStubRoom("!spaceroom:server", "Space Room", matrixClient);
 
-            vi.spyOn(RoomListStoreV3.instance, "getSortedRoomsInActiveSpace").mockReturnValue({
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
                 spaceId: "!space:server",
                 rooms: [newSpaceRoom],
             });
-            vi.spyOn(SDKContextClass.instance.spaceStore, "getLastSelectedRoomIdForSpace").mockReturnValue(null);
+            vi.spyOn(sdkContext.spaceStore, "getLastSelectedRoomIdForSpace").mockReturnValue(null);
 
-            RoomListStoreV3.instance.emit(RoomListStoreV3Event.ListsUpdate);
+            sdkContext.roomListStore.emit(RoomListStoreV3Event.ListsUpdate);
 
             // New space room should be accessible
             expect(() => viewModel.getRoomItemViewModel("!spaceroom:server")).not.toThrow();
@@ -275,11 +298,12 @@ describe("RoomListViewModel", () => {
         it("should update active room index when room is selected", async () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
-            vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue("!room2:server");
+            vi.spyOn(sdkContext.roomViewStore, "getRoomId").mockReturnValue("!room2:server");
 
             dispatcher.dispatch({
                 action: Action.ActiveRoomChanged,
@@ -295,11 +319,12 @@ describe("RoomListViewModel", () => {
         it("should return undefined active room index when no room is selected", async () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
-            vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue(null);
+            vi.spyOn(sdkContext.roomViewStore, "getRoomId").mockReturnValue(null);
 
             dispatcher.dispatch({
                 action: Action.ActiveRoomChanged,
@@ -314,12 +339,13 @@ describe("RoomListViewModel", () => {
 
         describe("Preview item", () => {
             const previewRoomId = "!preview:server";
-            const roomViewStore = (): RoomViewStore => SDKContextClass.instance.roomViewStore;
+            const roomViewStore = (): RoomViewStore => sdkContext.roomViewStore;
 
             function createViewModel(): RoomListViewModel {
                 return new RoomListViewModel({
                     client: matrixClient,
-                    spaceStore: SDKContextClass.instance.spaceStore,
+                    roomListStore: sdkContext.roomListStore,
+                    spaceStore: sdkContext.spaceStore,
                     roomViewStore: roomViewStore(),
                 });
             }
@@ -450,11 +476,11 @@ describe("RoomListViewModel", () => {
                 const knockRoom = mkStubRoom(previewRoomId, "Knock room", matrixClient);
                 vi.mocked(knockRoom.getMyMembership).mockReturnValue(KnownMembership.Knock);
                 vi.mocked(matrixClient.getRoom).mockReturnValue(knockRoom);
-                vi.mocked(RoomListStoreV3.instance.getSortedRoomsInActiveSpace).mockReturnValue({
+                vi.mocked(sdkContext.roomListStore.getSortedRoomsInActiveSpace).mockReturnValue({
                     spaceId: "home",
                     rooms: [knockRoom, room1, room2, room3],
                 });
-                RoomListStoreV3.instance.emit(RoomListStoreV3Event.ListsUpdate);
+                sdkContext.roomListStore.emit(RoomListStoreV3Event.ListsUpdate);
                 expect(viewModel.getSnapshot().roomIds).toEqual([
                     previewRoomId,
                     "!room1:server",
@@ -489,12 +515,13 @@ describe("RoomListViewModel", () => {
         it("should keep selected room at same index when room list updates", async () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             // Select room at index 1
-            vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue("!room2:server");
+            vi.spyOn(sdkContext.roomViewStore, "getRoomId").mockReturnValue("!room2:server");
             dispatcher.dispatch({
                 action: Action.ActiveRoomChanged,
                 newRoomId: "!room2:server",
@@ -504,12 +531,12 @@ describe("RoomListViewModel", () => {
             expect(viewModel.getSnapshot().roomListState.activeRoomIndex).toBe(1);
 
             // Simulate room list update that would move room2 to front
-            vi.spyOn(RoomListStoreV3.instance, "getSortedRoomsInActiveSpace").mockReturnValue({
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
                 spaceId: "home",
                 rooms: [room2, room1, room3], // room2 moved to front
             });
 
-            RoomListStoreV3.instance.emit(RoomListStoreV3Event.ListsUpdate);
+            sdkContext.roomListStore.emit(RoomListStoreV3Event.ListsUpdate);
 
             // Active room should still be at index 1 (sticky behavior)
             expect(viewModel.getSnapshot().roomListState.activeRoomIndex).toBe(1);
@@ -519,12 +546,13 @@ describe("RoomListViewModel", () => {
         it("should not apply sticky behavior when user changes rooms", async () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             // Select room at index 1
-            vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue("!room2:server");
+            vi.spyOn(sdkContext.roomViewStore, "getRoomId").mockReturnValue("!room2:server");
             dispatcher.dispatch({
                 action: Action.ActiveRoomChanged,
                 newRoomId: "!room2:server",
@@ -533,7 +561,7 @@ describe("RoomListViewModel", () => {
             await flushPromises();
 
             // User switches to room3
-            vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue("!room3:server");
+            vi.spyOn(sdkContext.roomViewStore, "getRoomId").mockReturnValue("!room3:server");
             dispatcher.dispatch({
                 action: Action.ActiveRoomChanged,
                 oldRoomId: "!room2:server",
@@ -547,12 +575,13 @@ describe("RoomListViewModel", () => {
         it("should not keep the selected room at its old index when rooms above were removed", async () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
             });
 
             // Select room at index 2
-            vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue("!room3:server");
+            vi.spyOn(sdkContext.roomViewStore, "getRoomId").mockReturnValue("!room3:server");
             dispatcher.dispatch({
                 action: Action.ActiveRoomChanged,
                 newRoomId: "!room3:server",
@@ -561,11 +590,11 @@ describe("RoomListViewModel", () => {
             expect(viewModel.getSnapshot().roomListState.activeRoomIndex).toBe(2);
 
             // The list shrinks so that index 2 no longer exists
-            vi.spyOn(RoomListStoreV3.instance, "getSortedRoomsInActiveSpace").mockReturnValue({
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
                 spaceId: "home",
                 rooms: [room3, room1],
             });
-            RoomListStoreV3.instance.emit(RoomListStoreV3Event.ListsUpdate);
+            sdkContext.roomListStore.emit(RoomListStoreV3Event.ListsUpdate);
 
             expect(viewModel.getSnapshot().roomIds).toEqual(["!room3:server", "!room1:server"]);
             expect(viewModel.getSnapshot().roomListState.activeRoomIndex).toBe(0);
@@ -574,22 +603,23 @@ describe("RoomListViewModel", () => {
         it("should not apply sticky behavior when the selected room left the list", async () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
             });
 
-            vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue("!room2:server");
+            vi.spyOn(sdkContext.roomViewStore, "getRoomId").mockReturnValue("!room2:server");
             dispatcher.dispatch({
                 action: Action.ActiveRoomChanged,
                 newRoomId: "!room2:server",
             });
             await flushPromises();
 
-            vi.spyOn(RoomListStoreV3.instance, "getSortedRoomsInActiveSpace").mockReturnValue({
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
                 spaceId: "home",
                 rooms: [room3, room1],
             });
-            RoomListStoreV3.instance.emit(RoomListStoreV3Event.ListsUpdate);
+            sdkContext.roomListStore.emit(RoomListStoreV3Event.ListsUpdate);
 
             expect(viewModel.getSnapshot().roomIds).toEqual(["!room3:server", "!room1:server"]);
             expect(viewModel.getSnapshot().roomListState.activeRoomIndex).toBeUndefined();
@@ -601,24 +631,25 @@ describe("RoomListViewModel", () => {
             }
 
             async function openRoom(roomId: string): Promise<void> {
-                vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue(roomId);
+                vi.spyOn(sdkContext.roomViewStore, "getRoomId").mockReturnValue(roomId);
                 dispatcher.dispatch({ action: Action.ActiveRoomChanged, newRoomId: roomId });
                 await flushPromises();
             }
 
             function updateList(rooms: Room[]): void {
-                vi.spyOn(RoomListStoreV3.instance, "getSortedRoomsInActiveSpace").mockReturnValue({
+                vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
                     spaceId: "home",
                     rooms,
                 });
-                RoomListStoreV3.instance.emit(RoomListStoreV3Event.ListsUpdate);
+                sdkContext.roomListStore.emit(RoomListStoreV3Event.ListsUpdate);
             }
 
             beforeEach(() => {
                 viewModel = new RoomListViewModel({
                     client: matrixClient,
-                    spaceStore: SDKContextClass.instance.spaceStore,
-                    roomViewStore: SDKContextClass.instance.roomViewStore,
+                    roomListStore: sdkContext.roomListStore,
+                    spaceStore: sdkContext.spaceStore,
+                    roomViewStore: sdkContext.roomViewStore,
                 });
             });
 
@@ -688,13 +719,14 @@ describe("RoomListViewModel", () => {
         it("should toggle filter on", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             expect(viewModel.getSnapshot().activeFilterId).toBeUndefined();
 
-            vi.spyOn(RoomListStoreV3.instance, "getSortedRoomsInActiveSpace").mockReturnValue({
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
                 spaceId: "home",
                 rooms: [room1],
                 filterKeys: [FilterEnum.UnreadFilter],
@@ -709,12 +741,13 @@ describe("RoomListViewModel", () => {
         it("should toggle filter off", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             // Turn filter on
-            vi.spyOn(RoomListStoreV3.instance, "getSortedRoomsInActiveSpace").mockReturnValue({
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
                 spaceId: "home",
                 rooms: [room1],
                 filterKeys: [FilterEnum.UnreadFilter],
@@ -724,7 +757,7 @@ describe("RoomListViewModel", () => {
             expect(viewModel.getSnapshot().activeFilterId).toBe("unread");
 
             // Turn filter off
-            vi.spyOn(RoomListStoreV3.instance, "getSortedRoomsInActiveSpace").mockReturnValue({
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
                 spaceId: "home",
                 rooms: [room1, room2, room3],
             });
@@ -737,8 +770,9 @@ describe("RoomListViewModel", () => {
         it("should persist the active filter at the device level", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
             });
 
             viewModel.onToggleFilter("unread");
@@ -763,7 +797,7 @@ describe("RoomListViewModel", () => {
 
         it("should restore the persisted filter on creation", () => {
             activeFilterSetting = "unread";
-            vi.spyOn(RoomListStoreV3.instance, "getSortedRoomsInActiveSpace").mockReturnValue({
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
                 spaceId: "home",
                 rooms: [room1],
                 filterKeys: [FilterEnum.UnreadFilter],
@@ -771,11 +805,12 @@ describe("RoomListViewModel", () => {
 
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
             });
 
-            expect(RoomListStoreV3.instance.getSortedRoomsInActiveSpace).toHaveBeenCalledWith([
+            expect(sdkContext.roomListStore.getSortedRoomsInActiveSpace).toHaveBeenCalledWith([
                 FilterEnum.UnreadFilter,
             ]);
             const snapshot = viewModel.getSnapshot();
@@ -784,7 +819,7 @@ describe("RoomListViewModel", () => {
             expect(snapshot.roomIds).toEqual(["!room1:server"]);
 
             // Toggling the restored filter turns it off rather than on again
-            vi.spyOn(RoomListStoreV3.instance, "getSortedRoomsInActiveSpace").mockReturnValue({
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
                 spaceId: "home",
                 rooms: [room1, room2, room3],
             });
@@ -798,17 +833,19 @@ describe("RoomListViewModel", () => {
             activeFilterSetting = "favourite" as FilterId;
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
             });
 
-            expect(RoomListStoreV3.instance.getSortedRoomsInActiveSpace).toHaveBeenCalledWith(undefined);
+            expect(sdkContext.roomListStore.getSortedRoomsInActiveSpace).toHaveBeenCalledWith(undefined);
             expect(viewModel.getSnapshot().activeFilterId).toBeUndefined();
         });
 
         it("shows the filters in order, with none for pinned rooms", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
+                roomListStore: sdkContext.roomListStore,
                 roomViewStore: sdkContext.roomViewStore,
                 spaceStore: sdkContext.spaceStore,
             });
@@ -828,8 +865,9 @@ describe("RoomListViewModel", () => {
         it("should create room item view model on demand", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             const itemViewModel = viewModel.getRoomItemViewModel("!room1:server");
@@ -841,8 +879,9 @@ describe("RoomListViewModel", () => {
         it("should reuse existing room item view model", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             const itemViewModel1 = viewModel.getRoomItemViewModel("!room1:server");
@@ -854,8 +893,9 @@ describe("RoomListViewModel", () => {
         it("should return undefined for non-existent room", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             expect(viewModel.getRoomItemViewModel("!nonexistent:server")).toBeUndefined();
@@ -864,17 +904,18 @@ describe("RoomListViewModel", () => {
         it("should not throw when requesting view model for a room removed from the list but still in roomsMap", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             // Normal list update removes room2 from the list
-            vi.spyOn(RoomListStoreV3.instance, "getSortedRoomsInActiveSpace").mockReturnValue({
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
                 spaceId: "home",
                 rooms: [room1, room3],
             });
 
-            RoomListStoreV3.instance.emit(RoomListStoreV3Event.ListsUpdate);
+            sdkContext.roomListStore.emit(RoomListStoreV3Event.ListsUpdate);
 
             expect(() => viewModel.getRoomItemViewModel("!room2:server")).not.toThrow();
         });
@@ -882,20 +923,21 @@ describe("RoomListViewModel", () => {
         it("should return undefined for a room from old space after space change", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             const spaceRoom = mkStubRoom("!newroom:server", "New Room", matrixClient);
 
             // Space change: new space only has spaceRoom
-            vi.spyOn(RoomListStoreV3.instance, "getSortedRoomsInActiveSpace").mockReturnValue({
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
                 spaceId: "!space:server",
                 rooms: [spaceRoom],
             });
-            vi.spyOn(SDKContextClass.instance.spaceStore, "getLastSelectedRoomIdForSpace").mockReturnValue(null);
+            vi.spyOn(sdkContext.spaceStore, "getLastSelectedRoomIdForSpace").mockReturnValue(null);
 
-            RoomListStoreV3.instance.emit(RoomListStoreV3Event.ListsUpdate);
+            sdkContext.roomListStore.emit(RoomListStoreV3Event.ListsUpdate);
 
             expect(viewModel.getRoomItemViewModel("!room1:server")).toBeUndefined();
         });
@@ -903,8 +945,9 @@ describe("RoomListViewModel", () => {
         it("should recover when roomsMap is stale but roomsResult has the room", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             // Manually clear roomsMap to simulate stale cache, but keep roomsResult intact
@@ -917,8 +960,9 @@ describe("RoomListViewModel", () => {
         it("should dispose view models for rooms no longer visible", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             const vm1 = viewModel.getRoomItemViewModel("!room1:server")!;
@@ -944,8 +988,9 @@ describe("RoomListViewModel", () => {
         it("should dispatch CreateChat action when createChatRoom is called", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             const dispatchSpy = vi.spyOn(dispatcher, "fire").mockImplementation(() => {});
@@ -958,8 +1003,9 @@ describe("RoomListViewModel", () => {
         it("should dispatch CreateRoom action without parent space", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             const dispatchSpy = vi.spyOn(dispatcher, "dispatch").mockImplementation(() => {});
@@ -973,12 +1019,13 @@ describe("RoomListViewModel", () => {
 
         it("should dispatch CreateRoom action with parent space", () => {
             const spaceRoom = mkStubRoom("!space:server", "Space", matrixClient);
-            vi.spyOn(SDKContextClass.instance.spaceStore, "activeSpaceRoom", "get").mockReturnValue(spaceRoom);
+            vi.spyOn(sdkContext.spaceStore, "activeSpaceRoom", "get").mockReturnValue(spaceRoom);
 
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             const dispatchSpy = vi.spyOn(dispatcher, "dispatch").mockImplementation(() => {});
@@ -1001,11 +1048,12 @@ describe("RoomListViewModel", () => {
         it("should navigate to next room when delta is 1", async () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
-            vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue("!room1:server");
+            vi.spyOn(sdkContext.roomViewStore, "getRoomId").mockReturnValue("!room1:server");
 
             const dispatchSpy = vi.spyOn(dispatcher, "dispatch");
 
@@ -1029,11 +1077,12 @@ describe("RoomListViewModel", () => {
         it("should navigate to previous room when delta is -1", async () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
-            vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue("!room2:server");
+            vi.spyOn(sdkContext.roomViewStore, "getRoomId").mockReturnValue("!room2:server");
 
             const dispatchSpy = vi.spyOn(dispatcher, "dispatch");
 
@@ -1057,11 +1106,12 @@ describe("RoomListViewModel", () => {
         it("should wrap around to last room when navigating backwards from first room", async () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
-            vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue("!room1:server");
+            vi.spyOn(sdkContext.roomViewStore, "getRoomId").mockReturnValue("!room1:server");
 
             const dispatchSpy = vi.spyOn(dispatcher, "dispatch");
 
@@ -1085,11 +1135,12 @@ describe("RoomListViewModel", () => {
         it("should not navigate when current room is not found", async () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
-            vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue("!unknown:server");
+            vi.spyOn(sdkContext.roomViewStore, "getRoomId").mockReturnValue("!unknown:server");
 
             const dispatchSpy = vi.spyOn(dispatcher, "dispatch");
             dispatchSpy.mockClear();
@@ -1114,11 +1165,12 @@ describe("RoomListViewModel", () => {
         it("should navigate to the first room when no room is selected and delta is 1", async () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
-            vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue(null);
+            vi.spyOn(sdkContext.roomViewStore, "getRoomId").mockReturnValue(null);
 
             const dispatchSpy = vi.spyOn(dispatcher, "dispatch");
             dispatchSpy.mockClear();
@@ -1143,11 +1195,12 @@ describe("RoomListViewModel", () => {
         it("should navigate to the last room when no room is selected and delta is -1", async () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
-            vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue(null);
+            vi.spyOn(sdkContext.roomViewStore, "getRoomId").mockReturnValue(null);
 
             const dispatchSpy = vi.spyOn(dispatcher, "dispatch");
 
@@ -1179,11 +1232,12 @@ describe("RoomListViewModel", () => {
 
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
-            vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue(null);
+            vi.spyOn(sdkContext.roomViewStore, "getRoomId").mockReturnValue(null);
 
             const dispatchSpy = vi.spyOn(dispatcher, "dispatch");
 
@@ -1220,8 +1274,9 @@ describe("RoomListViewModel", () => {
         const createViewModel = (): RoomListViewModel =>
             new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
             });
 
         it("should format the times of the rooms in view again at every midnight", () => {
@@ -1301,8 +1356,9 @@ describe("RoomListViewModel", () => {
         it("should dispose all room item view models on dispose", () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
-                spaceStore: SDKContextClass.instance.spaceStore,
-                roomViewStore: SDKContextClass.instance.roomViewStore,
+                spaceStore: sdkContext.spaceStore,
+                roomViewStore: sdkContext.roomViewStore,
+                roomListStore: sdkContext.roomListStore,
             });
 
             const vm1 = viewModel.getRoomItemViewModel("!room1:server")!;
@@ -1334,8 +1390,9 @@ describe("RoomListViewModel", () => {
                 mockRoom3Unread();
                 viewModel = new RoomListViewModel({
                     client: matrixClient,
-                    spaceStore: SDKContextClass.instance.spaceStore,
-                    roomViewStore: SDKContextClass.instance.roomViewStore,
+                    spaceStore: sdkContext.spaceStore,
+                    roomViewStore: sdkContext.roomViewStore,
+                    roomListStore: sdkContext.roomListStore,
                 });
 
                 // room1/room2 visible, room3 (unread) scrolled below the fold.
@@ -1348,8 +1405,9 @@ describe("RoomListViewModel", () => {
                 mockRoom3Unread();
                 viewModel = new RoomListViewModel({
                     client: matrixClient,
-                    spaceStore: SDKContextClass.instance.spaceStore,
-                    roomViewStore: SDKContextClass.instance.roomViewStore,
+                    roomListStore: sdkContext.roomListStore,
+                    spaceStore: sdkContext.spaceStore,
+                    roomViewStore: sdkContext.roomViewStore,
                 });
 
                 expect(viewModel.getSnapshot().toast).toBeUndefined();
@@ -1359,8 +1417,9 @@ describe("RoomListViewModel", () => {
                 mockRoom3Unread();
                 viewModel = new RoomListViewModel({
                     client: matrixClient,
-                    spaceStore: SDKContextClass.instance.spaceStore,
-                    roomViewStore: SDKContextClass.instance.roomViewStore,
+                    spaceStore: sdkContext.spaceStore,
+                    roomViewStore: sdkContext.roomViewStore,
+                    roomListStore: sdkContext.roomListStore,
                 });
                 viewModel.updateVisibleFold(1);
                 expect(viewModel.getSnapshot().toast).toBe("unread_activity");
@@ -1374,8 +1433,9 @@ describe("RoomListViewModel", () => {
                 mockRoom3Unread();
                 viewModel = new RoomListViewModel({
                     client: matrixClient,
-                    spaceStore: SDKContextClass.instance.spaceStore,
-                    roomViewStore: SDKContextClass.instance.roomViewStore,
+                    spaceStore: sdkContext.spaceStore,
+                    roomViewStore: sdkContext.roomViewStore,
+                    roomListStore: sdkContext.roomListStore,
                 });
                 const scrollSpy = vi.fn();
                 viewModel.setScrollToIndex(scrollSpy);
@@ -1406,6 +1466,7 @@ describe("RoomListViewModel", () => {
                 client: matrixClient,
                 roomViewStore: sdkContext.roomViewStore,
                 spaceStore: sdkContext.spaceStore,
+                roomListStore: sdkContext.roomListStore,
             });
             const scrollSpy = vi.fn();
             viewModel.setScrollToIndex(scrollSpy);
@@ -1420,6 +1481,7 @@ describe("RoomListViewModel", () => {
                 client: matrixClient,
                 roomViewStore: sdkContext.roomViewStore,
                 spaceStore: sdkContext.spaceStore,
+                roomListStore: sdkContext.roomListStore,
             });
             const scrollSpy = vi.fn();
             viewModel.setScrollToIndex(scrollSpy);
@@ -1437,6 +1499,7 @@ describe("RoomListViewModel", () => {
         it("should scroll once the view registers its scroll handle", async () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
+                roomListStore: sdkContext.roomListStore,
                 roomViewStore: sdkContext.roomViewStore,
                 spaceStore: sdkContext.spaceStore,
             });
@@ -1458,6 +1521,7 @@ describe("RoomListViewModel", () => {
         it("should scroll once the room shows up after a space change", async () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
+                roomListStore: sdkContext.roomListStore,
                 roomViewStore: sdkContext.roomViewStore,
                 spaceStore: sdkContext.spaceStore,
             });
@@ -1475,12 +1539,12 @@ describe("RoomListViewModel", () => {
 
             // The space switch settles and the room list is refreshed.
             const spaceRoom = mkStubRoom("!spacereg:server", "Space Reg", matrixClient);
-            vi.spyOn(RoomListStoreV3.instance, "getSortedRoomsInActiveSpace").mockReturnValue({
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
                 spaceId: "!space:server",
                 rooms: [room1, spaceRoom],
             });
             vi.spyOn(sdkContext.spaceStore, "getLastSelectedRoomIdForSpace").mockReturnValue(null);
-            RoomListStoreV3.instance.emit(RoomListStoreV3Event.ListsUpdate);
+            sdkContext.roomListStore.emit(RoomListStoreV3Event.ListsUpdate);
 
             await waitFor(() => expect(scrollSpy).toHaveBeenCalledWith(1));
         });
@@ -1488,6 +1552,7 @@ describe("RoomListViewModel", () => {
         it("should drop a pending request once the user leaves the room", async () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,
+                roomListStore: sdkContext.roomListStore,
                 roomViewStore: sdkContext.roomViewStore,
                 spaceStore: sdkContext.spaceStore,
             });
@@ -1511,11 +1576,11 @@ describe("RoomListViewModel", () => {
 
             // The room finally turns up, but the request has already been dropped.
             const spaceRoom = mkStubRoom("!spacereg:server", "Space Reg", matrixClient);
-            vi.spyOn(RoomListStoreV3.instance, "getSortedRoomsInActiveSpace").mockReturnValue({
+            vi.spyOn(sdkContext.roomListStore, "getSortedRoomsInActiveSpace").mockReturnValue({
                 spaceId: "home",
                 rooms: [room1, spaceRoom],
             });
-            RoomListStoreV3.instance.emit(RoomListStoreV3Event.ListsUpdate);
+            sdkContext.roomListStore.emit(RoomListStoreV3Event.ListsUpdate);
             await flushPromises();
 
             expect(scrollSpy).not.toHaveBeenCalled();

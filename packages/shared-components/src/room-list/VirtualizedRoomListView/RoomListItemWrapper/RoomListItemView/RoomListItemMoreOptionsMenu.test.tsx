@@ -297,8 +297,10 @@ describe("<RoomListItemMoreOptionsMenu />", () => {
 
         for (const item of menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')) {
             const label = item.querySelector("span")!;
-            const others = Array.from(item.children).filter((child) => child !== label);
-            // The icon, then the chevron or the toggle where there is one
+            // The icon, then the chevron or the toggle where there is one. Compound hides the chevron of the other items
+            const others = Array.from(item.children).filter(
+                (child) => child !== label && getComputedStyle(child).display !== "none",
+            );
             expect(others.length).toBeGreaterThanOrEqual(1);
             for (const other of others) {
                 expect(Math.abs(centreOf(other) - centreOf(label)), `${item.textContent}: ${other.tagName}`).toBe(0);

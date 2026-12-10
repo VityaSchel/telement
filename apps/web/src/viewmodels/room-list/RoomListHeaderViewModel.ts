@@ -26,9 +26,11 @@ import {
 } from "../../utils/space";
 import type { ViewRoomPayload } from "../../dispatcher/payloads/ViewRoomPayload";
 import SettingsStore from "../../settings/SettingsStore";
-import RoomListStoreV3 from "../../stores/room-list-v3/RoomListStoreV3";
+import type RoomListStoreV3 from "../../stores/room-list-v3/RoomListStoreV3";
 import { SortingAlgorithm } from "../../stores/room-list-v3/skip-list/sorters";
 import { createRoom, hasCreateRoomRights } from "./utils";
+import { shouldShowComponent } from "../../customisations/helpers/UIComponents";
+import { UIComponent } from "../../settings/UIFeature";
 import { getRoomListSyncStatus } from "../../telement/room-list/getRoomListSyncStatus";
 import { showSpaceInfo } from "../../telement/spaces/showSpaceInfo";
 
@@ -41,6 +43,10 @@ export interface Props {
      * The space store instance.
      */
     spaceStore: SpaceStore;
+    /**
+     * The room list store instance.
+     */
+    roomListStore: RoomListStoreV3;
 }
 
 /**
@@ -194,7 +200,7 @@ export class RoomListHeaderViewModel
                 newSortingAlgorithm = SortingAlgorithm.Unread;
                 break;
         }
-        RoomListStoreV3.instance.resort(newSortingAlgorithm);
+        this.props.roomListStore.resort(newSortingAlgorithm);
         this.snapshot.merge({ activeSortOption: option });
     };
 }
@@ -269,6 +275,7 @@ function computeHeaderSpaceState(
 
     return {
         title,
+        canStartChat: shouldShowComponent(UIComponent.CreateDM),
         canCreateRoom,
         canCreateVideoRoom,
         displaySpaceMenu,

@@ -54,7 +54,6 @@ import settingsDialogStyles from "../../res/css/views/dialogs/_SettingsDialog.pc
 import shareDialogStyles from "../../res/css/views/dialogs/_ShareDialog.pcss?raw";
 import unpinAllDialogStyles from "../../res/css/views/dialogs/_UnpinAllDialog.pcss?raw";
 import userSettingsDialogStyles from "../../res/css/views/dialogs/_UserSettingsDialog.pcss?raw";
-import widgetCapabilitiesPromptDialogStyles from "../../res/css/views/dialogs/_WidgetCapabilitiesPromptDialog.pcss?raw";
 import accessSecretStorageDialogStyles from "../../res/css/views/dialogs/security/_AccessSecretStorageDialog.pcss?raw";
 import changeRecoveryKeyDialogStyles from "../../res/css/views/dialogs/security/_ChangeRecoveryKeyDialog.pcss?raw";
 import keyBackupFailedDialogStyles from "../../res/css/views/dialogs/security/_KeyBackupFailedDialog.pcss?raw";
@@ -114,7 +113,6 @@ const APP_STYLES = [
     shareDialogStyles,
     unpinAllDialogStyles,
     userSettingsDialogStyles,
-    widgetCapabilitiesPromptDialogStyles,
     accessSecretStorageDialogStyles,
     changeRecoveryKeyDialogStyles,
     keyBackupFailedDialogStyles,
@@ -715,7 +713,6 @@ describe("Dialogs", () => {
         ]);
 
         it.each([
-            { kind: "a widget's permission prompt", className: "mx_WidgetCapabilitiesPromptDialog", wrapper: "" },
             { kind: "the key backup failure", className: "mx_KeyBackupFailedDialog", wrapper: "" },
             { kind: "the registration email prompt", className: "mx_RegistrationEmailPromptDialog", wrapper: "" },
             { kind: "a success dialog", className: "mx_SuccessDialog", wrapper: "" },

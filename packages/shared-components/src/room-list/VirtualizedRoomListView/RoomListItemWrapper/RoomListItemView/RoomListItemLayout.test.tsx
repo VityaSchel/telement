@@ -560,7 +560,9 @@ describe("Room list item layout", () => {
         "the more options button in %s",
         (theme) => {
             interface Button {
-                button: HTMLElement;
+                /** The button, which is there while the pointer is on the row or its menu is open. */
+                button: () => HTMLElement;
+                row: HTMLElement;
                 /** Its fill, its dots' color and the plate's under them. */
                 look: () => { fill: string; dots: string; plate: string };
                 token: (name: string) => string;
@@ -573,12 +575,13 @@ describe("Room list item layout", () => {
                 const list = row.closest('[role="listbox"]')!;
                 list.classList.add(theme);
                 await userEvent.hover(row);
-                const button = screen.getByRole("button", { name: "More Options" });
+                const button = (): HTMLElement => screen.getByRole("button", { name: "More Options", hidden: true });
                 return {
                     button,
+                    row,
                     look: () => ({
-                        fill: getComputedStyle(button).backgroundColor,
-                        dots: getComputedStyle(button.querySelector("svg")!).fill,
+                        fill: getComputedStyle(button()).backgroundColor,
+                        dots: getComputedStyle(button().querySelector("svg")!).fill,
                         plate: getComputedStyle(part(row, styles.container)).backgroundColor,
                     }),
                     token: (name) => colorOf(name, list),
@@ -587,10 +590,13 @@ describe("Room list item layout", () => {
             }
 
             // Radix opens the menu as the button goes down, and the pointer no longer hovers the button from then on
-            async function open({ button }: Button): Promise<void> {
-                await userEvent.click(button);
-                expect(button).toHaveAttribute("data-state", "open");
-                expect(button.matches(":hover")).toBe(false);
+            async function open({ row, button }: Button): Promise<void> {
+                // The menu that closed before took the button with it, until the pointer moves over the row again
+                await userEvent.unhover(row);
+                await userEvent.hover(row);
+                await userEvent.click(button());
+                expect(button()).toHaveAttribute("data-state", "open");
+                expect(button().matches(":hover")).toBe(false);
             }
 
             afterEach(async () => {
@@ -607,9 +613,9 @@ describe("Room list item layout", () => {
                 const plate = row.token("--tl-color-bg-selection-hovered");
                 expect([hovered, pressed]).toEqual(["rgba(255, 255, 255, 0.16)", "rgba(255, 255, 255, 0.24)"]);
 
-                await userEvent.hover(row.button);
+                await userEvent.hover(row.button());
                 expect(row.look()).toEqual({ fill: hovered, dots: onSelection, plate });
-                expect(await whilePressed(row.button, row.look)).toEqual({ fill: pressed, dots: onSelection, plate });
+                expect(await whilePressed(row.button(), row.look)).toEqual({ fill: pressed, dots: onSelection, plate });
                 await userEvent.keyboard("{Escape}");
                 await open(row);
                 expect(row.look()).toEqual({ fill: pressed, dots: onSelection, plate });
@@ -630,13 +636,13 @@ describe("Room list item layout", () => {
                 ];
                 const plate = row.token("--cpd-color-bg-action-tertiary-hovered");
 
-                await userEvent.hover(row.button);
+                await userEvent.hover(row.button());
                 expect(row.look()).toEqual({
                     fill: row.token("--cpd-color-bg-subtle-primary"),
                     dots: row.token("--cpd-color-icon-primary"),
                     plate,
                 });
-                expect(await whilePressed(row.button, row.look)).toEqual({ fill: tint, dots: accent, plate });
+                expect(await whilePressed(row.button(), row.look)).toEqual({ fill: tint, dots: accent, plate });
                 await userEvent.keyboard("{Escape}");
                 await open(row);
                 expect(row.look()).toEqual({ fill: tint, dots: accent, plate });

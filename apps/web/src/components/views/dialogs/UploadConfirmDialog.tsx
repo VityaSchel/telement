@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { useCallback, useEffect, type JSX } from "react";
+import React, { useCallback, useEffect, useState, type JSX } from "react";
 
 import { _t } from "../../../languageHandler";
 import BaseDialog from "./BaseDialog";
@@ -23,6 +23,8 @@ import {
 } from "@element-hq/web-shared-components";
 import { MediaPreviewGroupViewModel } from "../../../viewmodels/message-body/MediaPreviewGroupViewModel";
 import StyledCheckbox from "../elements/StyledCheckbox";
+import { useFeatureEnabled } from "../../../hooks/useSettings";
+import { canStripFileMetadata } from "../../../utils/media/stripFileMetadata";
 import { useUploadCompression } from "../../../telement/media/useUploadCompression";
 
 interface IProps {
@@ -32,10 +34,21 @@ interface IProps {
     /** Defaults to 1. */
     totalFiles?: number;
     /**
+     * Called when the dialog closes.
+     *
+     * `stripMetadata` is whether the user chose to remove metadata, which also applies to the remaining files
+     * if `uploadAll` is set. It is undefined if no choice was offered, because the labs feature is disabled or
+     * metadata can't be removed from this type of file.
+     *
      * Telement: `sending` is the file to send when the dialog compressed it, or chose to send it as it is, with
      * "Compress images"; undefined leaves the file to the upload's own rule.
      */
-    onFinished: (uploadConfirmed: boolean, uploadAll?: boolean, sending?: Promise<File>) => void;
+    onFinished: (
+        uploadConfirmed: boolean,
+        uploadAll?: boolean,
+        stripMetadata?: boolean,
+        sending?: Promise<File>,
+    ) => void;
 }
 
 const previewableFormats = ["video", "audio", "image"];
@@ -129,6 +142,8 @@ export default function UploadConfirmDialog({
     const vm = useCreateAutoDisposedViewModel(() => new UploadPreviewViewModel(file));
     const compression = useUploadCompression(file);
     const { compressedSize, fileToSend } = compression;
+    const offerMetadataChoice = useFeatureEnabled("feature_strip_upload_metadata") && canStripFileMetadata(file.type);
+    const [stripMetadata, setStripMetadata] = useState(true);
 
     useEffect(() => {
         vm.setCompressedSize(compressedSize);
@@ -149,12 +164,12 @@ export default function UploadConfirmDialog({
     }, [onFinished]);
 
     const onUploadClick = useCallback((): void => {
-        onFinished(true, false, fileToSend());
-    }, [onFinished, fileToSend]);
+        onFinished(true, false, offerMetadataChoice ? stripMetadata : undefined, fileToSend());
+    }, [onFinished, fileToSend, offerMetadataChoice, stripMetadata]);
 
     const onUploadAllClick = useCallback((): void => {
-        onFinished(true, true, fileToSend());
-    }, [onFinished, fileToSend]);
+        onFinished(true, true, offerMetadataChoice ? stripMetadata : undefined, fileToSend());
+    }, [onFinished, fileToSend, offerMetadataChoice, stripMetadata]);
 
     let uploadAllButton: JSX.Element | undefined;
     if (currentIndex + 1 < totalFiles) {
@@ -177,6 +192,15 @@ export default function UploadConfirmDialog({
                         <MediaPreviewGroupPreview vm={vm} />
                     </div>
                 </div>
+                {offerMetadataChoice && (
+                    <StyledCheckbox
+                        className="mx_UploadConfirmDialog_stripMetadata"
+                        checked={stripMetadata}
+                        onChange={(e) => setStripMetadata(e.target.checked)}
+                    >
+                        {_t("upload_file|strip_metadata")}
+                    </StyledCheckbox>
+                )}
             </div>
 
             <DialogButtons

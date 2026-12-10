@@ -179,7 +179,8 @@ describe("Unpin all messages", () => {
         for (let i = 0; i < 5 && document.activeElement !== row; i++) await userEvent.keyboard("{Tab}");
 
         expect(document.activeElement).toBe(row);
-        expect(getComputedStyle(row).outline).toContain("solid 2px");
+        expect(getComputedStyle(row).outlineStyle).toBe("solid");
+        expect(getComputedStyle(row).outlineWidth).toBe("2px");
         expect(getComputedStyle(row).outlineOffset).toBe("-2px");
     });
 });

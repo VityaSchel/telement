@@ -15,20 +15,20 @@ import {
     type Room,
     type RoomMember,
 } from "matrix-js-sdk/src/matrix";
-import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
+import { vi, describe, it, expect, beforeEach, afterEach, onTestFinished } from "vitest";
 import { createTestClient, mkEvent, mkStubRoom, tearDownAfterTest } from "test-utils";
 
 import { ReactionsRowButtonViewModel, type ReactionsRowButtonViewModelProps } from "./ReactionsRowButtonViewModel";
 import { type ReactionsRowButtonTooltipViewModel } from "./ReactionsRowButtonTooltipViewModel";
 import dis from "../../../../../dispatcher/dispatcher";
 import DMRoomMap from "../../../../../utils/DMRoomMap";
+import SettingsStore from "../../../../../settings/SettingsStore";
 
 vi.mock("../../../../../dispatcher/dispatcher");
 vi.mock("../../../../../customisations/Media", () => ({
     mediaFromMxc: vi.fn((mxc: string) => ({
-        srcHttp: "https://example.org/_matrix/media/reaction.png",
-        getThumbnailOfSourceHttp: (width: number, height: number, method: string) =>
-            `https://example.org/_matrix/media/thumbnail/${mxc.slice("mxc://".length)}?${width}x${height}&${method}`,
+        getThumbnailOfSourceHttp: (width: number, height: number, mode: string, animated?: boolean) =>
+            `https://example.org/_matrix/media/thumbnail/${mxc.slice("mxc://".length)}?${width}x${height}&${mode}${animated === undefined ? "" : `&animated=${animated}`}`,
     })),
 }));
 
@@ -213,25 +213,42 @@ describe("ReactionsRowButtonViewModel", () => {
         expect(vm.getSnapshot().count).toBe(2);
     });
 
-    it("renders custom reaction images with shortcode labels when enabled", () => {
-        const reactionEvent = createReactionEvent("@alice:example.org", "mxc://example.org/reaction");
-        reactionEvent.getContent()["shortcode"] = "party";
+    it.each([true, false])(
+        "renders custom reaction images with shortcode labels when enabled, autoplayGifs: %s",
+        (autoplayGifs) => {
+            const getValue = vi
+                .spyOn(SettingsStore, "getValue")
+                .mockImplementation((name) => name === "autoplayGifs" && autoplayGifs);
+            onTestFinished(() => getValue.mockRestore());
 
-        const vm = new ReactionsRowButtonViewModel(
-            createProps({
-                content: "mxc://example.org/reaction",
-                reactionEvents: [reactionEvent],
-                customReactionImagesEnabled: true,
-            }),
-        );
-        tearDownAfterTest(vm);
+            const reactionEvent = createReactionEvent("@alice:example.org", "mxc://example.org/reaction");
+            reactionEvent.getContent()["shortcode"] = "party";
 
-        expect(vm.getSnapshot()).toMatchObject({
-            imageSrc: "https://example.org/_matrix/media/reaction.png",
-            imageAlt: "party",
-        });
-        expect(getAriaLabel(vm)).toContain("reacted with party");
-    });
+            const vm = new ReactionsRowButtonViewModel(
+                createProps({
+                    content: "mxc://example.org/reaction",
+                    reactionEvents: [reactionEvent],
+                    customReactionImagesEnabled: true,
+                }),
+            );
+            tearDownAfterTest(vm);
+
+            expect(vm.getSnapshot()).toMatchObject({
+                imageSrc: `https://example.org/_matrix/media/thumbnail/example.org/reaction?16x16&scale&animated=${autoplayGifs}`,
+                imageAlt: "party",
+            });
+            expect(getAriaLabel(vm)).toContain("reacted with party");
+
+            vm.setHoveredOrFocused(true);
+            expect(vm.getSnapshot().imageSrc).toBe(
+                "https://example.org/_matrix/media/thumbnail/example.org/reaction?16x16&scale&animated=true",
+            );
+            vm.setHoveredOrFocused(false);
+            expect(vm.getSnapshot().imageSrc).toBe(
+                `https://example.org/_matrix/media/thumbnail/example.org/reaction?16x16&scale&animated=${autoplayGifs}`,
+            );
+        },
+    );
 
     it("updates selected state with myReactionEvent without touching tooltip props", () => {
         const vm = tearDownAfterTest(new ReactionsRowButtonViewModel(createProps()));

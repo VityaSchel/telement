@@ -30,16 +30,16 @@ describe("RequiresSettingsController", () => {
     it("forces a value if a setting is false", async () => {
         const forcedValue = true;
         await SettingsStore.setValue("useCompactLayout", null, SettingLevel.DEVICE, true);
-        await SettingsStore.setValue("useCustomFontSize", null, SettingLevel.DEVICE, false);
-        const controller = new RequiresSettingsController(["useCompactLayout", "useCustomFontSize"], forcedValue);
+        await SettingsStore.setValue("showCodeLineNumbers", null, SettingLevel.DEVICE, false);
+        const controller = new RequiresSettingsController(["useCompactLayout", "showCodeLineNumbers"], forcedValue);
         expect(controller.settingDisabled).toEqual(true);
         expect(controller.getValueOverride()).toEqual(forcedValue);
     });
 
     it("does not force a value if all settings are true", async () => {
-        const controller = new RequiresSettingsController(["useCompactLayout", "useCustomFontSize"]);
+        const controller = new RequiresSettingsController(["useCompactLayout", "showCodeLineNumbers"]);
         await SettingsStore.setValue("useCompactLayout", null, SettingLevel.DEVICE, true);
-        await SettingsStore.setValue("useCustomFontSize", null, SettingLevel.DEVICE, true);
+        await SettingsStore.setValue("showCodeLineNumbers", null, SettingLevel.DEVICE, true);
         expect(controller.settingDisabled).toEqual(false);
         expect(controller.getValueOverride()).toEqual(null);
     });

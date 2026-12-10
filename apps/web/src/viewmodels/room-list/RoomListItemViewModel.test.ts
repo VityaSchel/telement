@@ -130,7 +130,10 @@ describe("RoomListItemViewModel", () => {
 
     describe("Initialization", () => {
         it("should initialize with room data", async () => {
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             // Wait for async initialization
             await flushPromises();
@@ -143,7 +146,10 @@ describe("RoomListItemViewModel", () => {
         it("should load message preview", async () => {
             vi.spyOn(MessagePreviewStore.instance, "getPreviewForRoom").mockResolvedValue(previewOf("Hello world!"));
 
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             // Wait for async message preview load
             await flushPromises();
@@ -157,7 +163,10 @@ describe("RoomListItemViewModel", () => {
             vi.spyOn(notificationState, "hasAnyNotificationOrActivity", "get").mockReturnValue(true);
             vi.spyOn(notificationState, "count", "get").mockReturnValue(5);
 
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             await flushPromises();
 
@@ -167,7 +176,10 @@ describe("RoomListItemViewModel", () => {
         });
 
         it("should update when notification state changes", async () => {
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             await flushPromises();
             expect(viewModel.getSnapshot().notification.count).toBe(0);
@@ -182,7 +194,10 @@ describe("RoomListItemViewModel", () => {
         it("should show mention badge", async () => {
             vi.spyOn(notificationState, "isMention", "get").mockReturnValue(true);
 
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             await flushPromises();
 
@@ -192,7 +207,10 @@ describe("RoomListItemViewModel", () => {
         it("should show invitation state", async () => {
             vi.spyOn(notificationState, "invited", "get").mockReturnValue(true);
 
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             await flushPromises();
 
@@ -210,7 +228,10 @@ describe("RoomListItemViewModel", () => {
             });
 
             it("should update when the setting is changed between non-mute options", () => {
-                viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+                viewModel = new RoomListItemViewModel({
+                    room,
+                    client: matrixClient,
+                });
                 expect(viewModel.getSnapshot().roomNotifState).toBe(RoomNotifState.AllMessages);
 
                 viewModel.onSetRoomNotifState(RoomNotifState.MentionsOnly);
@@ -221,7 +242,10 @@ describe("RoomListItemViewModel", () => {
             });
 
             it("should update when the push rules change outside of this view model", () => {
-                viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+                viewModel = new RoomListItemViewModel({
+                    room,
+                    client: matrixClient,
+                });
                 expect(viewModel.getSnapshot().roomNotifState).toBe(RoomNotifState.AllMessages);
 
                 // e.g. another session sets "Mentions and keywords" and the rule arrives over sync
@@ -431,7 +455,10 @@ describe("RoomListItemViewModel", () => {
         it("should update message preview when store emits update", async () => {
             vi.spyOn(MessagePreviewStore.instance, "getPreviewForRoom").mockResolvedValue(previewOf("Initial message"));
 
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             await flushPromises();
             expect(viewModel.getSnapshot().messagePreview).toBe("Initial message");
@@ -651,7 +678,10 @@ describe("RoomListItemViewModel", () => {
         it("should show when the room was last active, as the recency sort sees it", () => {
             vi.spyOn(room, "getBumpStamp").mockReturnValue(Date.UTC(2026, 10, 13, 8, 5));
 
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             expect(viewModel.getSnapshot()).toEqual(
                 expect.objectContaining({
@@ -740,7 +770,10 @@ describe("RoomListItemViewModel", () => {
         it("should reflect favorite tag", async () => {
             room.tags = { [DefaultTagID.Favourite]: { order: 0 } };
 
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             await flushPromises();
 
@@ -750,7 +783,10 @@ describe("RoomListItemViewModel", () => {
         it("should reflect low priority tag", async () => {
             room.tags = { [DefaultTagID.LowPriority]: { order: 0 } };
 
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             await flushPromises();
 
@@ -759,7 +795,10 @@ describe("RoomListItemViewModel", () => {
 
         it("should update when room tags change", async () => {
             room.tags = {};
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             await flushPromises();
             expect(viewModel.getSnapshot().isFavourite).toBe(false);
@@ -786,7 +825,10 @@ describe("RoomListItemViewModel", () => {
 
             vi.spyOn(CallStore.instance, "getCall").mockReturnValue(mockCall);
 
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             await flushPromises();
 
@@ -803,7 +845,10 @@ describe("RoomListItemViewModel", () => {
 
             vi.spyOn(CallStore.instance, "getCall").mockReturnValue(mockCall);
 
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             await flushPromises();
 
@@ -820,7 +865,10 @@ describe("RoomListItemViewModel", () => {
 
             vi.spyOn(CallStore.instance, "getCall").mockReturnValue(mockCall);
 
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             await flushPromises();
 
@@ -836,7 +884,10 @@ describe("RoomListItemViewModel", () => {
             };
             vi.spyOn(CallStore.instance, "getCall").mockReturnValue(mockCall as unknown as Call);
 
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
             expect(viewModel.getSnapshot().notification.callType).toBeUndefined();
 
             // Get the callback registered for call state changes
@@ -863,7 +914,10 @@ describe("RoomListItemViewModel", () => {
             };
             vi.spyOn(CallStore.instance, "getCall").mockReturnValue(mockCall as unknown as Call);
 
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             // Trigger onCallStateChanged so the call is tracked and the participant listener is registered
             const mockCalls = (CallStore.instance.on as Mock).mock.calls;
@@ -893,7 +947,10 @@ describe("RoomListItemViewModel", () => {
             };
             vi.spyOn(CallStore.instance, "getCall").mockReturnValue(mockCall as unknown as Call);
 
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
             expect(viewModel.getSnapshot().notification.callType).toBeUndefined();
 
             // Simulate participant joining
@@ -921,7 +978,10 @@ describe("RoomListItemViewModel", () => {
             };
 
             vi.spyOn(CallStore.instance, "getCall").mockReturnValue(firstCall as unknown as Call);
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             // Trigger onCallStateChanged to register the first call
             const mockCalls = (CallStore.instance.on as Mock).mock.calls;
@@ -952,7 +1012,10 @@ describe("RoomListItemViewModel", () => {
             })() as unknown as Call;
             vi.spyOn(CallStore.instance, "getCall").mockReturnValue(mockCall);
 
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
             await flushPromises();
 
             expect(viewModel.getSnapshot().notification.callType).toBe("voice");
@@ -966,7 +1029,10 @@ describe("RoomListItemViewModel", () => {
 
     describe("Room name updates", () => {
         it("should update when room name changes", async () => {
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             await flushPromises();
             expect(viewModel.getSnapshot().name).toBe("Test Room");
@@ -984,7 +1050,10 @@ describe("RoomListItemViewModel", () => {
             const dmRoomMap = DMRoomMap.shared();
             vi.spyOn(dmRoomMap, "getUserIdForRoomId").mockReturnValue("@user:server");
 
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             await flushPromises();
 
@@ -996,7 +1065,10 @@ describe("RoomListItemViewModel", () => {
             const dmRoomMap = DMRoomMap.shared();
             vi.spyOn(dmRoomMap, "getUserIdForRoomId").mockReturnValue(undefined);
 
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             await flushPromises();
 
@@ -1006,7 +1078,10 @@ describe("RoomListItemViewModel", () => {
 
     describe("Actions", () => {
         it("should dispatch view room action on openRoom", () => {
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             const dispatchSpy = vi.spyOn(dispatcher, "dispatch");
 
@@ -1019,13 +1094,19 @@ describe("RoomListItemViewModel", () => {
         });
 
         it("should return room object", () => {
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             expect(viewModel.getSnapshot().room).toBe(room);
         });
 
         it("should dispatch view_invite action when onInvite is called", () => {
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
             const dispatchSpy = vi.spyOn(dispatcher, "dispatch");
 
             viewModel.onInvite();
@@ -1037,7 +1118,10 @@ describe("RoomListItemViewModel", () => {
         });
 
         it("should dispatch copy_room action when onCopyRoomLink is called", () => {
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
             const dispatchSpy = vi.spyOn(dispatcher, "dispatch");
 
             viewModel.onCopyRoomLink();
@@ -1050,7 +1134,10 @@ describe("RoomListItemViewModel", () => {
 
         it("should dispatch leave_room action when onLeaveRoom is called for normal room", () => {
             room.tags = {};
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
             const dispatchSpy = vi.spyOn(dispatcher, "dispatch");
 
             viewModel.onLeaveRoom();
@@ -1064,7 +1151,10 @@ describe("RoomListItemViewModel", () => {
         it("should dispatch forget_room action when onLeaveRoom is called for archived room", () => {
             room.tags = { [DefaultTagID.Archived]: { order: 0 } };
 
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
             const dispatchSpy = vi.spyOn(dispatcher, "dispatch");
 
             viewModel.onLeaveRoom();
@@ -1095,14 +1185,20 @@ describe("RoomListItemViewModel", () => {
         ])("should set canChangeSection to $expected when membership is $membership", ({ membership, expected }) => {
             vi.spyOn(room, "getMyMembership").mockReturnValue(membership);
 
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
             expect(viewModel.getSnapshot().canChangeSection).toBe(expected);
         });
     });
 
     describe("Cleanup", () => {
         it("should unsubscribe from all events on dispose", () => {
-            viewModel = new RoomListItemViewModel({ room, client: matrixClient });
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+            });
 
             const offSpy = vi.spyOn(notificationState, "off");
 

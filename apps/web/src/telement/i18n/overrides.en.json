@@ -99,10 +99,6 @@
         "upstream": "QR Code",
         "telement": "QR code"
     },
-    "common|secure_backup": {
-        "upstream": "Secure Backup",
-        "telement": "Secure backup"
-    },
     "common|setup_secure_messages": {
         "upstream": "Set up Secure Messages",
         "telement": "Set up secure messages"
@@ -394,10 +390,6 @@
     "labs|notification_settings_beta_title": {
         "upstream": "Notification Settings",
         "telement": "Notification settings"
-    },
-    "labs|url_preview_bundle": {
-        "upstream": "URL Preview Bundle (MSC4095)",
-        "telement": "URL preview bundle (MSC4095)"
     },
     "language_dropdown_label": {
         "upstream": "Language Dropdown",

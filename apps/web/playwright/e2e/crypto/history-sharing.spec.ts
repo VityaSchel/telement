@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import { createNewInstance, rejectToast } from "@element-hq/element-web-playwright-common";
 
-import { expect, test } from "../../element-web-test";
+import { expect, hideReleaseAnnouncements, test } from "../../element-web-test";
 import { ElementAppPage } from "../../pages/ElementAppPage";
 import { createRoom, sendMessageInCurrentRoom } from "./utils";
 
@@ -32,11 +32,9 @@ test.describe("History sharing", function () {
 
             await rejectToast(alicePage, "Notifications");
 
-            // Close the release announcement about the new room list sections
-
             // Register a second user, and open it in a second instance of the app
             const bobCredentials = await homeserver.registerUser(`user_${testInfo.testId}_bob`, "password", "Bob");
-            const bobPage = await createNewInstance(browser, bobCredentials, {}, labsFlags);
+            const bobPage = await createNewInstance(browser, bobCredentials, hideReleaseAnnouncements({}), labsFlags);
             const bobElementApp = new ElementAppPage(bobPage);
             await bobElementApp.client.bootstrapCrossSigning(bobCredentials);
             await bobElementApp.closeKeyStorageToast();
@@ -102,7 +100,7 @@ test.describe("History sharing", function () {
 
         // Register a second user, and open it in a second instance of the app
         const bobCredentials = await homeserver.registerUser(`user_${testInfo.testId}_bob`, "password", "Bob");
-        const bobPage = await createNewInstance(browser, bobCredentials, {}, labsFlags);
+        const bobPage = await createNewInstance(browser, bobCredentials, hideReleaseAnnouncements({}), labsFlags);
         const bobElementApp = new ElementAppPage(bobPage);
         await bobElementApp.client.bootstrapCrossSigning(bobCredentials);
         await bobElementApp.closeKeyStorageToast();
@@ -113,7 +111,12 @@ test.describe("History sharing", function () {
             "password",
             "Charlie",
         );
-        const charliePage = await createNewInstance(browser, charlieCredentials, {}, labsFlags);
+        const charliePage = await createNewInstance(
+            browser,
+            charlieCredentials,
+            hideReleaseAnnouncements({}),
+            labsFlags,
+        );
         const charlieElementApp = new ElementAppPage(charliePage);
         await charlieElementApp.client.bootstrapCrossSigning(charlieCredentials);
         await charlieElementApp.closeKeyStorageToast();
