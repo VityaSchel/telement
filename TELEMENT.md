@@ -137,12 +137,13 @@ git merge-tree --write-tree --name-only main upstream/develop
 ### Versions and release tags
 
 - Telement uses Element's version numbers with the number of the release on it, from 1 (2026-12-07): Telement
-  1.12.37-1, tagged `telement-v1.12.37-1`, is the first release based on upstream `v1.12.37` (on its release
-  candidate `v1.12.37-rc.1`, in this case), and 1.12.37-2 the second. That version goes in the `version` fields of `apps/web/package.json` and `apps/desktop/package.json`, which
-  Help & about, the packages and the updaters read; an upstream merge brings upstream's bare version, which a release
-  replaces. Releases up to 1.12.36-3 had no number for the first release on an upstream version (1.12.36, then
-  1.12.36-2), but semver ranks a bare 1.12.37 above 1.12.37-2, and the [Windows updater](#updates) would never go
-  from one to the other. `apps/desktop/telement/release.ts` refuses a version without the number.
+  1.12.37-1, tagged `telement-v1.12.37-1`, is the first one based on upstream `v1.12.37` (on its release candidate
+  `v1.12.37-rc.1`, in this case), and 1.12.37-2 the second. That version goes in the
+  `version` fields of `apps/web/package.json` and `apps/desktop/package.json`, which Help & about, the packages and the
+  updaters read; an upstream merge brings upstream's bare version, which a release replaces. Releases up to 1.12.36-3
+  had no number for the first release on an upstream version (1.12.36, then 1.12.36-2), but semver ranks a bare 1.12.37
+  above 1.12.37-2, and the [Windows updater](#updates) would never go from one to the other.
+  `apps/desktop/telement/release.ts` refuses a version without the number.
 - In the deb, the release number is the Debian revision (1.12.37-1), which apt sorts after a bare 1.12.37 such as
   Telement 1.12.36 was. electron-builder would have written 1.12.37~1, a prerelease of 1.12.37 to apt, so
   `packaging.ts` sets it.
@@ -788,8 +789,8 @@ electron-builder with `VARIANT_PATH=telement/release/build.json`. Extra argument
 
 ### Updates
 
-From 1.12.37-1 (2026-12-07), Desktop updates itself from the latest release on Forgejo. An earlier version has no
-feed, so it is updated by hand once.
+From 1.12.37-1 (2026-12-07), Desktop updates itself from the latest release on
+Forgejo. An earlier version has no feed, so it is updated by hand once.
 
 - `update_base_url` in `telement/release/config.json` is
   `https://git.hloth.dev/valegram/telement/releases/download/latest/`, where Forgejo serves the files of the newest
@@ -1009,6 +1010,17 @@ Do not repeat:
 - Adding Telegram's wallpaper images without a source and licence notice (see [chat wallpapers](#chat-wallpapers)).
 
 ## Roadmap notes
+
+### Next version
+
+Asked for on 2026-12-11, for the version after 1.12.37-1; each one's look is picked by the user before it is built.
+
+- **Player**: voice and video messages play on in a panel at the top, as in Telegram for macOS, after going to another
+  chat, screen or space. The speed control moves there from the message.
+- **Search shortcuts**: Ctrl/Cmd+F searches this room's messages, Ctrl/Cmd+Shift+F those of all rooms.
+- **Search field**: the search over the chat list becomes a real field, as in Telegram, and the button that switches
+  between this room and all rooms goes away.
+- **Sharing sticker packs**: a pack of the user's own is in a private room, so people who get its stickers can't add it.
 
 ### Chat wallpapers
 
@@ -2979,6 +2991,8 @@ Deferred work:
 | 2026-12-11 | The Windows app comes with Microsoft's `VCRUNTIME140.dll`, so that search in encrypted rooms works on a clean Windows.                          | [Building](#building)                                                                |
 | 2026-12-11 | Video messages hold only the circle people see, on black: what the camera sees around it never reaches a file.                                  | [Video messages](#video-messages-round-video-notes)                                  |
 | 2026-12-11 | The camera and microphone are asked for before switching to video or recording, which then starts at the next press.                            | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-11 | 1.12.37-1's tag, pushed but never published, moves to the release with these changes instead of a 1.12.37-2.                                    | [Versions and release tags](#versions-and-release-tags)                              |
+| 2026-12-11 | Next version: a top panel player, search shortcuts per room and for all rooms, a search field, sticker pack sharing.                            | [Next version](#next-version)                                                        |
 
 ## Upstream merge log
 
