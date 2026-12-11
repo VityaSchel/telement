@@ -504,10 +504,11 @@ describe("ComposerRecorderViewModel", () => {
             await hold();
 
             vm.onPressMove(100, 50);
-            expect(vm.getSnapshot().lockProgress).toBe(0.5);
+            expect(vm.getSnapshot()).toMatchObject({ dragY: -50, lockProgress: 0.5 });
             vm.onPressMove(100, 0);
             expect(vm.getSnapshot()).toMatchObject({
                 phase: RecordPhase.LOCKED,
+                dragY: 0,
                 slideToCancel: false,
                 recordingHint: "Click outside of circle to cancel",
                 stopLabel: undefined,

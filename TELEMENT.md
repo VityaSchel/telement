@@ -1120,8 +1120,9 @@ Asked for on 2026-12-11, for the version after 1.12.37-1; each one's look is pic
       it 0.35s, without moving more than 4px, records: an 80px accent disc in a 120px area takes its place, its centre
       18px up and left of the button's, 43px from the window's edges as in Telegram, with a ring growing with the
       microphone's level and a lock capsule 135px above it. Letting go sends. Dragging left moves the disc and the
-      composer row's "‹ Slide to cancel", fading it, and cancels at 120px; dragging up shrinks the capsule and locks
-      at 100px. A locked recording's disc is Send, and a click anywhere else asks "Discard this video message?" with
+      composer row's "‹ Slide to cancel", fading it, and cancels at 120px; dragging up locks at 100px, the lock
+      moving up with the pointer while its capsule closes around it into a circle, always 6px from the icon (2026-12-11,
+      the user's wish; it shrank in place before). A locked recording's disc is Send, and a click anywhere else asks "Discard this video message?" with
       Discard. Escape cancels and Enter sends a locked recording; Enter or Space on the focused button starts a locked
       recording. The arrow keys on the focused button switch between voice and video, its tooltip and a status message
       saying "Press Enter to record video. Press an arrow key to switch to voice." (or the voice twin); Ctrl+Alt+V,

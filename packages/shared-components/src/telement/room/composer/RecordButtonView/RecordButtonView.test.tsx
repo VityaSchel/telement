@@ -29,6 +29,7 @@ const snapshot: RecordButtonViewSnapshot = {
     sendLabel: "Send video message",
     level: 0,
     dragX: 0,
+    dragY: 0,
     lockProgress: 0,
 };
 
@@ -162,7 +163,7 @@ describe("RecordButtonView", () => {
     });
 
     it("covers the corner with an 80px accent disc and the lock above it while held", () => {
-        renderButton({ phase: RecordPhase.HOLDING, dragX: -40, lockProgress: 0.5 });
+        renderButton({ phase: RecordPhase.HOLDING, dragX: -40 });
         const button = screen.getByRole("button", { name: "Video message" }).getBoundingClientRect();
         const disc = document.querySelector<HTMLElement>("[class*=disc]:not([class*=discArea])")!;
         const discBox = disc.getBoundingClientRect();
@@ -173,10 +174,33 @@ describe("RecordButtonView", () => {
         // 18px up and left of the button's centre, then dragged 40px left
         expect(discBox.left + 40 - (button.left + button.width / 2 - 18 - 40)).toBeCloseTo(0, 0);
         expect(discBox.top - (button.top + button.height / 2 - 18 - 40)).toBeCloseTo(0, 0);
-        // The lock's bottom 135px above the disc's centre, half way to locked
+        // The lock's bottom 135px above the disc's centre
         expect(lock.bottom).toBeCloseTo(button.top + button.height / 2 - 18 - 135, 0);
-        expect(lock.height).toBe(42);
+        expect(lock.height).toBe(56);
         expect(screen.queryByRole("button", { name: "Send video message" })).toBeNull();
+    });
+
+    it("moves the lock up with the pointer, always 6px from the edges of the capsule closing around it", () => {
+        const boxes = [0, 0.25, 0.5, 0.75, 1].map((lockProgress) => {
+            renderButton({ phase: RecordPhase.HOLDING, dragY: -100 * lockProgress, lockProgress });
+            const capsule = screen.getByTestId("record-lock");
+            const [lock, arrow] = [...capsule.querySelectorAll("svg")].map((icon) => icon.getBoundingClientRect());
+            const box = { capsule: capsule.getBoundingClientRect(), lock, arrow };
+            const arrowShown = getComputedStyle(capsule.querySelectorAll("svg")[1]).opacity !== "0";
+            cleanup();
+            return { ...box, arrowShown };
+        });
+
+        for (const [index, { capsule, lock, arrow, arrowShown }] of boxes.entries()) {
+            expect(boxes[0].lock.top - lock.top).toBeCloseTo(25 * index, 1);
+            expect(lock.top - capsule.top).toBeCloseTo(6, 1);
+            expect(lock.left - capsule.left).toBeCloseTo(6, 1);
+            expect(capsule.right - lock.right).toBeCloseTo(6, 1);
+            expect(capsule.bottom - lock.bottom).toBeGreaterThanOrEqual(5.9);
+            if (arrowShown) expect(arrow.bottom).toBeLessThan(capsule.bottom);
+        }
+        // A circle once the pointer locks the recording
+        expect(boxes[4].capsule.height).toBeCloseTo(boxes[4].capsule.width, 1);
     });
 
     it("sends a locked recording from the round button", () => {

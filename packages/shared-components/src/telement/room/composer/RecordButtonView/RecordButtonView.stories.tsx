@@ -42,9 +42,10 @@ const RecordButtonViewWrapperImpl = ({
         onSend,
         onStop,
     });
-    // The composer's corner, with room above for the lock and beside for the round button
+    // The composer's corner, with room above for the lock, as far as it is dragged up, and beside for the round button
+    const top = 220 - snapshot.dragY;
     return (
-        <div style={{ display: "flex", justifyContent: "flex-end", padding: "220px 80px 80px 320px" }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", padding: `${top}px 80px 80px 320px` }}>
             <RecordButtonView vm={vm} />
         </div>
     );
@@ -63,6 +64,7 @@ const meta = {
         sendLabel: "Send video message",
         level: 0,
         dragX: 0,
+        dragY: 0,
         lockProgress: 0,
         onPressStart: fn(),
         onPressMove: fn(),
@@ -97,7 +99,7 @@ export const SlidingToCancel: Story = {
 };
 
 export const DraggingToLock: Story = {
-    args: { phase: RecordPhase.HOLDING, level: 0.2, lockProgress: 0.6 },
+    args: { phase: RecordPhase.HOLDING, level: 0.2, dragY: -60, lockProgress: 0.6 },
 };
 
 export const Locked: Story = {

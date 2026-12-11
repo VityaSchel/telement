@@ -66,6 +66,8 @@ export interface RecordButtonViewSnapshot {
     level: number;
     /** How far left the pointer was dragged while holding, in pixels, 0 or less. */
     dragX: number;
+    /** How far up the pointer was dragged while holding, in pixels, 0 or less, which the lock follows. */
+    dragY: number;
     /** How far the pointer was dragged up towards locking, from 0 to 1. */
     lockProgress: number;
 }
@@ -98,16 +100,21 @@ export interface RecordButtonViewProps {
     className?: string;
 }
 
+/** The lock capsule's height with the arrow under the lock, and its width, to which it closes as a circle. */
+const LOCK_OPEN_HEIGHT = 56;
+const LOCK_WIDTH = 32;
+
 /** Keys that switch between voice and video on the focused button, as they move between a radio group's options. */
 const SWITCH_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
 
 /**
  * The composer's record button, as in Telegram: a click switches between voice and video, holding it records. From
  * the keyboard, Enter or Space records and the arrow keys switch. While recording, an accent disc covers it, with a
- * capsule above it showing that dragging up locks the recording; a locked recording's disc sends it.
+ * capsule above it showing that dragging up locks the recording: its lock moves up with the pointer while the capsule
+ * closes around it. A locked recording's disc sends it.
  */
 export function RecordButtonView({ vm, className }: Readonly<RecordButtonViewProps>): JSX.Element {
-    const { mode, phase, label, modeHint, modeAnnouncement, sendLabel, stopLabel, level, dragX, lockProgress } =
+    const { mode, phase, label, modeHint, modeAnnouncement, sendLabel, stopLabel, level, dragX, dragY, lockProgress } =
         useViewModel(vm);
     const video = mode === RecordMode.VIDEO;
 
@@ -191,7 +198,10 @@ export function RecordButtonView({ vm, className }: Readonly<RecordButtonViewPro
             {phase === RecordPhase.HOLDING && (
                 <span
                     className={styles.lock}
-                    style={{ height: `${52 - 20 * lockProgress}px` }}
+                    style={{
+                        height: `${LOCK_OPEN_HEIGHT - (LOCK_OPEN_HEIGHT - LOCK_WIDTH) * lockProgress}px`,
+                        transform: `translate(-50%, ${dragY}px)`,
+                    }}
                     aria-hidden="true"
                     data-testid="record-lock"
                 >
@@ -200,7 +210,8 @@ export function RecordButtonView({ vm, className }: Readonly<RecordButtonViewPro
                         className={styles.lockArrow}
                         width="16"
                         height="16"
-                        style={{ opacity: 1 - lockProgress }}
+                        // Gone by halfway, before the capsule's edge reaches it
+                        style={{ opacity: Math.max(1 - 2 * lockProgress, 0) }}
                     />
                 </span>
             )}

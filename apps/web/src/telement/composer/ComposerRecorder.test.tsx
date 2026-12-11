@@ -26,6 +26,7 @@ const snapshot: ComposerRecorderViewSnapshot = {
     sendLabel: "Send video message",
     level: 0,
     dragX: 0,
+    dragY: 0,
     lockProgress: 0,
     recordingTime: "0:05,42",
     recordingHint: "Click outside of circle to cancel",

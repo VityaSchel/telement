@@ -205,6 +205,7 @@ export class ComposerRecorderViewModel
             stopLabel: undefined,
             level: 0,
             dragX: 0,
+            dragY: 0,
             lockProgress: 0,
             recordingTime: formatRecordingTime(0),
             recordingHint: _t("telement|composer|slide_to_cancel"),
@@ -253,7 +254,7 @@ export class ComposerRecorderViewModel
         } else if (dragUp >= LOCK_DRAG_PX) {
             this.lock();
         } else {
-            this.snapshot.merge({ dragX, lockProgress: dragUp / LOCK_DRAG_PX });
+            this.snapshot.merge({ dragX, dragY: 0 - dragUp, lockProgress: dragUp / LOCK_DRAG_PX });
         }
     };
 
@@ -575,7 +576,13 @@ export class ComposerRecorderViewModel
 
     private lock(): void {
         this.forgetPress();
-        this.snapshot.merge({ phase: RecordPhase.LOCKED, dragX: 0, lockProgress: 0, ...this.lockedLabels(true) });
+        this.snapshot.merge({
+            phase: RecordPhase.LOCKED,
+            dragX: 0,
+            dragY: 0,
+            lockProgress: 0,
+            ...this.lockedLabels(true),
+        });
     }
 
     private onVideoLimit = (): void => {
@@ -587,6 +594,7 @@ export class ComposerRecorderViewModel
         this.snapshot.merge({
             phase: RecordPhase.STOPPED,
             dragX: 0,
+            dragY: 0,
             lockProgress: 0,
             level: 0,
             recordingRunning: false,

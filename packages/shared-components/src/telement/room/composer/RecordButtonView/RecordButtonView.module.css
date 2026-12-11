@@ -80,35 +80,46 @@ button.disc:focus-visible {
     outline-offset: 2px;
 }
 
-/* The lock capsule, its bottom 135px above the round button's centre, shrinking as the pointer goes up */
+/*
+ * The lock capsule, its bottom 135px above the round button's centre. It is placed by its top, so that the lock, 6px
+ * from every edge it can reach, keeps its place in the capsule while that follows the pointer and closes from below.
+ */
 .lock {
     position: absolute;
-    bottom: calc(50% + 135px - var(--record-disc-shift));
+    top: calc(50% + var(--record-disc-shift) - 135px - 56px);
     left: calc(50% + var(--record-disc-shift));
     z-index: 2;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
     gap: var(--cpd-space-0-5x);
     box-sizing: border-box;
-    width: 28px;
-    padding: 0;
+    width: 32px;
+    padding: 5px 0 0;
     border: 1px solid var(--cpd-color-border-interactive-secondary);
-    border-radius: 14px;
+    border-radius: 16px;
+    overflow: hidden;
     background-color: var(--cpd-color-bg-canvas-default);
     color: var(--cpd-color-icon-accent-primary);
     box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
     transform: translateX(-50%);
 }
 
+.lock > svg {
+    flex-shrink: 0;
+}
+
 .lockArrow {
     color: var(--cpd-color-icon-secondary);
 }
 
+/* Where the capsule's bottom was before it followed the pointer */
 .stop {
+    top: calc(50% + var(--record-disc-shift) - 135px - 36px);
+    justify-content: center;
     width: 36px;
     height: 36px;
+    padding: 0;
     border-radius: 50%;
     cursor: pointer;
 }
@@ -121,6 +132,17 @@ button.disc:focus-visible {
 @media (prefers-reduced-motion: no-preference) {
     .discArea {
         animation: spring-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .stop {
+        animation: settle 0.25s ease-out;
+    }
+}
+
+/* From where the pointer locked the recording, 100px up, the lock in a closed capsule */
+@keyframes settle {
+    from {
+        translate: 0 -122px;
     }
 }
 
