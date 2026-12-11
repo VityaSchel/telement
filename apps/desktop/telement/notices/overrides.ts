@@ -35,7 +35,11 @@ const ELEMENT_CALL_PACKAGES: Record<string, Override> = {
     "@formatjs/bigdecimal": { license: "MIT", versions: ["0.2.7"], texts: ["texts/formatjs-bigdecimal.txt"] },
     "@formatjs/ecma402-abstract": { license: "MIT", versions: ["2.3.6"], sameAs: "@formatjs/fast-memoize" },
     "@formatjs/fast-memoize": { license: "MIT", versions: ["2.2.7"], sameAs: "@formatjs/fast-memoize" },
-    "@formatjs/intl-durationformat": { license: "MIT", versions: ["0.10.18"], sameAs: "@formatjs/fast-memoize" },
+    "@formatjs/intl-durationformat": {
+        license: "MIT",
+        versions: ["0.10.18", "0.13.1"],
+        sameAs: "@formatjs/fast-memoize",
+    },
     "@formatjs/intl-localematcher": {
         license: "MIT",
         versions: ["0.6.2", "0.8.13"],
@@ -43,11 +47,9 @@ const ELEMENT_CALL_PACKAGES: Record<string, Override> = {
     },
     "@formatjs/intl-segmenter": { license: "MIT", versions: ["11.7.12"], sameAs: "@formatjs/intl-segmenter" },
     "@livekit/components-core": { ...APACHE_LICENSED, versions: ["0.12.15"] },
-    "@livekit/components-react": { ...APACHE_LICENSED, versions: ["2.9.24"] },
-    "@livekit/track-processors": { ...APACHE_LICENSED, versions: ["0.7.2"] },
+    "@livekit/track-processors": { ...APACHE_LICENSED, versions: ["0.8.3"] },
     "@radix-ui/number": { license: "MIT", versions: ["1.1.3"], sameAs: "@radix-ui/primitive" },
     "@radix-ui/react-slider": { license: "MIT", versions: ["1.4.7"], sameAs: "@radix-ui/primitive" },
-    "@radix-ui/react-use-previous": { license: "MIT", versions: ["1.1.4"], sameAs: "@radix-ui/primitive" },
     "@radix-ui/react-visually-hidden": { license: "MIT", versions: ["1.2.11"], sameAs: "@radix-ui/primitive" },
     "@react-spring/animated": { license: "MIT", versions: ["10.1.2"], texts: ["texts/react-spring.txt"] },
     "@react-spring/core": { license: "MIT", versions: ["10.1.2"], texts: ["texts/react-spring.txt"] },
@@ -68,13 +70,18 @@ const ELEMENT_CALL_PACKAGES: Record<string, Override> = {
         texts: ["texts/i18next-browser-languagedetector.txt"],
     },
     "livekit-client": { ...APACHE_LICENSED, versions: ["2.22.3"] },
-    "pako": { license: "MIT AND Zlib", versions: ["2.2.0"], sameAs: "pako" },
+    "pako": { license: "MIT AND Zlib", versions: ["3.0.3"], sameAs: "pako" },
     "posthog-js": { license: "Apache-2.0 AND MIT", versions: ["1.408.2"], texts: ["texts/posthog-js.txt"] },
     "react-i18next": { license: "MIT", versions: ["16.6.6"], texts: ["texts/react-i18next.txt"] },
     "react-router": { license: "MIT", versions: ["7.18.3"], texts: ["texts/react-router.txt"] },
     "react-use-measure": { license: "MIT", versions: ["2.1.7"], texts: ["texts/react-use-measure.txt"] },
     "scheduler": { license: "MIT", versions: ["0.27.0"], sameAs: "scheduler" },
     "unique-names-generator": { license: "MIT", versions: ["4.7.1"], texts: ["texts/unique-names-generator.txt"] },
+    "vite-plugin-node-polyfills": {
+        license: "MIT",
+        versions: ["0.28.0"],
+        texts: ["texts/vite-plugin-node-polyfills.txt"],
+    },
     "void-elements": { license: "MIT", versions: ["3.1.0"], texts: ["texts/void-elements.txt"] },
 };
 
@@ -83,12 +90,12 @@ const PACKAGES_WITHOUT_LICENSE_FILE: Record<string, Override> = {
     "@mediapipe/tasks-vision": APACHE_LICENSED,
     "@matrix-org/seshat": APACHE_LICENSED,
     "@matrix-org/spec": APACHE_LICENSED,
+    "@zxcvbn-ts/core": { texts: ["texts/zxcvbn-ts.txt"] },
     ...Object.fromEntries(SESHAT_PACKAGES.map((name) => [name, APACHE_LICENSED])),
     "blurhash": { texts: ["texts/blurhash.txt"] },
     "except": { texts: [MIT], copyright: "Copyright (c) Martin Andert" },
     "html-parse-stringify": { license: "MIT", texts: ["texts/html-parse-stringify.txt"] },
     "indexof": { license: "MIT", texts: ["texts/indexof.txt"] },
-    "jsrsasign": { texts: ["texts/jsrsasign.txt"] },
     "lazy-val": { texts: [MIT], copyright: "Copyright (c) Vladimir Krivosheev" },
     "matrix-web-i18n": APACHE_LICENSED,
     "react-blurhash": { texts: [MIT], copyright: "Copyright (c) nygardk" },
@@ -306,17 +313,18 @@ export const overrides: Overrides = {
         // Command line interfaces
         "@maplibre/maplibre-gl-style-spec": ["minimist"],
         "katex": ["commander"],
-        "pbf": ["resolve-protobuf-schema"],
         "qrcode": ["pngjs", "yargs"],
         // Build tools, of which only runtime code is bundled
         "matrix-web-i18n": ["*"],
         "react-redux": ["loose-envify"],
-        "vite-plugin-node-polyfills": ["*"],
         // Types
         "dom-helpers": ["csstype"],
     },
 
     origins: {
+        // Element Call's background blur, by the hashes of its files in @mediapipe/tasks-vision 0.10.35
+        "^(6498ff24a18989eccecb\\.wasm|8722c975f7964e94b033\\.tflite|ca3a6810be3117e85799\\.js)$":
+            "@mediapipe/tasks-vision",
         "^decoder-ring/": null,
         "^decoderWorker\\.min\\.wasm$": "opus-recorder",
         "^fonts/fira-code-": "@fontsource/fira-code",
@@ -334,7 +342,7 @@ export const overrides: Overrides = {
         "^widgets/element-call/index\\.html$": "@element-hq/element-call-embedded",
         "^widgets/element-call/assets/inconsolata-": "@fontsource/inconsolata",
         "^widgets/element-call/assets/inter-": "@fontsource/inter",
-        "^widgets/element-call/assets/matrix_sdk_crypto_wasm_bg-": "@matrix-org/matrix-sdk-crypto-wasm",
+        "^widgets/element-call/assets/_without-matrix-crypto-": "@element-hq/element-call-embedded",
         "^widgets/element-call/assets/rolldown-runtime-": "rolldown",
         "^widgets/element-call/assets/selfie_segmenter-": "@mediapipe/tasks-vision",
         "^widgets/element-call/assets/vision_wasm_internal-": "@mediapipe/tasks-vision",
