@@ -7,11 +7,11 @@ Please see LICENSE files in the repository root for full details.
 
 .mx_AuthPage {
     width: 100%;
-    min-height: 100%;
     display: flex;
     flex-direction: column;
     background-color: $authpage-bg-color;
-    height: 100vh;
+    /* Telement: as tall as the app, not the window, whose title bar on macOS would push the footer out of it */
+    height: 100%;
     overflow: auto;
 }
 
