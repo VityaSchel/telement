@@ -150,17 +150,29 @@ describe("EventTileE2eState", () => {
         expect(state.kind).toBe("unencrypted");
     });
 
-    it.each([EventStatus.ENCRYPTING, EventStatus.NOT_SENT])(
-        "does not show an unencrypted warning for %s local echo state",
-        (status) => {
-            const mxEvent = makeEvent();
-            mxEvent.status = status;
+    it.each([
+        EventStatus.QUEUED,
+        EventStatus.SENDING,
+        EventStatus.ENCRYPTING,
+        EventStatus.NOT_SENT,
+        EventStatus.CANCELLED,
+    ])("does not show an unencrypted warning for %s local echo state", (status) => {
+        const mxEvent = makeEvent();
+        mxEvent.status = status;
 
-            const state = getEventTileE2ePadlockState(makeInput({ mxEvent, isRoomEncrypted: true }));
+        const state = getEventTileE2ePadlockState(makeInput({ mxEvent, isRoomEncrypted: true }));
 
-            expect(state.kind).toBe("none");
-        },
-    );
+        expect(state.kind).toBe("none");
+    });
+
+    it("shows an unencrypted warning for our own event once it was sent without encryption", () => {
+        const mxEvent = makeEvent();
+        mxEvent.status = EventStatus.SENT;
+
+        const state = getEventTileE2ePadlockState(makeInput({ mxEvent, isRoomEncrypted: true }));
+
+        expect(state.kind).toBe("unencrypted");
+    });
 
     it("does not show an unencrypted warning for state events in encrypted rooms", () => {
         const mxEvent = makeEvent();

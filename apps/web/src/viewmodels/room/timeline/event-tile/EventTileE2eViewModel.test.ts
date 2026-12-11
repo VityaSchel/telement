@@ -8,7 +8,14 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import { waitFor } from "@testing-library/dom";
-import { EventType, MatrixEventEvent, type MatrixClient, type MatrixEvent, MsgType } from "matrix-js-sdk/src/matrix";
+import {
+    EventStatus,
+    EventType,
+    MatrixEventEvent,
+    type MatrixClient,
+    type MatrixEvent,
+    MsgType,
+} from "matrix-js-sdk/src/matrix";
 import {
     CryptoEvent,
     type EventEncryptionInfo,
@@ -90,6 +97,25 @@ describe("EventTileE2eViewModel", () => {
                 title: "Encrypted by a device not verified by its owner.",
             }),
         );
+    });
+
+    it("warns about our own message only once it was sent without encryption", () => {
+        const mxEvent = makeEvent();
+        mxEvent.status = EventStatus.SENDING;
+        const vm = makeViewModel({
+            cli: makeClient(),
+            mxEvent,
+            isRoomEncrypted: true,
+            eventSendStatus: EventStatus.SENDING,
+            enableListeners: true,
+        });
+        vm.start();
+        expect(vm.getSnapshot()).toEqual({ kind: "none" });
+
+        mxEvent.status = EventStatus.SENT;
+        vm.setProps({ eventSendStatus: EventStatus.SENT });
+
+        expect(vm.getSnapshot()).toMatchObject({ kind: "icon", title: "Not encrypted" });
     });
 
     it("re-verifies when the sender verification changes", async () => {
