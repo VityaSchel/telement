@@ -1135,7 +1135,8 @@ Asked for on 2026-12-11, for the version after 1.12.37-1; each one's look is pic
     - **While recording** the composer's row shows Telegram's 14px accent dot, pulsing (steady with reduced motion
       and once stopped), the length as `0:05,42` and the hint in the middle; screen readers hear what is recorded
       and, every 10 seconds, its length. A video message shows the camera centred over the timeline (not the
-      composer), without dimming the chat: a 264px circle on a soft shadow with a 4px accent ring 4.5px outside it,
+      composer), the chat dimmed behind it as behind a dialog with the composer above the dimming (2026-12-11; not dimmed
+      before): a 264px circle on a soft shadow with a 4px accent ring 4.5px outside it,
       filling clockwise from the top over the 60 seconds, mirrored like a mirror while the recording isn't.
     - **Voice messages** use the same button, row, disc and lock, with the microphone. A locked one has Stop in the
       lock's place, which hands it to Element's voice tile for review (waveform, Delete, Send); Element's recorder
@@ -2992,6 +2993,7 @@ Deferred work:
 | 2026-12-11 | The Windows app comes with Microsoft's `VCRUNTIME140.dll`, so that search in encrypted rooms works on a clean Windows.                          | [Building](#building)                                                                |
 | 2026-12-11 | Video messages hold only the circle people see, on black: what the camera sees around it never reaches a file.                                  | [Video messages](#video-messages-round-video-notes)                                  |
 | 2026-12-11 | The camera and microphone are asked for before switching to video or recording, which then starts at the next press.                            | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-11 | While a video message records, the chat behind the camera is dimmed, and the lock follows the pointer up.                                       | [Video messages](#video-messages-round-video-notes)                                  |
 | 2026-12-11 | 1.12.37-1's tag, pushed but never published, moves to the release with these changes instead of a 1.12.37-2.                                    | [Versions and release tags](#versions-and-release-tags)                              |
 | 2026-12-11 | Next version: a top panel player, search shortcuts per room and for all rooms, a search field, sticker pack sharing.                            | [Next version](#next-version)                                                        |
 

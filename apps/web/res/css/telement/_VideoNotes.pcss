@@ -22,7 +22,35 @@ Please see LICENSE files in the repository root for full details.
     display: inline-flex;
 }
 
-/* The camera, centred over the chat by its position, without dimming it */
+/*
+ * The chat behind the camera is dimmed as behind a dialog: the header, the timeline with all that floats over it (up to
+ * the status area's 1000) and, for a thread, the room beside it. The composer stays above, as it is what is in use.
+ */
+.mx_MessageComposer:has(.mx_RecordButton_camera) {
+    &::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 1001;
+        background-color: $dialog-backdrop-color;
+
+        @media (prefers-reduced-motion: no-preference) {
+            animation: mx_VideoNoteDim 0.2s ease-out;
+        }
+    }
+
+    .mx_MessageComposer_wrapper {
+        z-index: 1002;
+    }
+}
+
+@keyframes mx_VideoNoteDim {
+    from {
+        opacity: 0;
+    }
+}
+
+/* The camera, centred over the chat by its position */
 .mx_VideoNoteCamera {
     position: fixed;
     z-index: 50;

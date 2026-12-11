@@ -7,6 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { type CSSProperties, type JSX, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import classNames from "classnames";
 import {
     RecordButtonView,
     RecordingRowView,
@@ -55,14 +56,15 @@ function useCameraPosition(anchor: React.RefObject<HTMLElement | null>, shown: b
 
 /**
  * The composer's record button with what shows while it records: the round button and lock over the composer's
- * corner and, for a video message, the camera over the chat. While a recording is locked, Escape and Enter anywhere
+ * corner and, for a video message, the camera over the chat, which is dimmed. While a recording is locked, Escape and Enter anywhere
  * cancel and send it, and a click anywhere else asks whether to discard it.
  */
 export function RecordButton({ vm }: Readonly<ComposerRecorderProps>): JSX.Element {
     const { phase, mode } = useViewModel(vm);
     const root = useRef<HTMLSpanElement>(null);
     const recording = phase !== RecordPhase.IDLE;
-    const cameraPosition = useCameraPosition(root, recording && mode === RecordMode.VIDEO);
+    const showsCamera = recording && mode === RecordMode.VIDEO;
+    const cameraPosition = useCameraPosition(root, showsCamera);
 
     useEffect(() => {
         if (!recording) return;
@@ -90,12 +92,13 @@ export function RecordButton({ vm }: Readonly<ComposerRecorderProps>): JSX.Eleme
     }, [recording, vm]);
 
     return (
-        <span ref={root} className="mx_RecordButton">
+        <span ref={root} className={classNames("mx_RecordButton", showsCamera && "mx_RecordButton_camera")}>
             <RecordButtonView vm={vm} className="mx_MessageComposer_button" />
             {cameraPosition &&
                 createPortal(
                     <VideoNoteCameraView vm={vm} className="mx_VideoNoteCamera" style={cameraPosition} />,
-                    document.body,
+                    // In the app's own layer, which dialogs, such as the one asking to discard the note, cover
+                    document.getElementById("matrixchat") ?? document.body,
                 )}
         </span>
     );

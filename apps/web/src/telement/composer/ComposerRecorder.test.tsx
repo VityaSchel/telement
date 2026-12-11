@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import React from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { fireEvent, render, screen } from "test-utils-rtl";
 import { MockViewModel, RecordMode, RecordPhase } from "@element-hq/web-shared-components";
 
@@ -87,11 +87,16 @@ describe("ComposerRecorder", () => {
         vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
             return this.classList.contains("mx_RoomView_timeline") ? new DOMRect(300, 60, 600, 500) : rect.call(this);
         });
+        // The app's element, beside which dialogs are, over it
+        const app = document.createElement("div");
+        app.id = "matrixchat";
+        document.body.append(app);
+        onTestFinished(() => app.remove());
         renderInRoom(mockVm({ phase: RecordPhase.HOLDING, recording: true }));
         const camera = screen.getByRole("img", { name: "Camera preview" });
 
         expect(camera).toHaveClass("mx_VideoNoteCamera");
-        expect(camera.parentElement).toBe(document.body);
+        expect(camera.parentElement).toBe(app);
         expect(camera.style.left).toBe("600px");
         expect(camera.style.top).toBe("310px");
     });
@@ -99,6 +104,7 @@ describe("ComposerRecorder", () => {
     it("shows no camera for a voice message", () => {
         renderInRoom(mockVm({ mode: RecordMode.VOICE, phase: RecordPhase.HOLDING, recording: true }));
         expect(document.querySelector(".mx_VideoNoteCamera")).toBeNull();
+        expect(document.querySelector(".mx_RecordButton_camera")).toBeNull();
     });
 
     it("hands Escape and Enter to the recording, wherever the focus is", () => {

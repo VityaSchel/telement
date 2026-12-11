@@ -156,6 +156,43 @@ test.describe("Video messages", () => {
         await expect(notes(page)).toHaveCount(1);
     });
 
+    test("asks over the camera whether to discard a locked recording", async ({ page, app, user }) => {
+        const roomId = await app.client.createRoom({ name: "Notes" });
+        await app.viewRoomById(roomId);
+        const composer = app.getComposer();
+        await composer.getByRole("button", { name: "Voice message" }).click();
+        // Dialogs shown before put their layer in the page before the camera's
+        await app.settings.openUserSettings("Account");
+        await app.settings.closeDialog();
+
+        const centre = await pressRecordButton(page, composer.getByRole("button", { name: "Video message" }));
+        await expect(composer.getByText(/^0:0[1-9],\d\d$/)).toBeVisible({ timeout: 30_000 });
+        await page.mouse.move(centre.x, centre.y - 110, { steps: 10 });
+        await page.mouse.up();
+        const camera = page.getByRole("img", { name: "Camera preview" });
+        const box = (await camera.boundingBox())!;
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+
+        const dialog = page.getByRole("dialog", { name: "Discard this video message?" });
+        await expect(dialog).toBeVisible();
+        // Nothing of the camera, which lets clicks through otherwise, is in front of the dialog
+        await page.addStyleTag({ content: ".mx_VideoNoteCamera { pointer-events: auto !important; }" });
+        const covered = await dialog.evaluate((element) => {
+            const { left, top, width, height } = element.getBoundingClientRect();
+            const steps = [0.1, 0.3, 0.5, 0.7, 0.9];
+            return steps.some((x) =>
+                steps.some((y) =>
+                    document.elementFromPoint(left + width * x, top + height * y)?.closest(".mx_VideoNoteCamera"),
+                ),
+            );
+        });
+        expect(covered).toBe(false);
+        await dialog.getByRole("button", { name: "Discard" }).click();
+
+        await expect(camera).not.toBeVisible();
+        await expect(notes(page)).toHaveCount(0);
+    });
+
     test("cancels a recording dragged left", async ({ page, app, user }) => {
         const roomId = await app.client.createRoom({ name: "Notes" });
         await app.viewRoomById(roomId);
