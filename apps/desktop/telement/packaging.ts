@@ -13,6 +13,7 @@ import path from "node:path";
 
 import { helperBinFolder, helperFileName } from "../src/telement/mediaHelper.ts";
 import { WINDOWS_CHANNEL } from "../src/telement/updateFeed.ts";
+import { WINDOWS_RUNTIME_FILE } from "./windowsRuntime.ts";
 
 /** The parts of electron-builder's configuration that Telement changes. */
 interface PackagingConfiguration {
@@ -89,8 +90,12 @@ async function removePkcs11OfOtherPlatform(context: AfterPackContext): Promise<v
     await fsp.rm(unpackedDir, { recursive: true, force: true });
 }
 
-/** The environment variable that sets where the media helper's builds are, in place of native/bin. */
+/** The environment variable that sets where the media helper's builds and the Windows runtime are, not native/bin. */
 export const NATIVE_BIN_DIR_VARIABLE = "TELEMENT_NATIVE_BIN_DIR";
+
+function nativeBinDir(): string {
+    return process.env[NATIVE_BIN_DIR_VARIABLE] ?? path.join(import.meta.dirname, "..", "native", "bin");
+}
 
 /**
  * Puts the media helper that telement/native.ts built for the app's platform and architecture in its resources, where
@@ -102,12 +107,27 @@ async function copyMediaHelper(context: AfterPackContext): Promise<void> {
     const platform = electronPlatformName as NodeJS.Platform;
     const folder = helperBinFolder(platform, Arch[arch]);
     const name = helperFileName(platform);
-    const binDir = process.env[NATIVE_BIN_DIR_VARIABLE] ?? path.join(import.meta.dirname, "..", "native", "bin");
-    const built = path.join(binDir, folder, name);
+    const built = path.join(nativeBinDir(), folder, name);
     if (!fs.existsSync(built)) throw new Error(`Run telement/native.ts ${folder}, which builds ${built}`);
     const packed = path.join(packager.getResourcesDir(appOutDir), name);
     await fsp.copyFile(built, packed);
     await fsp.chmod(packed, 0o755);
+}
+
+/**
+ * Puts Microsoft's C runtime, which a clean Windows doesn't have, next to the search module that needs it: Node looks for
+ * what a module needs in the module's own directory and in the system's, not in the app's.
+ */
+async function copyWindowsRuntime(context: AfterPackContext): Promise<void> {
+    const { electronPlatformName, arch, appOutDir, packager } = context;
+    if (electronPlatformName !== "win32" || arch !== Arch.x64) return;
+
+    const unpackedDir = path.join(packager.getResourcesDir(appOutDir), "app.asar.unpacked", "node_modules");
+    const searchModuleDir = path.join(unpackedDir, "@matrix-org", "seshat-win32-x64");
+    if (!fs.existsSync(searchModuleDir)) return;
+    const runtime = path.join(nativeBinDir(), helperBinFolder("win32", "x64"), WINDOWS_RUNTIME_FILE);
+    if (!fs.existsSync(runtime)) throw new Error(`Run telement/windowsRuntime.ts, which gets ${runtime}`);
+    await fsp.copyFile(runtime, path.join(searchModuleDir, WINDOWS_RUNTIME_FILE));
 }
 
 /** Changes upstream's electron-builder configuration where Telement's packages differ from Element's. */
@@ -149,6 +169,7 @@ export function configureTelementPackaging(config: PackagingConfiguration): void
         await removeOtherMacSearchModules(context);
         await removePkcs11OfOtherPlatform(context);
         await copyMediaHelper(context);
+        await copyWindowsRuntime(context);
         if (typeof upstreamAfterPack === "function") await upstreamAfterPack(context);
     };
 

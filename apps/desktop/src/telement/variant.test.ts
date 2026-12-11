@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 import { type LinuxPackager } from "app-builder-lib";
 import { LinuxTargetHelper } from "app-builder-lib/out/targets/LinuxTargetHelper.js";
 import { type AfterPackContext, Arch } from "electron-builder";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { TARGETS } from "../../telement/native.ts";
 import { MEDIA_HELPER_CRATE, rustPackages } from "../../telement/notices/rustPackages.ts";
 import { configureTelementPackaging, NATIVE_BIN_DIR_VARIABLE } from "../../telement/packaging.ts";
+import { lastCabinet, WINDOWS_RUNTIME_FILE } from "../../telement/windowsRuntime.ts";
 import { helperBinFolder, helperFileName } from "./mediaHelper.ts";
 
 const desktopDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -105,6 +106,7 @@ function makeNativeBinDir(): string {
         fs.mkdirSync(path.dirname(helper), { recursive: true });
         fs.writeFileSync(helper, `helper for ${platform}-${arch}`);
     }
+    fs.writeFileSync(path.join(binDir, helperBinFolder("win32", "x64"), WINDOWS_RUNTIME_FILE), "runtime");
     return binDir;
 }
 
@@ -604,6 +606,74 @@ describe("Telement desktop variant", () => {
                 vi.stubEnv(NATIVE_BIN_DIR_VARIABLE, path.join(binDir, "nothing"));
 
                 await expect(pack("linux", Arch.arm64)).rejects.toThrow("Run telement/native.ts linux-arm64");
+            });
+        });
+
+        describe("Windows runtime", () => {
+            let binDir: string;
+
+            beforeEach(() => {
+                binDir = makeNativeBinDir();
+                vi.stubEnv(NATIVE_BIN_DIR_VARIABLE, binDir);
+            });
+
+            afterEach(() => {
+                vi.unstubAllEnvs();
+                fs.rmSync(binDir, { recursive: true });
+            });
+
+            /** Packs an app with its platform's search module, and lists the files next to the module's. */
+            async function packSearchModule(platform: NodeJS.Platform, folder: string): Promise<string[]> {
+                const config = minimalPackagingConfig();
+                configureTelementPackaging(config);
+                const afterPack = config.afterPack as (context: AfterPackContext) => Promise<void>;
+                const appOutDir = fs.mkdtempSync(path.join(os.tmpdir(), "packed-"));
+                const moduleDir = path.join(appOutDir, "app.asar.unpacked", "node_modules", "@matrix-org", folder);
+                fs.mkdirSync(moduleDir, { recursive: true });
+                fs.writeFileSync(path.join(moduleDir, "index.node"), "");
+                const packager = { platform: {}, packagerOptions: {}, getResourcesDir: (dir: string) => dir };
+                try {
+                    await afterPack({
+                        electronPlatformName: platform,
+                        arch: Arch.x64,
+                        appOutDir,
+                        packager,
+                    } as unknown as AfterPackContext);
+                    return fs.readdirSync(moduleDir).sort();
+                } finally {
+                    fs.rmSync(appOutDir, { recursive: true });
+                }
+            }
+
+            it("is next to the search module on Windows only, where a clean system lacks it", async () => {
+                expect(await packSearchModule("win32", "seshat-win32-x64")).toEqual(["index.node", "vcruntime140.dll"]);
+                expect(await packSearchModule("linux", "seshat-linux-x64")).toEqual(["index.node"]);
+            });
+
+            it("stops packing a Windows app without it, naming the command that gets it", async () => {
+                fs.rmSync(path.join(binDir, helperBinFolder("win32", "x64"), WINDOWS_RUNTIME_FILE));
+
+                await expect(packSearchModule("win32", "seshat-win32-x64")).rejects.toThrow(
+                    "Run telement/windowsRuntime.ts",
+                );
+            });
+
+            it("comes from the last cabinet appended to Microsoft's installer", () => {
+                const cabinet = (content: string): Buffer => {
+                    const size = Buffer.alloc(4);
+                    size.writeUInt32LE(12 + content.length);
+                    return Buffer.concat([Buffer.from("MSCF\0\0\0\0", "latin1"), size, Buffer.from(content)]);
+                };
+                const last = cabinet("the packages");
+                const program = Buffer.concat([
+                    Buffer.from("MZ"),
+                    cabinet("its user interface"),
+                    last,
+                    Buffer.from("the signature"),
+                ]);
+
+                expect(lastCabinet(program)).toEqual(last);
+                expect(() => lastCabinet(Buffer.from("MZ"))).toThrow("No cabinet file");
             });
         });
 

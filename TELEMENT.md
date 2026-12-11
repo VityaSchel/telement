@@ -717,8 +717,13 @@ electron-builder with `VARIANT_PATH=telement/release/build.json`. Extra argument
   Windows builds, which an install for the Mac skips. Then
   `apps/desktop/telement/build.sh --reuse-web --win nsis zip --x64 -c.npmRebuild=false` makes the installer and the
   portable zip; native modules can't be rebuilt for Windows on a Mac. Upstream's `afterPack` keeps only
-  `seshat-win32-x64`, which loads `VCRUNTIME140.dll`: Electron doesn't ship it, and without the Visual C++ runtime the
-  app starts without search. `pkcs11js` is compiled on install for the system that installs it, so `packaging.ts`
+  `seshat-win32-x64`, which loads `VCRUNTIME140.dll`. Electron doesn't ship it and a clean Windows doesn't have it, and
+  without it the app starts without search in encrypted rooms, as releases before 1.12.37-1 did. For `--win`, `build.sh`
+  therefore takes it out of Microsoft's Visual C++ Redistributable (`telement/windowsRuntime.ts`, both pinned by their
+  checksums), and `packaging.ts` puts it next to the search module, where Node looks for it (2026-12-11). It is
+  Microsoft's file under Microsoft's terms: it may go out unmodified as a part of the app, from someone with a Visual
+  Studio license (the free Community edition covers open source and individuals), so git doesn't have it and the
+  third-party notices state its terms. `pkcs11js` is compiled on install for the system that installs it, so `packaging.ts`
   removes it from apps for another platform: the app starts without it, and can't sign the user's identity with a smart
   card (X.509, which needs an `x509` section in the config; Telement's has none). Upstream signs with signtool only
   when `ED_SIGNTOOL_SUBJECT_NAME` and `ED_SIGNTOOL_THUMBPRINT` are set, so nothing is signed and SmartScreen warns. The
@@ -2962,6 +2967,7 @@ Deferred work:
 | 2026-12-07 | Sets from the Telegram account import go in at once as new packs, without the pack editor; the checklist has Select all.                        | [GIFs](#gifs)                                                                        |
 | 2026-12-10 | 1.12.37-1 goes out on Element's release candidate `v1.12.37-rc.1` instead of waiting for the final 1.12.37.                                     | [Remotes and branches](#remotes-and-branches)                                        |
 | 2026-12-10 | The offline device is in Settings › Encryption, where Element moved it, and no longer at the end of the Devices tab.                            | [Upstream merge log](#upstream-merge-log)                                            |
+| 2026-12-11 | The Windows app comes with Microsoft's `VCRUNTIME140.dll`, so that search in encrypted rooms works on a clean Windows.                          | [Building](#building)                                                                |
 
 ## Upstream merge log
 

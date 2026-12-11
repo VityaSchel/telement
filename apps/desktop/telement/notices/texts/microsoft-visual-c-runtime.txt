@@ -1,0 +1,13 @@
+Telement for Windows comes with Microsoft's VCRUNTIME140.dll, unmodified, for its
+search module. Telement's own license, the AGPL, doesn't cover this file: it is a
+system library that Microsoft licenses to you under the Microsoft Software
+License Terms for the Visual C++ Runtime, at
+https://visualstudio.microsoft.com/license-terms/vs2022-cruntime/
+
+Among other terms, you may use this file only with Telement and pass it on only
+as a part of it. You may not modify it, remove its notices, or reverse engineer,
+decompile or disassemble it, except where the law allows this despite these
+terms. Microsoft gives no warranty for it and isn't liable for damages from it.
+
+A copy of the runtime that Microsoft keeps up to date is at
+https://aka.ms/vs/17/release/vc_redist.x64.exe

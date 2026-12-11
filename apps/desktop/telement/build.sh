@@ -20,6 +20,10 @@ node "$desktop_dir/telement/webapp.ts" config "$desktop_dir/telement/release" "$
 cd "$desktop_dir"
 # The native media helper for every target that Telement releases, which packaging puts in the app
 node telement/native.ts
+# Microsoft's C runtime, which the search module needs on Windows
+case " $* " in
+    *" --win "* | *" -w "*) node telement/windowsRuntime.ts ;;
+esac
 # Ends the build if something would ship without its license notice
 node telement/notices/generate.ts
 # The notices are found through the source maps, which aren't shipped
