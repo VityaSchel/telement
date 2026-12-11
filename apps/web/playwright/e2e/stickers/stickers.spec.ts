@@ -156,7 +156,7 @@ test.describe("Stickers", () => {
         );
 
         const chooser = page.waitForEvent("filechooser");
-        await settings.getByRole("button", { name: "Import from Telegram" }).click();
+        await settings.getByRole("button", { name: "Import a zip from @stickerszipbot" }).click();
         await (await chooser).setFiles(BOT_ZIP);
 
         // The editor opens at once on the set, its stickers with their emoji uploading in their tiles, the animated

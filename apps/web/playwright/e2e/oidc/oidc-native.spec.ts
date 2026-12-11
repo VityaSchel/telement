@@ -60,7 +60,7 @@ test.describe("OIDC Native", { tag: ["@no-firefox", "@no-webkit"] }, () => {
         const newPage = await newPagePromise;
         await newPage.getByText("Devices").click();
         await newPage.getByText(deviceId).click();
-        await expect(newPage.getByText("Element", { exact: true })).toBeVisible();
+        await expect(newPage.getByText("Telement", { exact: true })).toBeVisible();
         await expect(newPage.getByText("http://localhost:8080/")).toBeVisible();
         await expect(newPage).toHaveURL(/\/oauth2_session/);
         await newPage.close();
@@ -129,7 +129,7 @@ test.describe("OIDC Native", { tag: ["@no-firefox", "@no-webkit"] }, () => {
         // Log in again
         await page.goto("/#/login");
         await page.getByRole("button", { name: "Continue" }).click();
-        await expect(page.getByText("Continue to Element?")).toBeVisible();
+        await expect(page.getByText("Continue to Telement?")).toBeVisible();
         await page.getByRole("button", { name: "Continue" }).click();
 
         // We should be in
@@ -166,7 +166,7 @@ test.describe("OIDC Native", { tag: ["@no-firefox", "@no-webkit"] }, () => {
             await page.goto("/#/login");
             await expect(page.getByText("Sign in")).toBeVisible();
             await page.getByRole("button", { name: "Continue" }).click();
-            await expect(page.getByText("Continue to Element?")).toBeVisible();
+            await expect(page.getByText("Continue to Telement?")).toBeVisible();
             await page.getByRole("button", { name: "Continue" }).click();
 
             // We should be being warned that we need to verify (but we can't)
@@ -222,7 +222,7 @@ test.describe("OIDC Native", { tag: ["@no-firefox", "@no-webkit"] }, () => {
                 // Log in again
                 await page.goto("/#/login");
                 await page.getByRole("button", { name: "Continue" }).click();
-                await expect(page.getByText("Continue to Element?")).toBeVisible();
+                await expect(page.getByText("Continue to Telement?")).toBeVisible();
                 await page.getByRole("button", { name: "Continue" }).click();
 
                 // We should be in, and not able to dismiss the verify dialog

@@ -65,7 +65,7 @@ test.describe("Device dehydration, on a MAS-enabled homeserver", () => {
             await page.getByRole("link", { name: "Sign in" }).click();
             await page.getByRole("button", { name: "Continue" }).click();
 
-            await expect(page.getByText("Continue to Element?")).toBeVisible();
+            await expect(page.getByText("Continue to Telement?")).toBeVisible();
             await page.getByRole("button", { name: "Continue" }).click();
 
             await verifyAfterLogin(page, recoveryKey);
@@ -73,7 +73,7 @@ test.describe("Device dehydration, on a MAS-enabled homeserver", () => {
         });
 
         await test.step("Alice can decrypt Bob's message", async () => {
-            await expect(page.getByText("test encrypted 1")).toBeVisible();
+            await expect(page.locator(".mx_RoomView_body").getByText("test encrypted 1")).toBeVisible();
         });
     });
 });

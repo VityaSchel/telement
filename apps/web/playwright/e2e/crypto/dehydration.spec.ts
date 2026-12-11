@@ -169,7 +169,7 @@ test.describe("Dehydration", () => {
             await logIntoElement(page, credentials);
             await verifyAfterLogin(page, recoveryKey);
             await app.viewRoomById(testRoomId);
-            await expect(page.getByText("test encrypted 1")).toBeVisible();
+            await expect(page.locator(".mx_RoomView_body").getByText("test encrypted 1")).toBeVisible();
         });
     });
 });

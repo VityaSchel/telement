@@ -292,7 +292,9 @@ test.describe("Room list", () => {
                 await page.keyboard.press("Enter");
                 await expect(page.getByRole("menuitem", { name: "Mark as unread" })).toBeFocused();
                 await page.keyboard.press("ArrowDown");
+                await expect(page.getByRole("menuitem", { name: "Pin" })).toBeFocused();
                 await page.keyboard.press("ArrowDown");
+                await expect(page.getByRole("menuitemcheckbox", { name: "Low priority" })).toBeFocused();
                 await page.keyboard.press("ArrowDown");
                 await expect(notifications).toBeFocused();
 

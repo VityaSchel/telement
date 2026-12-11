@@ -422,6 +422,6 @@ test.describe("Knock into a knock_restricted room", () => {
         await roomPreviewBar.getByRole("button", { name: "Join the discussion" }).click();
 
         // Alice joined the room without a knock
-        await expect(page.getByRole("textbox", { name: "Send an unencrypted message…" })).toBeVisible();
+        await expect(page.getByRole("textbox", { name: "Write a message…" })).toBeVisible();
     });
 });

@@ -54,7 +54,7 @@ test.describe("Composer URL preview", () => {
                 await page.goto(`#/room/${room.roomId}`);
                 const composerRegion = page.getByRole("region", { name: "Message composer" });
                 await composerRegion
-                    .getByRole("textbox", { name: "Send an unencrypted message…" })
+                    .getByRole("textbox", { name: "Write a message…" })
                     .pressSequentially("https://example.org/");
                 const preview = composerRegion.getByRole("link", { name: "Example Site" });
                 await expect(preview).toBeVisible();

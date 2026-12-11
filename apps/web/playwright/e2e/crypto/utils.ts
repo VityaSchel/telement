@@ -270,7 +270,7 @@ export async function logOutOfElement(page: Page, discardKeys: boolean = false) 
     }
 
     // Wait for the welcome page to load
-    await expect(page.getByRole("heading", { name: "Be in your element" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Welcome to Telement" })).toBeVisible();
 }
 
 /**

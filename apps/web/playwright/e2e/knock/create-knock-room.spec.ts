@@ -95,7 +95,7 @@ test.describe("Create Knock Room", () => {
 
         await app.client.createSpace({ name: "Team" });
         await app.viewSpaceHomeByName("Team");
-        await page.getByRole("main").getByRole("button", { name: "Add" }).click();
+        await page.getByRole("main").getByRole("button", { name: "Add", exact: true }).click();
         await page.getByRole("menuitem", { name: "New room" }).click();
 
         const dialog = page.getByRole("dialog");

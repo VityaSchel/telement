@@ -877,9 +877,8 @@ test.describe("Timeline", () => {
             await composer.press("Enter");
 
             const codeTile = page.locator(".mx_EventTile").last();
-            await expect(codeTile.getByRole("status")).toHaveAccessibleName("Your message was sent");
-            await codeTile.getByTestId("event-tile-slot-body").hover();
-            await codeTile.getByRole("button", { name: "Reply", exact: true }).click();
+            await codeTile.getByTestId("event-tile-slot-body").click({ button: "right" });
+            await page.getByRole("menuitem", { name: "Reply", exact: true }).click();
             await composer.fill("Reply");
             await composer.press("Enter");
 
@@ -911,7 +910,9 @@ test.describe("Timeline", () => {
             await page.goto(`/#/room/${room.roomId}`);
 
             const composer = app.getComposerField();
-            await composer.fill("```\nconst a = 1;\nconst b = 2;\nconst c = 3;\nconst d = 4;\nconst e = 5;\n```");
+            // Telement: a block expands when it is taller than 30% of the window
+            const lines = Array.from({ length: 20 }, (_, i) => `const line${i} = ${i};`);
+            await composer.fill(`\`\`\`\n${lines.join("\n")}\n\`\`\``);
             await composer.press("Enter");
 
             const codeBlock = page.locator(".mx_EventTile").last().locator(".mx_EventTile_pre_container");
@@ -952,8 +953,12 @@ test.describe("Timeline", () => {
                 .getByTestId("event-tile-slot-body")
                 .locator("blockquote");
             await expect(quote).toHaveCSS("direction", "rtl");
-            await expect(quote).toHaveCSS("border-right-width", "2px");
-            await expect(quote).toHaveCSS("border-left-style", "none");
+            // Telement: the bar is a rounded line drawn at the quote's start
+            const bar = await quote.evaluate((node) => {
+                const { borderRightWidth, borderLeftWidth } = getComputedStyle(node, "::before");
+                return { borderRightWidth, borderLeftWidth };
+            });
+            expect(bar).toEqual({ borderRightWidth: "2px", borderLeftWidth: "0px" });
         });
 
         test(
