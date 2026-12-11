@@ -81,9 +81,9 @@ test.describe("Encryption tab", () => {
                 await content.getByRole("heading", { name: "Key storage" }).scrollIntoViewIfNeeded();
 
                 // Then we can see the Offline device section but it's not available
-                await content
-                    .getByRole("heading", { name: "Offline device\nNot available", exact: true })
-                    .scrollIntoViewIfNeeded();
+                const offlineDevice = content.getByTestId("offlineDevice");
+                await expect(offlineDevice.getByRole("heading", { name: "Offline device", exact: true })).toBeVisible();
+                await offlineDevice.getByText("Not available", { exact: true }).scrollIntoViewIfNeeded();
 
                 await expect(content).toMatchScreenshot("offline-device-not-available.png", {
                     mask: [content.getByTestId("deviceId"), content.getByTestId("sessionKey")],

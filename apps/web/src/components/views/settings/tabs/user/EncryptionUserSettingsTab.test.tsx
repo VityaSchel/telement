@@ -9,7 +9,7 @@
 
 import React from "react";
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
-import { act, render, screen } from "test-utils-rtl";
+import { act, render, screen, within } from "test-utils-rtl";
 import { createTestClient, TestSDKContext, withClientContextRenderOptions } from "test-utils";
 import { type MatrixClient } from "matrix-js-sdk/src/matrix";
 import { waitFor } from "@testing-library/dom";
@@ -101,20 +101,26 @@ describe("<EncryptionUserSettingsTab />", () => {
         await waitFor(() => expect(screen.getByText("Backup")).toBeInTheDocument());
     });
 
-    it("should display the dehydrated device section when dehydrated device exists", async () => {
-        // Given key storage is enabled
+    it.each([
+        [
+            "Active on its card when there is one",
+            { dehydrationSupported: true, dehydratedDeviceId: "DEHYDDEV" },
+            "Active",
+        ],
+        [
+            "Not available on its card when the homeserver doesn't support it",
+            { dehydrationSupported: false, dehydratedDeviceId: null },
+            "Not available",
+        ],
+        ["no card when there is none", { dehydrationSupported: true, dehydratedDeviceId: null }, null],
+        ["no card while that is being found out", {}, null],
+    ])("should show the offline device with %s", async (_, props, status) => {
         vi.spyOn(matrixClient.getCrypto()!, "getActiveSessionBackupVersion").mockResolvedValue("1");
+        renderComponent(props);
 
-        // And we have a dehydrated device
-        const props = { dehydrationSupported: true, dehydratedDeviceId: "DEHYDDEV" };
-
-        // When we render the tab
-        const encryptionTab = renderComponent(props);
-
-        // Then we can see the dehydrated devices section
-        await waitFor(() =>
-            expect(encryptionTab.getByRole("heading", { name: "Offline device Active", level: 2 })).toBeInTheDocument(),
-        );
+        const section = await screen.findByTestId("offlineDevice");
+        expect(within(section).getByRole("heading", { name: "Offline device", level: 2 })).toBeInTheDocument();
+        expect(section.querySelector(".mx_SettingsSection_content")?.textContent ?? null).toBe(status);
     });
 
     it("should not display the recovery panel when key storage is not enabled", async () => {

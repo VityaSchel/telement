@@ -45,9 +45,7 @@ test.describe("Encryption tab with dehydration enabled", () => {
             await content.getByRole("heading", { name: "Key storage" }).scrollIntoViewIfNeeded();
 
             // Then we can see the Offline device section and it says 'Active'
-            await content
-                .getByRole("heading", { name: "Offline device\nActive", exact: true })
-                .scrollIntoViewIfNeeded();
+            await content.getByTestId("offlineDevice").getByText("Active", { exact: true }).scrollIntoViewIfNeeded();
 
             await expect(content).toMatchScreenshot("offline-device-active.png", {
                 mask: [content.getByTestId("deviceId"), content.getByTestId("sessionKey")],
@@ -70,7 +68,8 @@ test.describe("Encryption tab with dehydration enabled", () => {
                 // Sanity: we have a dehydrated device
                 const content = util.getEncryptionTabContent();
                 await content
-                    .getByRole("heading", { name: "Offline device\nActive", exact: true })
+                    .getByTestId("offlineDevice")
+                    .getByText("Active", { exact: true })
                     .scrollIntoViewIfNeeded();
 
                 // Delete the dehydrated device

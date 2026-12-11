@@ -337,59 +337,26 @@ interface OfflineDeviceProps {
     dehydratedDeviceId: string | null | undefined;
 }
 
+/**
+ * Telement: whether the account has an offline device, on the section's card. There is none to show while that is being
+ * found out, nor when the homeserver supports offline devices but the account has none.
+ */
 const OfflineDevice: React.FC<OfflineDeviceProps> = ({ dehydrationSupported, dehydratedDeviceId }) => {
-    let hasRecommendedTag;
-    let annotation;
-
+    let status: string | undefined;
     if (dehydratedDeviceId) {
-        // We have a dehydrated device
-        hasRecommendedTag = false;
-        annotation = (
-            <div className="mx_SettingsHeader_annotation mx_SettingsHeader_annotation_active">
-                {_t("settings|encryption|offline_device|offline_device_active")}
-            </div>
-        );
-    } else if (dehydrationSupported === true) {
-        // We don't have a dehydrated device (or we don't know yet) but we could
-        hasRecommendedTag = false;
-        annotation = undefined;
-
-        // AJB: for #29080 use this:
-        // if (dehydratedDeviceId === undefined) {
-        //     // Still checking whether we have a dehydrated device
-        //     hasRecommendedTag = false;
-        //     annotation = undefined;
-        // } else {
-        //     // Dehydration is supported but we are not using it
-        //     hasRecommendedTag = true;
-        //     annotation = undefined;
-        // }
-    } else if (dehydrationSupported === undefined) {
-        // We are still checking whether dehydration is supported
-        hasRecommendedTag = false;
-        annotation = undefined;
-    } else {
-        // Dehydration is not supported
-        hasRecommendedTag = false;
-        annotation = (
-            <div className="mx_SettingsHeader_annotation">
-                {_t("settings|encryption|offline_device|offline_device_not_available")}
-            </div>
-        );
+        status = _t("settings|encryption|offline_device|offline_device_active");
+    } else if (dehydrationSupported === false) {
+        status = _t("settings|encryption|offline_device|offline_device_not_available");
     }
 
     return (
         <SettingsSection
             legacy={false}
-            heading={
-                <SettingsHeader
-                    hasRecommendedTag={hasRecommendedTag}
-                    label={_t("settings|encryption|offline_device|title")}
-                    annotation={annotation}
-                />
-            }
+            heading={<SettingsHeader label={_t("settings|encryption|offline_device|title")} />}
             subHeading={_t("settings|encryption|offline_device|offline_device_description")}
             data-testid="offlineDevice"
-        />
+        >
+            {status && <div className="mx_SettingsFlag_label">{status}</div>}
+        </SettingsSection>
     );
 };

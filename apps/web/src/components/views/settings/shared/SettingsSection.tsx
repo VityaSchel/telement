@@ -103,9 +103,12 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
         >
             {heading && <SectionHeading heading={heading} legacy={legacy} level={level} id={headingId} />}
             <HeadingLevelContext.Provider value={heading ? ((level + 1) as HeadingLevel) : level}>
-                <div className={legacy ? "mx_SettingsSection_subSections" : "mx_SettingsSection_content"}>
-                    {children}
-                </div>
+                {/* Telement: a new-style section's content is on a card, which isn't drawn without any */}
+                {(legacy || children) && (
+                    <div className={legacy ? "mx_SettingsSection_subSections" : "mx_SettingsSection_content"}>
+                        {children}
+                    </div>
+                )}
             </HeadingLevelContext.Provider>
             {heading && subHeading && <div className="mx_SettingsSection_help">{subHeading}</div>}
         </div>
