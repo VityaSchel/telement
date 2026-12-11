@@ -835,7 +835,12 @@ feed, so it is updated by hand once.
   `~/Library/Application Support/Telement` or `%APPDATA%\Telement`), which Desktop applies over its own. Start the
   installed app: within a minute the update toast offers the next version; Update restarts into it, and Help & about
   shows it. Use `localhost` on the Mac, the Mac's address from the Windows machine, and sign the Mac test build
-  (notarizing it isn't needed). Delete the local config afterwards.
+  (notarizing it isn't needed). Delete the local config afterwards. Update starts the new app
+  without command line options, so in its default profile: with `--profile-dir`, quit the app instead, which installs
+  the update too, and start it again. Tried on 2026-12-11: the signed 1.12.37-1 for macOS, and the installed one on a
+  clean Windows 11, each found, downloaded and installed a local 1.12.37-2. On Windows it took half a minute from
+  Update to the new version, without SmartScreen or an admin prompt, and Defender found nothing. An update that
+  downloads while nobody is signed in shows its toast at the next hourly check, as signing in clears the toasts.
 
 ### Media helper
 
