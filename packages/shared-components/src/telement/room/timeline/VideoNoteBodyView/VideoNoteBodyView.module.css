@@ -51,10 +51,13 @@ Please see LICENSE files in the repository root for full details.
     }
 }
 
+/* A note is a circle on black (VideoNoteRecorder): a little larger than its place, so that the compressed edge between
+   the two, which darkens the picture's rim, isn't seen */
 .video {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    transform: scale(1.02);
 }
 
 .toggle {

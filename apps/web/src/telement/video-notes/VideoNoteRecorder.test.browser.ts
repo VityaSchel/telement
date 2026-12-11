@@ -46,6 +46,26 @@ function seek(video: HTMLVideoElement, seconds: number): Promise<void> {
     });
 }
 
+/** The color of a picture of the note's size at a point, as red, green and blue. */
+function colorAt(source: CanvasImageSource, x: number, y: number): number[] {
+    const canvas = new OffscreenCanvas(VIDEO_NOTE_SIZE, VIDEO_NOTE_SIZE);
+    const context = canvas.getContext("2d")!;
+    context.drawImage(source, 0, 0);
+    return Array.from(context.getImageData(x, y, 1, 1).data.subarray(0, 3));
+}
+
+/** Points 4px outside and 8px inside the circle, on its diagonals, and the corners. */
+function pointsAroundCircle(): { outside: number[][]; inside: number[][] } {
+    const radius = VIDEO_NOTE_SIZE / 2;
+    const diagonals = [45, 135, 225, 315].map((degrees) => (degrees * Math.PI) / 180);
+    const at = (distance: number): number[][] =>
+        diagonals.map((angle) =>
+            [Math.cos(angle), Math.sin(angle)].map((direction) => Math.round(radius + direction * distance)),
+        );
+    const end = VIDEO_NOTE_SIZE - 1;
+    return { outside: [...at(radius + 4), [0, 0], [end, 0], [0, end], [end, end]], inside: at(radius - 8) };
+}
+
 function wait(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -97,6 +117,13 @@ describe("VideoNoteRecorder with Chromium's fake camera", () => {
         expect(video.seekable.end(video.seekable.length - 1)).toBeCloseTo(video.duration, 1);
         await seek(video, 1.2);
         expect(video.currentTime).toBeCloseTo(1.2, 1);
+
+        // Nothing around the circle is in the files, as people only see the circle
+        const { outside, inside } = pointsAroundCircle();
+        for (const picture of [video, await createImageBitmap(recording!.thumbnail)]) {
+            for (const [x, y] of outside) expect(Math.max(...colorAt(picture, x, y))).toBeLessThan(24);
+            for (const [x, y] of inside) expect(Math.max(...colorAt(picture, x, y))).toBeGreaterThan(60);
+        }
         URL.revokeObjectURL(video.src);
     });
 

@@ -135,8 +135,11 @@ function breakoutBox(): BreakoutBox | null {
     return scope.MediaStreamTrackProcessor && scope.MediaStreamTrackGenerator ? (scope as BreakoutBox) : null;
 }
 
-/** Draws the centre square of a picture of this size onto the context, filling it. */
-function drawCentreSquare(
+/**
+ * Draws the circle in the middle of a picture of this size onto the context, filling it, and black around it. Telement
+ * only shows the circle, so what the camera sees around it mustn't get into a file either.
+ */
+function drawCircle(
     context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
     source: CanvasImageSource,
     width: number,
@@ -144,6 +147,13 @@ function drawCentreSquare(
 ): boolean {
     if (!width || !height) return false;
     const square = Math.min(width, height);
+    const radius = VIDEO_NOTE_SIZE / 2;
+    context.save();
+    context.fillStyle = "#000";
+    context.fillRect(0, 0, VIDEO_NOTE_SIZE, VIDEO_NOTE_SIZE);
+    context.beginPath();
+    context.arc(radius, radius, radius, 0, 2 * Math.PI);
+    context.clip();
     context.drawImage(
         source,
         (width - square) / 2,
@@ -155,7 +165,26 @@ function drawCentreSquare(
         VIDEO_NOTE_SIZE,
         VIDEO_NOTE_SIZE,
     );
+    context.restore();
     return true;
+}
+
+/**
+ * Paints what is around the circle of a square picture in the circle's average color, so that a blurhash of it, which
+ * mixes neighboring colors, isn't darkened by the black corners.
+ */
+export function fillAroundCircle({ data, width }: ImageData): void {
+    const radius = width / 2;
+    const isInside = (pixel: number): boolean =>
+        Math.hypot((pixel % width) + 0.5 - radius, Math.floor(pixel / width) + 0.5 - radius) < radius - 1;
+    const pixels = Array.from({ length: data.length / 4 }, (_, pixel) => pixel);
+    const inside = pixels.filter(isInside);
+    const average = [0, 1, 2].map(
+        (channel) => inside.reduce((sum, pixel) => sum + data[pixel * 4 + channel], 0) / inside.length,
+    );
+    for (const pixel of pixels) {
+        if (!isInside(pixel)) data.set(average, pixel * 4);
+    }
 }
 
 /** Calls back on each new frame of the video, or every frame interval where the browser can't tell frames apart. */
@@ -179,7 +208,8 @@ function onEachFrame(video: HTMLVideoElement, callback: () => void): () => void 
 }
 
 /**
- * The camera's picture as a 512 px square, drawn frame by frame onto a canvas, with the track that carries it.
+ * The circle in the middle of the camera's picture on a black 512 px square, drawn frame by frame onto a canvas, with
+ * the track that carries it.
  */
 class SquareCamera {
     public readonly track: MediaStreamTrack;
@@ -201,7 +231,7 @@ class SquareCamera {
             const abort = new AbortController();
             const square = new TransformStream<VideoFrame, VideoFrame>({
                 transform: (frame, controller): void => {
-                    const drawn = drawCentreSquare(context, frame, frame.displayWidth, frame.displayHeight);
+                    const drawn = drawCircle(context, frame, frame.displayWidth, frame.displayHeight);
                     const timestamp = frame.timestamp;
                     frame.close();
                     if (!drawn) return;
@@ -230,7 +260,7 @@ class SquareCamera {
         video.srcObject = new MediaStream([cameraTrack]);
         video.play()?.catch(() => {});
         const stopFrames = onEachFrame(video, () => {
-            if (drawCentreSquare(context, video, video.videoWidth, video.videoHeight)) this.onFrameDrawn();
+            if (drawCircle(context, video, video.videoWidth, video.videoHeight)) this.onFrameDrawn();
         });
         this.canvas = canvas;
         this.track = canvas.captureStream(FRAME_RATE).getVideoTracks()[0];
@@ -264,8 +294,9 @@ class SquareCamera {
 /**
  * Records a square video note from the camera and microphone chosen in Settings › Voice & video.
  *
- * Each camera frame's centre square is scaled to 512 px (`SquareCamera`), from frames Chromium already crops to a
- * square where it can (`resizeMode: "crop-and-scale"`). The recording starts once the camera has sent its first,
+ * The circle in the middle of each camera frame is scaled to 512 px (`SquareCamera`), from frames Chromium already
+ * crops to a square where it can (`resizeMode: "crop-and-scale"`). The encoder, the preview and the thumbnail only get
+ * that circle, on black. The recording starts once the camera has sent its first,
  * often dark, frames, stops by itself after {@link VIDEO_NOTE_MAX_SECONDS}, and Chromium's fragmented MP4 is
  * rewritten as a flat one, which other players can seek and read the length of.
  */
@@ -287,7 +318,7 @@ export class VideoNoteRecorder extends TypedEventEmitter<VideoNoteRecorderEvent,
     private released = false;
 
     /**
-     * The square camera picture while recording, for the preview. It has no sound.
+     * The camera's circle while recording, for the preview. It has no sound.
      */
     public get previewStream(): MediaStream | null {
         return this.squareStream;
@@ -477,12 +508,12 @@ export class VideoNoteRecorder extends TypedEventEmitter<VideoNoteRecorderEvent,
         const smallContext = small.getContext("2d");
         if (!smallContext) return;
         smallContext.drawImage(canvas, 0, 0, BLURHASH_SIZE, BLURHASH_SIZE);
-        this.blurhash = BlurhashEncoder.instance
-            .getBlurhash(smallContext.getImageData(0, 0, BLURHASH_SIZE, BLURHASH_SIZE))
-            .catch((error) => {
-                logger.warn("Unable to make a blurhash for a video note", error);
-                return undefined;
-            });
+        const pixels = smallContext.getImageData(0, 0, BLURHASH_SIZE, BLURHASH_SIZE);
+        fillAroundCircle(pixels);
+        this.blurhash = BlurhashEncoder.instance.getBlurhash(pixels).catch((error) => {
+            logger.warn("Unable to make a blurhash for a video note", error);
+            return undefined;
+        });
     }
 
     private startRecording(mimeType: string, audioTrack: MediaStreamTrack): void {

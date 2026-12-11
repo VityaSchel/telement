@@ -13,6 +13,7 @@ import MediaDeviceHandler from "../../MediaDeviceHandler";
 import { BlurhashEncoder } from "../../BlurhashEncoder";
 import {
     chooseVideoNoteMimeType,
+    fillAroundCircle,
     VIDEO_NOTE_MAX_SECONDS,
     VIDEO_NOTE_SIZE,
     VideoNoteRecorder,
@@ -40,6 +41,26 @@ class FakeMediaStream {
     public getTracks = (): FakeTrack[] => this.tracks;
     public getAudioTracks = (): FakeTrack[] => this.tracks.filter((track) => track.kind === "audio");
     public getVideoTracks = (): FakeTrack[] => this.tracks.filter((track) => track.kind === "video");
+}
+
+/** A 2D context that notes the order in which it is asked to draw. */
+function makeContext(drawImage: ReturnType<typeof vi.fn> = vi.fn()): {
+    context: CanvasRenderingContext2D;
+    calls: string[];
+} {
+    const calls: string[] = [];
+    const note = (name: string) => vi.fn(() => void calls.push(name));
+    const context = {
+        save: note("save"),
+        fillRect: note("fillRect"),
+        beginPath: note("beginPath"),
+        arc: note("arc"),
+        clip: note("clip"),
+        drawImage: drawImage.mockImplementation(() => void calls.push("drawImage")),
+        restore: note("restore"),
+        getImageData: vi.fn(() => ({ width: 32, height: 32, data: new Uint8ClampedArray(32 * 32 * 4) })),
+    };
+    return { context: context as unknown as CanvasRenderingContext2D, calls };
 }
 
 let supportedTypes: string[];
@@ -116,10 +137,7 @@ describe("VideoNoteRecorder", () => {
         Object.defineProperty(HTMLMediaElement.prototype, "srcObject", { set: vi.fn(), configurable: true });
         Object.defineProperty(HTMLVideoElement.prototype, "videoWidth", { value: 640, configurable: true });
         Object.defineProperty(HTMLVideoElement.prototype, "videoHeight", { value: 480, configurable: true });
-        vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
-            drawImage: vi.fn(),
-            getImageData: vi.fn(() => ({ width: 32, height: 32, data: new Uint8ClampedArray(32 * 32 * 4) })),
-        } as unknown as CanvasRenderingContext2D);
+        vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(makeContext().context);
         vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((callback) =>
             callback(new Blob(["thumbnail"], { type: "image/jpeg" })),
         );
@@ -204,10 +222,12 @@ describe("VideoNoteRecorder", () => {
         let written: object[];
         let generatorTrack: FakeTrack;
         let drawImage: ReturnType<typeof vi.fn>;
+        let context: ReturnType<typeof makeContext>;
 
         beforeEach(() => {
             written = [];
             drawImage = vi.fn();
+            context = makeContext(drawImage);
             generatorTrack = makeTrack("video");
             vi.stubGlobal(
                 "MediaStreamTrackProcessor",
@@ -223,7 +243,7 @@ describe("VideoNoteRecorder", () => {
             vi.stubGlobal(
                 "OffscreenCanvas",
                 class {
-                    public getContext = (): object => ({ drawImage });
+                    public getContext = (): object => context.context;
                 },
             );
             vi.stubGlobal(
@@ -241,7 +261,7 @@ describe("VideoNoteRecorder", () => {
             return { displayWidth: 640, displayHeight: 480, timestamp, close: vi.fn() };
         }
 
-        it("scales each camera frame's centre square into the recorded track, even in a hidden window", async () => {
+        it("scales the circle of each camera frame into the recorded track, even in a hidden window", async () => {
             const recorder = new VideoNoteRecorder();
             const started = recorder.start();
             await vi.advanceTimersByTimeAsync(0);
@@ -253,6 +273,17 @@ describe("VideoNoteRecorder", () => {
             expect(recorders[0].stream.getTracks()).toEqual([generatorTrack, cameraAudio]);
             expect(recorder.previewStream!.getVideoTracks()).toEqual([generatorTrack]);
             expect(drawImage).toHaveBeenCalledWith(first, 80, 0, 480, 480, 0, 0, VIDEO_NOTE_SIZE, VIDEO_NOTE_SIZE);
+            // Black first, and only the circle over it: what is around the circle is never drawn
+            expect(context.calls.slice(0, 7)).toEqual([
+                "save",
+                "fillRect",
+                "beginPath",
+                "arc",
+                "clip",
+                "drawImage",
+                "restore",
+            ]);
+            expect(context.context.arc).toHaveBeenCalledWith(256, 256, 256, 0, 2 * Math.PI);
             expect(first.close).toHaveBeenCalled();
             expect(written).toHaveLength(10);
             expect(written[0]).toMatchObject({ init: { timestamp: 1000 } });
@@ -297,6 +328,23 @@ describe("VideoNoteRecorder", () => {
         expect(cameraVideo.stop).toHaveBeenCalled();
         expect(cameraAudio.stop).toHaveBeenCalled();
         await expect(recorder.stop()).resolves.toBe(recording);
+    });
+
+    it("makes the blurhash of the circle alone, its black surroundings painted in its average color", () => {
+        const size = 32;
+        const data = new Uint8ClampedArray(size * size * 4);
+        for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+                const inside = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) < size / 2;
+                data.set(inside ? [200, 100, 50, 255] : [0, 0, 0, 255], (y * size + x) * 4);
+            }
+        }
+
+        fillAroundCircle({ width: size, height: size, data } as unknown as ImageData);
+
+        expect(new Set(Array.from({ length: size * size }, (_, i) => data.slice(i * 4, i * 4 + 4).join()))).toEqual(
+            new Set(["200,100,50,255"]),
+        );
     });
 
     it("sends no blurhash when it can't make one", async () => {

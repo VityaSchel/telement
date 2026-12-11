@@ -1129,14 +1129,18 @@ Do not repeat:
       still records, uploads and sends it, and its 15-minute limit also ends in the review.
     - **Recording** (`VideoNoteRecorder`) uses the camera and microphone, with their automatic volume, echo
       cancellation and noise suppression, chosen in Settings › Voice & video. It asks the camera for a 512px square
-      (`resizeMode: "crop-and-scale"`), and scales each frame's centre square to 512px itself through Chromium's
-      breakout box (`MediaStreamTrackProcessor`, `MediaStreamTrackGenerator`, an `OffscreenCanvas`): Chromium's own
+      (`resizeMode: "crop-and-scale"`), and draws the circle in the middle of each frame on a black 512px square itself
+      (2026-12-11): people only see the circle, so what is around it mustn't be in the file, and the encoder, the preview
+      and the thumbnail never get it. The timeline shows notes 2% larger than their circle, as compression darkens the
+      rim. The frames go through Chromium's breakout box (`MediaStreamTrackProcessor`, `MediaStreamTrackGenerator`, an
+      `OffscreenCanvas`): Chromium's own
       crop only marks the square, and its encoder records the camera's size (720×720 from a 1280×720 camera). The
       frames flow without the page drawing, so a recording goes on in a hidden window; a browser without the breakout
       box gets a canvas drawn on each video frame. Recording starts after the camera's first 10 frames, which are
       often dark (at most a second). `MediaRecorder` encodes H.264 at 1 Mbit/s with a key frame every second, and AAC
       at 64 kbit/s, or Opus where Chromium has no AAC encoder (Linux), in MP4; WebM, which Apple's players can't play,
-      is never recorded. The note's thumbnail is its first frame as a 512px JPEG, with a blurhash.
+      is never recorded. The note's thumbnail is its first frame as a 512px JPEG, with a blurhash made
+      with the circle's average color in the corners, so that the black doesn't darken it.
     - **Chromium's MP4 is fragmented**, with lengths that only it reads right: Firefox, Media3 (Element X Android) and
       others take the first fragment's length for the whole and can't seek. `flattenMp4` rewrites it, without
       re-encoding, into `ftyp moov mdat` with each track's sample tables and lengths taken from the fragments (about
@@ -2968,6 +2972,7 @@ Deferred work:
 | 2026-12-10 | 1.12.37-1 goes out on Element's release candidate `v1.12.37-rc.1` instead of waiting for the final 1.12.37.                                     | [Remotes and branches](#remotes-and-branches)                                        |
 | 2026-12-10 | The offline device is in Settings › Encryption, where Element moved it, and no longer at the end of the Devices tab.                            | [Upstream merge log](#upstream-merge-log)                                            |
 | 2026-12-11 | The Windows app comes with Microsoft's `VCRUNTIME140.dll`, so that search in encrypted rooms works on a clean Windows.                          | [Building](#building)                                                                |
+| 2026-12-11 | Video messages hold only the circle people see, on black: what the camera sees around it never reaches a file.                                  | [Video messages](#video-messages-round-video-notes)                                  |
 
 ## Upstream merge log
 
