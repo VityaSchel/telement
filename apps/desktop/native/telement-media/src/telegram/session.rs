@@ -17,7 +17,7 @@ use futures_util::StreamExt;
 use futures_util::stream;
 use tokio::task::JoinHandle;
 
-use super::api::{ApiError, Document, MAX_WHOLE_PREVIEW_BYTES, Preview, QrStep, SetDetail, SetSummary, SignedIn, TelegramApi};
+use super::api::{ApiError, Document, Favorites, MAX_WHOLE_PREVIEW_BYTES, Preview, QrStep, SetDetail, SetSummary, SignedIn, TelegramApi};
 use super::protocol::{Command, Event, FileInfo, SetInfo};
 
 /// Where events go: stdout in the helper, a list in tests.
@@ -45,6 +45,7 @@ const FLOOD_RETRIES: u32 = 3;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Source {
     Gif,
+    Favorite,
     Set(i64),
 }
 
@@ -52,6 +53,7 @@ enum Source {
 struct State {
     signed_in: bool,
     gifs: Vec<Document>,
+    favorites: Favorites,
     sets: Vec<SetSummary>,
     details: HashMap<i64, SetDetail>,
     sources: HashMap<i64, Source>,
@@ -62,6 +64,7 @@ impl State {
         let source = *self.sources.get(&id)?;
         let document = match source {
             Source::Gif => self.gifs.iter().find(|document| document.id == id),
+            Source::Favorite => self.favorites.documents.iter().find(|document| document.id == id),
             Source::Set(set) => self.details.get(&set)?.documents.iter().find(|document| document.id == id),
         };
         document.cloned().map(|document| (document, source))
@@ -72,6 +75,14 @@ impl State {
             self.sources.insert(gif.id, Source::Gif);
         }
         self.gifs = gifs;
+    }
+
+    /// A favorite of an installed set is taken from there once the set's stickers are known, as it is the same document.
+    fn keep_favorites(&mut self, favorites: Favorites) {
+        for document in &favorites.documents {
+            self.sources.insert(document.id, Source::Favorite);
+        }
+        self.favorites = favorites;
     }
 
     fn keep_set(&mut self, detail: SetDetail) {
@@ -324,16 +335,23 @@ impl<A: TelegramApi, E: Events> Run<'_, A, E> {
         self.require_signed_in()?;
         let gifs = self.patiently(|| self.api.saved_gifs()).await?;
         let sets = self.patiently(|| self.api.sticker_sets(false)).await?;
+        let favorites = match self.patiently(|| self.api.favorite_stickers()).await {
+            Ok(favorites) => favorites,
+            Err(ApiError::FloodWait(seconds)) => return Err(ApiError::FloodWait(seconds)),
+            Err(_) => Favorites::default(),
+        };
         // Custom emoji are listed for a later feature only, so the import goes on without them
         let emoji_sets = self.api.sticker_sets(true).await.unwrap_or_default();
         self.events.emit(Event::Library {
             gifs: gifs.iter().map(|gif| FileInfo::of(gif, Vec::new())).collect(),
+            favorites: FileInfo::of_favorites(&favorites),
             sticker_sets: sets.iter().map(SetInfo::of).collect(),
             emoji_sets: emoji_sets.iter().map(SetInfo::of).collect(),
         });
         {
             let mut state = self.state.borrow_mut();
             state.keep_gifs(gifs);
+            state.keep_favorites(favorites);
             state.sets = sets.clone();
         }
         // The sets' contents come in as they arrive, a few asked for at once
@@ -469,6 +487,10 @@ impl<A: TelegramApi, E: Events> Run<'_, A, E> {
             Source::Gif => {
                 let gifs = self.api.saved_gifs().await.ok()?;
                 self.state.borrow_mut().keep_gifs(gifs);
+            }
+            Source::Favorite => {
+                let favorites = self.api.favorite_stickers().await.ok()?;
+                self.state.borrow_mut().keep_favorites(favorites);
             }
             Source::Set(set) => {
                 let summary = self.state.borrow().sets.iter().find(|summary| summary.id == set).cloned()?;
@@ -621,6 +643,8 @@ mod tests {
         flood_once: RefCell<HashSet<i64>>,
         /// Previews that fail to download.
         fail_previews: bool,
+        fail_favorites: bool,
+        favorites_listed: Cell<u32>,
         in_flight: Cell<usize>,
         most_in_flight: Cell<usize>,
     }
@@ -665,6 +689,18 @@ mod tests {
             Ok(gifs)
         }
 
+        async fn favorite_stickers(&self) -> Result<Favorites, ApiError> {
+            if self.fail_favorites {
+                return Err(ApiError::Other("FAVED".into()));
+            }
+            self.favorites_listed.set(self.favorites_listed.get() + 1);
+            // One of the installed set and one of a set that isn't
+            Ok(Favorites {
+                documents: vec![document(501, "image/webp", 30), document(102, "video/webm", 20)],
+                emoji: vec![(501, vec!["🐱".into(), "😺".into()])],
+            })
+        }
+
         async fn sticker_sets(&self, emoji: bool) -> Result<Vec<SetSummary>, ApiError> {
             if emoji { Err(ApiError::Other("EMOJI".into())) } else { Ok(vec![summary(100)]) }
         }
@@ -684,7 +720,7 @@ mod tests {
             thumb: Option<&str>,
             write: &mut dyn FnMut(&[u8]) -> std::io::Result<()>,
         ) -> Result<(), ApiError> {
-            if document.id == 1 && self.expire_once.replace(false) {
+            if [1, 501].contains(&document.id) && self.expire_once.replace(false) {
                 return Err(ApiError::FileReferenceExpired);
             }
             if self.flood_once.borrow_mut().remove(&document.id) {
@@ -835,8 +871,11 @@ mod tests {
             );
             h.sign_in().await;
             let events = h.run(Command::Library).await;
-            let Event::Library { gifs, sticker_sets, emoji_sets } = &events[0] else { panic!("{events:?}") };
+            let Event::Library { gifs, favorites, sticker_sets, emoji_sets } = &events[0] else { panic!("{events:?}") };
             assert_eq!(gifs.iter().map(|gif| gif.id.as_str()).collect::<Vec<_>>(), ["1", "2"]);
+            assert_eq!(favorites.iter().map(|favorite| favorite.id.as_str()).collect::<Vec<_>>(), ["501", "102"]);
+            assert_eq!(favorites[0].emoji, ["🐱", "😺"]);
+            assert_eq!(favorites[1].emoji, ["👍"], "falls back to the document's own emoji");
             assert_eq!(sticker_sets[0].id, "100");
             assert!(emoji_sets.is_empty());
             let Event::Set { set } = &events[1] else { panic!("{events:?}") };
@@ -876,6 +915,39 @@ mod tests {
             assert!(events.iter().any(|event| matches!(event, Event::Progress { done: 0, bytes, .. } if *bytes >= 256 * 1024)));
             assert_eq!(events[events.len() - 2], Event::Progress { done: 2, total: 2, bytes: 300_020, total_bytes: 300_020 });
             assert_eq!(events[events.len() - 1], Event::Downloaded);
+        });
+    }
+
+    #[test]
+    fn downloads_a_favorite_of_no_installed_set_and_retries_its_expired_reference() {
+        local(async {
+            let mut h = harness(Fake::default());
+            h.sign_in().await;
+            h.run(Command::Library).await;
+            h.session.api.expire_once.set(true);
+            let events = h.run(Command::Download { ids: vec!["501".into(), "102".into()] }).await;
+            let files: Vec<_> = events
+                .iter()
+                .filter_map(|event| match event {
+                    Event::File { id, mimetype, .. } => Some((id.as_str(), mimetype.as_str())),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(files, [("501", "image/webp"), ("102", "video/webm")]);
+            assert_eq!(h.session.api.favorites_listed.get(), 2, "listed again for a fresh reference");
+        });
+    }
+
+    #[test]
+    fn lists_the_rest_when_the_favorites_fail() {
+        local(async {
+            let mut h = harness(Fake { fail_favorites: true, ..Fake::default() });
+            h.sign_in().await;
+            let events = h.run(Command::Library).await;
+            let Event::Library { gifs, favorites, .. } = &events[0] else { panic!("{events:?}") };
+            assert_eq!(gifs.len(), 2);
+            assert!(favorites.is_empty());
+            assert_eq!(events.last(), Some(&Event::LibraryDone));
         });
     }
 

@@ -5,6 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
+import { omit } from "lodash";
 import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 import type { ImageInfo } from "matrix-js-sdk/src/types";
 
@@ -45,6 +46,8 @@ export interface StickerEntry {
     body: string;
     info: ImageInfo;
     source?: StickerSource;
+    /** Where a favorite was imported from, such as Telegram's document, so that a later import can tell it. */
+    origin?: string;
 }
 
 interface StickerListContent {
@@ -80,6 +83,7 @@ function readEntry(value: unknown): StickerEntry | null {
         body: typeof value.body === "string" ? value.body : "",
         info: isRecord(value.info) ? value.info : {},
         ...(source ? { source } : {}),
+        ...(typeof value.origin === "string" ? { origin: value.origin } : {}),
     };
 }
 
@@ -120,7 +124,9 @@ export function stickerEntry(image: PackImage, pack?: Pick<ImagePack, "roomId" |
  * A sent sticker as kept on its own, from its `m.sticker` content, so that it can be made a favorite.
  */
 export function stickerEntryFromContent(content: unknown): StickerEntry | null {
-    return readEntry(content);
+    const entry = readEntry(content);
+    // Only an import says where a favorite is from, not whoever sent the sticker
+    return entry && omit(entry, "origin");
 }
 
 /**
@@ -183,6 +189,39 @@ export async function addFavoriteSticker(
         return [sticker, ...kept];
     });
     return replaced;
+}
+
+/**
+ * Adds imported stickers to the favorites, the newest first, after those the user already has, which keep their places:
+ * none makes room for an import. One whose image is a favorite already only gets its origin.
+ *
+ * @returns how many were added, and how many left out, as the favorites hold {@link MAX_FAVORITE_STICKERS}
+ */
+export async function importFavoriteStickers(
+    client: MatrixClient,
+    imported: StickerEntry[],
+): Promise<{ added: number; leftOut: number }> {
+    const result = { added: 0, leftOut: 0 };
+    await writeList(client, FAVORITE_STICKERS_EVENT_TYPE, (stickers) => {
+        const origins = new Map(imported.map((entry) => [entry.url, entry.origin]));
+        const kept = stickers.map((entry) =>
+            origins.has(entry.url) ? { ...entry, origin: origins.get(entry.url) } : entry,
+        );
+        const urls = new Set(stickers.map((entry) => entry.url));
+        const wanted = imported.filter((entry) => !urls.has(entry.url) && urls.add(entry.url));
+        const added = wanted.slice(0, Math.max(MAX_FAVORITE_STICKERS - kept.length, 0));
+        result.added = added.length;
+        result.leftOut = wanted.length - added.length;
+        return [...kept, ...added];
+    });
+    return result;
+}
+
+/**
+ * The origins of the user's imported favorites (see {@link StickerEntry.origin}), which a later import skips.
+ */
+export function favoriteStickerOrigins(client: MatrixClient): Set<string> {
+    return new Set(getFavoriteStickers(client).flatMap(({ origin }) => (origin ? [origin] : [])));
 }
 
 /**

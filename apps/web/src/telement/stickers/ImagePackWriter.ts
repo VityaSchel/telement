@@ -116,6 +116,13 @@ export interface PackLocation {
 }
 
 /**
+ * A pack just created: where it is and its content, which syncs only later.
+ */
+export interface CreatedPack extends PackLocation {
+    content: ImagePackContent;
+}
+
+/**
  * The size of a pack's content as sent, in bytes.
  */
 export function packContentSize(content: ImagePackContent): number {
@@ -296,12 +303,13 @@ export class ImagePackWriter {
      * @throws PackTooLargeError if the pack is larger than {@link MAX_PACK_CONTENT_BYTES}
      * @throws PackPermissionError if the user may not change the room's packs
      */
-    public async createPack(pack: NewPack, roomId?: string): Promise<PackLocation> {
+    public async createPack(pack: NewPack, roomId?: string): Promise<CreatedPack> {
         const target = roomId ?? (await this.getOrCreatePackRoom()).roomId;
         const stateKey = packStateKey(pack.name);
-        await this.writePack(target, stateKey, newPackContent(pack));
+        const content = newPackContent(pack);
+        await this.writePack(target, stateKey, content);
         if (roomId === undefined) await this.enablePack(target, stateKey);
-        return { roomId: target, stateKey };
+        return { roomId: target, stateKey, content };
     }
 
     /**

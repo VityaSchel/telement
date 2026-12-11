@@ -15,6 +15,7 @@ import type { TelegramImportConnection, TelegramImportEvent } from "../../BasePl
 import { importTelegramGifs, telegramGifSource } from "../gifs/importGifs";
 import { SAVED_GIFS_EVENT_TYPE } from "../gifs/savedGifs";
 import { saveImportedSet } from "../stickers/saveImportedSet";
+import { importTelegramFavorites } from "./telegramFavorites";
 import { TelegramImport } from "./TelegramImport";
 import { telegramStickerSet } from "./telegramStickerSet";
 import { videoStill } from "./videoStill";
@@ -25,6 +26,10 @@ vi.mock("../gifs/importGifs", async (original) => ({
 }));
 vi.mock("../stickers/saveImportedSet", () => ({ saveImportedSet: vi.fn() }));
 vi.mock("./telegramStickerSet", () => ({ telegramStickerSet: vi.fn() }));
+vi.mock("./telegramFavorites", async (original) => ({
+    ...(await original<typeof import("./telegramFavorites")>()),
+    importTelegramFavorites: vi.fn(),
+}));
 vi.mock("./videoStill", () => ({ videoStill: vi.fn() }));
 
 const LIBRARY: TelegramImportEvent = {
@@ -32,6 +37,10 @@ const LIBRARY: TelegramImportEvent = {
     gifs: [
         { id: "1", mimetype: "video/mp4", size: 1000, width: 320, height: 240, hasThumb: true },
         { id: "2", mimetype: "video/mp4", size: 2000, hasThumb: false },
+    ],
+    favorites: [
+        { id: "102", mimetype: "image/webp", size: 60, emoji: [], hasThumb: true },
+        { id: "501", mimetype: "image/webp", size: 70, emoji: ["🐱"], hasThumb: true },
     ],
     stickerSets: [
         { id: "100", title: "Cats", shortName: "Cats", count: 2, masks: false },
@@ -56,6 +65,8 @@ const CATS: TelegramImportEvent = {
         ],
     },
 };
+
+const SAVED = { url: "mxc://example.org/cat", body: "😺", info: {} };
 
 describe("TelegramImport", () => {
     let sent: Record<string, unknown>[];
@@ -98,7 +109,7 @@ describe("TelegramImport", () => {
         });
         vi.mocked(saveImportedSet).mockImplementation(async (_client, parsed, onSticker) => {
             parsed.stickers.forEach(() => onSticker?.());
-            return { saved: true, failed: 0 };
+            return { saved: true, failed: 0, stickers: new Map([["102", SAVED]]) };
         });
     });
 
@@ -251,7 +262,7 @@ describe("TelegramImport", () => {
         emit(CATS);
         emit({ event: "libraryDone" });
 
-        const imported = telegram.importChosen({ gifs: true, sets: ["100"] });
+        const imported = telegram.importChosen({ gifs: true, favorites: false, sets: ["100"] });
         expect(sent.at(-1)).toEqual({ cmd: "download", ids: ["1", "101", "102"] });
         expect(telegram.state).toEqual({ step: "downloading", done: 0, total: 3, bytes: 0, totalBytes: 1110 });
         emit({ event: "progress", done: 1, total: 3, bytes: 1000, totalBytes: 1110 });
@@ -272,26 +283,57 @@ describe("TelegramImport", () => {
         );
         expect(telegram.state).toEqual({
             step: "done",
-            result: { gifs: { added: 1, failed: 0, repeated: 1 }, sets: { imported: 1, failed: 0 } },
+            result: {
+                gifs: { added: 1, failed: 0, repeated: 1 },
+                favorites: { added: 0, failed: 0, leftOut: 0 },
+                sets: { imported: 1, failed: 0 },
+            },
         });
         expect(connection.end).toHaveBeenCalledTimes(1);
     });
 
+    it("downloads only the favorites of no chosen set, and imports them all after the sets", async () => {
+        vi.mocked(importTelegramFavorites).mockImplementation(async (_client, _plan, _saved, _take, onSingle) => {
+            onSingle?.();
+            return { added: 2, failed: 0, leftOut: 0 };
+        });
+        await signedIn();
+        emit(CATS);
+        emit({ event: "libraryDone" });
+
+        const imported = telegram.importChosen({ gifs: false, favorites: true, sets: ["100"] });
+        expect(sent.at(-1)).toEqual({ cmd: "download", ids: ["101", "102", "501"] });
+        emit({ event: "downloaded" });
+        await imported;
+
+        const [, plan, saved] = vi.mocked(importTelegramFavorites).mock.calls[0];
+        expect(plan.favorites.map(({ id }) => id)).toEqual(["102", "501"]);
+        expect(plan.single.map(({ id }) => id)).toEqual(["501"]);
+        expect(saved.get("102")).toBe(SAVED);
+        expect(vi.mocked(importTelegramFavorites).mock.invocationCallOrder[0]).toBeGreaterThan(
+            vi.mocked(saveImportedSet).mock.invocationCallOrder[0],
+        );
+        expect(telegram.state).toMatchObject({
+            step: "done",
+            result: { favorites: { added: 2, failed: 0, leftOut: 0 } },
+        });
+    });
+
     it("goes back to the choice when a download is cancelled or fails, and to an error when the helper stops", async () => {
         await signedIn();
-        const cancelled = telegram.importChosen({ gifs: true, sets: [] });
+        const cancelled = telegram.importChosen({ gifs: true, favorites: false, sets: [] });
         telegram.cancel();
         emit({ event: "cancelled" });
         await cancelled;
         expect(telegram.state).toMatchObject({ step: "choosing" });
         expect(telegram.state).not.toHaveProperty("error");
 
-        const failed = telegram.importChosen({ gifs: true, sets: [] });
+        const failed = telegram.importChosen({ gifs: true, favorites: false, sets: [] });
         emit({ event: "error", code: "floodWait", seconds: 9 });
         await failed;
         expect(telegram.state).toMatchObject({ step: "choosing", error: { code: "floodWait", seconds: 9 } });
 
-        const stopped = telegram.importChosen({ gifs: true, sets: [] });
+        const stopped = telegram.importChosen({ gifs: true, favorites: false, sets: [] });
         emit({ event: "exited", code: 1 });
         await stopped;
         expect(telegram.state).toEqual({ step: "error", error: { code: "exited" } });
@@ -322,7 +364,7 @@ describe("TelegramImport", () => {
             if (state.step === "importing") steps.push(state.done);
         });
 
-        const imported = telegram.importChosen({ gifs: false, sets: ["100", "200"] });
+        const imported = telegram.importChosen({ gifs: false, favorites: false, sets: ["100", "200"] });
         emit({ event: "downloaded" });
         await imported;
 
@@ -337,9 +379,9 @@ describe("TelegramImport", () => {
         emit(CATS);
         emit({ ...CATS, set: { ...(CATS.set as object), id: "200", shortName: "Dogs" } });
         vi.mocked(telegramStickerSet).mockResolvedValueOnce(null);
-        vi.mocked(saveImportedSet).mockResolvedValueOnce({ saved: false, failed: 2 });
+        vi.mocked(saveImportedSet).mockResolvedValueOnce({ saved: false, failed: 2, stickers: new Map() });
 
-        const imported = telegram.importChosen({ gifs: false, sets: ["100", "200"] });
+        const imported = telegram.importChosen({ gifs: false, favorites: false, sets: ["100", "200"] });
         emit({ event: "downloaded" });
         await imported;
 

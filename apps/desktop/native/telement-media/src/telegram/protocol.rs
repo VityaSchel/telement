@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::api::{ApiError, Document, SetDetail, SetSummary};
+use super::api::{ApiError, Document, Favorites, SetDetail, SetSummary};
 
 #[derive(Debug, Deserialize, PartialEq)]
 #[serde(tag = "cmd", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -69,6 +69,8 @@ pub enum Event {
     },
     Library {
         gifs: Vec<FileInfo>,
+        /// The newest first.
+        favorites: Vec<FileInfo>,
         sticker_sets: Vec<SetInfo>,
         emoji_sets: Vec<SetInfo>,
     },
@@ -164,6 +166,22 @@ impl FileInfo {
             has_thumb: document.previewable(),
         }
     }
+
+    pub fn of_favorites(favorites: &Favorites) -> Vec<Self> {
+        Self::of_stickers(&favorites.documents, &favorites.emoji)
+    }
+
+    /// Stickers with the emoji Telegram lists for each, or else the one on its document.
+    fn of_stickers(documents: &[Document], emoji: &[(i64, Vec<String>)]) -> Vec<Self> {
+        documents
+            .iter()
+            .map(|document| {
+                let listed = emoji.iter().find(|(id, _)| *id == document.id).map(|(_, emoji)| emoji.clone());
+                let emoji = listed.filter(|emoji| !emoji.is_empty()).or_else(|| document.alt.clone().map(|alt| vec![alt]));
+                Self::of(document, emoji.unwrap_or_default())
+            })
+            .collect()
+    }
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
@@ -199,19 +217,10 @@ impl SetInfo {
     }
 
     pub fn with_stickers(detail: &SetDetail) -> Self {
-        let stickers: Vec<FileInfo> = detail
-            .documents
-            .iter()
-            .map(|document| {
-                let listed = detail.emoji.iter().find(|(id, _)| *id == document.id).map(|(_, emoji)| emoji.clone());
-                let emoji = listed.filter(|emoji| !emoji.is_empty()).or_else(|| document.alt.clone().map(|alt| vec![alt]));
-                FileInfo::of(document, emoji.unwrap_or_default())
-            })
-            .collect();
         Self {
             kind: Some(set_kind(&detail.documents)),
             cover: detail.documents.first().map(|document| document.id.to_string()),
-            stickers: Some(stickers),
+            stickers: Some(FileInfo::of_stickers(&detail.documents, &detail.emoji)),
             ..Self::of(&detail.summary)
         }
     }

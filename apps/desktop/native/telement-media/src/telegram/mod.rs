@@ -1,7 +1,7 @@
 // Copyright 2026 Viktor Shchelochkov
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! Signs in to the user's own Telegram account to read their saved GIFs and sticker sets, for Telement Desktop to
+//! Signs in to the user's own Telegram account to read their saved GIFs and stickers, for Telement Desktop to
 //! import them. The session lives in memory only and is logged out whenever the command ends.
 
 mod api;
@@ -17,7 +17,7 @@ use std::rc::Rc;
 
 use tokio::sync::mpsc;
 
-pub use api::{ApiError, Document, Preview, SetDetail, SetSummary, TelegramApi};
+pub use api::{ApiError, Document, Favorites, Preview, SetDetail, SetSummary, TelegramApi};
 pub use protocol::{Command, Event};
 pub use session::{Events, Session};
 

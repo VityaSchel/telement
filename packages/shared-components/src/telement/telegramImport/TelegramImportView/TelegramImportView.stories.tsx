@@ -85,6 +85,7 @@ const set = (
 
 const ITEMS: TelegramImportViewItem[] = [
     { id: "gifs", kind: "gifs", count: 124, thumbSrc: gifFrame, imported: false, checked: true },
+    { id: "favorites", kind: "favorites", count: 5, thumbSrc: emojiImage("⭐"), imported: false, checked: true },
     set("1", "Ocean friends", "🐙", 18),
     set("2", "Summer days", "🌞", 24, { animation: "animated" }),
     set("3", "Sailing club", "⛵", 12, { animation: "video" }),
@@ -168,8 +169,8 @@ export const Loading: Story = {
 };
 
 /**
- * The checklist: the saved GIFs first, with their first frame and a GIF badge, then each sticker set with its cover,
- * count and kind, everything new ticked, a set imported before unticked and marked Imported.
+ * The checklist: the saved GIFs first, with their first frame and a GIF badge, then the favorite stickers with the newest
+ * one, then each sticker set with its cover, count and kind, everything new ticked, a set imported before unticked and marked Imported.
  */
 export const Choose: Story = {
     args: { screen: { name: "choose", account: "+49 151 •••• 4417", items: ITEMS, loading: false } },
@@ -187,7 +188,17 @@ export const Downloading: Story = {
 
 /** What the import added, and that the session ended. */
 export const Done: Story = {
-    args: { screen: { name: "done", gifsAdded: 120, gifsFailed: 0, setsImported: 4, setsFailed: 1 } },
+    args: {
+        screen: {
+            name: "done",
+            gifsAdded: 120,
+            favoritesAdded: 5,
+            favoritesLeftOut: 0,
+            favoritesLimit: 20,
+            setsImported: 4,
+            failed: 1,
+        },
+    },
 };
 
 /** The desktop app's Telegram session stopped. */

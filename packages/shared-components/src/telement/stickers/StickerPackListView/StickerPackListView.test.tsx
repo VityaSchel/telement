@@ -130,7 +130,7 @@ describe("StickerPackListView", () => {
         expect(importRow().getBoundingClientRect().top).toBe(box.bottom);
         expect(textBox(button).left).toBe(textBox(screen.getByText("Create a pack")).left);
         expect(getComputedStyle(button).color).toBe(getComputedStyle(screen.getByText("Create a pack")).color);
-        expect(button).toHaveAccessibleDescription("Sign in to import your sticker sets and saved GIFs.");
+        expect(button).toHaveAccessibleDescription("Sign in to import your stickers and saved GIFs.");
 
         await userEvent.click(button);
         expect(vm.importFromAccount).toHaveBeenCalledTimes(1);

@@ -62,6 +62,14 @@ pub struct SetDetail {
     pub emoji: Vec<(i64, Vec<String>)>,
 }
 
+/// The stickers the user marked as favorites, the newest first, with the emoji of each. Their sets may not be installed.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Favorites {
+    pub documents: Vec<Document>,
+    /// The emoji Telegram lists for each sticker, by document ID.
+    pub emoji: Vec<(i64, Vec<String>)>,
+}
+
 /// How Telegram sent the login code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CodeVia {
@@ -185,6 +193,7 @@ pub trait TelegramApi {
     /// Waits until Telegram says the QR code was scanned, or until `timeout` passes.
     fn qr_scanned(&self, timeout: Duration) -> impl Future<Output = ()>;
     async fn saved_gifs(&self) -> Result<Vec<Document>, ApiError>;
+    async fn favorite_stickers(&self) -> Result<Favorites, ApiError>;
     /// The installed sticker sets, or the installed custom emoji sets.
     async fn sticker_sets(&self, emoji: bool) -> Result<Vec<SetSummary>, ApiError>;
     async fn sticker_set(&self, set: &SetSummary) -> Result<SetDetail, ApiError>;

@@ -20,11 +20,16 @@ import { COUNTRIES } from "../../../phonenumber";
 import { telegramGifSource } from "../../../telement/gifs/importGifs";
 import { savedGifSources } from "../../../telement/gifs/savedGifs";
 import { findImportedPacks } from "../../../telement/stickers/importStickerPack";
+import { MAX_FAVORITE_STICKERS } from "../../../telement/stickers/stickerCollections";
+import { newTelegramFavorites } from "../../../telement/telegramImport/telegramFavorites";
 import { TelegramImport } from "../../../telement/telegramImport/TelegramImport";
 import type { TelegramImportStep, TelegramLibrary } from "../../../telement/telegramImport/TelegramImportState";
 
 /** The checklist's line of the saved GIFs. */
 const GIFS_ID = "gifs";
+
+/** The checklist's line of the favorite stickers. */
+const FAVORITES_ID = "favorites";
 
 export interface TelegramImportViewModelProps {
     client: MatrixClient;
@@ -69,8 +74,8 @@ export function maskPhone(phone: string): string {
 
 /**
  * View model of the Import from Telegram dialog. It drives a {@link TelegramImport}: sign-in opens on the QR code, with
- * the phone number, its code and the password as the other way; then the checklist of the saved GIFs and each sticker
- * set, everything new ticked and what was imported before marked; then the import. Closing the dialog ends the session,
+ * the phone number, its code and the password as the other way; then the checklist of the saved GIFs, the favorite
+ * stickers and each sticker set, everything new ticked and what was imported before marked; then the import. Closing the dialog ends the session,
  * which signs out of Telegram; being disposed only ends an import the view model made itself.
  */
 export class TelegramImportViewModel
@@ -122,9 +127,9 @@ export class TelegramImportViewModel
     }
 
     private thumbIds(library: TelegramLibrary): string[] {
-        const firstGif = library.gifs[0];
+        const firsts = [library.gifs[0], library.favorites[0]].flatMap((file) => (file?.hasThumb ? [file.id] : []));
         const covers = library.stickerSets.flatMap((set) => (set.cover ? [set.cover] : []));
-        return [...(firstGif?.hasThumb ? [firstGif.id] : []), ...covers];
+        return [...firsts, ...covers];
     }
 
     private items(library: TelegramLibrary): TelegramImportViewItem[] {
@@ -140,6 +145,17 @@ export class TelegramImportViewModel
                 thumbSrc: this.telegram.thumb(library.gifs[0].id),
                 imported,
                 checked: !imported && (this.checked.get(GIFS_ID) ?? true),
+            });
+        }
+        if (library.favorites.length > 0) {
+            const imported = newTelegramFavorites(client, library).length === 0;
+            items.push({
+                id: FAVORITES_ID,
+                kind: "favorites",
+                count: library.favorites.length,
+                thumbSrc: this.telegram.thumb(library.favorites[0].id),
+                imported,
+                checked: !imported && (this.checked.get(FAVORITES_ID) ?? true),
             });
         }
         for (const set of library.stickerSets) {
@@ -225,9 +241,11 @@ export class TelegramImportViewModel
                 return {
                     name: "done",
                     gifsAdded: state.result.gifs.added,
-                    gifsFailed: state.result.gifs.failed,
+                    favoritesAdded: state.result.favorites.added,
+                    favoritesLeftOut: state.result.favorites.leftOut,
+                    favoritesLimit: MAX_FAVORITE_STICKERS,
                     setsImported: state.result.sets.imported,
-                    setsFailed: state.result.sets.failed,
+                    failed: state.result.gifs.failed + state.result.favorites.failed + state.result.sets.failed,
                 };
             case "error":
                 return { name: "failed", error: state.error };
@@ -275,6 +293,7 @@ export class TelegramImportViewModel
         if (items.length === 0) return;
         void this.telegram.importChosen({
             gifs: items.some((item) => item.kind === "gifs"),
+            favorites: items.some((item) => item.kind === "favorites"),
             sets: items.filter((item) => item.kind === "stickers").map((item) => item.id),
         });
     };

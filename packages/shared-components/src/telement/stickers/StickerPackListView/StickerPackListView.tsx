@@ -96,7 +96,7 @@ interface ImportRowProps {
 
 /**
  * The Import from your Telegram account row: its label in the accent, as the Create a pack row's, over a line saying it
- * signs in to import the sticker sets and saved GIFs. The label is the button that opens the dialog.
+ * signs in to import the stickers and saved GIFs. The label is the button that opens the dialog.
  */
 function AccountImportRow({ onImport }: Readonly<{ onImport: () => void }>): JSX.Element {
     const descriptionId = useId();

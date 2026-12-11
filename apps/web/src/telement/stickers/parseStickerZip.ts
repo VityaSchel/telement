@@ -72,6 +72,8 @@ export type TelegramStickerType = "regular" | "mask" | "custom_emoji";
  * A sticker read from the zip.
  */
 export interface ZipSticker {
+    /** Telegram's ID of its document, for one from the user's own account rather than a zip. */
+    documentId?: string;
     /** Telegram's original file, with the type of its kind. */
     blob: Blob;
     /** Its emoji, as a sticker keeps them: emoji only, without repeats, 20 at most. Possibly none. */

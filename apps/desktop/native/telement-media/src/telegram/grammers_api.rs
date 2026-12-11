@@ -18,7 +18,7 @@ use grammers_client::{Client, InvocationError, SignInError, tl};
 use tokio::sync::Notify;
 
 use super::api::{
-    ApiError, CodeVia, Document, Preview, QrStep, SentCode, SetDetail, SetSummary, SignedIn, TelegramApi,
+    ApiError, CodeVia, Document, Favorites, Preview, QrStep, SentCode, SetDetail, SetSummary, SignedIn, TelegramApi,
 };
 use super::stripped::stripped_to_jpeg;
 
@@ -227,6 +227,17 @@ impl TelegramApi for GrammersApi {
         })
     }
 
+    async fn favorite_stickers(&self) -> Result<Favorites, ApiError> {
+        let request = tl::functions::messages::GetFavedStickers { hash: 0 };
+        Ok(match self.client.invoke(&request).await.map_err(map_error)? {
+            tl::enums::messages::FavedStickers::Stickers(favorites) => Favorites {
+                documents: favorites.stickers.into_iter().filter_map(document).collect(),
+                emoji: emoji_by_document(favorites.packs),
+            },
+            tl::enums::messages::FavedStickers::NotModified => Favorites::default(),
+        })
+    }
+
     async fn sticker_sets(&self, emoji: bool) -> Result<Vec<SetSummary>, ApiError> {
         let sets = if emoji {
             self.client.invoke(&tl::functions::messages::GetEmojiStickers { hash: 0 }).await
@@ -246,20 +257,10 @@ impl TelegramApi for GrammersApi {
         else {
             return Err(ApiError::Other("STICKER_SET_NOT_MODIFIED".into()));
         };
-        let tl::enums::StickerSet::Set(raw) = full.set;
-        let mut emoji: Vec<(i64, Vec<String>)> = Vec::new();
-        for tl::enums::StickerPack::Pack(pack) in full.packs {
-            for id in pack.documents {
-                match emoji.iter_mut().find(|(document, _)| *document == id) {
-                    Some((_, list)) => list.push(pack.emoticon.clone()),
-                    None => emoji.push((id, vec![pack.emoticon.clone()])),
-                }
-            }
-        }
         Ok(SetDetail {
-            summary: set_summary(tl::enums::StickerSet::Set(raw)),
+            summary: set_summary(full.set),
             documents: full.documents.into_iter().filter_map(document).collect(),
-            emoji,
+            emoji: emoji_by_document(full.packs),
         })
     }
 
@@ -363,6 +364,20 @@ fn next_via(kind: &tl::enums::auth::CodeType) -> CodeVia {
         T::MissedCall => CodeVia::MissedCall,
         T::FragmentSms => CodeVia::Fragment,
     }
+}
+
+/// Telegram lists the stickers of each emoji; this turns it into the emoji of each sticker.
+fn emoji_by_document(packs: Vec<tl::enums::StickerPack>) -> Vec<(i64, Vec<String>)> {
+    let mut emoji: Vec<(i64, Vec<String>)> = Vec::new();
+    for tl::enums::StickerPack::Pack(pack) in packs {
+        for id in pack.documents {
+            match emoji.iter_mut().find(|(document, _)| *document == id) {
+                Some((_, list)) => list.push(pack.emoticon.clone()),
+                None => emoji.push((id, vec![pack.emoticon.clone()])),
+            }
+        }
+    }
+    emoji
 }
 
 fn set_summary(set: tl::enums::StickerSet) -> SetSummary {

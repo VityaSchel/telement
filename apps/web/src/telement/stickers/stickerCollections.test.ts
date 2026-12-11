@@ -15,8 +15,10 @@ import {
     removeRecentSticker,
     stickerEntryFromContent,
     FAVORITE_STICKERS_EVENT_TYPE,
+    favoriteStickerOrigins,
     getFavoriteStickers,
     getRecentStickers,
+    importFavoriteStickers,
     isFavoriteSticker,
     RECENT_STICKERS_EVENT_TYPE,
     removeFavoriteSticker,
@@ -127,6 +129,31 @@ describe("recent and favorite stickers", () => {
             expect(favorites).toHaveLength(20);
             expect(urls(favorites)[0]).toBe("new");
             expect(urls(favorites)).not.toContain("f0");
+        });
+
+        it("adds imported ones after the user's own, which keep their places, and tells them later", async () => {
+            setList(FAVORITE_STICKERS_EVENT_TYPE, { stickers: [entry("a"), entry("b")] });
+
+            const result = await importFavoriteStickers(client, [
+                { ...entry("c"), origin: "telegram:3" },
+                { ...entry("b"), origin: "telegram:2" },
+                { ...entry("c"), origin: "telegram:3" },
+            ]);
+
+            expect(result).toEqual({ added: 1, leftOut: 0 });
+            expect(urls(getFavoriteStickers(client))).toEqual(["a", "b", "c"]);
+            expect(favoriteStickerOrigins(client)).toEqual(new Set(["telegram:2", "telegram:3"]));
+        });
+
+        it("leaves out imported ones past 20 rather than one of the user's own", async () => {
+            const own = Array.from({ length: 19 }, (_, index) => entry(String(index)));
+            setList(FAVORITE_STICKERS_EVENT_TYPE, { stickers: own });
+
+            await expect(importFavoriteStickers(client, [entry("x"), entry("y"), entry("z")])).resolves.toEqual({
+                added: 1,
+                leftOut: 2,
+            });
+            expect(urls(getFavoriteStickers(client))).toEqual([...urls(own), "x"]);
         });
 
         it("removes a favorite", async () => {

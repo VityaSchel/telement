@@ -66,7 +66,7 @@ describe("TelegramImportView", () => {
         ]);
         expect(
             screen.getByText(
-                "Telement signs in only to read your sticker sets and saved GIFs. The session stays in memory and ends when the import does.",
+                "Telement signs in only to read your stickers and saved GIFs. The session stays in memory and ends when the import does.",
             ),
         ).toBeVisible();
         // The link at the start of the button row, Cancel at its end
@@ -150,21 +150,22 @@ describe("TelegramImportView", () => {
         expect(vm.submitPassword).toHaveBeenCalledWith("hunter2");
     });
 
-    it("lists the saved GIFs first, then the sets, those imported before unticked and marked, and imports the ticked", async () => {
+    it("lists the saved GIFs first, then the favorites and the sets, those imported before unticked and marked, and imports the ticked", async () => {
         render(<Choose />);
         expect(screen.getByText("Signed in as +49 151 •••• 4417. Choose what to import.")).toBeVisible();
         const rows = screen.getAllByRole("listitem");
         expect(rows.map((row) => row.textContent)).toEqual([
             "GIFSaved GIFs124 GIFs",
+            "Favorite stickers5 stickers",
             "Ocean friends18 stickers",
             "Summer days24 stickers · Animated",
             "Sailing club12 stickers · Video",
             "Fruit stand30 stickers",
             "Fishing trip16 stickersImported",
         ]);
-        expect(screen.getAllByRole("checkbox")).toHaveLength(5);
+        expect(screen.getAllByRole("checkbox")).toHaveLength(6);
         expect(screen.getByRole("checkbox", { name: "Saved GIFs" })).toBeChecked();
-        expect(screen.getByRole("button", { name: "Import 5" })).toBeEnabled();
+        expect(screen.getByRole("button", { name: "Import 6" })).toBeEnabled();
     });
 
     it("ticks and unticks an item from anywhere on its row, and can't import nothing", async () => {
@@ -220,7 +221,22 @@ describe("TelegramImportView", () => {
     it("shows how the import went, and that it signed out", () => {
         render(<Done />);
         expect(screen.getByRole("status")).toHaveTextContent(
-            "120 GIFs added to your GIFs.4 sticker sets imported.1 item couldn't be imported.Telement signed out of Telegram.",
+            "120 GIFs added to your GIFs.5 stickers added to your favorites.4 sticker sets imported.1 item couldn't be imported.Telement signed out of Telegram.",
+        );
+    });
+
+    it("says which favorites found no room, rather than that there was nothing to import", () => {
+        renderView({
+            name: "done",
+            gifsAdded: 0,
+            favoritesAdded: 0,
+            favoritesLeftOut: 2,
+            favoritesLimit: 20,
+            setsImported: 0,
+            failed: 0,
+        });
+        expect(screen.getByRole("status")).toHaveTextContent(
+            "2 favorite stickers didn't fit: Telement keeps 20.Telement signed out of Telegram.",
         );
     });
 

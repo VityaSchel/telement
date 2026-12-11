@@ -14,6 +14,8 @@ import PlatformPeg from "../../PlatformPeg";
 import { importTelegramGifs, type TelegramGif, telegramGifSource } from "../gifs/importGifs";
 import { savedGifSources } from "../gifs/savedGifs";
 import { saveImportedSet } from "../stickers/saveImportedSet";
+import type { StickerEntry } from "../stickers/stickerCollections";
+import { importTelegramFavorites, planTelegramFavorites } from "./telegramFavorites";
 import { telegramStickerSet } from "./telegramStickerSet";
 import { videoStill } from "./videoStill";
 import type {
@@ -94,7 +96,7 @@ const CANCELLED = "cancelled";
 const STILL_SIDE = 96;
 
 /**
- * Imports saved GIFs and sticker sets from the user's own Telegram account, through the desktop app's Telegram session.
+ * Imports saved GIFs, favorite stickers and sticker sets from the user's own Telegram account, through the desktop app's Telegram session.
  * The dialog drives it: {@link start}, sign in with the phone number ({@link usePhone}, {@link useCode},
  * {@link usePassword}) or a QR code ({@link useQr}), then {@link importChosen} what the library offers. The session is
  * signed in in memory only and logs out when the import ends, whether it was done, closed or failed.
@@ -194,8 +196,8 @@ export class TelegramImport {
 
     /**
      * Downloads and imports what the user chose: the saved GIFs, then each set, saved as new packs at once, without the
-     * pack editor's review a zip's set gets, as they are the user's own Telegram sets. Then logs out. GIFs imported
-     * before aren't downloaded again.
+     * pack editor's review a zip's set gets, as they are the user's own Telegram sets, then the favorite stickers, which
+     * may be of those sets. Then logs out. GIFs and favorites imported before aren't downloaded again.
      */
     public async importChosen(choice: TelegramImportChoice): Promise<void> {
         const library = this.library;
@@ -206,9 +208,11 @@ export class TelegramImport {
             : [];
         const repeated = choice.gifs ? library.gifs.length - gifs.length : 0;
         const sets = library.stickerSets.filter((set) => choice.sets.includes(set.id));
+        const favorites = choice.favorites ? planTelegramFavorites(this.client, library, sets) : undefined;
         const wanted = [
             ...library.gifs.filter((gif) => gifs.includes(gif)),
             ...sets.flatMap((set) => set.stickers ?? []),
+            ...(favorites?.single ?? []),
         ];
 
         if (wanted.length > 0) {
@@ -229,11 +233,13 @@ export class TelegramImport {
 
         const result: TelegramImportResult = {
             gifs: { added: 0, failed: 0, repeated },
+            favorites: { added: 0, failed: 0, leftOut: 0 },
             sets: { imported: 0, failed: 0 },
         };
         // Counted by GIF and by sticker, as a set's stickers each take an upload
-        const total = gifs.length + sets.reduce((sum, set) => sum + (set.stickers?.length ?? 0), 0);
+        const total = wanted.length;
         let done = 0;
+        const saved = new Map<string, StickerEntry>();
         this.set({ step: "importing", done, total });
         const take = async (id: string): Promise<Blob | null> => {
             const data = await this.connection?.takeFile("file", id);
@@ -251,15 +257,21 @@ export class TelegramImport {
                 // Where the count stands once the set is done, whichever of its stickers could be read and uploaded
                 const after = done + (set.stickers?.length ?? 0);
                 const parsed = await telegramStickerSet(set, take);
-                const saved =
+                const savedSet =
                     parsed &&
                     (await saveImportedSet(this.client, parsed, () =>
                         this.set({ step: "importing", done: Math.min(++done, after), total }),
                     ));
-                if (saved?.saved) result.sets.imported++;
+                if (savedSet?.saved) result.sets.imported++;
                 else result.sets.failed++;
+                savedSet?.stickers.forEach((sticker, id) => saved.set(id, sticker));
                 done = after;
                 this.set({ step: "importing", done, total });
+            }
+            if (favorites) {
+                result.favorites = await importTelegramFavorites(this.client, favorites, saved, take, () =>
+                    this.set({ step: "importing", done: ++done, total }),
+                );
             }
         } catch (e) {
             logger.warn("Couldn't import from Telegram", e);
@@ -362,6 +374,7 @@ export class TelegramImport {
             case "library":
                 this.library = {
                     gifs: defined(list(event.gifs).map(fileEntry)),
+                    favorites: defined(list(event.favorites).map(fileEntry)),
                     stickerSets: defined(list(event.stickerSets).map(setEntry)),
                     emojiSets: defined(list(event.emojiSets).map(setEntry)),
                     complete: false,

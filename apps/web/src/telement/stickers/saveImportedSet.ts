@@ -10,8 +10,10 @@ import { logger } from "matrix-js-sdk/src/logger";
 
 import { planStickerPackImport, uploadImportedSticker } from "./importStickerPack";
 import { ImagePackWriter, type NewSticker } from "./ImagePackWriter";
+import { parseImagePackContent } from "./parseImagePack";
 import type { ParsedStickerZip, ZipSticker } from "./parseStickerZip";
 import { preparePackIcon } from "./prepareStickerImage";
+import { stickerEntry, type StickerEntry } from "./stickerCollections";
 
 /** Stickers made ready and uploaded at once, as the pack editor's queue does. */
 const UPLOADS_AT_ONCE = 4;
@@ -22,6 +24,8 @@ export interface SavedSet {
     saved: boolean;
     /** Its stickers that couldn't be made ready or uploaded, and those the set's reading left out. */
     failed: number;
+    /** Its saved stickers as kept on their own, such as to make them favorites, by Telegram's ID of their document. */
+    stickers: Map<string, StickerEntry>;
 }
 
 /**
@@ -51,6 +55,7 @@ export async function saveImportedSet(
     const writer = ImagePackWriter.of(client);
     let saved = true;
     let failed = parsed.skipped;
+    const entries = new Map<string, StickerEntry>();
     for (const draft of planStickerPackImport(client, parsed)) {
         const uploaded = new Map<ZipSticker, NewSticker>();
         const avatar = draft.icon ? uploadIcon(client, draft.icon) : Promise.resolve(undefined);
@@ -73,13 +78,23 @@ export async function saveImportedSet(
             continue;
         }
         try {
-            await writer.createPack({ name: draft.name, avatarUrl: await avatar, stickers, meta: draft.meta });
+            const pack = await writer.createPack({
+                name: draft.name,
+                avatarUrl: await avatar,
+                stickers,
+                meta: draft.meta,
+            });
+            const images = new Map(parseImagePackContent(pack.content)?.images.map((image) => [image.url, image]));
+            for (const [{ documentId }, { url }] of uploaded) {
+                const image = images.get(url);
+                if (documentId && image) entries.set(documentId, stickerEntry(image, pack));
+            }
         } catch (e) {
             logger.error("Failed to save a pack of an imported set", e);
             saved = false;
         }
     }
-    return { saved, failed };
+    return { saved, failed, stickers: entries };
 }
 
 /** Uploads a set's icon for its first pack, which goes without one when it fails, showing its first sticker. */

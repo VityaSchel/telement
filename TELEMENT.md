@@ -1565,7 +1565,7 @@ Asked for on 2026-12-11, for the version after 1.12.37-1; each one's look is pic
       (D10's recommendation; Telegram keeps 5 favorites without Premium). An entry keeps the whole image and its pack
       (`{url, body, info, source: {room_id, state_key, shortcode}}`), so it stays usable after the pack goes. Not
       `m.recent_emoji`, where other clients would show stickers among recent emoji. A sent sticker goes first among
-      the recent ones; a new favorite beyond 20 replaces the oldest, which is returned so the user can be told.
+      the recent ones; a favorite imported from Telegram also keeps its `origin`; a new favorite beyond 20 replaces the oldest, which is returned so the user can be told.
     - `prepareStickerImage(file)` takes PNG (APNG too), WebP and GIF, and since 2026-12-02 WebM videos and TGS
       animations (see Video stickers, below), by their first bytes rather than the file's claimed type. A still image is
       scaled, up or down, to 512px on its longest side (the spec wants stickers of at least 512×512; Telegram's have one
@@ -1926,19 +1926,19 @@ Asked for on 2026-12-11, for the version after 1.12.37-1; each one's look is pic
   the stories with it turn off axe's contrast rule (the accent's accepted 4.1:1).
 
 - **Importing from a Telegram account** (2026-12-07, the user's decision after pick 4 a of the media compression
-  picks): Desktop signs in to the user's own Telegram account with Telegram's user API and imports their saved GIFs
-  and installed sticker sets. The bot route for GIFs (forwarded GIFs sent back as a zip) was dropped before it shipped.
+  picks): Desktop signs in to the user's own Telegram account with Telegram's user API and imports their saved GIFs,
+  favorite stickers (2026-12-11) and installed sticker sets. The bot route for GIFs (forwarded GIFs sent back as a zip) was dropped before it shipped.
     - Dialog (the user's picks of 2026-12-07, https://claude.ai/artifact/MV5PFuTAqYDBrqfUk7mbBe): Settings › Stickers has
-      two rows under Create a pack, "Import from your Telegram account" ("Sign in to import your sticker sets and saved
+      two rows under Create a pack, "Import from your Telegram account" ("Sign in to import your stickers and saved
       GIFs.", only in the desktop app that has the helper and the credentials) and "Import a zip from @stickerszipbot"
       (the bot's row, renamed). The first opens "Import from Telegram" (560px), which opens on a QR code on a white tile
       beside three steps (Open Telegram on your phone, Settings › Devices › Link Desktop Device, point the phone at the
       code), "Sign in with phone number" at the start of the button row and Cancel at its end; the phone number (its
       calling code first, from the locale's country), the code and the 2FA password are the other way, with "Sign in
-      with a QR code" back. A line under sign-in says "Telement signs in only to read your sticker sets and saved GIFs.
+      with a QR code" back. A line under sign-in says "Telement signs in only to read your stickers and saved GIFs.
       The session stays in memory and ends when the import does." Signed in, "Signed in as +49 151 •••• 4417. Choose
       what to import." over a checklist: Saved GIFs first (the first GIF's frame with a GIF badge, "124 GIFs"), then
-      each sticker set (its first sticker's preview, title, "18 stickers" and "· Animated" or "· Video"), everything new
+      Favorite stickers (the newest one's preview and their count), then each sticker set (its first sticker's preview, title, "18 stickers" and "· Animated" or "· Video"), everything new
       ticked, what was imported before unticked and marked Imported, and "Import N", with "Select all" above the list's
       end (2026-12-07, the user's ask after the first real import), "Deselect all" once everything new is ticked, shown
       when there are two items or more. Then the download's and the import's progress, and what was added, ending
@@ -1954,7 +1954,7 @@ Asked for on 2026-12-11, for the version after 1.12.37-1; each one's look is pic
       stdout (`native/telement-media/src/telegram/protocol.rs`): `start` (the app's API ID and hash, the download
       folder), sign-in by phone number, code and 2FA password (SRP), or by QR code (`tg://login?token=…`, a new one
       when it expires, moving to the account's data center), `library` (`messages.getSavedGifs`,
-      `messages.getAllStickers`, then `messages.getStickerSet` for each set's stickers and emoji; custom emoji sets from
+      `messages.getFavedStickers`, without which the rest still lists, `messages.getAllStickers`, then `messages.getStickerSet` for each set's stickers and emoji; custom emoji sets from
       `messages.getEmojiStickers` are only listed, for a later feature; three sets asked for at once), `thumbs`,
       `download` (five files at once, with progress, and one retry with a fresh file reference when Telegram says it
       expired), `cancel` and `logout`. Previews download beside whatever command runs (four at once), so the list fills
@@ -1990,11 +1990,17 @@ Asked for on 2026-12-11, for the version after 1.12.37-1; each one's look is pic
       later import skips it before downloading; the new ones join the user's GIFs first, in one write (200 kept, as
       Telegram does with Premium). A sticker set becomes the same parsed set a zip gives (`telegramStickerSet`) and is
       saved by `saveImportedSet` (`stickers/saveImportedSet.ts`): split into packs as a zip's set is, its stickers made
-      ready and uploaded four at a time as the editor does, a sticker that fails left out, each pack written new. The
-      importing progress counts GIFs and stickers. The session logs out when the import is done.
+      ready and uploaded four at a time as the editor does, a sticker that fails left out, each pack written new.
+      Favorite stickers (`telegramFavorites.ts`, 2026-12-11, the user's wish) come last, as they may be of those sets: a
+      favorite of a set imported now becomes a favorite of the new pack's sticker, with its `source`; one of a set
+      imported before, of that pack's sticker, told by its place, as packs don't record Telegram's documents, and only
+      while the packs' emoji are still the set's, one for one; any other, of a set that isn't installed or was changed
+      since, is uploaded as a sticker of its own. They go after the user's own favorites, which never make room for
+      them: what doesn't fit in the 20 is left out and said. Each keeps `origin`, `telegram:` and the document's ID, so
+      that a later import skips it, and the row says Imported once the user has them all. The importing progress counts GIFs and stickers. The session logs out when the import is done.
     - Tests: `cargo test` (the protocol and the session with a fake Telegram), Desktop tests of the bridge with a
       stand-in helper (`telegramSession.test.ts`) and of the config, and unit tests of the state machine
-      (`TelegramImport.test.ts`), the sets (`telegramStickerSet.test.ts`), the GIFs (`importGifs.test.ts`), the view
+      (`TelegramImport.test.ts`), the sets (`telegramStickerSet.test.ts`), the favorites (`telegramFavorites.test.ts`), the GIFs (`importGifs.test.ts`), the view
       model and the settings rows, browser tests of `TelegramImportView` and the rows, and Storybook baselines of every
       step of the dialog; the MP4 decode's browser test and the frame sessions' tests are kept from the GIF zip work.
 
@@ -2994,6 +3000,7 @@ Deferred work:
 | 2026-12-11 | Video messages hold only the circle people see, on black: what the camera sees around it never reaches a file.                                  | [Video messages](#video-messages-round-video-notes)                                  |
 | 2026-12-11 | The camera and microphone are asked for before switching to video or recording, which then starts at the next press.                            | [Video messages](#video-messages-round-video-notes)                                  |
 | 2026-12-11 | While a video message records, the chat behind the camera is dimmed, and the lock follows the pointer up.                                       | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-11 | Favorite stickers import from Telegram too: of a set's pack where there is one, else as stickers on their own.                                  | [GIFs](#gifs)                                                                        |
 | 2026-12-11 | 1.12.37-1's tag, pushed but never published, moves to the release with these changes instead of a 1.12.37-2.                                    | [Versions and release tags](#versions-and-release-tags)                              |
 | 2026-12-11 | Next version: a top panel player, search shortcuts per room and for all rooms, a search field, sticker pack sharing.                            | [Next version](#next-version)                                                        |
 

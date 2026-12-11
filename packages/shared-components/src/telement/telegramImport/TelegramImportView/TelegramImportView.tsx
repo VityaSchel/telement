@@ -21,16 +21,16 @@ export interface TelegramImportViewError {
     seconds?: number;
 }
 
-/** A line of the checklist: the saved GIFs, or one sticker set. */
+/** A line of the checklist: the saved GIFs, the favorite stickers, or one sticker set. */
 export interface TelegramImportViewItem {
     id: string;
-    kind: "gifs" | "stickers";
-    /** The set's title; the view names the saved GIFs itself. */
+    kind: "gifs" | "favorites" | "stickers";
+    /** The set's title; the view names the saved GIFs and the favorites itself. */
     title?: string;
     count: number;
     /** For a set of animated (TGS) or video (WebM) stickers. */
     animation?: "animated" | "video";
-    /** The first GIF's frame, or the set's cover, once its preview is downloaded. */
+    /** The first GIF's frame, the newest favorite, or the set's cover, once its preview is downloaded. */
     thumbSrc?: string;
     /** Whether it was imported before, which leaves it unticked and marks it Imported. */
     imported: boolean;
@@ -67,7 +67,17 @@ export type TelegramImportScreen =
           error?: TelegramImportViewError;
       }
     | { name: "progress"; phase: "downloading" | "importing"; done: number; total: number; fraction: number }
-    | { name: "done"; gifsAdded: number; gifsFailed: number; setsImported: number; setsFailed: number }
+    | {
+          name: "done";
+          gifsAdded: number;
+          favoritesAdded: number;
+          /** Favorites that didn't fit among the user's own, which hold `favoritesLimit`. */
+          favoritesLeftOut: number;
+          favoritesLimit: number;
+          setsImported: number;
+          /** GIFs, favorites and sets that couldn't be imported. */
+          failed: number;
+      }
     | { name: "failed"; error: TelegramImportViewError }
     | { name: "unsupported"; reason: "noHelper" | "notConfigured" };
 
@@ -366,6 +376,12 @@ function PasswordSignIn({
     );
 }
 
+function itemTitle(item: TelegramImportViewItem): string {
+    if (item.kind === "gifs") return _t("telement|telegram_import|saved_gifs");
+    if (item.kind === "favorites") return _t("telement|telegram_import|favorite_stickers");
+    return item.title ?? "";
+}
+
 function itemSubtitle(item: TelegramImportViewItem): string {
     if (item.kind === "gifs") return _t("telement|telegram_import|gifs_count", { count: item.count });
     const stickers = _t("telement|telegram_import|stickers_count", { count: item.count });
@@ -379,7 +395,6 @@ function ChooseItem({
     item,
 }: Readonly<{ vm: TelegramImportViewModel; item: TelegramImportViewItem }>): JSX.Element {
     const titleId = useId();
-    const title = item.kind === "gifs" ? _t("telement|telegram_import|saved_gifs") : (item.title ?? "");
     return (
         <li className={styles.item}>
             <label className={styles.itemLabel}>
@@ -406,7 +421,7 @@ function ChooseItem({
                 </span>
                 <span className={styles.itemText}>
                     <span id={titleId} className={styles.itemTitle}>
-                        {title}
+                        {itemTitle(item)}
                     </span>
                     <span className={styles.itemSubtitle}>{itemSubtitle(item)}</span>
                 </span>
@@ -505,15 +520,21 @@ function Progress({
 function Done({
     vm,
     gifsAdded,
-    gifsFailed,
+    favoritesAdded,
+    favoritesLeftOut,
+    favoritesLimit,
     setsImported,
-    setsFailed,
+    failed,
 }: Readonly<{ vm: TelegramImportViewModel } & Extract<TelegramImportScreen, { name: "done" }>>): JSX.Element {
     const lines = [
         gifsAdded > 0 && _t("telement|telegram_import|done_gifs", { count: gifsAdded }),
+        favoritesAdded > 0 && _t("telement|telegram_import|done_favorites", { count: favoritesAdded }),
         setsImported > 0 && _t("telement|telegram_import|done_sets", { count: setsImported }),
-        gifsFailed + setsFailed > 0 && _t("telement|telegram_import|done_failed", { count: gifsFailed + setsFailed }),
-        gifsAdded + setsImported + gifsFailed + setsFailed === 0 && _t("telement|telegram_import|done_nothing"),
+        favoritesLeftOut > 0 &&
+            _t("telement|telegram_import|done_favorites_full", { count: favoritesLeftOut, max: favoritesLimit }),
+        failed > 0 && _t("telement|telegram_import|done_failed", { count: failed }),
+        gifsAdded + favoritesAdded + favoritesLeftOut + setsImported + failed === 0 &&
+            _t("telement|telegram_import|done_nothing"),
         _t("telement|telegram_import|done_signed_out"),
     ].filter((line): line is string => typeof line === "string");
     return (
@@ -549,9 +570,10 @@ function Closing({
 
 /**
  * The body and buttons of the Import from Telegram dialog, which signs in to the user's own Telegram account in the
- * desktop app and imports their saved GIFs and sticker sets. Sign-in opens on a QR code to scan in Telegram's Link
+ * desktop app and imports their saved GIFs, favorite stickers and sticker sets. Sign-in opens on a QR code to scan in Telegram's Link
  * Desktop Device, with the phone number, its code and the account's password as the other way; a line under it says
- * what the session reads and that it ends with the import. Then a checklist of the saved GIFs and each sticker set,
+ * what the session reads and that it ends with the import. Then a checklist of the saved GIFs, the favorite stickers and
+ * each sticker set,
  * those imported before unticked and marked Imported, imported with "Import N", with its progress and what it added.
  */
 export function TelegramImportView({ vm }: Readonly<TelegramImportViewProps>): JSX.Element {

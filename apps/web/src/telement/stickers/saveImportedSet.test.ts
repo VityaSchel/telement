@@ -10,7 +10,7 @@ import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 
 import { PACK_IMPORT_FIELD } from "./imagePackEvents";
 import { uploadImportedSticker } from "./importStickerPack";
-import { ImagePackWriter } from "./ImagePackWriter";
+import { ImagePackWriter, newPackContent, type NewPack } from "./ImagePackWriter";
 import type { ParsedStickerZip, ZipSticker } from "./parseStickerZip";
 import { preparePackIcon } from "./prepareStickerImage";
 import { saveImportedSet } from "./saveImportedSet";
@@ -41,7 +41,11 @@ describe("saveImportedSet", () => {
             getDomain: () => "example.org",
             uploadContent: vi.fn(async () => ({ content_uri: "mxc://example.org/icon" })),
         } as unknown as MatrixClient;
-        createPack = vi.fn(async () => ({ roomId: "!packs", stateKey: "cats" }));
+        createPack = vi.fn(async (pack: NewPack) => ({
+            roomId: "!packs",
+            stateKey: "cats",
+            content: newPackContent(pack),
+        }));
         vi.spyOn(ImagePackWriter, "of").mockReturnValue({ createPack } as unknown as ImagePackWriter);
         vi.mocked(preparePackIcon).mockImplementation(async (blob) => blob);
         vi.mocked(uploadImportedSticker).mockImplementation(async (_client, file) => ({
@@ -68,7 +72,7 @@ describe("saveImportedSet", () => {
             onSticker,
         );
 
-        expect(saved).toEqual({ saved: true, failed: 2 });
+        expect(saved).toMatchObject({ saved: true, failed: 2 });
         expect(onSticker).toHaveBeenCalledTimes(3);
         expect(createPack).toHaveBeenCalledTimes(1);
         const [pack, roomId] = createPack.mock.calls[0];
@@ -85,16 +89,38 @@ describe("saveImportedSet", () => {
 
     it("writes no pack when none of its stickers uploaded, and saves one without its icon when that fails", async () => {
         vi.mocked(uploadImportedSticker).mockRejectedValue(new Error("offline"));
-        expect(await saveImportedSet(client, set([sticker("a")]))).toEqual({ saved: false, failed: 2 });
+        expect(await saveImportedSet(client, set([sticker("a")]))).toEqual({
+            saved: false,
+            failed: 2,
+            stickers: new Map(),
+        });
         expect(createPack).not.toHaveBeenCalled();
 
         vi.mocked(uploadImportedSticker).mockResolvedValue({ url: "mxc://example.org/a", info: {} });
         vi.mocked(preparePackIcon).mockRejectedValue(new Error("bad icon"));
-        expect(await saveImportedSet(client, set([sticker("a")], new Blob(["icon"])))).toEqual({
+        expect(await saveImportedSet(client, set([sticker("a")], new Blob(["icon"])))).toMatchObject({
             saved: true,
             failed: 1,
         });
         expect(createPack.mock.calls[0][0].avatarUrl).toBeUndefined();
+    });
+
+    it("gives the saved stickers of an account's set by their documents, with their place in the pack", async () => {
+        const cat = { ...sticker("🐱"), documentId: "101" };
+        const other = { ...sticker("🐶"), documentId: "102" };
+        vi.mocked(uploadImportedSticker)
+            .mockResolvedValueOnce({ url: "mxc://example.org/cat", info: { w: 512 } })
+            .mockRejectedValueOnce(new Error("upload failed"));
+
+        const { stickers } = await saveImportedSet(client, set([cat, other, sticker("🐭")]));
+
+        expect([...stickers.keys()]).toEqual(["101"]);
+        expect(stickers.get("101")).toMatchObject({
+            url: "mxc://example.org/cat",
+            body: "🐱",
+            info: { w: 512 },
+            source: { room_id: "!packs", state_key: "cats", shortcode: "cat" },
+        });
     });
 
     it("uploads four stickers at once", async () => {

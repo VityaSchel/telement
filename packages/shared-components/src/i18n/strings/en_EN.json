@@ -332,7 +332,7 @@
             "empty_title": "No sticker packs yet",
             "encryption_notice": "Stickers aren't end-to-end encrypted. Your server can see which ones you send.",
             "import_from_account": "Import from your Telegram account",
-            "import_from_account_description": "Sign in to import your sticker sets and saved GIFs.",
+            "import_from_account_description": "Sign in to import your stickers and saved GIFs.",
             "import_from_telegram_description": "Send a sticker to <a>@%(bot)s</a> in Telegram, then import the zip it sends you.",
             "import_zip_from_bot": "Import a zip from @%(bot)s",
             "no_results": "No stickers found",
@@ -370,6 +370,14 @@
                 "one": "%(count)s item couldn't be imported.",
                 "other": "%(count)s items couldn't be imported."
             },
+            "done_favorites": {
+                "one": "%(count)s sticker added to your favorites.",
+                "other": "%(count)s stickers added to your favorites."
+            },
+            "done_favorites_full": {
+                "one": "%(count)s favorite sticker didn't fit: Telement keeps %(max)s.",
+                "other": "%(count)s favorite stickers didn't fit: Telement keeps %(max)s."
+            },
             "done_gifs": {
                 "one": "%(count)s GIF added to your GIFs.",
                 "other": "%(count)s GIFs added to your GIFs."
@@ -398,6 +406,7 @@
                 "one": "Too many attempts. Try again in %(count)s second.",
                 "other": "Too many attempts. Try again in %(count)s seconds."
             },
+            "favorite_stickers": "Favorite stickers",
             "gif_badge": "GIF",
             "gifs_count": {
                 "one": "%(count)s GIF",
@@ -409,14 +418,14 @@
             },
             "imported": "Imported",
             "importing": "Importing… %(done)s of %(total)s",
-            "loading": "Reading your sticker sets and saved GIFs…",
-            "nothing_to_import": "Your Telegram account has no sticker sets or saved GIFs.",
+            "loading": "Reading your stickers and saved GIFs…",
+            "nothing_to_import": "Your Telegram account has no stickers or saved GIFs.",
             "password": "Password",
             "password_hint": "Password (hint: %(hint)s)",
             "password_lead": "Your account is protected with a password.",
             "phone_lead": "Telegram sends a code to your Telegram app.",
             "phone_number": "Phone number",
-            "privacy": "Telement signs in only to read your sticker sets and saved GIFs. The session stays in memory and ends when the import does.",
+            "privacy": "Telement signs in only to read your stickers and saved GIFs. The session stays in memory and ends when the import does.",
             "qr_alt": "QR code to sign in to Telegram",
             "qr_loading": "Getting a QR code from Telegram",
             "qr_step_devices": "Go to Settings › Devices › Link Desktop Device",

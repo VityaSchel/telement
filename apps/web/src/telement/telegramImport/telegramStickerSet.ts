@@ -14,7 +14,7 @@ import {
 } from "../stickers/parseStickerZip";
 import { sniffStickerType } from "../stickers/prepareStickerImage";
 import { stickerEmojiList } from "../stickers/stickerEmoji";
-import type { TelegramSetEntry } from "./TelegramImportState";
+import type { TelegramFileEntry, TelegramSetEntry } from "./TelegramImportState";
 
 /** Telegram's stickers are 512 px on their longer side; a sticker without its size is taken as that. */
 const STICKER_SIDE = 512;
@@ -26,9 +26,34 @@ function kindOf(mimetype: string): TelegramStickerKind | undefined {
 }
 
 /**
+ * A sticker of the user's Telegram account, with the file downloaded for it, as the bot's zip would give it.
+ *
+ * @param take - Takes its downloaded file, once, or null.
+ * @returns the sticker, or null when it wasn't downloaded or its file isn't what Telegram says
+ */
+export async function telegramSticker(
+    sticker: TelegramFileEntry,
+    take: (id: string) => Promise<Blob | null>,
+): Promise<ZipSticker | null> {
+    const kind = kindOf(sticker.mimetype);
+    const file = kind ? await take(sticker.id) : null;
+    if (!kind || !file) return null;
+    const blob = new Blob([file], { type: STICKER_KIND_TYPES[kind] });
+    if ((await sniffStickerType(blob)) !== STICKER_KIND_TYPES[kind]) return null;
+    return {
+        documentId: sticker.id,
+        blob,
+        kind,
+        emoji: stickerEmojiList(sticker.emoji),
+        width: sticker.width ?? STICKER_SIDE,
+        height: sticker.height ?? STICKER_SIDE,
+    };
+}
+
+/**
  * A sticker set of the user's Telegram account, with the files downloaded for it, as the bot's zip would give it, for
- * the same import ({@link importStickerSet}). Stickers that weren't downloaded, or whose file isn't what Telegram says,
- * are counted and left out.
+ * the same import ({@link importStickerSet}). Stickers that can't be read (see {@link telegramSticker}) are counted and
+ * left out.
  *
  * @param take - Takes a sticker's downloaded file, once, or null.
  * @returns the set, or null when none of its stickers can be read
@@ -39,21 +64,10 @@ export async function telegramStickerSet(
 ): Promise<ParsedStickerZip | null> {
     const stickers: ZipSticker[] = [];
     let skipped = 0;
-    for (const sticker of set.stickers ?? []) {
-        const kind = kindOf(sticker.mimetype);
-        const file = kind ? await take(sticker.id) : null;
-        const blob = kind && file ? new Blob([file], { type: STICKER_KIND_TYPES[kind] }) : null;
-        if (!kind || !blob || (await sniffStickerType(blob)) !== STICKER_KIND_TYPES[kind]) {
-            skipped++;
-            continue;
-        }
-        stickers.push({
-            blob,
-            kind,
-            emoji: stickerEmojiList(sticker.emoji),
-            width: sticker.width ?? STICKER_SIDE,
-            height: sticker.height ?? STICKER_SIDE,
-        });
+    for (const entry of set.stickers ?? []) {
+        const sticker = await telegramSticker(entry, take);
+        if (sticker) stickers.push(sticker);
+        else skipped++;
     }
     if (stickers.length === 0) return null;
     return {

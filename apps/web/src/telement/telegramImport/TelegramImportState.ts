@@ -41,6 +41,8 @@ export interface TelegramSetEntry {
 /** What the user's Telegram account has to import. */
 export interface TelegramLibrary {
     gifs: TelegramFileEntry[];
+    /** The favorite stickers, the newest first, of installed sets and others. */
+    favorites: TelegramFileEntry[];
     stickerSets: TelegramSetEntry[];
     /** Listed for a later feature; not imported yet. */
     emojiSets: TelegramSetEntry[];
@@ -61,13 +63,23 @@ export interface TelegramImportError {
 /** What the user chose to import. */
 export interface TelegramImportChoice {
     gifs: boolean;
+    favorites: boolean;
     /** IDs of sticker sets. */
     sets: string[];
+}
+
+/** How importing the favorite stickers went. */
+export interface FavoriteImportResult {
+    added: number;
+    failed: number;
+    /** Those the favorites had no room for. */
+    leftOut: number;
 }
 
 /** How an import went. */
 export interface TelegramImportResult {
     gifs: GifImportResult;
+    favorites: FavoriteImportResult;
     /** Sticker sets saved, and those that couldn't be read or whose review was closed without saving. */
     sets: { imported: number; failed: number };
 }
