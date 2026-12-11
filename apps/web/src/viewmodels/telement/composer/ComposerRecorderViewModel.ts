@@ -40,6 +40,8 @@ import {
 } from "../../../telement/video-notes/VideoNoteRecorder";
 import { sendVideoNote } from "../../../telement/video-notes/sendVideoNote";
 import { showRecorderError } from "../../../telement/video-notes/showRecorderError";
+import { askForRecordingAccess, getRecordingAccess } from "../../../telement/video-notes/recordingAccess";
+import { type MediaAccessKind } from "../../../BasePlatform";
 import { showHoldLongerToast } from "../../../telement/video-notes/holdLongerToast";
 import { VideoNoteBodyViewModel } from "../message-body/VideoNoteBodyViewModel";
 
@@ -90,6 +92,12 @@ function formatAnnouncedTime(seconds: number): string {
     return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
+/** What each mode records with. */
+const DEVICES: Record<RecordMode, MediaAccessKind[]> = {
+    [RecordMode.VOICE]: ["microphone"],
+    [RecordMode.VIDEO]: ["camera", "microphone"],
+};
+
 /** How the mode was switched, which decides what the hint after it says. */
 type SwitchedBy = "pointer" | "keyboard" | "shortcut";
 
@@ -109,6 +117,9 @@ interface Press {
  * or a click elsewhere asks whether to discard it. Enter or Space on the button starts a locked recording. A locked
  * voice recording can be stopped for review in Element's voice message tile. A video message stops at a minute and
  * waits to be sent.
+ *
+ * The user is asked for the camera and microphone before either is needed: switching to a mode asks for what it records
+ * with, and so does recording, which then only starts at the next press, never from behind the system's question.
  */
 export class ComposerRecorderViewModel
     extends BaseViewModel<ComposerRecorderViewSnapshot, ComposerRecorderViewModelProps>
@@ -124,6 +135,8 @@ export class ComposerRecorderViewModel
     private modeHintTimer: ReturnType<typeof setTimeout> | null = null;
     private announcedSeconds = 0;
     private askingToDiscard = false;
+    /** While it is being found out whether a mode's devices can be used, the user being asked if need be. */
+    private checkingAccess = false;
 
     public constructor(props: ComposerRecorderViewModelProps) {
         const mode = ComposerRecorderViewModel.storedMode();
@@ -219,7 +232,7 @@ export class ComposerRecorderViewModel
     }
 
     public onPressStart = (x: number, y: number): void => {
-        if (this.phase !== RecordPhase.IDLE || this.press) return;
+        if (this.phase !== RecordPhase.IDLE || this.press || this.checkingAccess) return;
         this.hideModeHint();
         this.press = { x, y, holdTimer: setTimeout(this.onHold, HOLD_MS) };
     };
@@ -249,7 +262,7 @@ export class ComposerRecorderViewModel
         if (!press) return;
         this.forgetPress();
         if (press.holdTimer) {
-            this.toggleMode("pointer");
+            void this.toggleMode("pointer");
         } else if (this.phase === RecordPhase.HOLDING) {
             void this.send();
         }
@@ -262,13 +275,13 @@ export class ComposerRecorderViewModel
     };
 
     public onKeyboardStart = (): void => {
-        if (this.phase !== RecordPhase.IDLE || this.press) return;
+        if (this.phase !== RecordPhase.IDLE || this.press || this.checkingAccess) return;
         this.hideModeHint();
         void this.start(true);
     };
 
     public onToggleMode = (): void => {
-        if (this.phase === RecordPhase.IDLE) this.toggleMode("keyboard");
+        if (this.phase === RecordPhase.IDLE && !this.checkingAccess) void this.toggleMode("keyboard");
     };
 
     /**
@@ -276,8 +289,8 @@ export class ComposerRecorderViewModel
      * @returns whether it switched, which it doesn't while the button is pressed or records.
      */
     public onSwitchShortcut = (): boolean => {
-        if (this.phase !== RecordPhase.IDLE || this.press) return false;
-        this.toggleMode("shortcut");
+        if (this.phase !== RecordPhase.IDLE || this.press || this.checkingAccess) return false;
+        void this.toggleMode("shortcut");
         return true;
     };
 
@@ -344,15 +357,63 @@ export class ComposerRecorderViewModel
         this.press = null;
     }
 
-    private toggleMode(by: SwitchedBy): void {
+    /** Switches to the other mode once its devices can be used, or says why they can't be. */
+    private async toggleMode(by: SwitchedBy): Promise<void> {
         const mode = this.mode === RecordMode.VIDEO ? RecordMode.VOICE : RecordMode.VIDEO;
+        if ((await this.checkAccess(mode)) === "denied" || this.isDisposed) return;
+
         void SettingsStore.setValue("VideoNotes.recordVideo", null, SettingLevel.DEVICE, mode === RecordMode.VIDEO);
         this.snapshot.merge({
             ...ComposerRecorderViewModel.idleSnapshot(mode),
             mode,
             label: ComposerRecorderViewModel.label(mode),
-            ...ComposerRecorderViewModel.switchedHint(mode, by),
         });
+        this.showModeHint(by);
+    }
+
+    /**
+     * Finds out whether the mode's devices can be used, asking the user where the system wants that.
+     * @returns whether they can be used: "asked" if the user just allowed it. If not, the user has been told why.
+     */
+    private async checkAccess(mode: RecordMode): Promise<"granted" | "asked" | "denied"> {
+        const kinds = DEVICES[mode];
+        this.checkingAccess = true;
+        try {
+            const access = await getRecordingAccess(kinds);
+            if (access === "granted") return "granted";
+            // The system's question takes the pointer, so the button wouldn't hear that it was let go
+            this.forgetPress();
+            if (access === "denied") throw new VideoNoteRecorderError("permission-denied");
+            await askForRecordingAccess(kinds);
+            return "asked";
+        } catch (error) {
+            logger.warn("Unable to use the camera or microphone", error);
+            const reason = error instanceof VideoNoteRecorderError ? error.reason : "failed";
+            if (mode === RecordMode.VIDEO) void showRecorderError(reason);
+            else if (reason === "no-device") ComposerRecorderViewModel.showNoMicrophone();
+            else ComposerRecorderViewModel.showMicrophoneError();
+            return "denied";
+        } finally {
+            this.checkingAccess = false;
+        }
+    }
+
+    private static showMicrophoneError(): void {
+        Modal.createDialog(ErrorDialog, {
+            title: _t("voip|unable_to_access_audio_input_title"),
+            description: _t("voip|unable_to_access_audio_input_description"),
+        });
+    }
+
+    private static showNoMicrophone(): void {
+        Modal.createDialog(ErrorDialog, {
+            title: _t("voip|no_audio_input_title"),
+            description: _t("voip|no_audio_input_description"),
+        });
+    }
+
+    private showModeHint(by: SwitchedBy): void {
+        this.snapshot.merge(ComposerRecorderViewModel.switchedHint(this.mode, by));
         if (this.modeHintTimer) clearTimeout(this.modeHintTimer);
         this.modeHintTimer = setTimeout(() => this.hideModeHint(), MODE_HINT_MS);
     }
@@ -365,6 +426,18 @@ export class ComposerRecorderViewModel
 
     private async start(locked: boolean): Promise<void> {
         const mode = this.mode;
+        const access = await this.checkAccess(mode);
+        if (this.isDisposed || access === "denied") return;
+        if (access === "asked") {
+            // Allowed just now: how to record, rather than a recording that starts as the question closes
+            this.showModeHint(locked ? "keyboard" : "pointer");
+            return;
+        }
+        if (!locked && !this.press) {
+            showHoldLongerToast();
+            return;
+        }
+
         this.announcedSeconds = 0;
         this.snapshot.merge({
             ...ComposerRecorderViewModel.idleSnapshot(mode),
@@ -428,24 +501,15 @@ export class ComposerRecorderViewModel
     }
 
     private async startVoice(): Promise<boolean> {
-        const accessError = (): void => {
-            Modal.createDialog(ErrorDialog, {
-                title: _t("voip|unable_to_access_audio_input_title"),
-                description: _t("voip|unable_to_access_audio_input_description"),
-            });
-        };
         try {
             const devices = await MediaDeviceHandler.getDevices();
             if (!devices?.[MediaDeviceKindEnum.AudioInput]?.length) {
-                Modal.createDialog(ErrorDialog, {
-                    title: _t("voip|no_audio_input_title"),
-                    description: _t("voip|no_audio_input_description"),
-                });
+                ComposerRecorderViewModel.showNoMicrophone();
                 return false;
             }
         } catch (error) {
             logger.error("Error getting devices: ", error);
-            accessError();
+            ComposerRecorderViewModel.showMicrophoneError();
             return false;
         }
         if (this.isDisposed || this.phase === RecordPhase.IDLE) return false;
@@ -464,7 +528,7 @@ export class ComposerRecorderViewModel
             return true;
         } catch (error) {
             logger.error("Error starting recording: ", error);
-            accessError();
+            ComposerRecorderViewModel.showMicrophoneError();
             this.voiceRecording = null;
             void VoiceRecordingStore.instance.disposeRecording(id);
             return false;

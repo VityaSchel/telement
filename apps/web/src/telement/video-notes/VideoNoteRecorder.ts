@@ -110,7 +110,8 @@ export function chooseVideoNoteMimeType(): string | undefined {
     return MIME_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
 }
 
-function errorReason(error: unknown): VideoNoteRecorderErrorReason {
+/** Why the browser didn't open the camera or microphone. */
+export function errorReason(error: unknown): VideoNoteRecorderErrorReason {
     if (error instanceof DOMException) {
         if (error.name === "NotAllowedError" || error.name === "SecurityError") return "permission-denied";
         if (error.name === "NotFoundError" || error.name === "OverconstrainedError") return "no-device";

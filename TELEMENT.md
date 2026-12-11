@@ -1141,6 +1141,11 @@ Do not repeat:
       at 64 kbit/s, or Opus where Chromium has no AAC encoder (Linux), in MP4; WebM, which Apple's players can't play,
       is never recorded. The note's thumbnail is its first frame as a 512px JPEG, with a blurhash made
       with the circle's average color in the corners, so that the black doesn't darken it.
+    - **Permission first** (2026-12-11, `recordingAccess`): switching to a mode and recording look up whether its devices
+      can be used, from the system on macOS and Windows and from the browser elsewhere, without opening them. Where the
+      user hasn't been asked yet, they are asked then: the button switches once they allow it, and a recording starts
+      only at the next press, after the hint about holding, as the system's question takes the pointer. A refusal is
+      explained without the recording stage showing.
     - **Chromium's MP4 is fragmented**, with lengths that only it reads right: Firefox, Media3 (Element X Android) and
       others take the first fragment's length for the whole and can't seek. `flattenMp4` rewrites it, without
       re-encoding, into `ftyp moov mdat` with each track's sample tables and lengths taken from the fragments (about
@@ -2973,6 +2978,7 @@ Deferred work:
 | 2026-12-10 | The offline device is in Settings › Encryption, where Element moved it, and no longer at the end of the Devices tab.                            | [Upstream merge log](#upstream-merge-log)                                            |
 | 2026-12-11 | The Windows app comes with Microsoft's `VCRUNTIME140.dll`, so that search in encrypted rooms works on a clean Windows.                          | [Building](#building)                                                                |
 | 2026-12-11 | Video messages hold only the circle people see, on black: what the camera sees around it never reaches a file.                                  | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-11 | The camera and microphone are asked for before switching to video or recording, which then starts at the next press.                            | [Video messages](#video-messages-round-video-notes)                                  |
 
 ## Upstream merge log
 

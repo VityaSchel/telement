@@ -284,13 +284,15 @@ describe("MessageComposer", () => {
                 await SettingsStore.setValue("VideoNotes.recordVideo", null, SettingLevel.DEVICE, false);
             });
 
-            it("switches the record button of the composer in the same timeline", () => {
+            it("switches the record button of the composer in the same timeline", async () => {
+                // Both devices can be used already, so nobody is asked
+                mockPlatformPeg({ getMediaAccessStatus: vi.fn().mockResolvedValue("granted") });
                 wrapAndRender({ room });
                 expect(screen.getByRole("button", { name: "Voice message" })).toBeInTheDocument();
 
                 act(() => dis.dispatch({ action: "switch_record_mode", context: TimelineRenderingType.Room }, true));
 
-                expect(screen.getByRole("button", { name: "Video message" })).toBeInTheDocument();
+                expect(await screen.findByRole("button", { name: "Video message" })).toBeInTheDocument();
                 expect(screen.getByRole("status")).toHaveTextContent("Switched to video messages");
                 expect(SettingsStore.getValue("VideoNotes.recordVideo")).toBe(true);
             });

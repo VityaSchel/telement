@@ -24,6 +24,7 @@ import { RecordingState } from "../../../audio/VoiceRecording";
 import { sendVideoNote } from "../../../telement/video-notes/sendVideoNote";
 import { showRecorderError } from "../../../telement/video-notes/showRecorderError";
 import { showHoldLongerToast } from "../../../telement/video-notes/holdLongerToast";
+import { askForRecordingAccess, getRecordingAccess } from "../../../telement/video-notes/recordingAccess";
 import {
     VideoNoteRecorderError,
     VideoNoteRecorderEvent,
@@ -71,6 +72,10 @@ vi.mock("../../../telement/video-notes/VideoNoteRecorder", async (importOriginal
 vi.mock("../../../telement/video-notes/sendVideoNote", () => ({ sendVideoNote: vi.fn() }));
 vi.mock("../../../telement/video-notes/showRecorderError", () => ({ showRecorderError: vi.fn() }));
 vi.mock("../../../telement/video-notes/holdLongerToast", () => ({ showHoldLongerToast: vi.fn() }));
+vi.mock("../../../telement/video-notes/recordingAccess", () => ({
+    getRecordingAccess: vi.fn(),
+    askForRecordingAccess: vi.fn(),
+}));
 
 describe("ComposerRecorderViewModel", () => {
     let client: MatrixClient;
@@ -89,6 +94,11 @@ describe("ComposerRecorderViewModel", () => {
         });
     }
 
+    /** Lets the view model find out whether it can use the camera and microphone. */
+    async function settle(): Promise<void> {
+        await vi.advanceTimersByTimeAsync(0);
+    }
+
     async function hold(): Promise<void> {
         vm.onPressStart(100, 100);
         await vi.advanceTimersByTimeAsync(350);
@@ -97,6 +107,8 @@ describe("ComposerRecorderViewModel", () => {
     beforeEach(() => {
         vi.useFakeTimers();
         recorders.length = 0;
+        vi.mocked(getRecordingAccess).mockReset().mockResolvedValue("granted");
+        vi.mocked(askForRecordingAccess).mockReset().mockResolvedValue(undefined);
         client = stubClient();
         room = mkStubRoom("!room:example.org", "Room", client);
         recordVideo = true;
@@ -148,6 +160,7 @@ describe("ComposerRecorderViewModel", () => {
             vm.onPressStart(100, 100);
             await vi.advanceTimersByTimeAsync(200);
             vm.onPressEnd();
+            await settle();
 
             expect(SettingsStore.setValue).toHaveBeenCalledWith(
                 "VideoNotes.recordVideo",
@@ -166,6 +179,7 @@ describe("ComposerRecorderViewModel", () => {
 
             vm.onPressStart(100, 100);
             vm.onPressEnd();
+            await settle();
             expect(vm.getSnapshot()).toMatchObject({
                 mode: RecordMode.VIDEO,
                 modeHint: "Hold to record video. Click to switch to voice.",
@@ -183,16 +197,138 @@ describe("ComposerRecorderViewModel", () => {
             expect(recorders).toHaveLength(0);
         });
 
-        it("says nothing to screen readers, as the tooltip shows the hint", () => {
+        it("says nothing to screen readers, as the tooltip shows the hint", async () => {
             vm.onPressStart(100, 100);
             vm.onPressEnd();
+            await settle();
+            expect(vm.getSnapshot().modeHint).toBeDefined();
             expect(vm.getSnapshot().modeAnnouncement).toBeUndefined();
         });
+    });
+
+    describe("before the user has allowed the camera and microphone", () => {
+        beforeEach(() => {
+            vi.mocked(getRecordingAccess).mockResolvedValue("ask");
+        });
+
+        it("asks for them when switching to video, and switches once they are allowed", async () => {
+            recordVideo = false;
+            createVm();
+            const question = Promise.withResolvers<void>();
+            vi.mocked(askForRecordingAccess).mockReturnValue(question.promise);
+
+            vm.onPressStart(100, 100);
+            vm.onPressEnd();
+            await settle();
+            expect(askForRecordingAccess).toHaveBeenCalledExactlyOnceWith(["camera", "microphone"]);
+            expect(vm.getSnapshot()).toMatchObject({ mode: RecordMode.VOICE, recording: false });
+
+            question.resolve();
+            await settle();
+            expect(vm.getSnapshot()).toMatchObject({
+                mode: RecordMode.VIDEO,
+                modeHint: "Hold to record video. Click to switch to voice.",
+            });
+        });
+
+        it("stays with voice and says how to allow them when the user doesn't", async () => {
+            recordVideo = false;
+            createVm();
+            vi.mocked(askForRecordingAccess).mockRejectedValue(new VideoNoteRecorderError("permission-denied"));
+
+            vm.onToggleMode();
+            await settle();
+
+            expect(showRecorderError).toHaveBeenCalledExactlyOnceWith("permission-denied");
+            expect(vm.getSnapshot().mode).toBe(RecordMode.VOICE);
+            expect(SettingsStore.setValue).not.toHaveBeenCalled();
+        });
+
+        it("asks before recording, which starts only at the next press", async () => {
+            const question = Promise.withResolvers<void>();
+            vi.mocked(askForRecordingAccess).mockReturnValue(question.promise);
+
+            await hold();
+            expect(askForRecordingAccess).toHaveBeenCalledOnce();
+            expect(vm.getSnapshot()).toMatchObject({ phase: RecordPhase.IDLE, recording: false });
+            // The question is open: the button does nothing
+            await hold();
+            vm.onKeyboardStart();
+            vm.onToggleMode();
+            expect(vm.onSwitchShortcut()).toBe(false);
+            expect(askForRecordingAccess).toHaveBeenCalledOnce();
+
+            vi.mocked(getRecordingAccess).mockResolvedValue("granted");
+            question.resolve();
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(recorders).toHaveLength(0);
+            expect(vm.getSnapshot()).toMatchObject({
+                recording: false,
+                modeHint: "Hold to record video. Click to switch to voice.",
+            });
+
+            await hold();
+            expect(vm.getSnapshot()).toMatchObject({ phase: RecordPhase.HOLDING, recording: true });
+        });
+
+        it("explains how to record from the keyboard once Enter has asked", async () => {
+            vm.onKeyboardStart();
+            await settle();
+
+            expect(recorders).toHaveLength(0);
+            expect(vm.getSnapshot()).toMatchObject({
+                phase: RecordPhase.IDLE,
+                modeAnnouncement: "Press Enter to record video. Press an arrow key to switch to voice.",
+            });
+        });
+
+        it("only asks for the microphone to record voice, and says so when it isn't allowed", async () => {
+            vi.spyOn(Modal, "createDialog").mockReturnValue({ finished: Promise.resolve([]), close: vi.fn() });
+            recordVideo = false;
+            createVm();
+            vi.mocked(askForRecordingAccess).mockRejectedValue(new VideoNoteRecorderError("permission-denied"));
+
+            await hold();
+
+            expect(askForRecordingAccess).toHaveBeenCalledExactlyOnceWith(["microphone"]);
+            expect(Modal.createDialog).toHaveBeenCalledExactlyOnceWith(
+                expect.anything(),
+                expect.objectContaining({ title: "Unable to access your microphone" }),
+            );
+            expect(vm.getSnapshot().recording).toBe(false);
+        });
+    });
+
+    it("doesn't show the recording stage or ask again where the system denies the camera", async () => {
+        vi.mocked(getRecordingAccess).mockResolvedValue("denied");
+        const phases: RecordPhase[] = [];
+        vm.subscribe(() => phases.push(vm.getSnapshot().phase));
+
+        await hold();
+
+        expect(showRecorderError).toHaveBeenCalledExactlyOnceWith("permission-denied");
+        expect(askForRecordingAccess).not.toHaveBeenCalled();
+        expect(phases).not.toContain(RecordPhase.HOLDING);
+        expect(recorders).toHaveLength(0);
+    });
+
+    it("says to hold longer when let go while access is being looked up", async () => {
+        const lookup = Promise.withResolvers<"granted">();
+        vi.mocked(getRecordingAccess).mockReturnValue(lookup.promise);
+
+        await hold();
+        vm.onPressEnd();
+        lookup.resolve("granted");
+        await settle();
+
+        expect(showHoldLongerToast).toHaveBeenCalledOnce();
+        expect(recorders).toHaveLength(0);
     });
 
     describe("the arrow keys on the button, or assistive technology", () => {
         it("switch between video and voice, saying how to record and switch from the keyboard", async () => {
             vm.onToggleMode();
+            await settle();
 
             expect(SettingsStore.setValue).toHaveBeenCalledWith(
                 "VideoNotes.recordVideo",
@@ -209,6 +345,7 @@ describe("ComposerRecorderViewModel", () => {
             });
 
             vm.onToggleMode();
+            await settle();
             expect(vm.getSnapshot()).toMatchObject({
                 mode: RecordMode.VIDEO,
                 label: "Video message",
@@ -220,7 +357,9 @@ describe("ComposerRecorderViewModel", () => {
 
         it("take the hint away once a recording starts", async () => {
             vm.onToggleMode();
+            await settle();
             vm.onToggleMode();
+            await settle();
             expect(vm.getSnapshot().modeHint).toBeDefined();
             vm.onKeyboardStart();
             await vi.advanceTimersByTimeAsync(0);
@@ -234,8 +373,9 @@ describe("ComposerRecorderViewModel", () => {
     });
 
     describe("the room's shortcut", () => {
-        it("switches between video and voice, naming the mode and telling screen readers", () => {
+        it("switches between video and voice, naming the mode and telling screen readers", async () => {
             expect(vm.onSwitchShortcut()).toBe(true);
+            await settle();
 
             expect(SettingsStore.setValue).toHaveBeenCalledWith(
                 "VideoNotes.recordVideo",
@@ -249,6 +389,7 @@ describe("ComposerRecorderViewModel", () => {
                 modeAnnouncement: "Switched to voice messages",
             });
             vm.onSwitchShortcut();
+            await settle();
             expect(vm.getSnapshot()).toMatchObject({
                 mode: RecordMode.VIDEO,
                 modeHint: "Video message",
