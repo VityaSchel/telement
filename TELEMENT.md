@@ -789,30 +789,39 @@ electron-builder with `VARIANT_PATH=telement/release/build.json`. Extra argument
 
 ### Updates
 
-From 1.12.37-1 (2026-12-07), Desktop updates itself from the latest release on
-Forgejo. An earlier version has no feed, so it is updated by hand once.
+From 1.12.37-1 (2026-12-07), Desktop updates itself from the latest release on Forgejo. An earlier version has no
+feed, so it is updated by hand once. From the version after 1.12.37-1 (decided 2026-12-12, the user's design), it
+installs only releases signed with Telement's own minisign key.
 
-- `update_base_url` in `telement/release/config.json` is
-  `https://git.hloth.dev/valegram/telement/releases/download/latest/`, where Forgejo serves the files of the newest
-  release that isn't a draft or a prerelease (`/releases/latest/download/` doesn't exist). The feeds are files of
-  every release with names that never change; they point at the release's other files by its tag, which stay where
-  they are when newer releases come out. `src/telement/updateFeed.ts` picks the feed of the platform and architecture.
-- **macOS:** Electron's updater (Squirrel.Mac) reads `telement-macos-arm64.json` or `telement-macos-x86_64.json`, in
-  Squirrel's JSON format: `currentRelease`, and under the same version `updateTo.url`, the zip. It updates when
-  `currentRelease` is above the app's version (a numeric comparison) and the new app is signed by the same Developer ID.
-- **Windows:** Electron's updater only knows Squirrel.Windows, and Telement's installer is NSIS, so
-  `src/telement/nsisUpdater.ts` updates with electron-updater's NSIS updater (generic provider) behind the events
-  `updater.ts` already handles. It reads `telement-windows-x86_64.yml` (its channel), downloads the installer, checks
-  its SHA-512 against the feed and runs it silently (`--updated /S --force-run`); the installer installs per user, so
-  nothing asks for admin rights. electron-updater checks the installer's signature only against a `publisherName` in
-  `resources/app-update.yml`, which electron-builder writes only for signed builds, so unsigned updates install.
-  `packaging.ts` gives Windows builds a publish configuration only so that electron-builder writes that
-  `app-update.yml`, where electron-updater finds the name of its cache directory (`telement-desktop-updater`); nothing
-  is published. The app unpacked from the zip doesn't update, as an installer would install a second copy: only an app
-  with `Uninstall Telement.exe` next to it does.
+- **Finding a release:** `update_base_url` in `telement/release/config.json` is Forgejo's API for the latest release,
+  `https://git.hloth.dev/api/v1/repos/valegram/telement/releases/latest` (the newest that isn't a draft or a
+  prerelease). `src/telement/forgejoUpdater.ts` reads its tag (`telement-v<version>`), and updates when that version
+  is above the app's, compared by its four numbers, to this platform's file: `telement-v<version>-macos-arm64.zip`,
+  `-macos-x86_64.zip` or `-windows-x86_64-setup.exe`. A release whose file has no `.minisig` beside it is refused.
+- **Checking it:** the file and its `.minisig` download to `Updates` in the profile's folder, checked against the size
+  Forgejo lists. The media helper's `verify` command (`native/telement-media/src/verify.rs`, the `minisign-verify`
+  crate, as Electron's BoringSSL has no BLAKE2b for minisign's signatures) checks the signature against the public key
+  built into the app (`src/telement/updateKey.ts`, the second line of `telement/release/minisign.pub`), and that the
+  signature's trusted comment names the file (`file:<name>`), so that a release signed under another version's name
+  doesn't pass for this one. A file that fails is deleted and the check reports an error; nothing else installs it.
+  Forgejo alone can't push an update: a stolen account or token has no signing key. A tag's signature would prove
+  nothing of the binaries, as the builds aren't reproducible.
+- **macOS:** the verified zip goes to Electron's updater (Squirrel.Mac) through a server on 127.0.0.1 that serves only
+  a feed in Squirrel's JSON format and that zip, so Squirrel still checks that the new app is signed with the same
+  Developer ID. The update counts as downloaded once Squirrel has it ready.
+- **Windows:** the installer is NSIS, which Electron's updater doesn't know. Once the app quits, the updater runs the
+  verified installer silently (`--updated /S --force-run`), as electron-updater did up to 1.12.37-1; it installs per
+  user, so nothing asks for admin rights. The app unpacked from the zip doesn't update, as an installer would install
+  a second copy: only an app with `Uninstall Telement.exe` next to it does.
 - Both check 30 seconds after start and then every hour, and "Check for update" in Settings › Help & about checks at
-  once. The update downloads in the background, then the update toast offers it, with "See changes" when the release
-  has notes; Update restarts into it, and quitting installs it as well.
+  once. The update downloads in the background, then the update toast offers it, with "See changes" showing the
+  release's notes above its checksums; Update restarts into it, and quitting installs it as well.
+- **Installs up to 1.12.37-1** read the feeds of the latest release, `telement-macos-arm64.json`,
+  `telement-macos-x86_64.json` and `telement-windows-x86_64.yml` under
+  `https://git.hloth.dev/valegram/telement/releases/download/latest/` (Squirrel.Mac on macOS; electron-updater, which
+  checks the installer's SHA-512 in the feed, on Windows). Every release keeps those feeds until nobody runs those
+  versions, so that they still update, once, to a version that checks signatures. `src/telement/updateFeed.ts` and
+  `release.test.ts` keep how they read them.
 - **Linux:** Electron has no updater there. The deb is in Forgejo's apt repository of the valegram organization
   (distribution `stable`, component `main`), which apt updates with the rest of the system:
 
@@ -826,27 +835,33 @@ Forgejo. An earlier version has no feed, so it is updated by hand once.
 
 - **Releasing:** put the release's files, named as before (`telement-v<version>-macos-arm64.zip` and so on), in one
   directory and run `node apps/desktop/telement/release.ts <directory> --notes <file>`. It refuses a version without
-  the release number, writes the three feeds with the files' URLs under the release's tag, the installer's SHA-512 and
-  size and the notes (plain text, which "See changes" shows as is, so the bullets of the release notes without the
-  signed checksums), and lists what to attach to the release: the files, then the feeds, last, so that `latest` never
-  names a file that isn't there yet. If electron-builder made `<setup>.exe.blockmap`, attach it as
-  `telement-v<version>-windows-x86_64-setup.exe.blockmap`: electron-updater then downloads only the changed blocks
-  of later installers. The script ends with the `curl` that uploads the deb to the apt repository, which needs a
-  Forgejo token that may write packages.
+  the release number or a missing file, signs every file with minisign (`--minisign-key`, by default
+  `~/.minisign/telement.key`; its password is asked once) and checks each signature against
+  `telement/release/minisign.pub`, writes the three feeds for older installs (the files' URLs under the release's
+  tag, the installer's SHA-512 and size, and the notes), and lists what to attach to the release: the files and their
+  `.minisig`s, then the feeds, last, so that `latest` never names a file that isn't there yet. If electron-builder made
+  `<setup>.exe.blockmap`, attach it as `telement-v<version>-windows-x86_64-setup.exe.blockmap`. The script ends with
+  the `curl` that uploads the deb to the apt repository, which needs a Forgejo token that may write packages.
+- **The signing key** (2026-12-12, as Configs advised): a minisign key for Telement only, with a password, kept
+  offline on the Mac that makes releases, next to the PGP key, with its backup beside the PGP key's; never in CI.
+  `telement/release/minisign.pub` holds the public key and its key ID, 3CA35A5A2B6C2ACC, which `updateKey.ts` must
+  match (a test checks it). A new key needs a release signed with the old one that brings it, as installed apps trust only theirs.
 - **Testing an update before publishing it:** build and install the release, then build the same commit as the next
-  version (both `package.json` versions, not committed), put its files in a directory under release names and run
-  `release.ts <directory> --file-base http://<address>:8765/`, which points the feeds at that server and writes them
-  only for the files there. Serve the directory (`python3 -m http.server 8765 -d <directory>`) and put
-  `{ "update_base_url": "http://<address>:8765/" }` in the installed app's local config (`config.json` in
-  `~/Library/Application Support/Telement` or `%APPDATA%\Telement`), which Desktop applies over its own. Start the
-  installed app: within a minute the update toast offers the next version; Update restarts into it, and Help & about
-  shows it. Use `localhost` on the Mac, the Mac's address from the Windows machine, and sign the Mac test build
-  (notarizing it isn't needed). Delete the local config afterwards. Update starts the new app
-  without command line options, so in its default profile: with `--profile-dir`, quit the app instead, which installs
-  the update too, and start it again. Tried on 2026-12-11: the signed 1.12.37-1 for macOS, and the installed one on a
-  clean Windows 11, each found, downloaded and installed a local 1.12.37-2. On Windows it took half a minute from
-  Update to the new version, without SmartScreen or an admin prompt, and Defender found nothing. An update that
-  downloads while nobody is signed in shows its toast at the next hourly check, as signing in clears the toasts.
+  version (both `package.json` versions, not committed), put its files in a directory under release names, sign them
+  with `minisign -S -s ~/.minisign/telement.key -m <files>` and serve the directory with a `latest` file in the
+  shape of Forgejo's answer (`tag_name`, `body`, `published_at` and `assets` with each file's `name`,
+  `browser_download_url` under the server and `size`). Put `{ "update_base_url": "http://<address>:8765/latest" }`
+  in the installed app's local config (`config.json` in `~/Library/Application Support/Telement` or
+  `%APPDATA%\Telement`), which Desktop applies over its own. Start the installed app: within a minute the update toast
+  offers the next version; Update restarts into it, and Help & about shows it. Use `localhost` on the Mac, the Mac's
+  address from the Windows machine, and sign the Mac test build (notarizing it isn't needed). Delete the local config
+  afterwards. Update starts the new app without command line options, so in its default profile: with
+  `--profile-dir`, quit the app instead, which installs the update too, and start it again. For the feeds of older
+  installs, `release.ts <directory> --file-base http://<address>:8765/` writes feeds pointing at the server instead,
+  without signing. Tried on 2026-12-11 with the feeds: the signed 1.12.37-1 for macOS, and the installed one on a clean
+  Windows 11, each found, downloaded and installed a local 1.12.37-2. On Windows it took half a minute from Update to
+  the new version, without SmartScreen or an admin prompt, and Defender found nothing. An update that downloads while
+  nobody is signed in shows its toast at the next hourly check, as signing in clears the toasts.
 
 ### Media helper
 
@@ -3003,6 +3018,7 @@ Deferred work:
 | 2026-12-11 | Favorite stickers import from Telegram too: of a set's pack where there is one, else as stickers on their own.                                  | [GIFs](#gifs)                                                                        |
 | 2026-12-11 | 1.12.37-1's tag, pushed but never published, moves to the release with these changes instead of a 1.12.37-2.                                    | [Versions and release tags](#versions-and-release-tags)                              |
 | 2026-12-11 | Next version: a top panel player, search shortcuts per room and for all rooms, a search field, sticker pack sharing.                            | [Next version](#next-version)                                                        |
+| 2026-12-12 | Desktop installs only releases signed with Telement's minisign key, found through Forgejo's API.                                                | [Updates](#updates)                                                                  |
 
 ## Upstream merge log
 

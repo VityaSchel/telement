@@ -399,9 +399,6 @@ importers:
       electron-store:
         specifier: ^12.0.0
         version: 12.0.0
-      electron-updater:
-        specifier: 6.8.12
-        version: 6.8.12(supports-color@8.1.1)
       electron-window-state:
         specifier: ^5.0.3
         version: 5.0.3
@@ -466,6 +463,9 @@ importers:
       electron-devtools-installer:
         specifier: ^4.0.0
         version: 4.0.0
+      electron-updater:
+        specifier: 6.8.12
+        version: 6.8.12(supports-color@8.1.1)
       matrix-web-i18n:
         specifier: 'catalog:'
         version: 3.6.0(supports-color@8.1.1)

@@ -97,6 +97,8 @@ export default {
             ignoreBinaries: [
                 // Used by the fetch-package script (optional)
                 "gpg",
+                // Signs Telement's releases on the machine that makes them (telement/release.ts)
+                "minisign",
             ],
         },
         "modules": {

@@ -9,7 +9,7 @@
         }
     },
     "brand": "Telement",
-    "update_base_url": "https://git.hloth.dev/valegram/telement/releases/download/latest/",
+    "update_base_url": "https://git.hloth.dev/api/v1/repos/valegram/telement/releases/latest",
     "branding": {
         "auth_header_logo_url": "vector-icons/1024.png",
         "logo_link_url": "https://telement.hloth.dev"

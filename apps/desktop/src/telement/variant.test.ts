@@ -238,7 +238,7 @@ describe("Telement desktop variant", () => {
     });
 
     it("takes updates from Telement's releases, not Element's", () => {
-        expect(config.update_base_url).toMatch(/^https:\/\/git\.hloth\.dev\/valegram\/telement\/releases\//);
+        expect(config.update_base_url).toBe("https://git.hloth.dev/api/v1/repos/valegram/telement/releases/latest");
     });
 
     it("names the homeserver matrix.org even when an offline start can't look it up, like Element's config", () => {
@@ -476,12 +476,9 @@ describe("Telement desktop variant", () => {
 
         // electron-updater finds its cache directory in the app-update.yml that the publish configuration makes
         // electron-builder write. The feed it names is the one updater.ts sets.
-        it("has Windows installers check the feed of the latest release", () => {
-            expect(packaging.win.publish).toEqual({
-                provider: "generic",
-                url: config.update_base_url,
-                channel: "telement-windows-x86_64",
-            });
+        // Telement's own updater finds releases through Forgejo's API, so electron-updater's app-update.yml goes
+        it("writes no electron-updater configuration into the Windows app", () => {
+            expect(packaging.win?.publish).toBeUndefined();
         });
 
         // Seshat loads the build for the architecture that the app runs on, which is the app's own, also under Rosetta

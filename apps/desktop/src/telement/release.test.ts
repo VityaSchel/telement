@@ -12,15 +12,18 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
     aptUploadCommand,
     checkReleaseVersion,
+    LEGACY_FEED_BASE,
     macFeed,
     RELEASE_DOWNLOADS,
     releaseFiles,
     releaseFileUrl,
+    signFiles,
     windowsFeed,
     writeFeeds,
 } from "../../telement/release.ts";
@@ -43,7 +46,7 @@ async function readWindowsFeed(feed: string): Promise<{ requested: string; versi
         },
     };
     const updater = { channel: null, isAddNoCacheQuery: false };
-    const { url } = updateFeedUrl(config.update_base_url, "win32", "x64")!;
+    const { url } = updateFeedUrl(LEGACY_FEED_BASE, "win32", "x64")!;
     const provider = new GenericProvider({ provider: "generic", url, channel: WINDOWS_CHANNEL }, updater as never, {
         executor: executor as never,
         platform: "win32",
@@ -55,8 +58,9 @@ async function readWindowsFeed(feed: string): Promise<{ requested: string; versi
 }
 
 describe("release", () => {
-    it("feeds the app from the files of the latest release on Forgejo", () => {
-        expect(config.update_base_url).toBe(`${RELEASE_DOWNLOADS}latest/`);
+    it("has the app ask Forgejo's API for the latest release, and older apps read the latest release's feeds", () => {
+        expect(config.update_base_url).toBe("https://git.hloth.dev/api/v1/repos/valegram/telement/releases/latest");
+        expect(LEGACY_FEED_BASE).toBe(`${RELEASE_DOWNLOADS}latest/`);
     });
 
     describe("version", () => {
@@ -160,6 +164,40 @@ describe("release", () => {
             fs.writeFileSync(path.join(dir, files.macZip.arm64), "");
             expect(() => writeFeeds(dir, { version: "1.12.37-1", date: DATE })).toThrow(
                 `Missing from ${dir}: ${files.macZip.x86_64}, ${files.windowsSetup}`,
+            );
+        });
+    });
+
+    describe("signFiles", () => {
+        const hasMinisign = spawnSync("minisign", ["-v"]).status === 0;
+        let dir: string;
+
+        beforeEach(() => {
+            dir = fs.mkdtempSync(path.join(os.tmpdir(), "telement-sign-"));
+            // A key without a password, made for this test only
+            spawnSync("minisign", ["-G", "-W", "-f", "-p", "test.pub", "-s", "test.key"], { cwd: dir });
+            fs.writeFileSync(path.join(dir, "a.zip"), "a");
+            fs.writeFileSync(path.join(dir, "b.exe"), "b");
+        });
+
+        afterEach(() => {
+            fs.rmSync(dir, { recursive: true });
+        });
+
+        it.skipIf(!hasMinisign)("signs each file under its own name and checks it against the public key", () => {
+            const key = path.join(dir, "test.key");
+            expect(signFiles(dir, ["a.zip", "b.exe"], key, path.join(dir, "test.pub"))).toEqual([
+                "a.zip.minisig",
+                "b.exe.minisig",
+            ]);
+            expect(fs.readFileSync(path.join(dir, "b.exe.minisig"), "utf8")).toContain("\tfile:b.exe\t");
+        });
+
+        it.skipIf(!hasMinisign)("throws when the signatures aren't the public key's", () => {
+            fs.renameSync(path.join(dir, "test.pub"), path.join(dir, "first.pub"));
+            spawnSync("minisign", ["-G", "-W", "-f", "-p", "other.pub", "-s", "other.key"], { cwd: dir });
+            expect(() => signFiles(dir, ["a.zip"], path.join(dir, "other.key"), path.join(dir, "first.pub"))).toThrow(
+                "minisign -V failed",
             );
         });
     });

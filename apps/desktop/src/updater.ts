@@ -12,8 +12,7 @@ import { _t } from "./language-helper.js";
 import { initialisePromise } from "./ipc.js";
 import { getConfig } from "./config.js";
 import { autoUpdater } from "./telement/autoUpdater.js";
-import { isInstalledByNsis } from "./telement/nsisUpdater.js";
-import { updateFeedUrl } from "./telement/updateFeed.js";
+import { isInstalledByNsis } from "./telement/forgejoUpdater.js";
 
 const UPDATE_POLL_INTERVAL_MS = 60 * 60 * 1000;
 const INITIAL_UPDATE_DELAY_MS = 30 * 1000;
@@ -25,33 +24,9 @@ function installUpdate(): void {
     autoUpdater.quitAndInstall();
 }
 
-// Workaround for Squirrel.Mac wedging auto-restart if latest check for update failed
-// From https://github.com/vector-im/element-web/issues/12433#issuecomment-1508995119
+// Telement: the updater checks the latest release itself and hands Squirrel.Mac only a verified update, once, which
+// avoids the wedged restart that Element worked around here by reading its feed first
 async function safeCheckForUpdate(): Promise<void> {
-    if (process.platform === "darwin") {
-        const feedUrl = autoUpdater.getFeedURL();
-        // On Mac if the user has already downloaded an update but not installed it and
-        // we check again and no additional new update is available the app ends up in a
-        // bad state and doesn't restart after installing any updates that are downloaded.
-        // To avoid this we check manually whether an update is available and call the
-        // autoUpdater.checkForUpdates() when something new is there.
-        try {
-            const res = await fetch(feedUrl);
-            const { currentRelease } = (await res.json()) as { currentRelease: string };
-            const latestVersionDownloaded = latestUpdateDownloaded?.releaseName;
-            console.info(
-                `Latest version from release download: ${currentRelease} (current: ${app.getVersion()}, most recent downloaded ${latestVersionDownloaded}})`,
-            );
-            if (currentRelease === app.getVersion() || currentRelease === latestVersionDownloaded) {
-                ipcChannelSendUpdateStatus(false);
-                return;
-            }
-        } catch (err) {
-            console.error(`Error checking for updates ${feedUrl}`, err);
-            ipcChannelSendUpdateStatus(false);
-            return;
-        }
-    }
     autoUpdater.checkForUpdates();
 }
 
@@ -76,17 +51,11 @@ async function pollForUpdates(): Promise<void> {
 export async function start(updateBaseUrl: string): Promise<void> {
     if (!(await available())) return;
     console.log(`Starting auto update with base URL: ${updateBaseUrl}`);
-    if (!updateBaseUrl.endsWith("/")) {
-        updateBaseUrl = updateBaseUrl + "/";
-    }
 
     try {
-        // Telement: the feeds are assets of the latest release, see telement/updateFeed.ts
-        const feed = updateFeedUrl(updateBaseUrl, process.platform, process.arch);
-
-        if (feed) {
-            console.log(`Update URL: ${feed.url}`);
-            autoUpdater.setFeedURL(feed);
+        // Telement: the Forgejo API's latest release, see telement/forgejoUpdater.ts
+        {
+            autoUpdater.setFeedURL({ url: updateBaseUrl });
             // We check for updates ourselves rather than using 'updater' because we need to
             // do it in the main process (and we don't really need to check every 10 minutes:
             // every hour should be just fine for a desktop app)

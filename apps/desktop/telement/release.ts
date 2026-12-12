@@ -6,24 +6,41 @@ Please see LICENSE files in the repository root for full details.
 */
 
 /**
- * Writes the update feeds of a release next to its files, and lists what to upload.
+ * Signs a release's files with minisign, writes the update feeds of releases up to 1.12.37-1 next to them, and lists
+ * what to upload.
  *
- * Usage: node apps/desktop/telement/release.ts <release directory> [--notes <text file>] [--file-base <URL>]
+ * Usage: node apps/desktop/telement/release.ts <release directory> [--notes <text file>] [--minisign-key <file>]
+ *        [--file-base <URL>]
  *
  * The directory holds the release's files under their release names (`telement-v<version>-macos-arm64.zip` and so
- * on). The version is the one in package.json, which the release was built with. `--file-base` is for testing an
- * update before publishing it: the feeds then point at the files under that URL, and only at those that are there.
+ * on). The version is the one in package.json, which the release was built with. Each file gets a `.minisig` made
+ * with the key (by default `~/.minisign/telement.key`, asked for its password once), checked against
+ * `release/minisign.pub`, which the app's updater installs nothing without. `--file-base` is for testing an update
+ * before publishing it: the feeds then point at the files under that URL, and only at those that are there, and
+ * nothing is signed.
  */
 
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
 import { macFeedAsset, WINDOWS_FEED_ASSET } from "../src/telement/updateFeed.ts";
 
-/** Where the files of each release are, under its tag. `update_base_url` is the latest release's. */
+/** Where the files of each release are, under its tag. */
 export const RELEASE_DOWNLOADS = "https://git.hloth.dev/valegram/telement/releases/download/";
+
+/**
+ * Where releases up to 1.12.37-1 look for their feeds: the latest release's. Later ones ask Forgejo's API for the
+ * latest release and check signatures, but those older installs update only through the feeds, which every release
+ * therefore keeps until nobody runs them.
+ */
+export const LEGACY_FEED_BASE = `${RELEASE_DOWNLOADS}latest/`;
+
+/** The public key whose signatures the app's updater accepts, as a minisign public key file. */
+export const MINISIGN_PUBLIC_KEY_FILE = path.join(import.meta.dirname, "release", "minisign.pub");
 
 /** Forgejo's apt repository of the valegram organization, and where the deb of each release goes in it. */
 const APT_REPOSITORY = "https://git.hloth.dev/api/packages/valegram/debian";
@@ -138,6 +155,21 @@ export function writeFeeds(dir: string, details: FeedDetails, fileBase?: string)
     return written;
 }
 
+/**
+ * Signs each file with minisign, as `<file>.minisig`, asking for the key's password once, and checks every signature
+ * against the public key the app has. Throws when minisign fails or a signature doesn't check out.
+ */
+export function signFiles(dir: string, files: string[], secretKey: string, publicKeyFile: string): string[] {
+    const run = (args: string[], quiet: boolean): void => {
+        const result = spawnSync("minisign", args, { cwd: dir, stdio: quiet ? "pipe" : "inherit" });
+        if (result.error) throw result.error;
+        if (result.status !== 0) throw new Error(`minisign ${args[0]} failed: ${result.stderr ?? ""}`.trim());
+    };
+    run(["-S", "-s", secretKey, "-m", ...files], false);
+    for (const file of files) run(["-V", "-q", "-p", publicKeyFile, "-m", file], true);
+    return files.map((file) => `${file}.minisig`);
+}
+
 /** The command that puts the release's deb in the apt repository, for whoever has a token to upload packages. */
 export function aptUploadCommand(debPath: string): string {
     const upload = `${APT_REPOSITORY}/pool/${APT_DISTRIBUTION}/${APT_COMPONENT}/upload`;
@@ -151,10 +183,14 @@ function readVersion(packageJson: string): string {
 function main(): void {
     const { positionals, values } = parseArgs({
         allowPositionals: true,
-        options: { "notes": { type: "string" }, "file-base": { type: "string" } },
+        options: { "notes": { type: "string" }, "file-base": { type: "string" }, "minisign-key": { type: "string" } },
     });
     const [dir] = positionals;
-    if (!dir) throw new Error("Usage: release.ts <release directory> [--notes <text file>] [--file-base <URL>]");
+    if (!dir) {
+        throw new Error(
+            "Usage: release.ts <release directory> [--notes <text file>] [--minisign-key <file>] [--file-base <URL>]",
+        );
+    }
 
     const desktopDir = path.join(import.meta.dirname, "..");
     const version = readVersion(path.join(desktopDir, "package.json"));
@@ -183,13 +219,19 @@ function main(): void {
         files.tarGz,
     ];
     const missing = assets.filter((file) => !fs.existsSync(path.join(dir, file)));
+    if (missing.length > 0) {
+        for (const file of missing) console.error(`Missing: ${file}`);
+        process.exitCode = 1;
+        return;
+    }
+    const secretKey = values["minisign-key"] ?? path.join(os.homedir(), ".minisign", "telement.key");
+    const signatures = signFiles(dir, assets, secretKey, MINISIGN_PUBLIC_KEY_FILE);
 
-    console.log(`Wrote the feeds of ${version}: ${feeds.join(", ")}`);
+    console.log(`Signed ${assets.length} files and wrote the feeds of ${version}: ${feeds.join(", ")}`);
     console.log(`\nAttach to the release telement-v${version}, the feeds last, so that no feed names a missing file:`);
-    for (const file of [...assets, ...feeds]) console.log(`  ${file}${missing.includes(file) ? "  (missing)" : ""}`);
+    for (const file of [...assets, ...signatures, ...feeds]) console.log(`  ${file}`);
     console.log("\nThen put the deb in the apt repository:");
     console.log(`  ${aptUploadCommand(path.join(dir, files.deb))}`);
-    if (missing.length > 0) process.exitCode = 1;
 }
 
 if (fs.realpathSync(process.argv[1]) === import.meta.filename) main();
