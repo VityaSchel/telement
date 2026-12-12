@@ -23,6 +23,7 @@ grammers-tl-types = "0.12"
 tokio = { version = "1", features = ["macros", "rt", "signal", "sync", "time"] }
 base64 = "0.22"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+minisign-verify = "0.3"
 
 [profile.release]
 codegen-units = 1
