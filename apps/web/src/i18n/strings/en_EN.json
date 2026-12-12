@@ -1987,13 +1987,11 @@
         "room_content": "Room content",
         "room_is_low_priority": "This is a low priority room",
         "search": {
-            "all_rooms_button": "Search all rooms",
             "placeholder": "Search messages…",
             "summary": {
                 "one": "1 result found for “<query/>”",
                 "other": "%(count)s results found for “<query/>”"
-            },
-            "this_room_button": "Search this room"
+            }
         },
         "unknown_status_code_for_timeline_jump": "unknown status code",
         "unread_notifications_predecessor": {

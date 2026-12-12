@@ -114,7 +114,7 @@ import { LargeLoader } from "./LargeLoader";
 import { isVideoRoom } from "../../utils/video-rooms";
 import { SDKContext } from "../../contexts/SDKContext";
 import { RoomSearchView } from "./RoomSearchView";
-import eventSearch, { type SearchInfo, SearchScope, searchPagination } from "../../Searching";
+import eventSearch, { type SearchInfo, searchPagination } from "../../Searching";
 import { WidgetType } from "../../widgets/WidgetType";
 import WidgetUtils from "../../utils/WidgetUtils";
 import { shouldEncryptRoomWithSingle3rdPartyInvite } from "../../utils/room/shouldEncryptRoomWithSingle3rdPartyInvite";
@@ -1872,8 +1872,8 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
             });
     }
 
-    private onSearch = (term: string, scope = SearchScope.Room): void => {
-        const roomId = scope === SearchScope.Room ? this.getRoomId() : undefined;
+    private onSearch = (term: string): void => {
+        const roomId = this.getRoomId();
         debuglog("sending search request");
         const abortController = new AbortController();
         const promise = eventSearch(this.context.client!, term, roomId, abortController.signal);
@@ -1887,15 +1887,10 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
                 searchId: new Date().getTime(),
                 roomId,
                 term,
-                scope,
                 promise,
                 abortController,
             },
         });
-    };
-
-    private onSearchScopeChange = (scope: SearchScope): void => {
-        this.onSearch(this.state.search?.term ?? "", scope);
     };
 
     private onSearchUpdate = (inProgress: boolean, searchResults: ISearchResults | null, error: Error | null): void => {
@@ -2608,7 +2603,6 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
                         searchInfo={this.state.search}
                         onSearchChange={this.onSearchChange}
                         onCancelClick={this.leaveSearch}
-                        onSearchScopeChange={this.onSearchScopeChange}
                         onStepResult={this.onStepSearchResult}
                         onShowResults={this.onShowSearchResults}
                         isRoomEncrypted={isRoomEncrypted}
@@ -2717,7 +2711,6 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
                     key={this.state.search.searchId}
                     ref={this.searchResultsPanel}
                     term={this.state.search.term}
-                    scope={this.state.search.scope}
                     promise={this.state.search.promise}
                     inProgress={!!this.state.search.inProgress}
                     className={this.messagePanelClassNames}

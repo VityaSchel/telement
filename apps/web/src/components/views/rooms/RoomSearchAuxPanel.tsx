@@ -15,7 +15,7 @@ import { SearchFieldView } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../languageHandler";
 import SearchWarning, { WarningKind } from "../elements/SearchWarning";
-import { type SearchInfo, SearchScope } from "../../../Searching";
+import { type SearchInfo } from "../../../Searching";
 import InlineSpinner from "../elements/InlineSpinner";
 import { type SearchStep, searchHitEvents } from "../../../telement/room/searchHits";
 import { Key } from "../../../Keyboard";
@@ -29,7 +29,6 @@ interface Props {
     isRoomEncrypted: boolean;
     /** Telement: what the user searches for, as they type it. */
     onSearchChange(this: void, term: string): void;
-    onSearchScopeChange(this: void, scope: SearchScope): void;
     onCancelClick(this: void): void;
     /** Telement: opens the result before or after the one the timeline shows, or the newest from the list. */
     onStepResult?(this: void, step: SearchStep): void;
@@ -45,17 +44,15 @@ const RoomSearchAuxPanel: React.FC<Props> = ({
     searchInfo,
     isRoomEncrypted,
     onSearchChange,
-    onSearchScopeChange,
     onCancelClick,
     onStepResult,
     onShowResults,
 }) => {
-    const scope = searchInfo?.scope ?? SearchScope.Room;
     // Telement: a search of this room steps through its results in the timeline, as Telegram's in-chat search does: up
     // to older results, down to newer ones, with the place of the one shown among them
     const loaded = searchHitEvents(searchInfo?.results).length;
     const hit = searchInfo?.hit;
-    const stepping = scope === SearchScope.Room && !!onStepResult && loaded > 0;
+    const stepping = !!onStepResult && loaded > 0;
     const canStepOlder = hit === undefined || hit + 1 < loaded || !!searchInfo?.results?.next_batch;
     const canStepNewer = hit !== undefined && hit > 0;
 
@@ -102,25 +99,12 @@ const RoomSearchAuxPanel: React.FC<Props> = ({
                         kind={WarningKind.Search}
                         isRoomEncrypted={isRoomEncrypted}
                         showLogo={false}
-                        scope={scope}
                         roomId={searchInfo.roomId}
                     />
                 </div>
-                {hit !== undefined && onShowResults ? (
-                    <Link className="mx_RoomSearchAuxPanel_scopeButton" onClick={onShowResults} kind="primary">
+                {hit !== undefined && onShowResults && (
+                    <Link className="mx_RoomSearchAuxPanel_showResults" onClick={onShowResults} kind="primary">
                         {_t("telement|search|show_results")}
-                    </Link>
-                ) : (
-                    <Link
-                        className="mx_RoomSearchAuxPanel_scopeButton"
-                        onClick={() =>
-                            onSearchScopeChange(scope === SearchScope.Room ? SearchScope.All : SearchScope.Room)
-                        }
-                        kind="primary"
-                    >
-                        {scope === SearchScope.All
-                            ? _t("room|search|this_room_button")
-                            : _t("room|search|all_rooms_button")}
                     </Link>
                 )}
             </div>

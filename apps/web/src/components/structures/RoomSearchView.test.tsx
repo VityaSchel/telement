@@ -25,12 +25,10 @@ import { clientAndSDKContextRenderOptions, stubClient, TestSDKContext } from "te
 import { RoomSearchView } from "./RoomSearchView";
 import MatrixClientContext from "../../contexts/MatrixClientContext";
 import { MatrixClientPeg } from "../../MatrixClientPeg";
-import { searchPagination, SearchScope } from "../../Searching";
-import type * as Searching from "../../Searching";
+import { searchPagination } from "../../Searching";
 
-vi.mock("../../Searching", async () => ({
+vi.mock("../../Searching", () => ({
     searchPagination: vi.fn(),
-    SearchScope: (await vi.importActual<typeof Searching>("../../Searching")).SearchScope,
 }));
 
 describe("<RoomSearchView/>", () => {
@@ -61,7 +59,6 @@ describe("<RoomSearchView/>", () => {
             <RoomSearchView
                 inProgress={true}
                 term="search term"
-                scope={SearchScope.All}
                 promise={deferred.promise}
                 className="someClass"
                 onUpdate={vi.fn()}
@@ -76,7 +73,6 @@ describe("<RoomSearchView/>", () => {
             <RoomSearchView
                 inProgress={false}
                 term="search term"
-                scope={SearchScope.All}
                 promise={Promise.resolve<ISearchResults>({
                     results: [
                         SearchResult.fromJson(
@@ -136,7 +132,6 @@ describe("<RoomSearchView/>", () => {
             <RoomSearchView
                 inProgress={false}
                 term="zzqqxx"
-                scope={SearchScope.All}
                 promise={Promise.resolve<ISearchResults>({ results: [], highlights: [], count: 0 })}
                 className="someClass"
                 onUpdate={vi.fn()}
@@ -154,7 +149,6 @@ describe("<RoomSearchView/>", () => {
             <RoomSearchView
                 inProgress={false}
                 term="search term"
-                scope={SearchScope.Room}
                 promise={Promise.resolve<ISearchResults>({
                     results: [
                         SearchResult.fromJson(
@@ -250,7 +244,6 @@ describe("<RoomSearchView/>", () => {
             <RoomSearchView
                 inProgress={true}
                 term="search term"
-                scope={SearchScope.All}
                 promise={Promise.resolve(searchResults)}
                 className="someClass"
                 onUpdate={onUpdate}
@@ -266,7 +259,6 @@ describe("<RoomSearchView/>", () => {
             <RoomSearchView
                 inProgress={false}
                 term="search term"
-                scope={SearchScope.All}
                 promise={Promise.resolve(searchResults)}
                 className="someClass"
                 onUpdate={vi.fn()}
@@ -285,7 +277,6 @@ describe("<RoomSearchView/>", () => {
                 <RoomSearchView
                     inProgress={false}
                     term="search term"
-                    scope={SearchScope.All}
                     promise={deferred.promise}
                     className="someClass"
                     onUpdate={vi.fn()}
@@ -309,7 +300,6 @@ describe("<RoomSearchView/>", () => {
                 <RoomSearchView
                     inProgress={false}
                     term="search term"
-                    scope={SearchScope.All}
                     promise={deferred.promise}
                     className="someClass"
                     onUpdate={vi.fn()}
@@ -333,7 +323,6 @@ describe("<RoomSearchView/>", () => {
                 <RoomSearchView
                     inProgress={false}
                     term="search term"
-                    scope={SearchScope.All}
                     promise={deferred.promise}
                     className="someClass"
                     onUpdate={onUpdate}
@@ -359,7 +348,6 @@ describe("<RoomSearchView/>", () => {
                 <RoomSearchView
                     inProgress={false}
                     term="search term"
-                    scope={SearchScope.All}
                     promise={deferred.promise}
                     className="someClass"
                     onUpdate={onUpdate}
@@ -464,7 +452,6 @@ describe("<RoomSearchView/>", () => {
             <RoomSearchView
                 inProgress={false}
                 term="search term"
-                scope={SearchScope.All}
                 promise={Promise.resolve(searchResults)}
                 className="someClass"
                 onUpdate={vi.fn()}
@@ -486,7 +473,7 @@ describe("<RoomSearchView/>", () => {
         expect(foo2Node.compareDocumentPosition(afterNode) == Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it("should pass appropriate permalink creator for all rooms search", async () => {
+    it("should pass the permalink creator of each result's room", async () => {
         const room2 = new Room("!room2:server", client, client.getSafeUserId());
         const room3 = new Room("!room3:server", client, client.getSafeUserId());
         vi.mocked(client.getRoom).mockImplementation(
@@ -497,7 +484,6 @@ describe("<RoomSearchView/>", () => {
             <RoomSearchView
                 inProgress={false}
                 term="search term"
-                scope={SearchScope.All}
                 promise={Promise.resolve<ISearchResults>({
                     results: [
                         SearchResult.fromJson(

@@ -8,17 +8,17 @@ Please see LICENSE files in the repository root for full details.
 import { describe, expect, it } from "vitest";
 import { type ISearchResults, MatrixEvent, type SearchResult } from "matrix-js-sdk/src/matrix";
 
-import { type SearchInfo, SearchScope } from "../../Searching";
+import { type SearchInfo } from "../../Searching";
 import { searchHighlights, searchHitEvents, searchHitIndex } from "./searchHits";
 
 describe("searchHits", () => {
     const result = (eventId: string): SearchResult =>
         ({ context: { getEvent: () => new MatrixEvent({ event_id: eventId }) } }) as unknown as SearchResult;
     const results: ISearchResults = { results: [result("$newer"), result("$older")], highlights: ["pizzas"] };
-    const search = (scope: SearchScope): SearchInfo => ({
+    const search = (roomId?: string): SearchInfo => ({
         searchId: 1,
+        roomId,
         term: "pizza",
-        scope,
         promise: Promise.resolve(results),
         results,
     });
@@ -29,13 +29,13 @@ describe("searchHits", () => {
     });
 
     it("finds a message among the results of a search of the room", () => {
-        expect(searchHitIndex(search(SearchScope.Room), "$older")).toBe(1);
-        expect(searchHitIndex(search(SearchScope.Room), "$elsewhere")).toBeUndefined();
-        expect(searchHitIndex(search(SearchScope.Room), undefined)).toBeUndefined();
+        expect(searchHitIndex(search("!room:example.org"), "$older")).toBe(1);
+        expect(searchHitIndex(search("!room:example.org"), "$elsewhere")).toBeUndefined();
+        expect(searchHitIndex(search("!room:example.org"), undefined)).toBeUndefined();
     });
 
-    it("leaves the results of a search of all rooms to the list, as the room's timeline can't show them", () => {
-        expect(searchHitIndex(search(SearchScope.All), "$older")).toBeUndefined();
+    it("has no steps for a search without its room, as while the room's alias is still being resolved", () => {
+        expect(searchHitIndex(search(), "$older")).toBeUndefined();
     });
 
     it("marks what the server matched and the term itself, longest first", () => {

@@ -21,7 +21,7 @@ import Spinner from "../views/elements/Spinner";
 import { _t } from "../../languageHandler";
 import { haveRendererForEvent } from "../../events/EventTileFactory";
 import SearchResultTile from "../views/rooms/SearchResultTile";
-import { searchPagination, SearchScope } from "../../Searching";
+import { searchPagination } from "../../Searching";
 import MatrixClientContext from "../../contexts/MatrixClientContext";
 import { RoomPermalinkCreator } from "../../utils/permalinks/Permalinks";
 import { useScopedRoomContext } from "../../contexts/ScopedRoomContext.tsx";
@@ -37,7 +37,6 @@ if (DEBUG) {
 
 interface Props {
     term: string;
-    scope: SearchScope;
     inProgress: boolean;
     promise: Promise<ISearchResults>;
     className: string;
@@ -47,7 +46,7 @@ interface Props {
 
 // XXX: todo: merge overlapping results somehow?
 // XXX: why doesn't searching on name work?
-export const RoomSearchView = ({ term, scope, promise, className, onUpdate, inProgress, ref }: Props): JSX.Element => {
+export const RoomSearchView = ({ term, promise, className, onUpdate, inProgress, ref }: Props): JSX.Element => {
     const client = useContext(MatrixClientContext);
     const roomContext = useScopedRoomContext("showHiddenEvents");
     const [highlights, setHighlights] = useState<string[] | null>(null);
@@ -200,7 +199,6 @@ export const RoomSearchView = ({ term, scope, promise, className, onUpdate, inPr
         innerRef.current = e;
     };
 
-    let lastRoomId: string | undefined;
     let mergedTimeline: MatrixEvent[] = [];
     let ourEventsIndexes: number[] = [];
 
@@ -223,19 +221,6 @@ export const RoomSearchView = ({ term, scope, promise, className, onUpdate, inPr
             // XXX: can this ever happen? It will make the result count
             // not match the displayed count.
             continue;
-        }
-
-        if (scope === SearchScope.All) {
-            if (roomId !== lastRoomId) {
-                ret.push(
-                    <li key={mxEv.getId() + "-room"}>
-                        <h2>
-                            {_t("common|room")}: {room.name}
-                        </h2>
-                    </li>,
-                );
-                lastRoomId = roomId;
-            }
         }
 
         const resultLink = "#/room/" + roomId + "/" + mxEv.getId();

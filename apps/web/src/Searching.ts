@@ -695,14 +695,6 @@ export default function eventSearch(
 }
 
 /**
- * The scope for a message search, either in the current room or across all rooms.
- */
-export enum SearchScope {
-    Room = "Room",
-    All = "All",
-}
-
-/**
  * Information about a message search in progress.
  */
 export interface SearchInfo {
@@ -711,17 +703,13 @@ export interface SearchInfo {
      */
     searchId: number;
     /**
-     * The room ID being searched, or undefined if searching all rooms.
+     * The room being searched.
      */
     roomId?: string;
     /**
      * The search term.
      */
     term: string;
-    /**
-     * The scope of the search.
-     */
-    scope: SearchScope;
     /**
      * The promise for the search results.
      */

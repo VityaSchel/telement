@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import { type ISearchResults, type MatrixEvent } from "matrix-js-sdk/src/matrix";
 
-import { type SearchInfo, SearchScope } from "../../Searching";
+import { type SearchInfo } from "../../Searching";
 
 /** Which way the search bar's arrows step: up to older results, down to newer ones. */
 export type SearchStep = "older" | "newer";
@@ -19,10 +19,10 @@ export function searchHitEvents(results: ISearchResults | undefined): MatrixEven
 
 /**
  * Where a message is among the results of a search of this room, which the search bar can step through from it. A search
- * of all rooms finds messages in other rooms, which the room's timeline can't show, so it has no steps.
+ * without its room, as while the room's alias is still being resolved, has no steps.
  */
 export function searchHitIndex(search: SearchInfo | undefined, eventId: string | undefined): number | undefined {
-    if (!eventId || search?.scope !== SearchScope.Room) return undefined;
+    if (!eventId || !search?.roomId) return undefined;
     const index = searchHitEvents(search.results).findIndex((event) => event.getId() === eventId);
     return index === -1 ? undefined : index;
 }

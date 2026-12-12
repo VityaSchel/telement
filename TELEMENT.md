@@ -416,6 +416,8 @@ What Telement changes in Element's behavior, apart from the features described f
   closes the bar, with its field, over the timeline, in place of room info's search field. Escape and the bar's close
   button (×, "Close search", after the step arrows; 2026-11-26) close it too; the field's own clear button only empties
   it, and an emptied field shows the timeline again and keeps the bar.
+  The bar searches only its room: its "Search all rooms / Search this room" switch was removed on 2026-12-12, as the
+  chat list's search field finds messages of all chats (see Chat list search).
 - **Side panes** (2026-11-24): the right panel shows one pane at a time, Room info, Threads or People, and the pane's
   button in the room header opens and closes it. The button is in the accent and `aria-expanded` on all of its pane's
   pages, and goes back from them to the pane (`telement/right-panel/panes.ts`): Files, Pinned messages, Extensions and
@@ -3075,6 +3077,7 @@ Deferred work:
 | 2026-12-11 | Next version: a top panel player, search shortcuts per room and for all rooms, a search field, sticker pack sharing.                            | [Next version](#next-version)                                                        |
 | 2026-12-12 | Desktop installs only releases signed with Telement's minisign key, found through Forgejo's API.                                                | [Updates](#updates)                                                                  |
 | 2026-12-12 | A Forgejo workflow puts each published release's deb in apt, after checking its signed checksum.                                                | [Updates](#updates)                                                                  |
+| 2026-12-12 | The message search bar searches only its room; the chat list's search field finds messages of all chats.                                        | [Behavior changes](#behavior-changes)                                                |
 
 ## Upstream merge log
 

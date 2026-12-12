@@ -749,7 +749,10 @@ test.describe("Timeline", () => {
 
                     await (await app.openMessageSearch()).fill("Message");
 
-                    await expect(page.locator(".mx_RoomSearchAuxPanel")).toMatchScreenshot("search-aux-panel.png");
+                    // The bar shows what the search found once it has answered
+                    const searchBar = page.locator(".mx_RoomSearchAuxPanel");
+                    await expect(searchBar.getByText(/2 results found for/)).toBeVisible();
+                    await expect(searchBar).toMatchScreenshot("search-aux-panel.png");
 
                     for (const event of events) {
                         await expect(

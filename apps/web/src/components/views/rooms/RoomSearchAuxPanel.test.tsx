@@ -15,7 +15,7 @@ import userEvent from "@testing-library/user-event";
 import { type ISearchResults, MatrixEvent, type SearchResult } from "matrix-js-sdk/src/matrix";
 
 import RoomSearchAuxPanel from "./RoomSearchAuxPanel";
-import { type SearchInfo, SearchScope } from "../../../Searching";
+import { type SearchInfo } from "../../../Searching";
 import defaultDispatcher from "../../../dispatcher/dispatcher";
 import { Action } from "../../../dispatcher/actions";
 
@@ -23,7 +23,6 @@ describe("RoomSearchAuxPanel", () => {
     const props = {
         isRoomEncrypted: false,
         onSearchChange: vi.fn(),
-        onSearchScopeChange: vi.fn(),
         onCancelClick: vi.fn(),
     };
 
@@ -39,7 +38,6 @@ describe("RoomSearchAuxPanel", () => {
                     searchId: 1234,
                     count: 5,
                     term: "abcd",
-                    scope: SearchScope.Room,
                     promise: new Promise(() => {}),
                 }}
             />,
@@ -48,40 +46,6 @@ describe("RoomSearchAuxPanel", () => {
         expect(screen.getByText("5 results found for", { exact: false })).toHaveTextContent(
             "5 results found for “abcd”",
         );
-    });
-
-    it("should allow the user to toggle to all rooms search", async () => {
-        render(
-            <RoomSearchAuxPanel
-                {...props}
-                searchInfo={{
-                    searchId: 1234,
-                    term: "abcd",
-                    scope: SearchScope.Room,
-                    promise: new Promise(() => {}),
-                }}
-            />,
-        );
-
-        screen.getByText("Search all rooms").click();
-        expect(props.onSearchScopeChange).toHaveBeenCalledWith(SearchScope.All);
-    });
-
-    it("should allow the user to toggle back to room-specific search", async () => {
-        render(
-            <RoomSearchAuxPanel
-                {...props}
-                searchInfo={{
-                    searchId: 1234,
-                    term: "abcd",
-                    scope: SearchScope.All,
-                    promise: new Promise(() => {}),
-                }}
-            />,
-        );
-
-        screen.getByText("Search this room").click();
-        expect(props.onSearchScopeChange).toHaveBeenCalledWith(SearchScope.Room);
     });
 
     it("should allow the user to close the search", async () => {
@@ -96,7 +60,6 @@ describe("RoomSearchAuxPanel", () => {
         const searchFor = (term: string): SearchInfo => ({
             searchId: 1,
             term,
-            scope: SearchScope.Room,
             promise: new Promise(() => {}),
         });
 
@@ -105,7 +68,6 @@ describe("RoomSearchAuxPanel", () => {
 
             expect(field()).toHaveFocus();
             expect(field()).toHaveValue("");
-            expect(screen.queryByText("Search all rooms")).not.toBeInTheDocument();
             expect(screen.queryByText("results found", { exact: false })).not.toBeInTheDocument();
         });
 
@@ -167,15 +129,14 @@ describe("RoomSearchAuxPanel", () => {
         });
     });
 
-    it("shows the scope switch as a text button", () => {
+    it("has no Cancel button, as the close button ends the search", () => {
         render(
             <RoomSearchAuxPanel
                 {...props}
-                searchInfo={{ searchId: 1, term: "abcd", scope: SearchScope.Room, promise: new Promise(() => {}) }}
+                searchInfo={{ searchId: 1, term: "abcd", promise: new Promise(() => {}) }}
             />,
         );
 
-        expect(screen.getByText("Search all rooms")).toHaveClass("mx_RoomSearchAuxPanel_scopeButton");
         expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
     });
 
@@ -197,7 +158,6 @@ describe("RoomSearchAuxPanel", () => {
                     searchInfo={{
                         searchId: 1,
                         term: "pizza",
-                        scope: SearchScope.Room,
                         promise: new Promise(() => {}),
                         ...searchInfo,
                     }}
@@ -250,19 +210,13 @@ describe("RoomSearchAuxPanel", () => {
             expect(screen.getByText("2 of 5")).toBeInTheDocument();
         });
 
-        it("offers the list again in place of searching all rooms while a result shows", () => {
+        it("offers the list again as a text button while a result shows", () => {
             const { onShowResults } = renderBar({ results: results(2), count: 2, hit: 0 });
 
-            expect(screen.queryByText("Search all rooms")).toBeNull();
+            expect(screen.getByText("Show results")).toHaveClass("mx_RoomSearchAuxPanel_showResults");
             screen.getByText("Show results").click();
 
             expect(onShowResults).toHaveBeenCalled();
-        });
-
-        it("has no steps for a search of all rooms, whose results the room's timeline can't show", () => {
-            renderBar({ results: results(2), count: 2, scope: SearchScope.All });
-
-            expect(screen.queryByRole("button", { name: "Older result" })).toBeNull();
         });
 
         it("ends with the close button, after the arrows and outside the field, whose clear button only empties it", () => {
@@ -298,7 +252,7 @@ describe("RoomSearchAuxPanel", () => {
             render(
                 <RoomSearchAuxPanel
                     {...props}
-                    searchInfo={{ searchId: 1, term: "lunch", scope: SearchScope.Room, promise: new Promise(() => {}) }}
+                    searchInfo={{ searchId: 1, term: "lunch", promise: new Promise(() => {}) }}
                 />,
             );
             await userEvent.click(screen.getByRole("button", { name: "Close search" }));

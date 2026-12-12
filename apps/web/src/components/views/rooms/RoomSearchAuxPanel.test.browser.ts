@@ -28,8 +28,8 @@ import { tokenColor } from "../../../test/telement/computedStyle";
 
 /**
  * The bar RoomSearchAuxPanel puts over the timeline: the search field, a 36px pill, and the close button, and with a
- * search what it found and its scope switch, and while a result shows in the timeline the place of the result and the
- * arrows that step through them.
+ * search what it found, and while a result shows in the timeline the place of the result, the arrows that step through
+ * them and the link that shows the list again.
  */
 function renderPanel({
     searching = true,
@@ -61,7 +61,7 @@ function renderPanel({
                <div class="mx_RoomSearchAuxPanel_summary_text">
                    <span>5 results found for “<strong>lunch</strong>”</span>
                </div>
-               ${html(createElement(Link, { kind: "primary", className: "mx_RoomSearchAuxPanel_scopeButton" }, "Search all rooms"))}
+               ${html(createElement(Link, { kind: "primary", className: "mx_RoomSearchAuxPanel_showResults" }, "Show results"))}
            </div>`
         : "";
     document.body.innerHTML = `
@@ -115,9 +115,9 @@ describe("RoomSearchAuxPanel styles", () => {
         document.body.innerHTML = "";
     });
 
-    it("shows the scope switch as a text button in the accent, without a link's underline", () => {
+    it("shows Show results as a text button in the accent, without a link's underline", () => {
         const panel = renderPanel();
-        const style = getComputedStyle(panel.querySelector(".mx_RoomSearchAuxPanel_scopeButton")!);
+        const style = getComputedStyle(panel.querySelector(".mx_RoomSearchAuxPanel_showResults")!);
 
         expect(style.color).toBe(tokenColor("--cpd-color-text-action-accent", panel));
         expect(style.textDecorationLine).toBe("none");
@@ -173,11 +173,11 @@ describe("RoomSearchAuxPanel styles", () => {
         const box = panel.getBoundingClientRect();
         const field = boxOf(panel, ".mx_RoomSearchAuxPanel_field");
         const details = panel.querySelector<HTMLElement>(".mx_RoomSearchAuxPanel_details")!;
-        const scope = textBox(panel.querySelector(".mx_RoomSearchAuxPanel_scopeButton")!);
+        const showResults = textBox(panel.querySelector(".mx_RoomSearchAuxPanel_showResults")!);
 
         expect(details.getBoundingClientRect().top - field.bottom).toBe(8);
         expect(textBox(panel.querySelector(".mx_RoomSearchAuxPanel_summary_text")!).left - box.left).toBeCloseTo(12, 0);
-        expect(box.right - scope.right).toBeCloseTo(12, 0);
+        expect(box.right - showResults.right).toBeCloseTo(12, 0);
         expect(getComputedStyle(details).fontSize).toBe("13px");
         expect(getComputedStyle(details).color).toBe(tokenColor("--cpd-color-text-secondary", panel));
     });

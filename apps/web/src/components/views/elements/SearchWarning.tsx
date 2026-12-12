@@ -11,7 +11,6 @@ import { logger } from "matrix-js-sdk/src/logger";
 
 import EventIndexPeg from "../../../indexing/EventIndexPeg";
 import type EventIndex from "../../../indexing/EventIndex";
-import { SearchScope } from "../../../Searching";
 import { _t } from "../../../languageHandler";
 import SdkConfig from "../../../SdkConfig";
 import dis from "../../../dispatcher/dispatcher";
@@ -28,9 +27,10 @@ interface IProps {
     isRoomEncrypted?: boolean;
     kind: WarningKind;
     showLogo?: boolean;
-    /** The scope of the search being warned about; only meaningful for {@link WarningKind.Search}. */
-    scope?: SearchScope;
-    /** The room being searched. Mirrors `SearchInfo.roomId`: `undefined` when searching all rooms. */
+    /**
+     * The room being searched, as `SearchInfo.roomId`; only meaningful for {@link WarningKind.Search}. `undefined` when
+     * the warning isn't about one room's search, as for files, or while the room's alias is still being resolved.
+     */
     roomId?: string;
 }
 
@@ -54,28 +54,26 @@ interface IProps {
  * back-pagination token to crawl from or if its checkpoint was dropped because the server rejected
  * the request. So this under-warns rather than over-warns.
  *
- * An all-rooms search cannot ask the per-room question, so it uses the checkpoint set alone.
+ * Without a room, as for files, there is no per-room question, so the checkpoint set alone is used.
  *
  * The `changedCheckpoint` payload carries only the globally-current room and so cannot answer a
  * per-room question: we re-read the index on each event rather than trust it.
  *
  * @param index The event index to observe, or `null` if there is no index.
- * @param scope The scope of the search, if this warning is being rendered for one.
- * @param roomId The room being searched, or `undefined` when searching all rooms.
+ * @param roomId The room being searched, or `undefined` when the warning isn't about one room.
  * @returns `true` while the index is known to be missing history for the search, `false` otherwise.
  */
-function useIsIndexIncomplete(index: EventIndex | null, scope?: SearchScope, roomId?: string): boolean {
+function useIsIndexIncomplete(index: EventIndex | null, roomId?: string): boolean {
     const readCheckpoints = useCallback((): { relevant: boolean; anyOutstanding: boolean } => {
         if (!index) return { relevant: false, anyOutstanding: false };
         const { crawlingRooms } = index.crawlingRooms();
         // Fall back to the global check when we don't know which room is being searched: the room
         // id may still be undefined while a room alias is being resolved.
-        const roomScoped = scope === SearchScope.Room && roomId !== undefined;
         return {
-            relevant: roomScoped ? crawlingRooms.has(roomId) : crawlingRooms.size > 0,
+            relevant: roomId !== undefined ? crawlingRooms.has(roomId) : crawlingRooms.size > 0,
             anyOutstanding: crawlingRooms.size > 0,
         };
-    }, [index, scope, roomId]);
+    }, [index, roomId]);
 
     // The checkpoint half of the answer is known synchronously, so seed from it rather than
     // rendering an unwarned search for a room we already know is being crawled.
@@ -88,10 +86,10 @@ function useIsIndexIncomplete(index: EventIndex | null, scope?: SearchScope, roo
         }
 
         // Guards against a slow isRoomIndexed() response overwriting a newer one, or landing after
-        // the scope changed or the component unmounted.
+        // the room changed or the component unmounted.
         let generation = 0;
 
-        // Answer this scope and room from the checkpoint set up front, so that the previous
+        // Answer this room from the checkpoint set up front, so that the previous
         // search's result is not left on screen while the first lookup below is in flight. Doing
         // this per effect run rather than per event matters: a checkpoint change is not a new
         // question, and resetting on one would blink an already-earned warning off and on again.
@@ -105,7 +103,7 @@ function useIsIndexIncomplete(index: EventIndex | null, scope?: SearchScope, roo
                 setIncomplete(true);
                 return;
             }
-            if (!anyOutstanding || scope !== SearchScope.Room || roomId === undefined) {
+            if (!anyOutstanding || roomId === undefined) {
                 setIncomplete(false);
                 return;
             }
@@ -128,14 +126,14 @@ function useIsIndexIncomplete(index: EventIndex | null, scope?: SearchScope, roo
             generation++;
             index.removeListener("changedCheckpoint", onChangedCheckpoint);
         };
-    }, [index, scope, roomId, readCheckpoints]);
+    }, [index, roomId, readCheckpoints]);
 
     return incomplete;
 }
 
-export default function SearchWarning({ isRoomEncrypted, kind, showLogo = true, scope, roomId }: IProps): JSX.Element {
+export default function SearchWarning({ isRoomEncrypted, kind, showLogo = true, roomId }: IProps): JSX.Element {
     const eventIndex = EventIndexPeg.get();
-    const indexIncomplete = useIsIndexIncomplete(eventIndex, scope, roomId);
+    const indexIncomplete = useIsIndexIncomplete(eventIndex, roomId);
 
     if (!isRoomEncrypted) return <></>;
 

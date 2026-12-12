@@ -71,7 +71,6 @@ import WidgetUtils from "../../utils/WidgetUtils";
 import { WidgetType } from "../../widgets/WidgetType";
 import WidgetStore from "../../stores/WidgetStore";
 import { type ViewRoomErrorPayload } from "../../dispatcher/payloads/ViewRoomErrorPayload";
-import { SearchScope } from "../../Searching";
 import { MEGOLM_ENCRYPTION_ALGORITHM } from "../../utils/crypto";
 import MatrixClientContext from "../../contexts/MatrixClientContext";
 import { type ViewUserPayload } from "../../dispatcher/payloads/ViewUserPayload.ts";
@@ -461,7 +460,6 @@ describe("RoomView", () => {
             const search = {
                 searchId: 1,
                 term: "pizza",
-                scope: SearchScope.Room,
                 promise: new Promise<never>(() => {}),
             };
             act(() => instance.setState({ search, timelineRenderingType: TimelineRenderingType.Search }));
@@ -1358,7 +1356,6 @@ describe("RoomView", () => {
                         searchId: 1,
                         roomId: room.roomId,
                         term: "search term",
-                        scope: SearchScope.Room,
                         promise: Promise.resolve({
                             results: [
                                 SearchResult.fromJson(
@@ -1448,7 +1445,6 @@ describe("RoomView", () => {
                             searchId: 1,
                             roomId: room.roomId,
                             term: "pizza",
-                            scope: SearchScope.Room,
                             promise: Promise.resolve(results),
                         },
                     }),
@@ -1526,7 +1522,6 @@ describe("RoomView", () => {
                         searchId: 1,
                         roomId: room.roomId,
                         term: "search term",
-                        scope: SearchScope.All,
                         promise: Promise.resolve({
                             results: [
                                 SearchResult.fromJson(
@@ -1687,13 +1682,13 @@ describe("RoomView", () => {
                 expect(jumpToLiveTimeline).not.toHaveBeenCalled();
             });
 
-            it("closes with the search when a result of another room is opened", async () => {
+            it("closes with the search when a message it didn't find is opened, as from the chat list's search", async () => {
                 const instance = await mountJoinedRoom();
                 act(() =>
                     instance.setState({
                         searchOpen: true,
                         timelineRenderingType: TimelineRenderingType.Search,
-                        search: { searchId: 1, term: "pizza", scope: SearchScope.All, promise: new Promise(() => {}) },
+                        search: { searchId: 1, roomId: room.roomId, term: "pizza", promise: new Promise(() => {}) },
                     }),
                 );
                 await act(async () => {

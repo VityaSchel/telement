@@ -18,7 +18,6 @@ import SdkConfig from "../../../SdkConfig";
 import SearchWarning, { WarningKind } from "./SearchWarning";
 import EventIndexPeg from "../../../indexing/EventIndexPeg";
 import { type default as EventIndex } from "../../../indexing/EventIndex";
-import { SearchScope } from "../../../Searching";
 
 const SEARCHED_ROOM = "!searched:example.org";
 const OTHER_ROOM = "!other:example.org";
@@ -122,12 +121,7 @@ describe("<SearchWarning />", () => {
             setIndex(new FakeEventIndex([SEARCHED_ROOM], []));
 
             const { queryByText, queryByRole } = render(
-                <SearchWarning
-                    isRoomEncrypted={true}
-                    kind={WarningKind.Search}
-                    scope={SearchScope.Room}
-                    roomId={SEARCHED_ROOM}
-                />,
+                <SearchWarning isRoomEncrypted={true} kind={WarningKind.Search} roomId={SEARCHED_ROOM} />,
             );
             await settle();
 
@@ -140,12 +134,7 @@ describe("<SearchWarning />", () => {
             setIndex(new FakeEventIndex([OTHER_ROOM], [SEARCHED_ROOM]));
 
             const { container } = render(
-                <SearchWarning
-                    isRoomEncrypted={true}
-                    kind={WarningKind.Search}
-                    scope={SearchScope.Room}
-                    roomId={SEARCHED_ROOM}
-                />,
+                <SearchWarning isRoomEncrypted={true} kind={WarningKind.Search} roomId={SEARCHED_ROOM} />,
             );
             await settle();
 
@@ -159,12 +148,7 @@ describe("<SearchWarning />", () => {
             setIndex(new FakeEventIndex([OTHER_ROOM], []));
 
             const { queryByText } = render(
-                <SearchWarning
-                    isRoomEncrypted={true}
-                    kind={WarningKind.Search}
-                    scope={SearchScope.Room}
-                    roomId={SEARCHED_ROOM}
-                />,
+                <SearchWarning isRoomEncrypted={true} kind={WarningKind.Search} roomId={SEARCHED_ROOM} />,
             );
             await settle();
 
@@ -178,12 +162,7 @@ describe("<SearchWarning />", () => {
             setIndex(new FakeEventIndex([], []));
 
             const { container } = render(
-                <SearchWarning
-                    isRoomEncrypted={true}
-                    kind={WarningKind.Search}
-                    scope={SearchScope.Room}
-                    roomId={SEARCHED_ROOM}
-                />,
+                <SearchWarning isRoomEncrypted={true} kind={WarningKind.Search} roomId={SEARCHED_ROOM} />,
             );
             await settle();
 
@@ -198,12 +177,7 @@ describe("<SearchWarning />", () => {
             setIndex(index);
 
             const { queryByText } = render(
-                <SearchWarning
-                    isRoomEncrypted={true}
-                    kind={WarningKind.Search}
-                    scope={SearchScope.Room}
-                    roomId={SEARCHED_ROOM}
-                />,
+                <SearchWarning isRoomEncrypted={true} kind={WarningKind.Search} roomId={SEARCHED_ROOM} />,
             );
             await settle();
             expect(queryByText(PARTIAL_WARNING)).toBeInTheDocument();
@@ -224,53 +198,30 @@ describe("<SearchWarning />", () => {
             setIndex(new FakeEventIndex([OTHER_ROOM], undefined));
 
             const { container } = render(
-                <SearchWarning
-                    isRoomEncrypted={true}
-                    kind={WarningKind.Search}
-                    scope={SearchScope.Room}
-                    roomId={SEARCHED_ROOM}
-                />,
+                <SearchWarning isRoomEncrypted={true} kind={WarningKind.Search} roomId={SEARCHED_ROOM} />,
             );
             await settle();
 
             expect(container).toBeEmptyDOMElement();
         });
 
-        it("does not carry a warning from a previously searched room across a scope change", async () => {
-            // The crawler is working through OTHER_ROOM, so an all-rooms search warns. Switching to
-            // a room-scoped search of a fully-indexed room must not leave that warning on screen
-            // while the isRoomIndexed lookup for the new room is in flight.
+        it("does not carry the global warning over once the searched room is known", async () => {
+            // The crawler is working through OTHER_ROOM, so a search whose room is not yet known
+            // warns. Once it is known to be a fully-indexed room, that warning must not stay on
+            // screen while the isRoomIndexed lookup for the room is in flight.
             setIndex(new FakeEventIndex([OTHER_ROOM], [SEARCHED_ROOM]));
 
             const { queryByText, rerender } = render(
-                <SearchWarning isRoomEncrypted={true} kind={WarningKind.Search} scope={SearchScope.All} />,
+                <SearchWarning isRoomEncrypted={true} kind={WarningKind.Search} />,
             );
             await settle();
             expect(queryByText(PARTIAL_WARNING)).toBeInTheDocument();
 
-            rerender(
-                <SearchWarning
-                    isRoomEncrypted={true}
-                    kind={WarningKind.Search}
-                    scope={SearchScope.Room}
-                    roomId={SEARCHED_ROOM}
-                />,
-            );
+            rerender(<SearchWarning isRoomEncrypted={true} kind={WarningKind.Search} roomId={SEARCHED_ROOM} />);
 
             // Asserted before settling: the stale answer must be gone as soon as the effect for
-            // the new scope has run, rather than lingering for the isRoomIndexed round-trip.
+            // the room has run, rather than lingering for the isRoomIndexed round-trip.
             expect(queryByText(PARTIAL_WARNING)).not.toBeInTheDocument();
-        });
-
-        it("warns an all-rooms search while any room is still being crawled", async () => {
-            setIndex(new FakeEventIndex([OTHER_ROOM], []));
-
-            const { queryByText } = render(
-                <SearchWarning isRoomEncrypted={true} kind={WarningKind.Search} scope={SearchScope.All} />,
-            );
-            await settle();
-
-            expect(queryByText(PARTIAL_WARNING)).toBeInTheDocument();
         });
 
         it("falls back to the global check when the searched room is not yet known", async () => {
@@ -278,12 +229,7 @@ describe("<SearchWarning />", () => {
             setIndex(new FakeEventIndex([OTHER_ROOM], []));
 
             const { queryByText } = render(
-                <SearchWarning
-                    isRoomEncrypted={true}
-                    kind={WarningKind.Search}
-                    scope={SearchScope.Room}
-                    roomId={undefined}
-                />,
+                <SearchWarning isRoomEncrypted={true} kind={WarningKind.Search} roomId={undefined} />,
             );
             await settle();
 
@@ -293,9 +239,7 @@ describe("<SearchWarning />", () => {
         it("renders nothing once the index has finished crawling", async () => {
             setIndex(new FakeEventIndex([], []));
 
-            const { container } = render(
-                <SearchWarning isRoomEncrypted={true} kind={WarningKind.Search} scope={SearchScope.All} />,
-            );
+            const { container } = render(<SearchWarning isRoomEncrypted={true} kind={WarningKind.Search} />);
             await settle();
 
             expect(container).toBeEmptyDOMElement();
@@ -315,12 +259,7 @@ describe("<SearchWarning />", () => {
             setIndex(index);
 
             const { queryByText } = render(
-                <SearchWarning
-                    isRoomEncrypted={true}
-                    kind={WarningKind.Search}
-                    scope={SearchScope.Room}
-                    roomId={SEARCHED_ROOM}
-                />,
+                <SearchWarning isRoomEncrypted={true} kind={WarningKind.Search} roomId={SEARCHED_ROOM} />,
             );
             await settle();
 
@@ -338,12 +277,7 @@ describe("<SearchWarning />", () => {
             setIndex(index);
 
             const { queryByText } = render(
-                <SearchWarning
-                    isRoomEncrypted={true}
-                    kind={WarningKind.Search}
-                    scope={SearchScope.Room}
-                    roomId={SEARCHED_ROOM}
-                />,
+                <SearchWarning isRoomEncrypted={true} kind={WarningKind.Search} roomId={SEARCHED_ROOM} />,
             );
             await settle();
 
@@ -360,12 +294,7 @@ describe("<SearchWarning />", () => {
             setIndex(new FakeEventIndex([SEARCHED_ROOM], []));
 
             const { container } = render(
-                <SearchWarning
-                    isRoomEncrypted={false}
-                    kind={WarningKind.Search}
-                    scope={SearchScope.Room}
-                    roomId={SEARCHED_ROOM}
-                />,
+                <SearchWarning isRoomEncrypted={false} kind={WarningKind.Search} roomId={SEARCHED_ROOM} />,
             );
 
             expect(container).toBeEmptyDOMElement();
