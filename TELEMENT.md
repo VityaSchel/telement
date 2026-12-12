@@ -871,8 +871,12 @@ installs only releases signed with Telement's own minisign key.
   installs, `release.ts <directory> --file-base http://<address>:8765/` writes feeds pointing at the server instead,
   without signing. Tried on 2026-12-11 with the feeds: the signed 1.12.37-1 for macOS, and the installed one on a clean
   Windows 11, each found, downloaded and installed a local 1.12.37-2. On Windows it took half a minute from Update to
-  the new version, without SmartScreen or an admin prompt, and Defender found nothing. An update that downloads while
-  nobody is signed in shows its toast at the next hourly check, as signing in clears the toasts.
+  the new version, without SmartScreen or an admin prompt, and Defender found nothing. Tried on 2026-12-12 with signatures, on
+  the Mac: a signed 1.12.37-90 refused a 1.12.37-91 whose signature was garbled ("Invalid encoding") or well formed
+  but wrong ("The signature verification failed"), deleting the download both times, then took the one signed with the
+  release key, reported it ready once Squirrel had it, and was 1.12.37-91 two seconds after quitting, still signed. The
+  Windows path of the signed updater hasn't run on Windows yet. An update that downloads while nobody is signed in
+  shows its toast at the next hourly check, as signing in clears the toasts.
 
 ### Media helper
 
