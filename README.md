@@ -1,57 +1,27 @@
 # Telement
 
-Telement is a Matrix client that looks and works like Telegram for macOS. It is a fork of
-[Element Web and Element Desktop](https://github.com/element-hq/element-web) 1.12.37 that keeps every Element feature
-and works with any Matrix homeserver.
+Telement is a Telegram-style Element fork for Matrix.
 
-![A group chat in the light theme, next to the chat list](telement/readme/conversation-light.webp)
+<img src="telement/readme/player-speed-menu.webp" alt="The player under a chat's header with its speed menu at 1.5x, over a round video message, a voice message and a Telegram sticker" width="350" />
+<img src="telement/readme/conversation-light.webp" alt="A group chat in the light theme, next to the chat list" width="350" />
+<img src="telement/readme/conversation-dark.webp" alt="The same chat in the dark theme on a wallpaper, with GIFs from GIPHY open" width="350" />
 
-![The same chat in the dark theme](telement/readme/conversation-dark.webp)
+**[Download from releases](https://git.hloth.dev/valegram/telement/releases)**
 
-## What's different
+## Features
 
-- **Chats:** Telegram-style bubbles with read checks and the time inside, quick reactions, double-click to reply, code
-  blocks with a copy button, and a floating date while you scroll.
-- **Chat list:** one flat list with message previews, pinned chats on top, drafts, muted counters and mention badges.
-- **Media and files:** download progress on pictures, voice and video messages, "Save as…" everywhere, and PDF and
-  Markdown files that open full-window, like pictures.
-- **Panes:** Room info, Threads and People are separate panes that the room header's buttons open and close.
-- **Search:** search a room from its header and step through the results in the timeline.
-- **Stickers:** a Stickers tab with your packs, favorites and recent stickers, a pack editor, and stickers suggested
-  as you type an emoji. Packs are Matrix image packs, which Cinny, FluffyChat and Nheko read too. Telegram sticker
-  sets, animated and video ones too, import from the zip that [@stickerszipbot](https://t.me/stickerszipbot) sends.
-- **GIFs:** a GIFs tab with GIPHY's trending GIFs and search, and your GIFs, saved from any chat.
-- **Settings:** grouped cards with search, value rows in place of dropdowns, and a font size slider.
-- **Keyboard:** arrow keys in menus, room info and filters, and one focus ring everywhere.
-- **Privacy:** no analytics, no crash reports, no bug-report uploads. Telement talks to the Matrix homeserver you
-  choose, plus the identity server and integration manager defaults, and to GIPHY when you use the GIFs tab.
+- **Telegram design:** bubbles, chat list, pins, drafts, read checks, quick reactions, chat wallpapers, redesigned panes, settings and search, some gestures
+- **Video messages:** round video messages, app-wide player, playback speed
+- **Stickers:** proper Stickers tab (static, video, animated), favorites and recents, pack editor, stickers suggestions
+- **GIFs:** GIFs from GIPHY's with search
+- **Media and files:** download progress, "Save as…"
+- **Import from Telegram:** import your sticker sets, favorite stickers, saved GIFs directly from Telegram using in-app sign in
+- **Privacy:** no analytics, no crash reports, no bug-report uploads
 
-![The emoji menu over a message being written](telement/readme/emoji-menu.webp)
+All releases are signed with GPG. macOS releases are notarized.
 
-![A thread open in the pane next to the chat](telement/readme/thread.webp)
-
-![A PDF open in the full-window document viewer](telement/readme/document-viewer.webp)
-
-![Appearance settings](telement/readme/settings-appearance.webp)
-
-## Download
-
-Get the latest release from the [releases page](https://git.hloth.dev/valegram/telement/releases).
-
-| Platform             | File                                                                                       | Notes                                                                                       |
-| -------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| macOS, Apple silicon | `telement-v1.12.37-1-macos-arm64.dmg` or `telement-v1.12.37-1-macos-arm64.zip`             | Signed and notarized                                                                        |
-| macOS, Intel         | `telement-v1.12.37-1-macos-x86_64.zip`                                                     | Signed and notarized                                                                        |
-| Debian, Ubuntu       | `telement-v1.12.37-1-linux-x86_64.deb`                                                     | Debian 12, Ubuntu 22.04 or newer: `sudo apt install ./telement-v1.12.37-1-linux-x86_64.deb` |
-| Other Linux          | `telement-v1.12.37-1-linux-x86_64.tar.gz`                                                  | Unpack and run `telement-desktop`; `install.txt` inside adds the desktop entry              |
-| Windows              | `telement-v1.12.37-1-windows-x86_64-setup.exe` or `telement-v1.12.37-1-windows-x86_64.zip` | Windows 10 or newer; unsigned, so SmartScreen asks: More info, then Run anyway              |
-
-Each release's notes hold the files' SHA-256 checksums, signed with key `299E9A450132A28C`: save the signed block to a
-file, check it with `gpg --verify`, then compare `shasum -a 256 <file>` with its line.
-
-From 1.12.37-1, Telement updates itself on macOS and with the Windows installer: it downloads a new release in the
-background and offers to restart into it. Install 1.12.37-1 by hand once; earlier versions don't look for updates.
-On Debian and Ubuntu, install the deb from Telement's apt repository instead, and apt keeps it up to date:
+<details>
+<summary>apt repository installation (Debian, Ubuntu)</summary>
 
 ```sh
 sudo curl -fsSL https://git.hloth.dev/api/packages/valegram/debian/repository.key -o /etc/apt/keyrings/telement.asc
@@ -59,12 +29,11 @@ echo "deb [signed-by=/etc/apt/keyrings/telement.asc] https://git.hloth.dev/api/p
 sudo apt update && sudo apt install telement-desktop
 ```
 
-The Windows zip and the Linux tar.gz don't update. Telement installs next to Element Desktop and keeps its own data.
+</details>
 
 ## Building
 
-[TELEMENT.md](./TELEMENT.md) covers what is specific to the fork: workflow, decisions and upstream merge notes. The
-desktop app is built with `apps/desktop/telement/build.sh` (`--dir` for an unpacked app, no arguments for installers).
+[TELEMENT.md](./TELEMENT.md) covers what is specific to the fork: workflow, decisions and upstream merge notes. The desktop app is built with `apps/desktop/telement/build.sh` (`--dir` for an unpacked app, no arguments for installers).
 
 ## Licensing
 
