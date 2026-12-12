@@ -3116,6 +3116,9 @@
         "auth_footer": {
             "source_code": "Source code"
         },
+        "chat_search": {
+            "encrypted_notice": "Messages of encrypted chats can be searched only in Telement Desktop."
+        },
         "composer": {
             "camera_preview": "Camera preview",
             "cancel_reply": "Cancel reply",

@@ -6,7 +6,12 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React, { useState, useCallback, useContext } from "react";
-import { Flex, RoomListHeaderView, useCreateAutoDisposedViewModel } from "@element-hq/web-shared-components";
+import {
+    Flex,
+    RoomListHeaderView,
+    useCreateAutoDisposedViewModel,
+    useViewModel,
+} from "@element-hq/web-shared-components";
 
 import { shouldShowComponent } from "../../../../customisations/helpers/UIComponents";
 import { UIComponent } from "../../../../settings/UIFeature";
@@ -20,6 +25,8 @@ import { type IState as IRovingTabIndexState } from "../../../../accessibility/R
 import { RoomListHeaderViewModel } from "../../../../viewmodels/room-list/RoomListHeaderViewModel";
 import { useMatrixClientContext } from "../../../../contexts/MatrixClientContext";
 import { SDKContext } from "../../../../contexts/SDKContext.ts";
+import { ChatListSearchViewModel } from "../../../../viewmodels/room-list/ChatListSearchViewModel";
+import { ChatListSearchResults } from "../../../../telement/room-list/ChatListSearchResults";
 
 type RoomListPanelProps = {
     /**
@@ -71,6 +78,10 @@ export const RoomListPanel: React.FC<RoomListPanelProps> = ({ activeSpace }) => 
             }),
     );
 
+    // Telement: the search's results take the chat list's place while it is in use, as in Telegram
+    const search = useCreateAutoDisposedViewModel(() => new ChatListSearchViewModel({ client: matrixClient }));
+    const { open: searching } = useViewModel(search);
+
     return (
         <Flex
             as="nav"
@@ -82,9 +93,20 @@ export const RoomListPanel: React.FC<RoomListPanelProps> = ({ activeSpace }) => 
             onBlur={onBlur}
             onKeyDown={onKeyDown}
         >
-            {displayRoomSearch && <RoomListSearch activeSpace={activeSpace} />}
-            <RoomListHeaderView vm={vm} />
-            <RoomListView />
+            {displayRoomSearch && <RoomListSearch activeSpace={activeSpace} search={search} />}
+            {/* Telement: the results cover the chat list rather than replace it, so that it keeps its place and shows
+                the chat opened from them */}
+            <div className="mx_RoomListPanel_body">
+                <div className="mx_RoomListPanel_list" inert={searching} aria-hidden={searching || undefined}>
+                    <RoomListHeaderView vm={vm} />
+                    <RoomListView />
+                </div>
+                {searching && (
+                    <div className="mx_RoomListPanel_searchResults">
+                        <ChatListSearchResults vm={search} />
+                    </div>
+                )}
+            </div>
         </Flex>
     );
 };

@@ -9,17 +9,17 @@ import type React from "react";
 
 import defaultDispatcher from "../../dispatcher/dispatcher";
 import { Action } from "../../dispatcher/actions";
-import { type OpenSpotlightPayload } from "../../dispatcher/payloads/OpenSpotlightPayload";
+import { type FocusChatListSearchPayload } from "../../dispatcher/payloads/FocusChatListSearchPayload";
 import Modal from "../../Modal";
 
 /**
- * Opens the search dialog with the character typed while a room in the room list, or the list itself, has the
- * keyboard focus, as typing in Telegram's chat list moves the letters into its search. Element sent the keystroke to
- * the composer instead. Space, Enter, the arrows, Home and End are not characters, so they keep their meaning in the
- * list, and so do shortcuts with Ctrl or Cmd. Alt is allowed, as it types accented letters on some keyboards.
+ * Moves the character typed while a room in the room list, or the list itself, has the keyboard focus into the chat
+ * list's search field, as typing in Telegram's chat list does. Element sent the keystroke to the composer instead.
+ * Space, Enter, the arrows, Home and End are not characters, so they keep their meaning in the list, and so do
+ * shortcuts with Ctrl or Cmd. Alt is allowed, as it types accented letters on some keyboards.
  *
  * @param ev - A key going down in the room list
- * @returns Whether the key opened the search dialog
+ * @returns Whether the key went to the search field
  */
 export function openSearchOnTyping(ev: React.KeyboardEvent): boolean {
     if (ev.ctrlKey || ev.metaKey || ev.nativeEvent.isComposing) return false;
@@ -32,7 +32,10 @@ export function openSearchOnTyping(ev: React.KeyboardEvent): boolean {
 
     ev.preventDefault();
     ev.stopPropagation();
-    // Synchronously, so the dialog is open before the next key
-    defaultDispatcher.dispatch<OpenSpotlightPayload>({ action: Action.OpenSpotlight, initialText: ev.key }, true);
+    // Synchronously, so the field has the focus before the next key
+    defaultDispatcher.dispatch<FocusChatListSearchPayload>(
+        { action: Action.FocusChatListSearch, initialText: ev.key },
+        true,
+    );
     return true;
 }

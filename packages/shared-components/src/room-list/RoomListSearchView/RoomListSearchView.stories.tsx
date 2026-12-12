@@ -20,13 +20,19 @@ import { withViewDocs } from "../../../.storybook/withViewDocs";
 type RoomListSearchProps = RoomListSearchViewSnapshot & RoomListSearchViewActions;
 
 const RoomListSearchViewWrapperImpl = ({
-    onSearchClick,
+    onQueryChange,
+    onSearchOpen,
+    onSearchBlur,
+    onSearchKey,
     onDialPadClick,
     onExploreClick,
     ...rest
 }: RoomListSearchProps): JSX.Element => {
     const vm = useMockedViewModel(rest, {
-        onSearchClick,
+        onQueryChange,
+        onSearchOpen,
+        onSearchBlur,
+        onSearchKey,
         onDialPadClick,
         onExploreClick,
     });
@@ -41,8 +47,15 @@ const meta = {
     args: {
         displayExploreButton: true,
         displayDialButton: false,
-        searchShortcut: "⌘K",
-        onSearchClick: fn(),
+        searchShortcut: "⇧⌘F",
+        query: "",
+        searchOpen: false,
+        resultsId: "chat-list-search-results",
+        focusRequest: 0,
+        onQueryChange: fn(),
+        onSearchOpen: fn(),
+        onSearchBlur: fn(),
+        onSearchKey: fn(() => false),
         onDialPadClick: fn(),
         onExploreClick: fn(),
     },
@@ -75,6 +88,22 @@ export const AllButtons: Story = {
     args: {
         displayExploreButton: true,
         displayDialButton: true,
-        searchShortcut: "⌘K",
     },
+};
+
+/** Telement: a search under way, whose results take the chat list's place. */
+export const Searching: Story = {
+    args: {
+        query: "holiday",
+        searchOpen: true,
+    },
+    // The results the open field controls, which the chat list panel shows under it
+    decorators: [
+        (Story) => (
+            <>
+                <Story />
+                <div id="chat-list-search-results" role="region" aria-label="Search results" />
+            </>
+        ),
+    ],
 };

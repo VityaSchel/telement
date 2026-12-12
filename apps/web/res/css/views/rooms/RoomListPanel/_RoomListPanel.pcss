@@ -9,3 +9,26 @@
     background-color: var(--cpd-color-bg-canvas-default);
     height: 100%;
 }
+
+/* Telement: the chat list and, over it while the search is in use, the search's results */
+.mx_RoomListPanel_body {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+
+.mx_RoomListPanel_list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.mx_RoomListPanel_searchResults {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--cpd-color-bg-canvas-default);
+}

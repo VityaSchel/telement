@@ -1,0 +1,148 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* Fills the chat list's place, scrolling on its own */
+.view {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-block: var(--cpd-space-2x);
+}
+
+.section + .section {
+    margin-block-start: var(--cpd-space-2x);
+}
+
+/* Telegram's section headings: small secondary text, with a link at the end */
+.heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--cpd-space-2x) var(--cpd-space-4x) var(--cpd-space-1x);
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-semibold);
+}
+
+.headingButton {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--cpd-color-text-action-accent);
+    font: var(--cpd-font-body-sm-regular);
+    cursor: pointer;
+}
+
+/* A result as a chat list row: the avatar, then the name with its date, and the line under it */
+.row {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+    margin-inline: var(--cpd-space-2x);
+    padding: var(--cpd-space-1-5x) var(--cpd-space-2x);
+    border-radius: var(--tl-radius-control, 8px);
+    cursor: pointer;
+}
+
+.row:hover,
+.active {
+    background-color: var(--cpd-color-bg-action-tertiary-hovered);
+}
+
+.avatar {
+    flex: none;
+    display: flex;
+}
+
+.text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+
+.titleLine {
+    display: flex;
+    align-items: baseline;
+    gap: var(--cpd-space-2x);
+    min-width: 0;
+}
+
+.title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--cpd-color-text-primary);
+    font: var(--cpd-font-body-md-semibold);
+}
+
+.date {
+    flex: none;
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-regular);
+}
+
+.subtitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-regular);
+}
+
+/* The chats opened last: avatars with their names under them, in a row that scrolls sideways */
+.strip {
+    display: flex;
+    gap: var(--cpd-space-1x);
+    overflow-x: auto;
+    padding: var(--cpd-space-1x) var(--cpd-space-2x) var(--cpd-space-2x);
+    scrollbar-width: none;
+}
+
+.peer {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--cpd-space-1x);
+    inline-size: 68px;
+    padding: var(--cpd-space-1x);
+    border-radius: var(--tl-radius-control, 8px);
+    cursor: pointer;
+}
+
+.peer:hover {
+    background-color: var(--cpd-color-bg-action-tertiary-hovered);
+}
+
+.peerName {
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--cpd-color-text-primary);
+    font: var(--cpd-font-body-xs-regular);
+}
+
+.loading {
+    display: flex;
+    justify-content: center;
+    padding: var(--cpd-space-3x);
+}
+
+.empty,
+.notice {
+    margin: 0;
+    padding: var(--cpd-space-3x) var(--cpd-space-4x);
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-regular);
+}
+
+.empty {
+    text-align: center;
+}

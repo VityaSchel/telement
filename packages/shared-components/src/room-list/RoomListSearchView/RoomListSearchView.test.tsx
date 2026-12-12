@@ -7,7 +7,7 @@
 
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
 import "@vector-im/compound-web/dist/style.css";
-import { render, screen } from "@test-utils";
+import { act, render, screen } from "@test-utils";
 import { composeStories } from "@storybook/react-vite";
 import React from "react";
 import userEvent from "@testing-library/user-event";
@@ -62,42 +62,87 @@ describe("RoomListSearchView", () => {
     });
 
     describe("User interactions", () => {
-        const onSearchClick = vi.fn();
+        const onQueryChange = vi.fn();
+        const onSearchOpen = vi.fn();
+        const onSearchBlur = vi.fn();
+        const onSearchKey = vi.fn((key: string) => key === "ArrowDown");
         const onDialPadClick = vi.fn();
         const onExploreClick = vi.fn();
 
         class TestViewModel extends MockViewModel<RoomListSearchViewSnapshot> implements RoomListSearchViewActions {
-            public onSearchClick = onSearchClick;
+            public onQueryChange = onQueryChange;
+            public onSearchOpen = onSearchOpen;
+            public onSearchBlur = onSearchBlur;
+            public onSearchKey = onSearchKey;
             public onDialPadClick = onDialPadClick;
             public onExploreClick = onExploreClick;
         }
 
-        it("should call onSearchClick when search button is clicked", async () => {
-            const user = userEvent.setup();
-            const vm = new TestViewModel({
-                displayExploreButton: false,
-                displayDialButton: false,
-                searchShortcut: "⌘K",
-            });
-
-            render(<RoomListSearchView vm={vm} />);
-
-            await user.click(screen.getByRole("button", { name: "Search (⌘K)" }));
-            expect(onSearchClick).toHaveBeenCalledTimes(1);
+        const snapshot = (more: Partial<RoomListSearchViewSnapshot> = {}): RoomListSearchViewSnapshot => ({
+            displayExploreButton: false,
+            displayDialButton: false,
+            searchShortcut: "⇧⌘F",
+            query: "",
+            searchOpen: false,
+            resultsId: "results",
+            focusRequest: 0,
+            ...more,
         });
 
-        it("should keep the search a button that opens the search dialog rather than a field", () => {
-            const vm = new TestViewModel({
-                displayExploreButton: false,
-                displayDialButton: false,
-                searchShortcut: "Ctrl+K",
+        it("is a real field that searches as the user types, and opens the results when clicked", async () => {
+            const user = userEvent.setup();
+            render(<RoomListSearchView vm={new TestViewModel(snapshot())} />);
+
+            const field = screen.getByRole("combobox", { name: "Search (⇧⌘F)" });
+            expect(field).toHaveAttribute("aria-expanded", "false");
+            await user.click(field);
+            expect(onSearchOpen).toHaveBeenCalledTimes(1);
+            await user.type(field, "h");
+            expect(onQueryChange).toHaveBeenCalledWith("h");
+            await user.tab();
+            expect(onSearchBlur).toHaveBeenCalled();
+        });
+
+        it("takes the focus when asked, as by ⇧⌘F, and leaves the field when Escape closes an empty search", async () => {
+            const user = userEvent.setup();
+            // A view model whose snapshot changes, as the search's does when ⇧⌘F asks for the field
+            let current = snapshot();
+            const listeners = new Set<() => void>();
+            const vm = Object.assign(new TestViewModel(current), {
+                getSnapshot: () => current,
+                subscribe: (listener: () => void) => {
+                    listeners.add(listener);
+                    return () => listeners.delete(listener);
+                },
             });
-
             render(<RoomListSearchView vm={vm} />);
+            const field = screen.getByRole("combobox");
+            expect(field).not.toHaveFocus();
 
-            const search = screen.getByRole("button", { name: "Search (Ctrl+K)" });
-            expect(search).toHaveAttribute("id", "room-list-search-button");
-            expect(screen.queryByRole("textbox")).toBeNull();
+            current = { ...current, focusRequest: 1, searchOpen: true };
+            act(() => listeners.forEach((listener) => listener()));
+            await vi.waitFor(() => expect(field).toHaveFocus());
+            onSearchKey.mockReturnValueOnce(true);
+            await user.keyboard("{Escape}");
+            expect(onSearchKey).toHaveBeenLastCalledWith("Escape");
+            expect(field).not.toHaveFocus();
+        });
+
+        it("points at its results and the one the arrow keys reached, and gives the view model the keys", async () => {
+            const user = userEvent.setup();
+            render(
+                <RoomListSearchView
+                    vm={new TestViewModel(snapshot({ query: "ho", searchOpen: true, activeResultId: "row-1" }))}
+                />,
+            );
+
+            const field = screen.getByRole("combobox");
+            expect(field).toHaveAttribute("aria-expanded", "true");
+            expect(field).toHaveAttribute("aria-controls", "results");
+            expect(field).toHaveAttribute("aria-activedescendant", "row-1");
+            field.focus();
+            await user.keyboard("{ArrowDown}");
+            expect(onSearchKey).toHaveBeenCalledWith("ArrowDown");
         });
 
         it("should call onDialPadClick when dial pad button is clicked", async () => {
@@ -105,7 +150,11 @@ describe("RoomListSearchView", () => {
             const vm = new TestViewModel({
                 displayExploreButton: false,
                 displayDialButton: true,
-                searchShortcut: "⌘K",
+                searchShortcut: "⇧⌘F",
+                query: "",
+                searchOpen: false,
+                resultsId: "results",
+                focusRequest: 0,
             });
 
             render(<RoomListSearchView vm={vm} />);
@@ -119,7 +168,11 @@ describe("RoomListSearchView", () => {
             const vm = new TestViewModel({
                 displayExploreButton: true,
                 displayDialButton: false,
-                searchShortcut: "⌘K",
+                searchShortcut: "⇧⌘F",
+                query: "",
+                searchOpen: false,
+                resultsId: "results",
+                focusRequest: 0,
             });
 
             render(<RoomListSearchView vm={vm} />);

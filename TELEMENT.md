@@ -305,15 +305,33 @@ What Telement changes in Element's behavior, apart from the features described f
   New message and New room.
 - **Opening chats** (2026-11-23): a chat or a space opens as the primary mouse button goes down, as in Telegram, and
   the click after it is skipped; the "…" button, the badges and a space's collapse toggle still act on click, and the
-  keyboard works as before. Typing a printable character on a room or the room list opens the search dialog with it.
+  keyboard works as before. Typing a printable character on a room or the room list moves it into the chat list's
+  search field (the search dialog until 2026-12-12).
 - **Search fields:** `SearchFieldView` (shared) is Telegram's search field: centred at rest, sliding left on focus,
   with a clear button. The emoji and reaction pickers use it; it scrolls away with the emoji while the category bar
-  sticks. Pickers open with focus on the selected category, not on the search field. The room list search keeps Element's search dialog but looks like the field at rest
-  (`SearchFieldButtonView`, which without a label is a 36px circle around the magnifier). Typing in a picker searches
+  sticks. Pickers open with focus on the selected category, not on the search field. The room list's search is a real field since 2026-12-12 (see
+  Chat list search below); Settings' search button still uses `SearchFieldButtonView`, which without a
+  label is a 36px circle around the magnifier. Typing in a picker searches
   (2026-11-23): a character typed without Ctrl, Alt or Meta, or Backspace while there is a query, moves the focus to
   the search field, which takes the key; Space is left to the focused tab or emoji. Clearing a field with the pointer
   (2026-11-24) also lets go of the focus, to what a click beside the field would focus (in a picker the selected
   category), and clearing an empty field starts no search; cleared with the keyboard, the field keeps the focus.
+- **Chat list search** (2026-12-12, the user's pick S2 a): the room list's "Search (⇧⌘F)" is a real field
+  (`RoomListSearchView` with `SearchFieldView`, a combobox), and its results (`ChatListSearchView`,
+  `ChatListSearchViewModel`, `telement/room-list/ChatListSearchResults.tsx`) cover the chat list while the search is in
+  use, which keeps its place under them (inert) and shows the chat opened from them (`show_room_tile`). A click, typing,
+  the down arrow, ⇧⌘F, Edit › Search All Chats in Desktop, ⌘F with no chat open and a character typed on the chat
+  list open them; focus alone, as from landmark navigation, doesn't. Before anything is typed: the chats opened last
+  (breadcrumbs) as a strip of avatars, then the recent searches (`SpotlightSearch.recentSearches`, shared with the
+  search dialog) with Clear. While typing: the user's chats whose name, address or, for a direct chat, the other
+  person matches, the latest first, at once; 350ms after the last key, people of the server's directory and its public
+  rooms that the user has no chat with (five, then Show more) and the messages and stickers of all chats from
+  `eventSearch` (the server's, merged with the desktop app's index for encrypted chats), loading older ones as the
+  list's end comes into view. An answer to an older query is dropped. In a browser, with encrypted chats, the messages
+  say they are searched only in Telement Desktop. The arrow keys move through the results (the field keeps the focus,
+  `aria-activedescendant`), Enter opens the one they reached, the first one until then; a chat, person or room closes
+  the search, a message opens its chat at it and leaves the results open. Escape clears the field, then closes the
+  search and leaves the field. ⌘K still opens Element's search dialog, as Telegram's ⌘K opens its quick switcher.
 - **Timestamps:** always shown; the "Always show message timestamps" setting is gone. Modern layout: at the right of
   the last line, in a reserved gutter. Bubbles: in the bottom-right corner, sharing the last line when it fits.
   Pictures, stickers and videos without a caption show the time as a dark pill over the media's bottom-right corner. The filename and size banner shown when hovering a picture is gone.

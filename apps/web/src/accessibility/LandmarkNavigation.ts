@@ -73,7 +73,7 @@ export class LandmarkNavigation {
 const landmarkToDomElementMap: Record<Landmark, () => HTMLElement | null | undefined> = {
     [Landmark.ACTIVE_SPACE_BUTTON]: () => document.querySelector<HTMLElement>(".mx_SpaceButton_active"),
 
-    [Landmark.ROOM_SEARCH]: () => document.querySelector<HTMLElement>("#room-list-search-button"),
+    [Landmark.ROOM_SEARCH]: () => document.querySelector<HTMLElement>("#room-list-search-field"),
     [Landmark.ROOM_LIST]: () =>
         document.querySelector<HTMLElement>(".mx_RoomListItemView_selected") ||
         document.querySelector<HTMLElement>(".mx_RoomListItemView"),

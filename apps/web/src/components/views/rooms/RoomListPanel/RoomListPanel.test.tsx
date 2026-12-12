@@ -57,13 +57,29 @@ describe("<RoomListPanel />", () => {
 
     it("should render the RoomListSearch component when UIComponent.FilterContainer is at true", () => {
         renderComponent();
-        expect(screen.getByRole("button", { name: "Search (Ctrl+K)" })).toBeInTheDocument();
+        expect(screen.getByRole("combobox", { name: "Search (Ctrl+Shift+F)" })).toBeInTheDocument();
+    });
+
+    it("shows the search's results in place of the chat list while its field is in use, until Escape", async () => {
+        renderComponent();
+        const field = screen.getByRole("combobox", { name: "Search (Ctrl+Shift+F)" });
+        expect(screen.queryByRole("listbox", { name: "Search results" })).toBeNull();
+        // Focus alone, as from landmark navigation, leaves the chat list where the keyboard expects it
+        field.focus();
+        expect(screen.queryByRole("listbox", { name: "Search results" })).toBeNull();
+
+        await userEvent.click(field);
+        expect(screen.getByRole("region", { name: "Search results" })).toBeInTheDocument();
+        expect(field).toHaveAttribute("aria-expanded", "true");
+        await userEvent.keyboard("{Escape}");
+        expect(screen.queryByRole("listbox", { name: "Search results" })).toBeNull();
+        expect(field).not.toHaveFocus();
     });
 
     it("should not render the RoomListSearch component when UIComponent.FilterContainer is at false", () => {
         vi.mocked(shouldShowComponent).mockReturnValue(false);
         renderComponent();
-        expect(screen.queryByRole("button", { name: "Search (Ctrl+K)" })).toBeNull();
+        expect(screen.queryByRole("combobox", { name: "Search (Ctrl+Shift+F)" })).toBeNull();
     });
 
     it("should move to the next landmark when the shortcut key is pressed", async () => {

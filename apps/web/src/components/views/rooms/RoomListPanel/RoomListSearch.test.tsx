@@ -10,12 +10,13 @@
 import { vi, describe, it, expect, beforeEach } from "vitest";
 import React from "react";
 import { render } from "test-utils-rtl";
-import { clientAndSDKContextRenderOptions, createTestClient } from "test-utils";
+import { clientAndSDKContextRenderOptions, createTestClient, tearDownAfterTest } from "test-utils";
 
 import { RoomListSearch } from "./RoomListSearch";
 import { MetaSpace } from "../../../../stores/spaces";
 import { shouldShowComponent } from "../../../../customisations/helpers/UIComponents";
 import { SDKContextClass } from "../../../../contexts/SDKContextClass.ts";
+import { ChatListSearchViewModel } from "../../../../viewmodels/room-list/ChatListSearchViewModel";
 
 vi.mock("../../../../customisations/helpers/UIComponents", () => ({
     shouldShowComponent: vi.fn(),
@@ -23,9 +24,12 @@ vi.mock("../../../../customisations/helpers/UIComponents", () => ({
 
 describe("<RoomListSearch />", () => {
     function renderComponent(activeSpace = MetaSpace.Home) {
+        const client = createTestClient();
+        const search = new ChatListSearchViewModel({ client });
+        tearDownAfterTest(search);
         return render(
-            <RoomListSearch activeSpace={activeSpace} />,
-            clientAndSDKContextRenderOptions(createTestClient(), SDKContextClass.instance),
+            <RoomListSearch activeSpace={activeSpace} search={search} />,
+            clientAndSDKContextRenderOptions(client, SDKContextClass.instance),
         );
     }
 

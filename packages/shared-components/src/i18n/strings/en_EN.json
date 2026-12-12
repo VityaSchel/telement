@@ -6,6 +6,7 @@
         "approve": "Approve",
         "back": "Back",
         "cancel": "Cancel",
+        "clear": "Clear",
         "click": "Select",
         "close": "Close",
         "collapse": "Collapse",
@@ -256,6 +257,17 @@
         }
     },
     "telement": {
+        "chat_search": {
+            "chats": "Chats",
+            "global": "Global search",
+            "hint": "Search your chats, people and messages.",
+            "messages": "Messages",
+            "no_results": "No results",
+            "recent": "Recent",
+            "recent_chats": "Recent chats",
+            "results": "Search results",
+            "show_more": "Show more"
+        },
         "gifs": {
             "bad_key": "GIF search isn't available right now.",
             "gif_options": "GIF options",

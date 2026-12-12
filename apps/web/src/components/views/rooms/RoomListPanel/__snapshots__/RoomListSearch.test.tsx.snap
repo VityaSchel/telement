@@ -8,16 +8,14 @@ exports[`<RoomListSearch /> > renders 1`] = `
     role="search"
     style="--mx-flex-display: flex; --mx-flex-direction: row; --mx-flex-align: center; --mx-flex-justify: start; --mx-flex-gap: var(--cpd-space-2x); --mx-flex-wrap: nowrap;"
   >
-    <button
-      class="_field _button _search"
-      id="room-list-search-button"
-      type="button"
+    <div
+      class="_field _search"
     >
       <span
+        aria-hidden="true"
         class="_decoration"
       >
         <svg
-          aria-hidden="true"
           class="_icon"
           fill="currentColor"
           height="1em"
@@ -32,10 +30,39 @@ exports[`<RoomListSearch /> > renders 1`] = `
         <span
           class="_placeholder"
         >
-          Search (Ctrl+K)
+          Search (Ctrl+Shift+F)
         </span>
       </span>
-    </button>
+      <input
+        aria-autocomplete="list"
+        aria-expanded="false"
+        aria-label="Search (Ctrl+Shift+F)"
+        autocomplete="off"
+        class="_input"
+        id="room-list-search-field"
+        placeholder="Search (Ctrl+Shift+F)"
+        role="combobox"
+        spellcheck="false"
+        value=""
+      />
+      <button
+        aria-label="Clear search"
+        class="_clear"
+        type="button"
+      >
+        <svg
+          fill="currentColor"
+          height="1em"
+          viewBox="0 0 24 24"
+          width="1em"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M6.293 6.293a1 1 0 0 1 1.414 0L12 10.586l4.293-4.293a1 1 0 1 1 1.414 1.414L13.414 12l4.293 4.293a1 1 0 0 1-1.414 1.414L12 13.414l-4.293 4.293a1 1 0 0 1-1.414-1.414L10.586 12 6.293 7.707a1 1 0 0 1 0-1.414"
+          />
+        </svg>
+      </button>
+    </div>
   </div>
 </DocumentFragment>
 `;

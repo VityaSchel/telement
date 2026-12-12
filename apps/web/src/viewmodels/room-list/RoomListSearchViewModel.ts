@@ -20,7 +20,7 @@ import { UIComponent } from "../../settings/UIFeature";
 import { MetaSpace } from "../../stores/spaces";
 import { Action } from "../../dispatcher/actions";
 import defaultDispatcher from "../../dispatcher/dispatcher";
-import { type ActionPayload } from "../../dispatcher/payloads";
+import { type ChatListSearchViewModel } from "./ChatListSearchViewModel";
 import type LegacyCallHandler from "../../LegacyCallHandler";
 import { LegacyCallHandlerEvent } from "../../LegacyCallHandler";
 
@@ -35,6 +35,26 @@ export interface Props {
      * Reference to the LegacyCallHandler instance
      */
     legacyCallHandler: LegacyCallHandler;
+
+    /**
+     * Telement: the search the field drives, whose results take the chat list's place.
+     */
+    search: ChatListSearchViewModel;
+}
+
+/** Telement: the id of the search results' list, which the field controls. */
+export const CHAT_LIST_SEARCH_RESULTS_ID = "chat-list-search-results";
+
+/** Telement: what the field shows of the search. */
+function searchFields(search: ChatListSearchViewModel): Partial<RoomListSearchViewSnapshot> {
+    const { text, open, activeId, focusRequest } = search.getSnapshot();
+    return {
+        query: text,
+        searchOpen: open,
+        resultsId: CHAT_LIST_SEARCH_RESULTS_ID,
+        activeResultId: activeId,
+        focusRequest,
+    };
 }
 
 /**
@@ -46,6 +66,7 @@ export class RoomListSearchViewModel
     implements RoomListSearchViewModelInterface
 {
     private displayDialButton = false;
+    private stopFollowingSearch?: () => void;
 
     /**
      * Computes the snapshot based on the current props and PSTN support state.
@@ -53,25 +74,33 @@ export class RoomListSearchViewModel
     private static readonly computeSnapshot = (
         activeSpace: string,
         supportsPstn: boolean,
+        search: ChatListSearchViewModel,
     ): RoomListSearchViewSnapshot => {
         const displayExploreButton = activeSpace === MetaSpace.Home && shouldShowComponent(UIComponent.ExploreRooms);
-        // Written as each platform writes shortcuts: "⌘K" on macOS, "Ctrl+K" elsewhere
-        const searchShortcut = IS_MAC ? "⌘K" : _t(ALTERNATE_KEY_NAME[Key.CONTROL]) + "+K";
+        // Telement: ⇧⌘F, which focuses the field, written as each platform writes shortcuts
+        const searchShortcut = IS_MAC
+            ? "⇧⌘F"
+            : `${_t(ALTERNATE_KEY_NAME[Key.CONTROL])}+${_t(ALTERNATE_KEY_NAME[Key.SHIFT])}+F`;
         return {
             displayExploreButton,
             displayDialButton: supportsPstn,
             searchShortcut,
+            query: "",
+            searchOpen: false,
+            resultsId: CHAT_LIST_SEARCH_RESULTS_ID,
+            focusRequest: 0,
+            ...searchFields(search),
         };
     };
 
     public constructor(props: Props) {
         const supportsPstn = props.legacyCallHandler.getSupportsPstnProtocol();
-        super(props, RoomListSearchViewModel.computeSnapshot(props.activeSpace, supportsPstn));
+        super(props, RoomListSearchViewModel.computeSnapshot(props.activeSpace, supportsPstn, props.search));
         this.displayDialButton = supportsPstn;
 
-        // Telement: ⇧⌘F, and ⌘F with no chat open, search all chats from here
-        const dispatcherRef = defaultDispatcher.register(this.onAction);
-        this.disposables.track(() => defaultDispatcher.unregister(dispatcherRef));
+        // Telement: the field follows the search it drives
+        this.followSearch();
+        this.disposables.track(() => this.stopFollowingSearch?.());
 
         // Listen for changes in PSTN protocol support
         this.disposables.trackListener(
@@ -81,26 +110,34 @@ export class RoomListSearchViewModel
         );
     }
 
-    private readonly onAction = (payload: ActionPayload): void => {
-        if (payload.action === Action.FocusChatListSearch) this.onSearchClick();
-    };
-
     /**
      * Handles changes in protocol support (PSTN).
      */
     private readonly onProtocolSupportChange = (): void => {
         const supportsPstn = this.props.legacyCallHandler.getSupportsPstnProtocol();
         this.displayDialButton = supportsPstn;
-        this.snapshot.set(RoomListSearchViewModel.computeSnapshot(this.props.activeSpace, supportsPstn));
+        this.snapshot.set(
+            RoomListSearchViewModel.computeSnapshot(this.props.activeSpace, supportsPstn, this.props.search),
+        );
     };
 
-    /**
-     * Handles the search button click event.
-     * Opens the spotlight search dialog.
-     */
-    public onSearchClick = (): void => {
-        defaultDispatcher.fire(Action.OpenSpotlight);
+    /** Telement: the field's text changed. */
+    public onQueryChange = (query: string): void => {
+        this.props.search.setQuery(query);
     };
+
+    /** Telement: the field was clicked, which shows the results. */
+    public onSearchOpen = (): void => {
+        this.props.search.openResults();
+    };
+
+    /** Telement: the field lost the focus. */
+    public onSearchBlur = (): void => {
+        this.props.search.onBlur();
+    };
+
+    /** Telement: a key in the field, see {@link ChatListSearchViewModel.onKey}. */
+    public onSearchKey = (key: string): boolean => this.props.search.onKey(key);
 
     /**
      * Handles the dial pad button click event.
@@ -119,6 +156,23 @@ export class RoomListSearchViewModel
     };
 
     /**
+     * Telement: drives another search, as when React's development mode remounts the panel, which makes the search
+     * anew.
+     */
+    public setSearch(search: ChatListSearchViewModel): void {
+        if (search === this.props.search) return;
+        this.props.search = search;
+        this.followSearch();
+    }
+
+    private followSearch(): void {
+        const search = this.props.search;
+        this.stopFollowingSearch?.();
+        this.stopFollowingSearch = search.subscribe(() => this.snapshot.merge(searchFields(search)));
+        this.snapshot.merge(searchFields(search));
+    }
+
+    /**
      * Sets the active space and updates the snapshot accordingly.
      * @param activeSpace - The new active space ID.
      */
@@ -126,6 +180,8 @@ export class RoomListSearchViewModel
         if (activeSpace === this.props.activeSpace) return;
 
         this.props.activeSpace = activeSpace;
-        this.snapshot.set(RoomListSearchViewModel.computeSnapshot(activeSpace, this.displayDialButton));
+        this.snapshot.set(
+            RoomListSearchViewModel.computeSnapshot(activeSpace, this.displayDialButton, this.props.search),
+        );
     }
 }

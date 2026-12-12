@@ -22,7 +22,7 @@ describe("KeyboardLandmarkUtils", () => {
                 <button className="mx_SpaceButton_active" data-testid="mx_SpaceButton_active">
                     SPACE_BUTTON
                 </button>
-                <button id="room-list-search-button" data-testid="mx_RoomListSearch_search">
+                <button id="room-list-search-field" data-testid="mx_RoomListSearch_search">
                     ROOM_SEARCH
                 </button>
                 <button className="mx_RoomListItemView" data-testid="mx_RoomListItemView">
@@ -75,7 +75,7 @@ describe("KeyboardLandmarkUtils", () => {
                 <button className="mx_SpaceButton_active" data-testid="mx_SpaceButton_active">
                     SPACE_BUTTON
                 </button>
-                <button id="room-list-search-button" data-testid="mx_RoomListSearch_search">
+                <button id="room-list-search-field" data-testid="mx_RoomListSearch_search">
                     ROOM_SEARCH
                 </button>
                 <button className="mx_RoomListItemView_selected" data-testid="mx_RoomListItemView_selected">

@@ -47,13 +47,13 @@ describe("openSearchOnTyping", () => {
         ["a capital", { key: "D", shiftKey: true }, "D"],
         ["a digit", { key: "7" }, "7"],
         ["an accented letter typed with Alt", { key: "å", altKey: true }, "å"],
-    ])("opens the search dialog with %s typed on a room", (_, init, text) => {
+    ])("moves %s typed on a room into the chat list's search field", (_, init, text) => {
         renderList();
 
         const notPrevented = fireEvent.keyDown(screen.getByRole("option"), init);
 
         expect(defaultDispatcher.dispatch).toHaveBeenCalledWith(
-            { action: Action.OpenSpotlight, initialText: text },
+            { action: Action.FocusChatListSearch, initialText: text },
             true,
         );
         expect(notPrevented).toBe(false);
@@ -61,13 +61,13 @@ describe("openSearchOnTyping", () => {
         expect(onParentKeyDown).not.toHaveBeenCalled();
     });
 
-    it("opens the search dialog with a character typed on the list itself", () => {
+    it("moves a character typed on the list itself into the search field", () => {
         renderList();
 
         fireEvent.keyDown(screen.getByRole("listbox"), { key: "x" });
 
         expect(defaultDispatcher.dispatch).toHaveBeenCalledWith(
-            { action: Action.OpenSpotlight, initialText: "x" },
+            { action: Action.FocusChatListSearch, initialText: "x" },
             true,
         );
     });
@@ -97,7 +97,7 @@ describe("openSearchOnTyping", () => {
         expect(defaultDispatcher.dispatch).not.toHaveBeenCalled();
     });
 
-    it("opens no second dialog for a character typed before the first one took the focus", () => {
+    it("leaves a character typed while a dialog is open alone", () => {
         vi.spyOn(Modal, "hasDialogs").mockReturnValue(true);
         renderList();
 

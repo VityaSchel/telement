@@ -35,6 +35,7 @@ export * from "./core/SearchFieldView";
 export * from "./core/icons/DoubleCheckIcon";
 export * from "./core/useOpenOnPress";
 export * from "./room-list/RoomListSyncStatusView";
+export * from "./room-list/ChatListSearchView";
 export * from "./media/VideoLightboxView";
 export * from "./media/DocumentLightboxView";
 export * from "./settings/ValueRowView";
