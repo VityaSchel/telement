@@ -86,6 +86,13 @@ describe("MessageEvent with round video notes", () => {
         expect(result.queryByTestId("video-body")).toBeNull();
     });
 
+    it("renders a note from another client, whose body names no file, by its video mimetype", () => {
+        const result = renderEvent(createEvent({ body: "Video message" }));
+
+        expect(result.getByTestId("video-note-body")).toBeInTheDocument();
+        expect(result.queryByTestId("file-body")).toBeNull();
+    });
+
     it("renders a video without the flag as an ordinary video", () => {
         const result = renderEvent(createEvent({ "org.interferolog.circle": undefined }));
 

@@ -19,6 +19,24 @@ describe("validateImageOrVideoMimetype", () => {
             name: "a picture with a thumbnail",
             content: { body: "cat.png", info: { thumbnail_info: { mimetype: "image/jpeg" } } },
         },
+        {
+            name: "a round video note named without a file, by its video mimetype",
+            content: {
+                "msgtype": "m.video",
+                "body": "Video message",
+                "info": { mimetype: "video/mp4", thumbnail_info: { mimetype: "image/jpeg" } },
+                "org.interferolog.circle": true,
+            },
+        },
+        {
+            name: "a round video note by MSC4546's stable flag, whatever its file name says",
+            content: {
+                "msgtype": "m.video",
+                "body": "note.html",
+                "info": { mimetype: "video/webm" },
+                "m.circle": true,
+            },
+        },
     ])("accepts $name", ({ content }) => {
         expect(validateImageOrVideoMimetype(content)).toBe(true);
     });
@@ -35,6 +53,37 @@ describe("validateImageOrVideoMimetype", () => {
         {
             name: "a thumbnail that is not a picture",
             content: { body: "cat.png", info: { thumbnail_info: { mimetype: "text/html" } } },
+        },
+        {
+            name: "a video named without a file and without the round video flag",
+            content: { msgtype: "m.video", body: "Video message", info: { mimetype: "video/mp4" } },
+        },
+        {
+            name: "a round video note named without a file whose mimetype is not a video's",
+            content: {
+                "msgtype": "m.video",
+                "body": "Video message",
+                "info": { mimetype: "text/html" },
+                "org.interferolog.circle": true,
+            },
+        },
+        {
+            name: "a round video note named without a file whose thumbnail is not a picture",
+            content: {
+                "msgtype": "m.video",
+                "body": "Video message",
+                "info": { mimetype: "video/mp4", thumbnail_info: { mimetype: "text/html" } },
+                "org.interferolog.circle": true,
+            },
+        },
+        {
+            name: "a picture with the round video flag, which only videos carry",
+            content: {
+                "msgtype": "m.image",
+                "body": "Picture",
+                "info": { mimetype: "image/png" },
+                "org.interferolog.circle": true,
+            },
         },
     ])("rejects $name", ({ content }) => {
         expect(validateImageOrVideoMimetype(content)).toBe(false);

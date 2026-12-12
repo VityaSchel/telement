@@ -1171,6 +1171,10 @@ https://claude.ai/artifact/B77Bpn4Arj95B1PLDnEvgj (P1 b, P2 a, P3 a, P4 a, S1 a,
   either MSC4546 key. The mautrix-telegram flag is ignored, so bridged Telegram notes stay ordinary videos. Recording
   works like Telegram: the composer's voice button toggles between microphone and camera on click, pressing and
   holding records, dragging up locks, dragging left cancels and releasing sends, up to 60 seconds.
+- Decided (2026-12-12, the user): a note is known by its flag on an `m.video`, not by a file name, and its
+  `info.mimetype` is trusted when it is a video's (and its thumbnail's a picture's). Element shows a video whose body
+  names no file of a video type as a file, and other clients may send a note's body as "Video message"; Telement's
+  own say "Video message.mp4". `validateImageOrVideoMimetype` lets such a note through (`telement/media`).
 - Decided (2026-12-02, the user's picks on https://claude.ai/artifact/2SPg7H6WwATJEvyEjVbG9Z, see the decision log):
   Telegram for macOS's interface where it has one, except that cancelling stays Telegram mobile's drag to the left
   (Telegram for macOS cancels by letting go outside the round button) and a locked recording has no preview (Telegram
@@ -3078,6 +3082,7 @@ Deferred work:
 | 2026-12-12 | Desktop installs only releases signed with Telement's minisign key, found through Forgejo's API.                                                | [Updates](#updates)                                                                  |
 | 2026-12-12 | A Forgejo workflow puts each published release's deb in apt, after checking its signed checksum.                                                | [Updates](#updates)                                                                  |
 | 2026-12-12 | The message search bar searches only its room; the chat list's search field finds messages of all chats.                                        | [Behavior changes](#behavior-changes)                                                |
+| 2026-12-12 | A round video note is known by its flag and shown by its video mimetype, whatever its body names.                                               | [Video messages](#video-messages-round-video-notes)                                  |
 
 ## Upstream merge log
 

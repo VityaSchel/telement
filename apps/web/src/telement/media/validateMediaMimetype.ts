@@ -9,6 +9,8 @@ import mime from "mime";
 import { logger } from "matrix-js-sdk/src/logger";
 import { type IContent } from "matrix-js-sdk/src/matrix";
 
+import { isVideoNote } from "../video-notes/isVideoNote";
+
 /*
  * Moved out of MessageEvent, which shows media that fails these checks as a file, so that the event tile's view
  * model can tell whether a picture or video will actually be shown.
@@ -46,13 +48,32 @@ function validateThumbnailMimetype(content: IContent): boolean {
 }
 
 /**
+ * Whether a round video note (MSC4546) can be shown as a video by its advertised mimetype alone. A note is known by
+ * its flag on an `m.video`, not by a file name, which other clients may leave out of its body ("Video message"), so
+ * its mimetype is trusted when it is a video's, and its thumbnail's when that is a picture's.
+ * @param content The mxEvent content of the message
+ * @returns A boolean indicating whether the validation passed
+ */
+function validateVideoNoteMimetype(content: IContent): boolean {
+    const mimetype = content.info?.mimetype;
+    return (
+        isVideoNote(content) &&
+        typeof mimetype === "string" &&
+        validateAllowedMimetype(mimetype, ["video"]) &&
+        validateThumbnailMimetype(content)
+    );
+}
+
+/**
  *  Validates that the filename extension and advertised mimetype
  *  of the supplied image/file message content match and are actuallly video/image content.
  *  For image/video messages with a thumbnail it also validates the mimetype is an image.
+ *  Telement: a round video note passes on its advertised video mimetype alone, see {@link validateVideoNoteMimetype}.
  * @param content The mxEvent content of the message
  * @returns A boolean indicating whether the validation passed
  */
 export function validateImageOrVideoMimetype(content: IContent): boolean {
+    if (validateVideoNoteMimetype(content)) return true;
     // As per the spec if filename is not present the body represents the filename
     const filename = content.filename ?? content.body;
     if (!filename) {
