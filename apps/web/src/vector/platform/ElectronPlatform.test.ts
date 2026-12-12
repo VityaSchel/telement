@@ -84,6 +84,15 @@ describe("ElectronPlatform", () => {
         expect(platform.getOAuthClientState()).toMatchInlineSnapshot(`":element-desktop-ssoid:session-id"`);
     });
 
+    it("searches all chats from the menu's Search All Chats", () => {
+        tearDownAfterTest(new ElectronPlatform());
+        const [, handler] = getElectronEventHandlerCall("search_all_chats")!;
+
+        handler();
+
+        expect(dispatchFireSpy).toHaveBeenCalledWith(Action.FocusChatListSearch);
+    });
+
     it("dispatches view settings action on preferences event", () => {
         tearDownAfterTest(new ElectronPlatform());
         const [event, handler] = getElectronEventHandlerCall("preferences")!;

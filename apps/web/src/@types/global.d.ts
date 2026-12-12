@@ -57,7 +57,9 @@ type ElectronChannel =
     | "serverSupportedVersions"
     | "showToast"
     // Telement: what the desktop app's Telegram session tells the web app
-    | "telegramEvent";
+    | "telegramEvent"
+    // Telement: Desktop's Edit › Search All Chats
+    | "search_all_chats";
 
 declare global {
     /**

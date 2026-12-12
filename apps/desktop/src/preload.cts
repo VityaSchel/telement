@@ -37,6 +37,8 @@ const CHANNELS = [
     "showToast",
     // Telement: what the helper signed in to the user's Telegram account tells the web app
     "telegramEvent",
+    // Telement: Edit › Search All Chats
+    "search_all_chats",
 ];
 
 contextBridge.exposeInMainWorld("electron", {

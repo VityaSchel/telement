@@ -53,6 +53,15 @@ export function buildMenuTemplate(): Electron.Menu {
                     role: "selectAll",
                     label: _t("action|select_all"),
                 },
+                { type: "separator" },
+                // Telement: Telegram's Edit › Find, which searches all chats; the app itself takes the key in a browser
+                {
+                    label: _t("telement|menu|search_all_chats"),
+                    accelerator: "CmdOrCtrl+Shift+F",
+                    click(): void {
+                        global.mainWindow?.webContents.send("search_all_chats");
+                    },
+                },
             ],
         },
         {

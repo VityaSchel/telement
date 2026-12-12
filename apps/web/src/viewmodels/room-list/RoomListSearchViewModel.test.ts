@@ -127,6 +127,19 @@ describe("RoomListSearchViewModel", () => {
             expect(fireSpy).toHaveBeenCalledWith(Action.OpenSpotlight);
         });
 
+        it("searches all chats when asked to from elsewhere, as by ⇧⌘F", () => {
+            const vm = new RoomListSearchViewModel({
+                activeSpace: MetaSpace.Home,
+                legacyCallHandler: context.legacyCallHandler,
+            });
+            tearDownAfterTest(vm);
+            const fireSpy = vi.spyOn(defaultDispatcher, "fire");
+
+            defaultDispatcher.dispatch({ action: Action.FocusChatListSearch }, true);
+
+            expect(fireSpy).toHaveBeenCalledWith(Action.OpenSpotlight);
+        });
+
         it("should fire OpenDialPad action when onDialPadClick is called", () => {
             const fireSpy = vi.spyOn(defaultDispatcher, "fire");
             const vm = new RoomListSearchViewModel({

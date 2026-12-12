@@ -440,7 +440,12 @@ class LoggedInView extends React.Component<IProps, IState> {
                 handled = true;
                 break;
             case KeyBindingAction.SearchInRoom:
-                dis.fire(Action.FocusMessageSearch);
+                // Telement: with no chat open there is nothing to search in, so it searches all chats, as ⇧⌘F does
+                dis.fire(
+                    this.props.page_type === PageTypes.RoomView && this.props.currentRoomId
+                        ? Action.FocusMessageSearch
+                        : Action.FocusChatListSearch,
+                );
                 handled = true;
                 break;
         }
@@ -462,6 +467,10 @@ class LoggedInView extends React.Component<IProps, IState> {
                 break;
             case KeyBindingAction.FilterRooms:
                 dis.fire(Action.OpenSpotlight);
+                handled = true;
+                break;
+            case KeyBindingAction.SearchAllChats:
+                dis.fire(Action.FocusChatListSearch);
                 handled = true;
                 break;
             case KeyBindingAction.ToggleUserMenu:

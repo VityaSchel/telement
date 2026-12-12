@@ -57,13 +57,6 @@ const getUIOnlyShortcuts = (): IKeyboardShortcuts => {
             },
             displayName: _td("keyboard|autocomplete_force"),
         },
-        [KeyBindingAction.SearchInRoom]: {
-            default: {
-                ctrlOrCmdKey: true,
-                key: Key.F,
-            },
-            displayName: _td("keyboard|search"),
-        },
         // The room list panel keys below are handled by react-resizable-panels inside
         // SeparatorView, so they need no mirroring in KeyBindingDefaults.
         [KeyBindingAction.ToggleRoomListPanel]: {

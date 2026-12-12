@@ -419,13 +419,23 @@ describe("<LoggedInView />", () => {
         });
     });
 
-    it("should fire FocusMessageSearch on Ctrl+F when enabled", async () => {
+    it("searches the open chat on Ctrl+F, without a setting", async () => {
         vi.spyOn(defaultDispatcher, "fire").mockImplementation(() => {});
-        await SettingsStore.setValue("ctrlFForSearch", null, SettingLevel.DEVICE, true);
 
-        getComponent();
+        getComponent({ page_type: "room_view", currentRoomId: "!room:example.org" });
         await userEvent.keyboard("{Control>}f{/Control}");
         expect(defaultDispatcher.fire).toHaveBeenCalledWith(Action.FocusMessageSearch);
+    });
+
+    it("searches all chats on Ctrl+F with no chat open, and on Ctrl+Shift+F", async () => {
+        vi.spyOn(defaultDispatcher, "fire").mockImplementation(() => {});
+
+        getComponent({ page_type: "home_page" });
+        await userEvent.keyboard("{Control>}f{/Control}");
+        expect(defaultDispatcher.fire).toHaveBeenLastCalledWith(Action.FocusChatListSearch);
+        await userEvent.keyboard("{Control>}{Shift>}F{/Shift}{/Control}");
+        expect(defaultDispatcher.fire).toHaveBeenCalledTimes(2);
+        expect(defaultDispatcher.fire).toHaveBeenLastCalledWith(Action.FocusChatListSearch);
     });
 
     it("should go home on home shortcut", async () => {

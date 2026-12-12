@@ -114,19 +114,7 @@ const roomListBindings = (): KeyBinding[] => {
 };
 
 const roomBindings = (): KeyBinding[] => {
-    const bindings = getBindingsByCategory(CategoryName.ROOM);
-
-    if (SettingsStore.getValue("ctrlFForSearch")) {
-        bindings.push({
-            action: KeyBindingAction.SearchInRoom,
-            keyCombo: {
-                key: Key.F,
-                ctrlOrCmdKey: true,
-            },
-        });
-    }
-
-    return bindings;
+    return getBindingsByCategory(CategoryName.ROOM);
 };
 
 const navigationBindings = (): KeyBinding[] => {

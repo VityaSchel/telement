@@ -2869,9 +2869,7 @@
         "tac_only_notifications": "In the Other threads tab, only show notifications",
         "use_12_hour_format": "Show timestamps in 12 hour format (e.g. 2:30pm)",
         "use_command_enter_send_message": "Use Command + Enter to send a message",
-        "use_command_f_search": "Use Command + F to search timeline",
         "use_control_enter_send_message": "Use Ctrl + Enter to send a message",
-        "use_control_f_search": "Use Ctrl + F to search timeline",
         "voip": {
             "allow_p2p": "Allow Peer-to-Peer for 1:1 calls",
             "allow_p2p_description": "When enabled, the other party might be able to see your IP address",
@@ -3179,6 +3177,7 @@
         "keyboard": {
             "reply_to_next_message": "Reply to the next message",
             "reply_to_previous_message": "Reply to the previous message",
+            "search_all_chats": "Search all chats",
             "space_bar_collapse_space": "Collapse a space in the space bar",
             "space_bar_expand_space": "Expand a space in the space bar",
             "switch_voice_video_messages": "Switch between voice and video messages"

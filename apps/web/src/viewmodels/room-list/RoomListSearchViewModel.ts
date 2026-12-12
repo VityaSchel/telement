@@ -20,6 +20,7 @@ import { UIComponent } from "../../settings/UIFeature";
 import { MetaSpace } from "../../stores/spaces";
 import { Action } from "../../dispatcher/actions";
 import defaultDispatcher from "../../dispatcher/dispatcher";
+import { type ActionPayload } from "../../dispatcher/payloads";
 import type LegacyCallHandler from "../../LegacyCallHandler";
 import { LegacyCallHandlerEvent } from "../../LegacyCallHandler";
 
@@ -68,6 +69,10 @@ export class RoomListSearchViewModel
         super(props, RoomListSearchViewModel.computeSnapshot(props.activeSpace, supportsPstn));
         this.displayDialButton = supportsPstn;
 
+        // Telement: ⇧⌘F, and ⌘F with no chat open, search all chats from here
+        const dispatcherRef = defaultDispatcher.register(this.onAction);
+        this.disposables.track(() => defaultDispatcher.unregister(dispatcherRef));
+
         // Listen for changes in PSTN protocol support
         this.disposables.trackListener(
             props.legacyCallHandler,
@@ -75,6 +80,10 @@ export class RoomListSearchViewModel
             this.onProtocolSupportChange,
         );
     }
+
+    private readonly onAction = (payload: ActionPayload): void => {
+        if (payload.action === Action.FocusChatListSearch) this.onSearchClick();
+    };
 
     /**
      * Handles changes in protocol support (PSTN).

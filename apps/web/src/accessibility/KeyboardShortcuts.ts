@@ -117,6 +117,8 @@ export enum KeyBindingAction {
 
     /** Jump to room search (search for a room) */
     FilterRooms = "KeyBinding.filterRooms",
+    /** Telement: focus the search field over the chat list, which searches all chats */
+    SearchAllChats = "KeyBinding.telementSearchAllChats",
     /** Toggle the space panel */
     ToggleSpacePanel = "KeyBinding.toggleSpacePanel",
     /** Toggle the room side panel */
@@ -311,6 +313,7 @@ export const CATEGORIES: Record<CategoryName, ICategory> = {
             KeyBindingAction.ShowKeyboardSettings,
             KeyBindingAction.GoToHome,
             KeyBindingAction.FilterRooms,
+            KeyBindingAction.SearchAllChats,
             KeyBindingAction.SelectNextUnreadRoom,
             KeyBindingAction.SelectPrevUnreadRoom,
             KeyBindingAction.SelectNextRoom,
@@ -493,6 +496,22 @@ export const KEYBOARD_SHORTCUTS: IKeyboardShortcuts = {
     },
     // Telement: Ctrl+Alt+V, or Cmd+Option+V on macOS, which types nothing there while Option+V types "√"; Alt+V alone
     // opens the desktop app's View menu on Windows and Linux, and Ctrl/Cmd+Shift+V pastes as plain text
+    // Telement: as in Telegram for macOS, ⌘F always searches the chat, which Element did only with a setting on
+    [KeyBindingAction.SearchInRoom]: {
+        default: {
+            ctrlOrCmdKey: true,
+            key: Key.F,
+        },
+        displayName: _td("keyboard|search"),
+    },
+    [KeyBindingAction.SearchAllChats]: {
+        default: {
+            ctrlOrCmdKey: true,
+            shiftKey: true,
+            key: Key.F,
+        },
+        displayName: _td("telement|keyboard|search_all_chats"),
+    },
     [KeyBindingAction.SwitchRecordMode]: {
         default: {
             ctrlOrCmdKey: true,

@@ -47,6 +47,18 @@ describe("buildMenuTemplate", () => {
             expect(menu.items[0].label).toBe("ChatApp");
         });
 
+        it("has Search All Chats in the Edit menu on ⇧⌘F, which asks the app to search all chats", () => {
+            const send = vi.fn();
+            global.mainWindow = { webContents: { send } } as unknown as Electron.BrowserWindow;
+            const editMenu = buildMenuTemplate().items.find((item) => item.label === "action|edit")!;
+            const items = editMenu.submenu as unknown as MenuItemConstructorOptions[];
+            const search = items.find((item) => item.label === "telement|menu|search_all_chats")!;
+
+            expect(search.accelerator).toBe("CmdOrCtrl+Shift+F");
+            search.click!(search as never, undefined, new Event("click") as KeyboardEvent);
+            expect(send).toHaveBeenCalledWith("search_all_chats");
+        });
+
         it("should include expected `help` menu", () => {
             const menu = buildMenuTemplate();
 

@@ -85,10 +85,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
         group: "settings|general|language_section",
         label: "settings|general|application_language",
     },
-    ...settings(UserTab.Preferences, "settings|preferences|keyboard_heading", [
-        "ctrlFForSearch",
-        "MessageComposerInput.ctrlEnterToSend",
-    ]),
+    ...settings(UserTab.Preferences, "settings|preferences|keyboard_heading", ["MessageComposerInput.ctrlEnterToSend"]),
     {
         tab: UserTab.Preferences,
         group: "settings|preferences|time_heading",

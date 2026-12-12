@@ -377,6 +377,11 @@ export enum Action {
     FocusMessageSearch = "focus_search",
 
     /**
+     * Telement: focuses the search field over the chat list, which searches all chats (⇧⌘F, and ⌘F with no chat open).
+     */
+    FocusChatListSearch = "telement_focus_chat_list_search",
+
+    /**
      * Open the direct message dialog
      */
     CreateChat = "view_create_chat",

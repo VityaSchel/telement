@@ -166,6 +166,11 @@ export default class ElectronPlatform extends BasePlatform {
             dis.fire(Action.ViewUserSettings);
         });
 
+        // Telement: Edit › Search All Chats, whose ⇧⌘F the menu takes before the page sees it
+        this.electron.on("search_all_chats", () => {
+            dis.fire(Action.FocusChatListSearch);
+        });
+
         this.electron.on("userDownloadCompleted", (ev, { id, name }) => {
             const key = `DOWNLOAD_TOAST_${id}`;
 

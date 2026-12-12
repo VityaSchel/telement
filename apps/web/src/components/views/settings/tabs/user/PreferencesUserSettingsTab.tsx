@@ -164,10 +164,7 @@ export default class PreferencesUserSettingsTab extends React.Component<EmptyObj
     private static ROOM_LIST_SETTINGS: BooleanSettingKey[] = [];
 
     // Telement: sending with Ctrl/Cmd + Enter is a shortcut too, so it is here rather than under Composer
-    private static KEYBINDINGS_SETTINGS: BooleanSettingKey[] = [
-        "ctrlFForSearch",
-        "MessageComposerInput.ctrlEnterToSend",
-    ];
+    private static KEYBINDINGS_SETTINGS: BooleanSettingKey[] = ["MessageComposerInput.ctrlEnterToSend"];
 
     private static COMPOSER_SETTINGS: BooleanSettingKey[] = [
         "MessageComposerInput.autoReplaceEmoji",

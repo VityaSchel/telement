@@ -262,7 +262,6 @@ export interface Settings {
     "TextualBody.enableBigEmoji": IBaseSetting<boolean>;
     "sendTypingNotifications": IBaseSetting<boolean>;
     "showTypingNotifications": IBaseSetting<boolean>;
-    "ctrlFForSearch": IBaseSetting<boolean>;
     "MessageComposerInput.ctrlEnterToSend": IBaseSetting<boolean>;
     "MessageComposerInput.surroundWith": IBaseSetting<boolean>;
     "MessageComposerInput.autoReplaceEmoji": IBaseSetting<boolean>;
@@ -887,11 +886,6 @@ export const SETTINGS: Settings = {
         supportedLevels: LEVELS_ACCOUNT_SETTINGS,
         displayName: _td("settings|show_typing_notifications"),
         default: true,
-    },
-    "ctrlFForSearch": {
-        supportedLevels: LEVELS_ACCOUNT_SETTINGS,
-        displayName: IS_MAC ? _td("settings|use_command_f_search") : _td("settings|use_control_f_search"),
-        default: false,
     },
     "MessageComposerInput.ctrlEnterToSend": {
         supportedLevels: LEVELS_ACCOUNT_SETTINGS,
