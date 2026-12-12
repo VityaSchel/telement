@@ -1046,14 +1046,33 @@ Do not repeat:
 
 ### Next version
 
-Asked for on 2026-12-11, for the version after 1.12.37-1; each one's look is picked by the user before it is built.
+Asked for on 2026-12-11, for the version after 1.12.37-1. The user's picks of 2026-12-12 on
+https://claude.ai/artifact/B77Bpn4Arj95B1PLDnEvgj (P1 b, P2 a, P3 a, P4 a, S1 a, S2 a, K1 a, K2 a, with notes):
 
-- **Player**: voice and video messages play on in a panel at the top, as in Telegram for macOS, after going to another
-  chat, screen or space. The speed control moves there from the message.
-- **Search shortcuts**: Ctrl/Cmd+F searches this room's messages, Ctrl/Cmd+Shift+F those of all rooms.
-- **Search field**: the search over the chat list becomes a real field, as in Telegram, and the button that switches
-  between this room and all rooms goes away.
-- **Sharing sticker packs**: a pack of the user's own is in a private room, so people who get its stickers can't add it.
+- **Player** (P1 b, "the same as any other Telement sticky pane"): a pane under the chat's header, made like the pinned
+  messages banner (its height, padding, background, border and shadow, filled in the hover gray while hovered), with
+  play/pause, previous, next, the sender and "Voice message" or "Video message", the speed, close, and a thin progress
+  line that can be dragged; the sender opens the message. Voice and round video messages keep playing in other chats,
+  screens and spaces, where the pane sits at the top of the main area; a round video whose message is out of view
+  floats as a 200px circle that can be dragged to a corner. The speed is Telegram's menu (P2 a): a slider from 0.2× to
+  2.5×, the value as "1.5x", Set to default, gray at 1×; the pills on the messages go. After one ends, the next voice
+  or round video message of the chat plays, skipping text, up to the newest, each counted as listened to (P3 a). No
+  volume control (P4 a). Media keys and Now Playing control it; close stops it.
+- **⌘F** always opens and focuses the chat's search bar, and with no chat open does what ⇧⌘F does; Element's "Ctrl+F
+  searches the room" setting goes, and in a browser ⌘F no longer opens the browser's find (S1 a). **⇧⌘F** focuses the
+  chat list's search field, also Edit › Find in Desktop's menu.
+- **Search field** (S2 a): a real field over the chat list. Focusing it swaps the list for results: before typing,
+  recent chats and searches; while typing, chats and contacts, then public rooms and people (5, more on click), then
+  messages from all chats, each opening its chat at the message. Escape clears, then closes. The "Search all rooms /
+  Search this room" toggle goes; ⌘K stays the quick switcher; no media tabs, as Matrix search can't filter by type.
+- **Sharing sticker packs** (K1 a): Share pack in the pack sheet's "…" menu moves the pack into a public room of its
+  own that only its owner can change, after a confirmation saying that the pack and the owner's Matrix ID become
+  public; stickers sent from it name it (MSC4459), Copy link gives a matrix.to link, Stop sharing makes the room
+  invite-only. Opening someone's shared pack doesn't join its room (K2 a, and the user's note: joining would show who
+  added it): sharing also uploads a snapshot of the pack to the media repository, which stickers and links name, so
+  Telement previews and copies the pack from the snapshot; only the sharer's server sees the viewer's server fetch it.
+  Other clients join the room as usual. Stickers already sent keep saying the pack isn't shared, now "Ask <name> to
+  share this pack"; a sticker sent from a copy of a public pack names the original.
 
 ### Chat wallpapers
 
