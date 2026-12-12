@@ -1,0 +1,113 @@
+name: apt
+
+# Puts a published release's deb in valegram's apt repository, once its PGP-signed checksum checks out. It builds
+# nothing: the deb is the one attached to the release.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: published release tag, such as telement-v1.12.37-1
+        type: string
+        required: true
+
+concurrency:
+  group: telement-apt-${{ forgejo.event.release.tag_name || forgejo.event.inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ["debian", "4c8g", "hetzner"]
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: >-
+          /usr/bin/env
+          -u GITHUB_TOKEN -u FORGEJO_TOKEN
+          -u ACTIONS_RUNTIME_TOKEN
+          -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL
+          -u ACTIONS_CACHE_URL -u ACTIONS_RUNTIME_URL -u ACTIONS_RESULTS_URL
+          bash --noprofile --norc -e -o pipefail {0}
+    env:
+      RELEASE_TAG: ${{ forgejo.event.release.tag_name || forgejo.event.inputs.tag }}
+      WORKSPACE: /opt/telement-apt
+      GNUPGHOME: /tmp/telement-apt-gnupg
+      # The key that signs Telement's releases, also at https://hloth.dev/pgp
+      SIGNER_FINGERPRINT: 036F7D224297D873A4FCE9DA299E9A450132A28C
+      APT_REPOSITORY: https://git.hloth.dev/api/packages/valegram/debian
+      APT_POOL: stable/main
+    steps:
+      - name: Verify CI environment
+        run: |
+          leaked=$(env | grep -iE '(TOKEN|SECRET|PASSWORD|CREDENTIAL|KEY)=.' || true)
+          [ -z "$leaked" ] || { echo "FATAL: privileged credential reachable by CI code:"; echo "$leaked" | sed 's/=.*/=<redacted>/'; exit 1; }
+
+      - name: Check out the signing key and the script
+        run: |
+          : "${WORKSPACE:?}" "${RELEASE_TAG:?}"
+          [[ "$RELEASE_TAG" =~ ^telement-v[0-9]+\.[0-9]+\.[0-9]+-[1-9][0-9]*$ ]] || { echo "FATAL: $RELEASE_TAG isn't a release tag"; exit 1; }
+          rm -rf "$WORKSPACE"
+          mkdir -p "$WORKSPACE"
+          cd "$WORKSPACE"
+          git init -q .
+          git remote add origin "$FORGEJO_SERVER_URL/$FORGEJO_REPOSITORY.git"
+          git fetch -q --depth 1 origin "$FORGEJO_SHA"
+          git checkout -q FETCH_HEAD -- .forgejo/release-signing-key.asc .forgejo/scripts/release-checksums.py
+
+      - name: Install system packages
+        run: |
+          missing=()
+          command -v gpg >/dev/null 2>&1 || missing+=(gnupg)
+          command -v curl >/dev/null 2>&1 || missing+=(curl)
+          command -v python3 >/dev/null 2>&1 || missing+=(python3)
+          if [ ${#missing[@]} -gt 0 ]; then
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -y
+            apt-get install -y --no-install-recommends "${missing[@]}"
+          fi
+
+      - name: Check the deb against the release's signed checksums
+        run: |
+          cd "$WORKSPACE"
+          version="${RELEASE_TAG#telement-v}"
+          deb="telement-v${version}-linux-x86_64.deb"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "DEB=$deb" >> "$GITHUB_ENV"
+
+          rm -rf "$GNUPGHOME"
+          mkdir -m 700 -p "$GNUPGHOME"
+          gpg --batch --quiet --import .forgejo/release-signing-key.asc
+          python3 .forgejo/scripts/release-checksums.py \
+            "$FORGEJO_SERVER_URL/api/v1/repos/$FORGEJO_REPOSITORY/releases/tags/$RELEASE_TAG" > checksums.asc
+          gpg --batch --status-fd 1 --output checksums.txt --decrypt checksums.asc > status.txt
+          grep -q "^\[GNUPG:\] VALIDSIG $SIGNER_FINGERPRINT " status.txt \
+            || { echo "FATAL: the checksums aren't signed by $SIGNER_FINGERPRINT"; exit 1; }
+
+          curl -fsSL --retry 3 -o "$deb" "$FORGEJO_SERVER_URL/$FORGEJO_REPOSITORY/releases/download/$RELEASE_TAG/$deb"
+          grep -E "^[0-9a-f]{64}  ${deb//./\\.}\$" checksums.txt > deb.sha256 \
+            || { echo "FATAL: the signed checksums don't list $deb"; exit 1; }
+          sha256sum -c deb.sha256
+          [ "$(dpkg-deb -f "$deb" Package)" = "telement-desktop" ] && [ "$(dpkg-deb -f "$deb" Version)" = "$version" ] \
+            || { echo "FATAL: $deb isn't telement-desktop $version"; exit 1; }
+
+      - name: Upload to the apt repository
+        env:
+          PACKAGES_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+        run: |
+          : "${PACKAGES_TOKEN:?}"
+          cd "$WORKSPACE"
+          # The repository's index, empty before its first package
+          listed() { curl -sf "$APT_REPOSITORY/dists/stable/main/binary-amd64/Packages" | grep -qx "Version: $VERSION"; }
+          if listed; then
+            echo "telement-desktop $VERSION is already in the apt repository, which refuses to overwrite it; skipping"
+            exit 0
+          fi
+          curl -fsS --retry 3 -X PUT -H "Authorization: token $PACKAGES_TOKEN" --upload-file "$DEB" \
+            "$APT_REPOSITORY/pool/$APT_POOL/upload"
+          listed || { echo "FATAL: the repository doesn't list $VERSION after the upload"; exit 1; }
+          echo "telement-desktop $VERSION is in the apt repository"
+
+      - name: Clean up
+        if: always()
+        run: rm -rf "$GNUPGHOME" "$WORKSPACE"

@@ -230,7 +230,7 @@ function main(): void {
     console.log(`Signed ${assets.length} files and wrote the feeds of ${version}: ${feeds.join(", ")}`);
     console.log(`\nAttach to the release telement-v${version}, the feeds last, so that no feed names a missing file:`);
     for (const file of [...assets, ...signatures, ...feeds]) console.log(`  ${file}`);
-    console.log("\nThen put the deb in the apt repository:");
+    console.log("\nOnce the release is published, .forgejo/workflows/apt.yml puts the deb in apt; by hand it is:");
     console.log(`  ${aptUploadCommand(path.join(dir, files.deb))}`);
 }
 

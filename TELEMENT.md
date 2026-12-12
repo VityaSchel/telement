@@ -833,6 +833,17 @@ installs only releases signed with Telement's own minisign key.
 
     Forgejo signs the repository with a key it keeps for the organization. The tar.gz doesn't update.
 
+    From 2026-12-12 the deb goes in when a release is published: `.forgejo/workflows/apt.yml` runs on a single-use
+    Hetzner machine of the [Forgejo Actions orchestrator](https://git.hloth.dev/hloth/forgejo-actions-orchestrator)
+    (`valegram/telement` is in its config on git.hloth.dev, `max_vms = { hetzner = 1 }`, the machine
+    `["debian", "4c8g", "hetzner"]`), as zgz-transport publishes its packages. It builds nothing: it reads the release's
+    PGP-signed checksums from its text (`.forgejo/scripts/release-checksums.py`), checks them against the key pinned in
+    `.forgejo/release-signing-key.asc` by its fingerprint, downloads the release's deb, checks its SHA-256 and that it
+    is `telement-desktop` of the tag's version, and uploads it unless the repository's index already lists that
+    version. Its shell drops the runner's tokens, and only the upload step gets `PACKAGES_TOKEN`, the `write:package`
+    token of a bot user in valegram (the user's choice, as Configs advised: a token of the user's own account could write
+    to every package namespace they can reach). Run it again for a tag from the workflow's Run workflow button.
+
 - **Releasing:** put the release's files, named as before (`telement-v<version>-macos-arm64.zip` and so on), in one
   directory and run `node apps/desktop/telement/release.ts <directory> --notes <file>`. It refuses a version without
   the release number or a missing file, signs every file with minisign (`--minisign-key`, by default
@@ -840,8 +851,8 @@ installs only releases signed with Telement's own minisign key.
   `telement/release/minisign.pub`, writes the three feeds for older installs (the files' URLs under the release's
   tag, the installer's SHA-512 and size, and the notes), and lists what to attach to the release: the files and their
   `.minisig`s, then the feeds, last, so that `latest` never names a file that isn't there yet. If electron-builder made
-  `<setup>.exe.blockmap`, attach it as `telement-v<version>-windows-x86_64-setup.exe.blockmap`. The script ends with
-  the `curl` that uploads the deb to the apt repository, which needs a Forgejo token that may write packages.
+  `<setup>.exe.blockmap`, attach it as `telement-v<version>-windows-x86_64-setup.exe.blockmap`. The apt workflow
+  uploads the deb once the release is published; the script ends with the `curl` that does the same by hand.
 - **The signing key** (2026-12-12, as Configs advised): a minisign key for Telement only, with a password, kept
   offline on the Mac that makes releases, next to the PGP key, with its backup beside the PGP key's; never in CI.
   `telement/release/minisign.pub` holds the public key and its key ID, 3CA35A5A2B6C2ACC, which `updateKey.ts` must
@@ -980,7 +991,10 @@ icon and keeps its name by choice.
 
 ## CI
 
-- CI runs on a self-hosted Forgejo runner and costs money per run, so run lint and tests locally before pushing.
+- CI runs on single-use cloud machines that the Forgejo Actions orchestrator rents per job (since 2026-12-12) and costs
+  money per run, so run lint and tests locally before pushing. Its config on git.hloth.dev lists the repository and
+  the machines it may use; Configs (the session that keeps the server's configs) changes it with the user's go.
+- Telement's workflows: `apt.yml`, which puts each published release's deb in apt (see [Updates](#updates)).
 - Forgejo Actions uses the first of `.forgejo/workflows/`, `.gitea/workflows/` and `.github/workflows/` that exists,
   even if it holds no workflow files. `.forgejo/workflows/.gitkeep` keeps that directory present, so upstream's ~45
   GitHub workflows never run on our runner. Add Telement workflows (`*.yml`) next to it when needed.
@@ -3019,6 +3033,7 @@ Deferred work:
 | 2026-12-11 | 1.12.37-1's tag, pushed but never published, moves to the release with these changes instead of a 1.12.37-2.                                    | [Versions and release tags](#versions-and-release-tags)                              |
 | 2026-12-11 | Next version: a top panel player, search shortcuts per room and for all rooms, a search field, sticker pack sharing.                            | [Next version](#next-version)                                                        |
 | 2026-12-12 | Desktop installs only releases signed with Telement's minisign key, found through Forgejo's API.                                                | [Updates](#updates)                                                                  |
+| 2026-12-12 | A Forgejo workflow puts each published release's deb in apt, after checking its signed checksum.                                                | [Updates](#updates)                                                                  |
 
 ## Upstream merge log
 
