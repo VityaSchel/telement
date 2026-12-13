@@ -20,7 +20,7 @@ import { PlaybackManager } from "../../../audio/PlaybackManager";
 import type { MediaEventHelper } from "../../../utils/MediaEventHelper";
 import MVoiceMessageBody from "./MVoiceMessageBody";
 import { PlaybackQueue } from "../../../audio/PlaybackQueue";
-import { SDKContextClass } from "../../../contexts/SDKContextClass";
+import { MessagePlayer } from "../../../telement/player/MessagePlayer";
 import { TimelineRenderingType } from "../../../contexts/RoomContext";
 import { ScopedRoomContextProvider } from "../../../contexts/ScopedRoomContext";
 import SettingsStore from "../../../settings/SettingsStore";
@@ -34,7 +34,7 @@ describe("<MVvoiceMessageBody />", () => {
 
         const matrixClient = createTestClient();
         const room = new Room("!TESTROOM", matrixClient, "@alice:example.org");
-        const playbackQueue = new PlaybackQueue(room, SDKContextClass.instance.roomViewStore);
+        const playbackQueue = new PlaybackQueue(room);
 
         vi.spyOn(PlaybackQueue, "forRoom").mockReturnValue(playbackQueue);
         vi.spyOn(playbackQueue, "unsortedEnqueue").mockReturnValue(undefined);
@@ -203,36 +203,16 @@ describe("<MVvoiceMessageBody />", () => {
             }
         });
 
-        it("keeps the speed for the next voice message the queue plays", async () => {
-            const [first, second] = [voiceEvent("$first"), voiceEvent("$second")];
-            const room = new Room("!room:server", createTestClient(), "@alice:example.org");
-            vi.spyOn(room, "getLiveTimeline").mockReturnValue({
-                getEvents: () => [first, second],
-            } as unknown as ReturnType<Room["getLiveTimeline"]>);
-            const queue = new PlaybackQueue(room, SDKContextClass.instance.roomViewStore);
-            vi.mocked(PlaybackQueue.forRoom).mockReturnValue(queue);
-            const playbacks = [0, 1].map(() => new MockedPlayback(PlaybackState.Stopped, 5, 0));
-            vi.mocked(PlaybackManager.instance.createPlaybackInstance)
-                .mockReturnValueOnce(playbacks[0] as unknown as Playback)
-                .mockReturnValueOnce(playbacks[1] as unknown as Playback);
-            await act(() =>
-                render(
-                    <>
-                        <MVoiceMessageBody mxEvent={first} mediaEventHelper={loaded} />
-                        <MVoiceMessageBody mxEvent={second} mediaEventHelper={loaded} />
-                    </>,
-                ),
+        it("hands its playback to the player, which plays the voice or video message after it", async () => {
+            const follow = vi.spyOn(MessagePlayer.instance, "followVoice").mockImplementation(() => {});
+            const playback = new MockedPlayback(PlaybackState.Stopped, 5, 0);
+            vi.mocked(PlaybackManager.instance.createPlaybackInstance).mockReturnValueOnce(
+                playback as unknown as Playback,
             );
-            await userEvent.click((await screen.findAllByRole("button", { name: "Playback speed: 1×" }))[0]);
-            await userEvent.click((await screen.findAllByRole("button", { name: "Playback speed: 1.5×" }))[0]);
+            const event = voiceEvent("$first");
+            await act(() => render(<MVoiceMessageBody mxEvent={event} mediaEventHelper={loaded} />));
 
-            act(() => {
-                playbacks[0].setState(PlaybackState.Playing);
-                playbacks[0].setState(PlaybackState.Stopped);
-            });
-
-            expect(playbacks[1].play).toHaveBeenCalled();
-            expect(playbacks[1].rate).toBe(2);
+            await waitFor(() => expect(follow).toHaveBeenCalledWith(event, playback));
         });
     });
 });

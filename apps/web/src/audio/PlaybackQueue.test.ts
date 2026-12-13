@@ -15,9 +15,6 @@ import { PlaybackQueue } from "./PlaybackQueue";
 import { type Playback, PlaybackState } from "./Playback";
 import { UPDATE_EVENT } from "../stores/AsyncStore";
 import { MockedPlayback } from "./__mocks__";
-import { SDKContextClass } from "../contexts/SDKContextClass";
-import { PlaybackManager } from "./PlaybackManager";
-import { registerVideoNote } from "../telement/video-notes/videoNotePlayback";
 
 describe("PlaybackQueue", () => {
     let playbackQueue: PlaybackQueue;
@@ -27,7 +24,7 @@ describe("PlaybackQueue", () => {
         mockRoom = {
             getMember: vi.fn(),
         } as unknown as Mocked<Room>;
-        playbackQueue = new PlaybackQueue(mockRoom, SDKContextClass.instance.roomViewStore);
+        playbackQueue = new PlaybackQueue(mockRoom);
     });
 
     it.each([
@@ -81,7 +78,7 @@ describe("PlaybackQueue", () => {
             `mx_voice_message_clocks_${mockRoom.roomId}`,
             JSON.stringify(Array.from(clockStates.entries())),
         );
-        playbackQueue = new PlaybackQueue(mockRoom, SDKContextClass.instance.roomViewStore);
+        playbackQueue = new PlaybackQueue(mockRoom);
 
         // @ts-ignore
         expect(playbackQueue.clockStates.has("a")).toBe(true);
@@ -91,123 +88,42 @@ describe("PlaybackQueue", () => {
         expect(playbackQueue.clockStates.has("c")).toBe(true);
     });
 
-    describe("with two voice messages", () => {
-        const voiceMessage = (id: string): MatrixEvent =>
-            ({
-                getId: () => id,
-                getType: () => "m.room.message",
-                getContent: () => ({ "msgtype": "m.audio", "org.matrix.msc3245.voice": {}, "url": "mxc://a/b" }),
-            }) as unknown as MatrixEvent;
+    it("picks up where a message was when it shows again, as when the timeline is scrolled back to it", () => {
+        const mockEvent = { getId: vi.fn().mockReturnValue("$foo:bar") } as unknown as Mocked<MatrixEvent>;
+        const playing = new MockedPlayback(PlaybackState.Stopped, 30, 0);
+        playbackQueue.unsortedEnqueue(mockEvent, playing as unknown as Playback);
+        playing.setState(PlaybackState.Playing);
+        playing.liveData.update([4, 30]);
 
-        let first: MatrixEvent;
-        let second: MatrixEvent;
-        let firstPlayback: MockedPlayback;
-        let secondPlayback: MockedPlayback;
+        const shownAgain = new MockedPlayback(PlaybackState.Decoding, 30, 0);
+        playbackQueue.unsortedEnqueue(mockEvent, shownAgain as unknown as Playback);
+        shownAgain.setState(PlaybackState.Stopped);
 
-        beforeEach(() => {
-            first = voiceMessage("$first");
-            second = voiceMessage("$second");
-            mockRoom.getLiveTimeline = vi.fn().mockReturnValue({ getEvents: () => [first, second] });
-            firstPlayback = new MockedPlayback(PlaybackState.Decoding, 30, 0);
-            secondPlayback = new MockedPlayback(PlaybackState.Decoding, 30, 0);
-            playbackQueue.unsortedEnqueue(first, firstPlayback as unknown as Playback);
-            playbackQueue.unsortedEnqueue(second, secondPlayback as unknown as Playback);
-            // Both get ready, and the first one plays
-            firstPlayback.setState(PlaybackState.Stopped);
-            secondPlayback.setState(PlaybackState.Stopped);
-            firstPlayback.setState(PlaybackState.Playing);
-            firstPlayback.liveData.update([4, 30]);
-        });
-
-        it("plays the next one when the one playing ends", () => {
-            firstPlayback.setState(PlaybackState.Stopped);
-
-            expect(secondPlayback.play).toHaveBeenCalled();
-        });
-
-        it("doesn't play the next one when another playback of the one playing gets ready", () => {
-            // As one a second view of the message would load, such as its reply quote's or its thread's
-            const pauseAllExcept = vi.spyOn(PlaybackManager.instance, "pauseAllExcept");
-            const quotePlayback = new MockedPlayback(PlaybackState.Decoding, 30, 0);
-            playbackQueue.unsortedEnqueue(first, quotePlayback as unknown as Playback);
-            quotePlayback.setState(PlaybackState.Stopped);
-
-            expect(secondPlayback.play).not.toHaveBeenCalled();
-            expect(pauseAllExcept).not.toHaveBeenCalled();
-            // It shows where the message got to
-            expect(quotePlayback.skipTo).toHaveBeenCalledWith(4);
-
-            // The one playing still plays the next one at its end
-            firstPlayback.setState(PlaybackState.Stopped);
-            expect(secondPlayback.play).toHaveBeenCalled();
-        });
-
-        it("picks up where the one playing was when it shows again, without playing the next one", () => {
-            // Its view went away, as when the timeline is scrolled far from it, and a new one loads it again
-            const shownAgain = new MockedPlayback(PlaybackState.Decoding, 30, 0);
-            playbackQueue.unsortedEnqueue(first, shownAgain as unknown as Playback);
-            shownAgain.setState(PlaybackState.Stopped);
-
-            expect(shownAgain.skipTo).toHaveBeenCalledWith(4);
-            expect(secondPlayback.play).not.toHaveBeenCalled();
-        });
-
-        it("listens once to a playback that several views of its message share", () => {
-            playbackQueue.unsortedEnqueue(first, firstPlayback as unknown as Playback);
-            const onState = vi.spyOn(playbackQueue as any, "onPlaybackStateChange");
-
-            firstPlayback.setState(PlaybackState.Paused);
-
-            expect(onState).toHaveBeenCalledTimes(1);
-        });
+        expect(shownAgain.skipTo).toHaveBeenCalledWith(4);
     });
 
-    // Telement
-    describe("with video notes", () => {
-        function voiceEvent(id: string): MatrixEvent {
-            return {
-                getId: () => id,
-                getType: () => "m.room.message",
-                getContent: () => ({ "msgtype": "m.audio", "org.matrix.msc3245.voice": {}, "url": "mxc://a/b" }),
-            } as unknown as MatrixEvent;
-        }
+    it("forgets where a message was once it played to its end", () => {
+        const mockEvent = { getId: vi.fn().mockReturnValue("$foo:bar") } as unknown as Mocked<MatrixEvent>;
+        const playback = new MockedPlayback(PlaybackState.Stopped, 30, 0);
+        playbackQueue.unsortedEnqueue(mockEvent, playback as unknown as Playback);
+        playback.setState(PlaybackState.Playing);
+        playback.liveData.update([29, 30]);
+        playback.setState(PlaybackState.Stopped);
 
-        function noteEvent(id: string): MatrixEvent {
-            return {
-                getId: () => id,
-                getType: () => "m.room.message",
-                getContent: () => ({ "msgtype": "m.video", "org.interferolog.circle": true, "url": "mxc://a/c" }),
-            } as unknown as MatrixEvent;
-        }
+        // @ts-ignore
+        expect(playbackQueue.clockStates.has("$foo:bar")).toBe(false);
+        expect(playback.skipTo).not.toHaveBeenCalled();
+    });
 
-        it("plays a voice message after a video note", () => {
-            const voice = voiceEvent("$voice");
-            const playback = Object.assign(new MockedPlayback(PlaybackState.Stopped, 1, 0), {
-                play: vi.fn(),
-            }) as unknown as Mocked<Playback>;
-            const pauseAllExcept = vi.spyOn(PlaybackManager.instance, "pauseAllExcept");
-            playbackQueue.unsortedEnqueue(voice, playback);
+    it("listens once to a playback that several views of its message share", () => {
+        const mockEvent = { getId: vi.fn().mockReturnValue("$foo:bar") } as unknown as Mocked<MatrixEvent>;
+        const playback = new MockedPlayback(PlaybackState.Stopped, 30, 0);
+        playbackQueue.unsortedEnqueue(mockEvent, playback as unknown as Playback);
+        playbackQueue.unsortedEnqueue(mockEvent, playback as unknown as Playback);
+        const onState = vi.spyOn(playbackQueue as any, "onPlaybackStateChange");
 
-            expect(playbackQueue.play("$voice")).toBe(true);
-            expect(pauseAllExcept).toHaveBeenCalledWith(playback);
-            expect(playback.play).toHaveBeenCalled();
-            expect(playbackQueue.play("$unknown")).toBe(false);
-        });
+        playback.setState(PlaybackState.Paused);
 
-        it("plays the video note that follows a voice message when it ends", () => {
-            const voice = voiceEvent("$voice");
-            const note = noteEvent("$note");
-            mockRoom.getLiveTimeline = vi.fn().mockReturnValue({ getEvents: () => [voice, note] });
-            const player = { pause: vi.fn(), playFromStart: vi.fn() };
-            const unregister = registerVideoNote(note, player);
-            const playback = new MockedPlayback(PlaybackState.Stopped, 1, 0) as unknown as Mocked<Playback>;
-            playbackQueue.unsortedEnqueue(voice, playback);
-
-            playback.emit(UPDATE_EVENT as any, PlaybackState.Playing);
-            playback.emit(UPDATE_EVENT as any, PlaybackState.Stopped);
-
-            expect(player.playFromStart).toHaveBeenCalled();
-            unregister();
-        });
+        expect(onState).toHaveBeenCalledTimes(1);
     });
 });

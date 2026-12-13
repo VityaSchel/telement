@@ -79,6 +79,21 @@ export class PlaybackManager {
     }
 
     /**
+     * Telement: takes one more share of the playback of an event's clip, as the player does while it plays it, so that
+     * it keeps playing once the views of the event go away.
+     * @param playback A playback from {@link createEventPlayback}.
+     * @returns whether it took one: a playback that isn't an event's is left to its view.
+     */
+    public holdPlayback(playback: Playback): boolean {
+        for (const shared of this.eventPlaybacks.values()) {
+            if (shared.playback !== playback) continue;
+            shared.views++;
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * Telement: gives back a view's share of a playback, which is destroyed once no view of its event shows it.
      * @param playback A playback from {@link acquireEventPlayback}, {@link createEventPlayback} or
      *     {@link createPlaybackInstance}.

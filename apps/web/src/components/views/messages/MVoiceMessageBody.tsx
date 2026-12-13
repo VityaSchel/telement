@@ -19,6 +19,7 @@ import RoomContext from "../../../contexts/RoomContext";
 import { VoiceMessagePlaceholder } from "../../../telement/media/VoiceMessagePlaceholder";
 import { getPlaybackSpeed, watchPlaybackSpeed } from "../../../telement/media/playbackSpeed";
 import { VoiceMessagePlaybackSpeed } from "../../../telement/media/VoiceMessagePlaybackSpeed";
+import { MessagePlayer } from "../../../telement/player/MessagePlayer";
 
 export default class MVoiceMessageBody extends MAudioBody {
     public static contextType = RoomContext;
@@ -42,10 +43,9 @@ export default class MVoiceMessageBody extends MAudioBody {
     protected onMount(playback: Playback): void {
         playback.rate = getPlaybackSpeed();
         if (isVoiceMessage(this.props.mxEvent)) {
-            PlaybackQueue.forRoom(this.props.mxEvent.getRoomId()!, this.context.roomViewStore).unsortedEnqueue(
-                this.props.mxEvent,
-                playback,
-            );
+            PlaybackQueue.forRoom(this.props.mxEvent.getRoomId()!).unsortedEnqueue(this.props.mxEvent, playback);
+            // Telement: the player takes it once it plays, and plays the next voice or video message after it
+            MessagePlayer.instance.followVoice(this.props.mxEvent, playback);
         }
     }
 

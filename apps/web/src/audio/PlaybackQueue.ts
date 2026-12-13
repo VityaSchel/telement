@@ -6,78 +6,48 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import { EventType, type MatrixEvent, type Room } from "matrix-js-sdk/src/matrix";
-import { logger } from "matrix-js-sdk/src/logger";
+import { type MatrixEvent, type Room } from "matrix-js-sdk/src/matrix";
 
 import { type Playback, PlaybackState } from "./Playback";
 import { UPDATE_EVENT } from "../stores/AsyncStore";
 import { MatrixClientPeg } from "../MatrixClientPeg";
-import { arrayFastClone } from "../utils/arrays";
-import { PlaybackManager } from "./PlaybackManager";
-import { isVoiceMessage } from "../utils/EventUtils";
-import { type RoomViewStore } from "../stores/RoomViewStore";
-import { isVideoNote } from "../telement/video-notes/isVideoNote";
-import { playVideoNote } from "../telement/video-notes/videoNotePlayback";
 
 /**
  * Audio playback queue management for a given room. This keeps track of where the user
- * was at for each playback, what order the playbacks were played in, and triggers subsequent
- * playbacks.
+ * was at for each playback.
  *
  * Currently this is only intended to be used by voice messages.
  *
- * The primary mechanics are:
- * * Persisted clock state for each playback instance (tied to Event ID).
- * * Limited memory of playback order (see code; not persisted).
- * * Autoplay of next eligible playback instance.
+ * Telement: the player (`telement/player/MessagePlayer.ts`) plays the next voice or video message, in place of the
+ * queue's autoplay, which knew only the messages the timeline showed and stopped at the first other message.
  */
 export class PlaybackQueue {
     private static queues = new Map<string, PlaybackQueue>(); // keyed by room ID
 
-    private playbacks = new Map<string, Playback>(); // keyed by event ID
     private lastStates = new WeakMap<Playback, PlaybackState | null>(); // the last state each playback told us about
     private clockStates = new Map<string, number>(); // keyed by event ID
-    private playbackIdOrder: string[] = []; // event IDs, last == current
-    private currentPlaybackId: string | null = null; // event ID, broken out from above for ease of use
-    private recentFullPlays = new Set<string>(); // event IDs
 
     /**
      * Create a PlaybackQueue for a given room.
      * @param room The room
-     * @param roomViewStore The RoomViewStore instance
      */
-    public constructor(
-        private room: Room,
-        private roomViewStore: RoomViewStore,
-    ) {
+    public constructor(private room: Room) {
         this.loadClocks();
-
-        this.roomViewStore.addRoomListener(this.room.roomId, (isActive) => {
-            if (!isActive) return;
-
-            // Reset the state of the playbacks before they start mounting and enqueuing updates.
-            // We reset the entirety of the queue, including order, to ensure the user isn't left
-            // confused with what order the messages are playing in.
-            this.currentPlaybackId = null; // this in particular stops autoplay when the room is switched to
-            this.recentFullPlays = new Set<string>();
-            this.playbackIdOrder = [];
-        });
     }
 
     /**
      * Get the PlaybackQueue for a given room, creating it if necessary.
      * @param roomId The ID of the room
-     * @param roomViewStore The RoomViewStore instance
      * @returns The PlaybackQueue for the room
      */
-    public static forRoom(roomId: string, roomViewStore: RoomViewStore): PlaybackQueue {
+    public static forRoom(roomId: string): PlaybackQueue {
         const cli = MatrixClientPeg.safeGet();
         const room = cli.getRoom(roomId);
         if (!room) throw new Error("Unknown room");
         if (PlaybackQueue.queues.has(room.roomId)) {
             return PlaybackQueue.queues.get(room.roomId)!;
         }
-        const queue = new PlaybackQueue(room, roomViewStore);
+        const queue = new PlaybackQueue(room);
         PlaybackQueue.queues.set(room.roomId, queue);
         return queue;
     }
@@ -102,20 +72,7 @@ export class PlaybackQueue {
         }
     }
 
-    /**
-     * Telement: plays the voice message of this event, when a video note before it ends.
-     * @returns whether there was one to play.
-     */
-    public play(eventId: string): boolean {
-        const instance = this.playbacks.get(eventId);
-        if (!instance) return false;
-        PlaybackManager.instance.pauseAllExcept(instance);
-        void instance.play();
-        return true;
-    }
-
     public unsortedEnqueue(mxEvent: MatrixEvent, playback: Playback): void {
-        this.playbacks.set(mxEvent.getId()!, playback);
         // Telement: every view of a message shares its playback, which is listened to once
         if (this.lastStates.has(playback)) return;
         this.lastStates.set(playback, null);
@@ -126,121 +83,17 @@ export class PlaybackQueue {
 
     private onPlaybackStateChange(playback: Playback, mxEvent: MatrixEvent, newState: PlaybackState): void {
         // A playback that stops has only reached its end if it was playing. Otherwise it has just got ready, as when a
-        // message scrolled far away shows again: it picks up where the user got to, and must not count as the end of
-        // the message, which would play the next one.
+        // message scrolled far away shows again: it picks up where the user got to.
         const hasEnded = newState === PlaybackState.Stopped && this.lastStates.get(playback) === PlaybackState.Playing;
         this.lastStates.set(playback, newState);
 
         // Remember where the user got to in playback
-        const wasLastPlaying = this.currentPlaybackId === mxEvent.getId();
         const currentClockState = this.clockStates.get(mxEvent.getId()!);
-
         if (newState === PlaybackState.Stopped && currentClockState !== undefined && !hasEnded) {
             void playback.skipTo(currentClockState);
         } else if (hasEnded) {
             // Remove the now-useless clock for some space savings
             this.clockStates.delete(mxEvent.getId()!);
-
-            if (wasLastPlaying && this.currentPlaybackId) {
-                this.recentFullPlays.add(this.currentPlaybackId);
-                const orderClone = arrayFastClone(this.playbackIdOrder);
-                const last = orderClone.pop();
-                if (last === this.currentPlaybackId) {
-                    const next = orderClone.pop();
-                    if (next) {
-                        const instance = this.playbacks.get(next);
-                        if (!instance) {
-                            logger.warn(
-                                "Voice message queue desync: Missing playback for next message: " +
-                                    `Current=${this.currentPlaybackId} Last=${last} Next=${next}`,
-                            );
-                        } else {
-                            this.playbackIdOrder = orderClone;
-                            PlaybackManager.instance.pauseAllExcept(instance);
-
-                            // This should cause a Play event, which will re-populate our playback order
-                            // and update our current playback ID.
-                            void instance.play();
-                        }
-                    } else {
-                        // else no explicit next event, so find an event we haven't played that comes next. The live
-                        // timeline is already most recent last, so we can iterate down that.
-                        const timeline = arrayFastClone(this.room.getLiveTimeline().getEvents());
-                        let scanForVoiceMessage = false;
-                        let nextEv: MatrixEvent | undefined;
-                        for (const event of timeline) {
-                            if (event.getId() === mxEvent.getId()) {
-                                scanForVoiceMessage = true;
-                                continue;
-                            }
-                            if (!scanForVoiceMessage) continue;
-
-                            // Telement: a video note after a voice message plays next, as in Telegram
-                            if (isVideoNote(event.getContent()) && !this.recentFullPlays.has(event.getId()!)) {
-                                if (playVideoNote(event)) {
-                                    this.recentFullPlays = new Set<string>();
-                                    this.playbackIdOrder = [];
-                                    return;
-                                }
-                            }
-                            if (!isVoiceMessage(event)) {
-                                const evType = event.getType();
-                                if (evType !== EventType.RoomMessage && evType !== EventType.Sticker) {
-                                    continue; // Event can be skipped for automatic playback consideration
-                                }
-                                break; // Stop automatic playback: next useful event is not a voice message
-                            }
-
-                            const havePlayback = this.playbacks.has(event.getId()!);
-                            const isRecentlyCompleted = this.recentFullPlays.has(event.getId()!);
-                            if (havePlayback && !isRecentlyCompleted) {
-                                nextEv = event;
-                                break;
-                            }
-                        }
-                        if (!nextEv) {
-                            // if we don't have anywhere to go, reset the recent playback queue so the user
-                            // can start a new chain of playbacks.
-                            this.recentFullPlays = new Set<string>();
-                            this.playbackIdOrder = [];
-                        } else {
-                            this.playbackIdOrder = orderClone;
-
-                            const instance = this.playbacks.get(nextEv.getId()!);
-                            PlaybackManager.instance.pauseAllExcept(instance);
-
-                            // This should cause a Play event, which will re-populate our playback order
-                            // and update our current playback ID.
-                            void instance?.play();
-                        }
-                    }
-                } else {
-                    logger.warn(
-                        "Voice message queue desync: Expected playback stop to be last in order. " +
-                            `Current=${this.currentPlaybackId} Last=${last} EventID=${mxEvent.getId()}`,
-                    );
-                }
-            }
-        }
-
-        if (newState === PlaybackState.Playing) {
-            const order = this.playbackIdOrder;
-            if (this.currentPlaybackId !== mxEvent.getId() && !!this.currentPlaybackId) {
-                if (order.length === 0 || order[order.length - 1] !== this.currentPlaybackId) {
-                    const lastInstance = this.playbacks.get(this.currentPlaybackId);
-                    if (
-                        lastInstance &&
-                        [PlaybackState.Playing, PlaybackState.Paused].includes(lastInstance.currentState)
-                    ) {
-                        order.push(this.currentPlaybackId);
-                    }
-                }
-            }
-
-            this.currentPlaybackId = mxEvent.getId()!;
-            if (order.length === 0 || order[order.length - 1] !== this.currentPlaybackId) {
-                order.push(this.currentPlaybackId);
-            }
         }
 
         // Only persist clock information on pause/stop (end) to avoid overwhelming the storage.

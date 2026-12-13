@@ -22,7 +22,6 @@ import { _t } from "../../../languageHandler";
 import SettingsStore from "../../../settings/SettingsStore";
 import { mediaFromContent } from "../../../customisations/Media";
 import { PlaybackManager } from "../../../audio/PlaybackManager";
-import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import { type MediaEventHelper } from "../../../utils/MediaEventHelper";
 import {
     getVideoNoteUpload,
@@ -36,7 +35,7 @@ import {
     setPlayingVideoNote,
     type VideoNotePlayer,
 } from "../../../telement/video-notes/videoNotePlayback";
-import { playMessageAfter } from "../../../telement/video-notes/playNextMessage";
+import { MessagePlayer } from "../../../telement/player/MessagePlayer";
 import { cyclePlaybackSpeed, getPlaybackSpeed, watchPlaybackSpeed } from "../../../telement/media/playbackSpeed";
 
 /** Telegram's note in the chat, whatever the size of pictures. */
@@ -456,7 +455,7 @@ export class VideoNoteBodyViewModel
     public onEnded = (): void => {
         if (this.state.playbackState !== VideoNotePlaybackState.PLAYING) return;
         this.stopPlaying();
-        playMessageAfter(MatrixClientPeg.safeGet(), this.props.mxEvent);
+        void MessagePlayer.instance.playAfter(this.props.mxEvent);
     };
 
     public onCancelUpload = (): void => {

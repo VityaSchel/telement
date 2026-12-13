@@ -538,11 +538,12 @@ What Telement changes in Element's behavior, apart from the features described f
   in the composer, the thread's root and the sent reply's quote each loaded the message into a playback of their own,
   and the voice message queue took that playback getting ready as the end of the message. Now every view of a voice
   message or audio file shares one playback (`PlaybackManager.acquireEventPlayback`), so a quote or a thread shows the
-  message playing, at its place, and its own player pauses it; the playback goes once the last view does. The queue
-  plays the next message only when one that was playing stops (`PlaybackQueue`), and a playback whose views all went,
-  as when the timeline scrolls far from it, stops without saying so: showing it again picks up where it was. A video
-  message's other views, such as its thread's root or the pinned messages card, no longer take it out of the list of
-  notes the queue plays after a voice message. `playwright/e2e/voice-messages` replies, quotes, sends and replies in a
+  message playing, at its place, and its own player pauses it; the playback goes once the last view does. Only the end
+  of a message that was playing plays the next one, and a playback whose views all went, as when the timeline scrolls
+  far from it, stops without saying so: showing it again picks up where it was (`PlaybackQueue`). A video message's
+  other views, such as its thread's root or the pinned messages card, no longer take it out of the list of notes that
+  play after a voice message. Since 2026-12-13 the player (`telement/player/MessagePlayer.ts`) plays the next voice or
+  video message, holding a share of the playback so that it plays on in other chats, in place of the queue's autoplay. `playwright/e2e/voice-messages` replies, quotes, sends and replies in a
   thread while one plays. An upstream fix is prepared, not yet proposed.
 - **Settings tabs** (2026-11-23): the user settings keep Element's tab names in a new order: Account, Notifications,
   Appearance (with a theme icon), Sidebar, Preferences, Voice & video, Security & privacy, Encryption, Devices,
@@ -1267,7 +1268,8 @@ https://claude.ai/artifact/B77Bpn4Arj95B1PLDnEvgj (P1 b, P2 a, P3 a, P4 a, S1 a,
       [Behavior changes](#behavior-changes)), at whose speed it plays with its pitch kept, as Telegram shows the speed
       on a playing round video; it loops silently at its own speed. Another click pauses it. Other audio, a voice
       message included, pauses it, and it pauses them; when it ends, the next voice or video message in the room or
-      thread plays, at the same speed, until a message of another kind. There is no unplayed mark. Scrolled out of the
+      thread plays, at the same speed, skipping other messages, up to the newest (the player, 2026-12-13; until then the
+      chain stopped at a message of another kind). There is no unplayed mark. Scrolled out of the
       timeline while it plays, it floats as a 200px circle 16px inside the timeline's top right corner and keeps
       playing; a click pauses it, dragging it drops it in the nearest corner, which the next floating note takes too,
       and a cross on hover stops it. The circle's element moves to the page while it floats, as the timeline holds

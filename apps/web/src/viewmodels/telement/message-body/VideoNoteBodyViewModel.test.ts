@@ -23,7 +23,7 @@ import {
     VideoNoteUploadEvent,
 } from "../../../telement/video-notes/VideoNoteUpload";
 import { playVideoNote } from "../../../telement/video-notes/videoNotePlayback";
-import { playMessageAfter } from "../../../telement/video-notes/playNextMessage";
+import { MessagePlayer } from "../../../telement/player/MessagePlayer";
 import { VideoNoteBodyViewModel, type VideoNoteBodyViewModelProps } from "./VideoNoteBodyViewModel";
 
 vi.mock("../../../customisations/Media", () => ({
@@ -33,7 +33,7 @@ vi.mock("../../../telement/video-notes/VideoNoteUpload", async (importOriginal) 
     ...(await importOriginal<typeof import("../../../telement/video-notes/VideoNoteUpload")>()),
     getVideoNoteUpload: vi.fn(),
 }));
-vi.mock("../../../telement/video-notes/playNextMessage", () => ({ playMessageAfter: vi.fn() }));
+vi.mock("../../../telement/player/MessagePlayer", () => ({ MessagePlayer: { instance: { playAfter: vi.fn() } } }));
 
 describe("VideoNoteBodyViewModel", () => {
     let autoplayVideo: boolean;
@@ -115,7 +115,7 @@ describe("VideoNoteBodyViewModel", () => {
     afterEach(() => {
         viewModels.splice(0).forEach((vm) => vm.dispose());
         vi.restoreAllMocks();
-        vi.mocked(playMessageAfter).mockClear();
+        vi.mocked(MessagePlayer.instance.playAfter).mockClear();
     });
 
     it("hides media until the user reveals it", () => {
@@ -282,7 +282,7 @@ describe("VideoNoteBodyViewModel", () => {
             vm.onEnded();
 
             expect(vm.getSnapshot()).toMatchObject({ diameter: 280, playbackState: VideoNotePlaybackState.PREVIEW });
-            expect(playMessageAfter).toHaveBeenCalledWith(expect.anything(), event);
+            expect(MessagePlayer.instance.playAfter).toHaveBeenCalledWith(event);
         });
 
         it("plays from the start when the message before it ends", async () => {
