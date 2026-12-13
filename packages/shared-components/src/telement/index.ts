@@ -10,6 +10,7 @@ import "./tokens.css";
 export * from "./room/timeline/VideoNoteBodyView";
 export * from "./room/timeline/VideoNoteQuoteView";
 export * from "./room/timeline/PlaybackSpeedButtonView";
+export * from "./player/MessagePlayerView";
 export * from "./room/timeline/MessageStatusView";
 export * from "./room/timeline/FailedMessageMarkView";
 export * from "./room/timeline/PinnedMarkView";

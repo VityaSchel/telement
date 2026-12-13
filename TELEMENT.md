@@ -545,6 +545,21 @@ What Telement changes in Element's behavior, apart from the features described f
   play after a voice message. Since 2026-12-13 the player (`telement/player/MessagePlayer.ts`) plays the next voice or
   video message, holding a share of the playback so that it plays on in other chats, in place of the queue's autoplay. `playwright/e2e/voice-messages` replies, quotes, sends and replies in a
   thread while one plays. An upstream fix is prepared, not yet proposed.
+- **Player** (2026-12-13, the user's picks P1 b, P2 a, P3 a, P4 a; see [Next version](#next-version)): a pane under
+  the chat's header (`MessagePlayerView`, `MessagePlayerViewModel`, `telement/player/MessagePlayerPane.tsx`), above the
+  pinned messages banner and made like it (64px with its bottom border, its padding, background, border, shadow and
+  hover fill), shows the voice message that plays or is paused: previous and next voice or video message of its chat
+  (disabled at its ends), play or pause, the sender in semibold over "Voice message" and how far it has played (which
+  shows the message in its chat, highlighted), the speed and close, with a 2px accent line along its bottom edge that
+  can be dragged or moved by the arrow keys (4px while hovered). On other screens it sits at the top of the main area.
+  The speed is Telegram's menu: a slider from 0.2x to 2.5x in steps of 0.1 with the value as "1.5x", focused as it
+  opens, and Set to default; the button says "1x" in gray, another speed in the accent. The player
+  (`MessagePlayer`) takes a voice message once it plays, from any view, holding a share of its playback
+  (`PlaybackManager.holdPlayback`) so that it plays on in other chats and screens; at its end it plays the next voice
+  or video message of its room or thread, skipping other messages, up to the newest, loading a voice message whose
+  tile isn't shown, and then closes. Close stops it. No volume control. The system's media keys and Now Playing (the
+  sender and the room) play, pause, step, seek and stop it. To come: round video messages as the player's tracks, so
+  that they play on in other chats too, and the pills on the messages going.
 - **Settings tabs** (2026-11-23): the user settings keep Element's tab names in a new order: Account, Notifications,
   Appearance (with a theme icon), Sidebar, Preferences, Voice & video, Security & privacy, Encryption, Devices,
   Keyboard, Labs, Ignored users (a lab) and Help & about. Within Preferences, the five desktop toggles moved to the

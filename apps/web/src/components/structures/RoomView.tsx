@@ -125,6 +125,7 @@ import { type SubmitAskToJoinPayload } from "../../dispatcher/payloads/SubmitAsk
 import { onView3pidInvite } from "../../stores/right-panel/action-handlers";
 import RoomSearchAuxPanel from "../views/rooms/RoomSearchAuxPanel";
 import { PinnedMessageBanner } from "../views/rooms/PinnedMessageBanner";
+import { MessagePlayerPane } from "../../telement/player/MessagePlayerPane";
 import { ScopedRoomContextProvider, useScopedRoomContext } from "../../contexts/ScopedRoomContext";
 import { DeclineAndBlockInviteDialog } from "../views/dialogs/DeclineAndBlockInviteDialog";
 import { type FocusMessageSearchPayload } from "../../dispatcher/payloads/FocusMessageSearchPayload.ts";
@@ -2857,6 +2858,8 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
                     <RoomUploadContextProvider>
                         <Measured sensor={this.roomViewBody} onMeasurement={this.onMeasurement} />
                         {auxPanel}
+                        {/* Telement: what the player plays, from this chat or another */}
+                        <MessagePlayerPane />
                         {pinnedMessageBanner}
                         <main className={timelineClasses} data-testid="timeline">
                             <ChatWallpaper key={this.state.room.roomId} room={this.state.room} />

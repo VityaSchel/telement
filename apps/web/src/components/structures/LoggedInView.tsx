@@ -26,6 +26,7 @@ import { GroupView, SeparatorView, Panel, LeftResizablePanelView } from "@elemen
 
 import { isOnlyCtrlOrCmdKeyEvent, Key } from "../../Keyboard";
 import PageTypes from "../../PageTypes";
+import { MessagePlayerPane } from "../../telement/player/MessagePlayerPane";
 import MediaDeviceHandler from "../../MediaDeviceHandler";
 import dis from "../../dispatcher/dispatcher";
 import { type IMatrixClientCreds } from "../../utils/createMatrixClient";
@@ -697,7 +698,15 @@ class LoggedInView extends React.Component<IProps, IState> {
             </div>
         );
 
-        const roomView = <div className="mx_RoomView_wrapper">{pageElement}</div>;
+        const roomView = (
+            <div className="mx_RoomView_wrapper">
+                {/* Telement: the player, which a room shows under its header, sits at the top of other screens */}
+                {this.props.page_type !== PageTypes.RoomView && (
+                    <MessagePlayerPane className="mx_RoomView_wrapper_player" />
+                )}
+                {pageElement}
+            </div>
+        );
 
         let content: React.ReactNode;
         const resizerViewModel = !moduleRenderer ? this.getResizerViewModel() : undefined;

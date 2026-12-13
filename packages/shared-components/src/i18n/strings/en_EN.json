@@ -296,6 +296,18 @@
             "label": "Playback speed: %(speed)s",
             "value": "%(speed)s×"
         },
+        "player": {
+            "close": "Close player",
+            "label": "Player",
+            "next": "Next message",
+            "position": "Position",
+            "previous": "Previous message",
+            "speed": "Playback speed: %(speed)s",
+            "speed_default": "Set to default",
+            "speed_menu": "Playback speed",
+            "video_message": "Video message",
+            "voice_message": "Voice message"
+        },
         "profile_header": {
             "edit_name": "Edit name"
         },

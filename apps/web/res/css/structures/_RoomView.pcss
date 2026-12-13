@@ -26,6 +26,14 @@ Please see LICENSE files in the repository root for full details.
     contain: strict;
 }
 
+/* Telement: the player at the top of a screen other than a room's, whose content the wrapper centers */
+.mx_RoomView_wrapper_player {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    z-index: 1;
+}
+
 .mx_RoomView {
     word-wrap: break-word;
     display: flex;

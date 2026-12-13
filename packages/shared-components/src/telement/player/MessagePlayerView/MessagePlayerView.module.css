@@ -1,0 +1,228 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/*
+ * Made like the pinned messages banner (_PinnedMessageBanner.pcss), as Telement's other panes under the header: its
+ * height with its bottom border, its padding, background, border and shadow, filled in the rows' hover gray while the
+ * message is hovered.
+ */
+.pane {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+    box-sizing: border-box;
+    block-size: 64px;
+    padding: 0 var(--cpd-space-3x);
+    background-color: var(--cpd-color-bg-canvas-default);
+    border-block-end: 1px solid var(--cpd-color-gray-400);
+    box-shadow: 0 var(--cpd-space-2x) var(--cpd-space-6x) calc(var(--cpd-space-2x) * -1) rgb(27, 29, 34, 0.1);
+
+    &:has(> .main:hover) {
+        background-color: var(--cpd-color-bg-action-tertiary-hovered);
+    }
+
+    &:has(> .main:active) {
+        background-color: var(--cpd-color-bg-action-tertiary-selected);
+    }
+}
+
+.controls {
+    display: flex;
+    flex: none;
+    align-items: center;
+}
+
+/* The message: who sent it, then what it is and how far it has played, which shows it in its chat */
+.main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    min-inline-size: 0;
+    block-size: 100%;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.sender {
+    overflow: hidden;
+    color: var(--cpd-color-text-primary);
+    font: var(--cpd-font-body-md-semibold);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.subtitle {
+    display: flex;
+    gap: var(--cpd-space-2x);
+    overflow: hidden;
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-regular);
+    white-space: nowrap;
+}
+
+/* Digits of one width, so that the time doesn't move the text as it counts */
+.time {
+    font-variant-numeric: tabular-nums;
+}
+
+.speed {
+    position: relative;
+    flex: none;
+}
+
+/* Telegram's speed: its value in the accent once changed, in gray at 1x */
+.speedButton {
+    min-inline-size: var(--tl-control-size);
+    block-size: var(--tl-control-size);
+    padding: 0 var(--cpd-space-2x);
+    border: none;
+    border-radius: var(--tl-radius-control);
+    background: transparent;
+    color: var(--cpd-color-icon-secondary);
+    font: var(--cpd-font-body-sm-semibold);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-secondary);
+    }
+
+    &:focus-visible {
+        outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
+        outline-offset: 1px;
+    }
+}
+
+.speedChanged {
+    color: var(--cpd-color-text-action-accent);
+}
+
+/* A menu as the others: on a floating surface under the button, ending with it */
+.speedMenu {
+    position: absolute;
+    z-index: 10;
+    inset-block-start: calc(100% + var(--cpd-space-1x));
+    inset-inline-end: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-1x);
+    inline-size: 220px;
+    box-sizing: border-box;
+    padding: var(--cpd-space-2x);
+    border-radius: var(--tl-radius-menu);
+    background-color: var(--cpd-color-bg-canvas-default);
+    box-shadow: var(--tl-shadow-floating);
+}
+
+.speedRow {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+    padding: var(--cpd-space-1x) var(--cpd-space-2x);
+}
+
+.speedValue {
+    flex: none;
+    min-inline-size: 3ch;
+    color: var(--cpd-color-text-primary);
+    font: var(--cpd-font-body-md-semibold);
+    font-variant-numeric: tabular-nums;
+}
+
+.speedSlider {
+    composes: range from "../../settings/SliderRowView/SliderRowView.module.css";
+}
+
+.speedDefault {
+    padding: var(--cpd-space-2x);
+    border: none;
+    border-radius: var(--tl-radius-control);
+    background: transparent;
+    color: var(--cpd-color-text-primary);
+    font: var(--cpd-font-body-md-regular);
+    text-align: start;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        background-color: var(--cpd-color-bg-action-tertiary-hovered);
+    }
+
+    &:disabled {
+        color: var(--cpd-color-text-disabled);
+        cursor: default;
+    }
+}
+
+/*
+ * How far the message has played: a 2px line in the accent along the pane's bottom edge, over its border, which grows
+ * while it is hovered or dragged. It is the browser's slider, so it can be dragged and moved by the arrow keys.
+ */
+.progress {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: -5px;
+    block-size: 10px;
+    margin: 0;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+
+    --progress-line: 2px;
+
+    &:hover,
+    &:active,
+    &:focus-visible {
+        --progress-line: 4px;
+    }
+
+    &:focus-visible {
+        outline: none;
+    }
+}
+
+.progress::-webkit-slider-runnable-track {
+    block-size: var(--progress-line);
+    background: linear-gradient(
+        to right,
+        var(--cpd-color-bg-accent-rest) calc(var(--progress) * 100%),
+        transparent calc(var(--progress) * 100%)
+    );
+}
+
+.progress::-moz-range-track {
+    block-size: var(--progress-line);
+    background: linear-gradient(
+        to right,
+        var(--cpd-color-bg-accent-rest) calc(var(--progress) * 100%),
+        transparent calc(var(--progress) * 100%)
+    );
+}
+
+.progress::-webkit-slider-thumb {
+    appearance: none;
+    inline-size: 0;
+    block-size: 0;
+}
+
+.progress::-moz-range-thumb {
+    inline-size: 0;
+    block-size: 0;
+    border: none;
+}
+
+@media (forced-colors: active) {
+    .progress::-webkit-slider-runnable-track {
+        background: Highlight;
+    }
+}

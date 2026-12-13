@@ -11,7 +11,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import SettingsStore from "../../settings/SettingsStore";
 import { SettingLevel } from "../../settings/SettingLevel";
-import { cyclePlaybackSpeed, getPlaybackSpeed, nextPlaybackSpeed, watchPlaybackSpeed } from "./playbackSpeed";
+import {
+    cyclePlaybackSpeed,
+    getPlaybackSpeed,
+    nextPlaybackSpeed,
+    setPlaybackSpeed,
+    watchPlaybackSpeed,
+} from "./playbackSpeed";
 
 describe("playbackSpeed", () => {
     afterEach(async () => {
@@ -31,12 +37,25 @@ describe("playbackSpeed", () => {
         expect(getPlaybackSpeed()).toBe(1);
     });
 
-    it("reads a speed it doesn't know as 1×, which a click moves on from", async () => {
-        await SettingsStore.setValue("VoiceMessages.playbackSpeed", null, SettingLevel.DEVICE, 0.25);
-        expect(getPlaybackSpeed()).toBe(1);
+    it("reads a speed within the player's menu, 0.2× to 2.5× to a tenth, and anything else as 1×", async () => {
+        for (const [stored, read] of [
+            [0.25, 0.3],
+            [1.3, 1.3],
+            [0.1, 0.2],
+            [5, 2.5],
+            ["fast", 1],
+        ] as const) {
+            // A stored value that isn't a number, as another version could leave, reads as 1×
+            await SettingsStore.setValue("VoiceMessages.playbackSpeed", null, SettingLevel.DEVICE, stored as number);
+            expect(getPlaybackSpeed()).toBe(read);
+        }
+    });
 
-        await cyclePlaybackSpeed();
-        expect(getPlaybackSpeed()).toBe(1.5);
+    it("keeps the speed the player's menu sets on this device, within its range", async () => {
+        await setPlaybackSpeed(1.7000000000000002);
+        expect(SettingsStore.getValueAt(SettingLevel.DEVICE, "VoiceMessages.playbackSpeed")).toBe(1.7);
+        await setPlaybackSpeed(9);
+        expect(getPlaybackSpeed()).toBe(2.5);
     });
 
     it("remembers the next speed on this device", async () => {

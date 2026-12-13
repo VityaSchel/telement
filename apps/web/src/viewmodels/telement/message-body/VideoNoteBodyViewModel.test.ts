@@ -220,22 +220,22 @@ describe("VideoNoteBodyViewModel", () => {
         });
 
         it("plays at the speed voice messages play at, shown beside its length, which its pill moves on", async () => {
-            playbackSpeed = 2;
+            playbackSpeed = 1.5;
             const setValue = vi.spyOn(SettingsStore, "setValue").mockResolvedValue(undefined);
             const vm = createVm();
             expect(vm.getSnapshot().playbackSpeed).toBeUndefined();
 
             await vm.onToggle();
-            expect(vm.getSnapshot().playbackSpeed).toBe(2);
+            expect(vm.getSnapshot().playbackSpeed).toBe(1.5);
 
             vm.onPlaybackSpeedClick();
-            expect(setValue).toHaveBeenCalledWith("VoiceMessages.playbackSpeed", null, SettingLevel.DEVICE, 3);
-            playbackSpeed = 3;
+            expect(setValue).toHaveBeenCalledWith("VoiceMessages.playbackSpeed", null, SettingLevel.DEVICE, 2);
+            playbackSpeed = 2;
             playbackSpeedWatcher!();
-            expect(vm.getSnapshot().playbackSpeed).toBe(3);
+            expect(vm.getSnapshot().playbackSpeed).toBe(2);
 
             await vm.onToggle();
-            expect(vm.getSnapshot()).toMatchObject({ playbackState: VideoNotePlaybackState.PAUSED, playbackSpeed: 3 });
+            expect(vm.getSnapshot()).toMatchObject({ playbackState: VideoNotePlaybackState.PAUSED, playbackSpeed: 2 });
             vm.onStop();
             expect(vm.getSnapshot().playbackSpeed).toBeUndefined();
         });
