@@ -11,7 +11,7 @@ import {
     type IContent,
     KnownMembership,
     type MatrixClient,
-    type MatrixEvent,
+    MatrixEvent,
     type Room,
     RoomEvent,
     RoomStateEvent,
@@ -26,9 +26,13 @@ import {
     ImagePackRoomsEventType,
     ImageSourcePacksField,
     LEGACY_USER_PACK_EVENT_TYPE,
+    PACK_SNAPSHOT_FIELD,
 } from "./imagePackEvents";
 import { type EnabledPackRef, enabledPackRefs, readEnabledRooms } from "./enabledPacks";
-import { findOwnPackRooms } from "./imagePackRoom";
+import { findOwnPackRooms, isReferenceablePackRoom } from "./imagePackRoom";
+import { buildPackLink } from "./packLink";
+import { packRoomVia } from "./packRoomVia";
+import type { PackSnapshot } from "./packSnapshot";
 import {
     FAVORITE_STICKERS_EVENT_TYPE,
     getFavoriteStickers,
@@ -57,6 +61,8 @@ export enum ImagePackSource {
     Space = "space",
     /** The personal pack of `im.ponies.user_emotes`, kept by apps that predate the spec. */
     Legacy = "legacy",
+    /** A shared pack shown from its snapshot, in a room the user isn't in. */
+    Snapshot = "snapshot",
 }
 
 /**
@@ -96,7 +102,9 @@ export interface ImagePack {
     avatarUrl?: string;
     attribution?: string;
     /** For the user's copy of a pack from elsewhere, the pack it was copied from. */
-    copiedFrom?: { roomId: string; stateKey: string };
+    copiedFrom?: ParsedImagePack["copiedFrom"];
+    /** For a shared pack, its latest snapshot and the servers to join its room through. */
+    snapshot?: { url: string; via: string[] };
     /** Its images offered as stickers, in order. */
     stickers: PackImage[];
     /** The content read, which an edit starts from so that other clients' keys stay. */
@@ -122,6 +130,8 @@ export interface StickerPackReference {
     shortcode?: string;
     /** Servers to join the pack's room through. */
     via: string[];
+    /** The pack's snapshot, which Telement shows the pack from without joining its room. */
+    snapshot?: string;
 }
 
 /**
@@ -196,13 +206,14 @@ function readPackReference(content: IContent, url: string): StickerPackReference
         const references = content[field];
         const reference = isRecord(references) ? references[url] : undefined;
         if (!isRecord(reference)) continue;
-        const { room_id: roomId, state_key: stateKey, shortcode, via } = reference;
+        const { room_id: roomId, state_key: stateKey, shortcode, via, [PACK_SNAPSHOT_FIELD]: snapshot } = reference;
         if (typeof roomId !== "string" || typeof stateKey !== "string") continue;
         return {
             roomId,
             stateKey,
             shortcode: typeof shortcode === "string" ? shortcode : undefined,
             via: Array.isArray(via) ? via.filter((server): server is string => typeof server === "string") : [],
+            ...(typeof snapshot === "string" && snapshot.startsWith("mxc://") && { snapshot }),
         };
     }
     return null;
@@ -449,6 +460,54 @@ export class ImagePackStore extends TypedEventEmitter<ImagePackStoreEvent, Image
         return link ? { kind: "link", url: link } : { kind: "none" };
     }
 
+    /**
+     * A shared pack as its snapshot shows it, for a pack in a room the user isn't in.
+     *
+     * @param url - The snapshot's `mxc://` URL, which a copy of the pack names.
+     */
+    public packFromSnapshot(snapshot: PackSnapshot, url: string): ImagePack | undefined {
+        const { roomId, stateKey, content, via } = snapshot;
+        const event = new MatrixEvent({
+            type: ImagePackEventType.Stable,
+            room_id: roomId,
+            state_key: stateKey,
+            content,
+        });
+        const parsed = parseImagePackEvent(event);
+        if (!parsed) return undefined;
+        const key = imagePackKey(roomId, stateKey);
+        const pack = this.buildPack(parsed, event, {
+            key,
+            source: ImagePackSource.Snapshot,
+            roomId,
+            stateKey,
+            own: false,
+        });
+        pack.snapshot = { url, via };
+        return pack;
+    }
+
+    /**
+     * Whether a pack is shared: in a public or knockable room, which stickers sent from it name (MSC4459), or shown from
+     * its snapshot.
+     */
+    public isPackShared(pack: ImagePack): boolean {
+        if (pack.source === ImagePackSource.Snapshot) return true;
+        const room = pack.roomId === undefined ? undefined : this.readableRoom(pack.roomId);
+        return !!room && isReferenceablePackRoom(room);
+    }
+
+    /**
+     * A matrix.to link to a shared pack, naming its snapshot, so that Telement opens the pack without joining its room
+     * and other clients open the room.
+     */
+    public getPackLink(pack: ImagePack): string | undefined {
+        if (!pack.roomId || !pack.snapshot || !this.isPackShared(pack)) return undefined;
+        const room = this.readableRoom(pack.roomId);
+        const via = room ? packRoomVia(room) : pack.snapshot.via;
+        return buildPackLink({ roomId: pack.roomId, via, snapshot: pack.snapshot.url });
+    }
+
     private *searchablePacks(roomId?: string): Generator<ImagePack> {
         yield* this.getStickerPacks(roomId);
         yield* this.getOwnPacks();
@@ -520,6 +579,7 @@ export class ImagePackStore extends TypedEventEmitter<ImagePackStoreEvent, Image
             avatarUrl: parsed.avatarUrl ?? (stickers[0] && stickerImageUrl(stickers[0])),
             attribution: parsed.attribution,
             copiedFrom: parsed.copiedFrom,
+            snapshot: parsed.snapshot,
             stickers,
             content: parsed.content,
             event,

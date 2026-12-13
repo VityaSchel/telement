@@ -22,6 +22,7 @@ import ElementPermalinkConstructor from "./ElementPermalinkConstructor";
 import SdkConfig from "../../SdkConfig";
 import { ELEMENT_URL_PATTERN } from "../../linkify-matrix";
 import MatrixSchemePermalinkConstructor from "./MatrixSchemePermalinkConstructor";
+import { PACK_LINK_SNAPSHOT_PARAM, parsePackLink } from "../../telement/stickers/packLink";
 
 // The maximum number of servers to pick when working out which servers
 // to add to permalinks. The servers are appended as ?via=example.org
@@ -386,12 +387,18 @@ export function tryTransformPermalinkToLocalHref(permalink: string): string {
     // A bit of a hack to convert permalinks of unknown origin to Element links
     try {
         const permalinkParts = parsePermalink(permalink);
+        // Telement: a link to a shared sticker pack keeps its snapshot, which opens the pack without joining
+        const packLink = parsePackLink(permalink);
         if (permalinkParts) {
             if (permalinkParts.roomIdOrAlias) {
                 const eventIdPart = permalinkParts.eventId ? `/${permalinkParts.eventId}` : "";
                 permalink = `#/room/${permalinkParts.roomIdOrAlias}${eventIdPart}`;
                 if (permalinkParts.viaServers?.length) {
                     permalink += new MatrixToPermalinkConstructor().encodeServerCandidates(permalinkParts.viaServers);
+                }
+                if (packLink) {
+                    const separator = permalink.includes("?") ? "&" : "?";
+                    permalink += `${separator}${PACK_LINK_SNAPSHOT_PARAM}=${encodeURIComponent(packLink.snapshot)}`;
                 }
             } else if (permalinkParts.userId) {
                 permalink = `#/user/${permalinkParts.userId}`;

@@ -62,12 +62,36 @@ export const PACK_ORDER_FIELD = "com.enovale.msc4377.order";
 export const PACK_SOURCE_FIELD = "dev.hloth.telement.source";
 
 /**
- * What {@link PACK_SOURCE_FIELD} holds: the room and state key of the pack a copy was made from.
+ * What {@link PACK_SOURCE_FIELD} holds: the room and state key of the pack a copy was made from, and for a shared pack,
+ * the servers to join its room through and its snapshot, so that a sticker sent from the copy names the original.
  */
 export interface PackSourceReference {
     room_id: string;
     state_key: string;
+    via?: string[];
+    [PACK_SNAPSHOT_FIELD]?: string;
 }
+
+/**
+ * Telement: where a shared pack keeps the `mxc://` URL of its snapshot in the media repository, in its `pack` part, and
+ * where a sticker sent from it names the snapshot, in its MSC4459 reference. A snapshot lets Telement show and copy the
+ * pack without joining its room, which would show its members who added it (see `packSnapshot.ts`).
+ */
+export const PACK_SNAPSHOT_FIELD = "dev.hloth.telement.snapshot";
+
+/**
+ * What a shared pack keeps in {@link PACK_SNAPSHOT_FIELD}: its snapshot and the servers to join its room through.
+ */
+export interface PackSnapshotReference {
+    url: string;
+    via: string[];
+}
+
+/**
+ * Telement: in the creation content of a room it made to share one pack, so that it is never taken for the user's
+ * private pack room.
+ */
+export const SHARED_PACK_ROOM_FIELD = "dev.hloth.telement.shared_pack";
 
 /**
  * Where a pack imported from another app says where from, in its `pack` part, so that importing the same set again can
@@ -108,6 +132,8 @@ export interface ImageSourcePackReference {
     via?: string[];
     state_key: string;
     shortcode: string;
+    /** Telement: the pack's snapshot, which Telement shows and copies the pack from without joining its room. */
+    [PACK_SNAPSHOT_FIELD]?: string;
 }
 
 /**
@@ -139,6 +165,7 @@ export interface ImagePackMeta {
     attribution?: string;
     [PACK_SOURCE_FIELD]?: PackSourceReference;
     [PACK_IMPORT_FIELD]?: PackImportReference;
+    [PACK_SNAPSHOT_FIELD]?: PackSnapshotReference;
     [key: string]: unknown;
 }
 

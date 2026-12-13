@@ -8,18 +8,31 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type Room } from "matrix-js-sdk/src/matrix";
+import { ClientEvent, type Room } from "matrix-js-sdk/src/matrix";
+import { copyPlainTextToClipboard } from "@element-hq/element-web-shared-utils";
 
 import Modal from "../../../Modal";
 import { TimelineRenderingType } from "../../../contexts/RoomContext";
 import NonUrgentToastStore from "../../../stores/NonUrgentToastStore";
 import { ImagePackStore, type ImagePack, type StickerEntry } from "../../../telement/stickers";
 import { ImagePackRoomType } from "../../../telement/stickers/imagePackRoom";
-import { ImagePackRoomsEventType, LEGACY_USER_PACK_EVENT_TYPE } from "../../../telement/stickers/imagePackEvents";
+import {
+    type ImagePackContent,
+    ImagePackRoomsEventType,
+    LEGACY_USER_PACK_EVENT_TYPE,
+    SHARED_PACK_ROOM_FIELD,
+} from "../../../telement/stickers/imagePackEvents";
+import { loadPackSnapshot, type PackSnapshot, PackSnapshotError } from "../../../telement/stickers/packSnapshot";
 import { PackTooLargeError } from "../../../telement/stickers/ImagePackWriter";
 import { FAVORITE_STICKERS_EVENT_TYPE } from "../../../telement/stickers/stickerCollections";
 import { sendSticker } from "../../../telement/stickers/sendSticker";
-import { addStickerPack, moveLegacyPack, removeStickerPack } from "../../../telement/stickers/stickerPackActions";
+import {
+    addStickerPack,
+    moveLegacyPack,
+    removeStickerPack,
+    sharePack,
+    stopSharingPack,
+} from "../../../telement/stickers/stickerPackActions";
 import { openPackEditor } from "../../../telement/stickers/openPackEditor";
 import {
     makeRoom,
@@ -42,6 +55,16 @@ vi.mock("../../../telement/stickers/stickerPackActions", () => ({
     addStickerPack: vi.fn(() => Promise.resolve({ roomId: "!mine:example.org", stateKey: "copy" })),
     removeStickerPack: vi.fn(() => Promise.resolve()),
     moveLegacyPack: vi.fn(() => Promise.resolve({ roomId: "!mine:example.org", stateKey: "moved" })),
+    sharePack: vi.fn(),
+    stopSharingPack: vi.fn(() => Promise.resolve()),
+}));
+vi.mock("../../../telement/stickers/packSnapshot", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../../../telement/stickers/packSnapshot")>()),
+    loadPackSnapshot: vi.fn(),
+}));
+vi.mock("@element-hq/element-web-shared-utils", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@element-hq/element-web-shared-utils")>()),
+    copyPlainTextToClipboard: vi.fn(() => Promise.resolve(true)),
 }));
 
 const HIKES = "!hikes:example.org";
@@ -264,14 +287,14 @@ describe("StickerPackSheetViewModel", () => {
     });
 
     describe("a sticker whose pack can't be shown", () => {
-        it("says only its sender can add a pack that isn't shared, and offers Add to favorites", async () => {
+        it("asks to ask its sender to share a pack that isn't shared, and offers Add to favorites", async () => {
             createVm({ sticker: fox, lookup: { kind: "none" }, sender: { userId: "@mira:example.org", name: "Mira" } });
 
             expect(vm.getSnapshot()).toMatchObject({
                 title: "Sticker",
                 single: {
                     emoji: "🦊",
-                    explanation: "This pack isn't shared, so only Mira can add it.",
+                    explanation: "This pack isn't shared. Ask Mira to share it.",
                     favorite: false,
                 },
                 action: undefined,
@@ -322,5 +345,262 @@ describe("StickerPackSheetViewModel", () => {
         createVm({ sticker: fox, lookup });
 
         expect(vm.getSnapshot()).toMatchObject({ title: "Trail days", single: undefined });
+    });
+
+    describe("sharing", () => {
+        const SHARED = "!shared:example.org";
+        const SNAPSHOT = "mxc://example.org/snapshot";
+        const moodsContent = pack("Daily moods", ["grin"]);
+        const sharedRoom = (joinRule: string, snapshot: boolean): Room => {
+            const room = makeRoom(test, SHARED, {
+                type: ImagePackRoomType.Unstable,
+                createContent: { [SHARED_PACK_ROOM_FIELD]: true },
+                joinRule,
+                state: [
+                    packEvent(
+                        SHARED,
+                        "moods",
+                        pack("Daily moods", ["grin"], {
+                            ...(snapshot && { "dev.hloth.telement.snapshot": { url: SNAPSHOT, via: ["example.org"] } }),
+                        }),
+                    ),
+                ],
+            });
+            test.client.emit(ClientEvent.Room, room);
+            return room;
+        };
+        const snapshotOf: PackSnapshot = {
+            roomId: SHARED,
+            stateKey: "moods",
+            via: ["example.org"],
+            content: moodsContent as ImagePackContent,
+        };
+
+        afterEach(() => {
+            vi.mocked(loadPackSnapshot).mockReset();
+            vi.mocked(sharePack).mockReset();
+            vi.mocked(stopSharingPack).mockClear();
+            vi.mocked(copyPlainTextToClipboard).mockClear();
+        });
+
+        it("offers to share a pack the user made, asks first, and stays open on the pack where it moved", async () => {
+            const moods = packIn(MINE, "moods");
+            const createDialog = vi
+                .spyOn(Modal, "createDialog")
+                .mockReturnValue({ finished: Promise.resolve([true]) } as never);
+            vi.mocked(sharePack).mockImplementation(async () => {
+                sharedRoom("public", true);
+                return { roomId: SHARED, stateKey: "moods" };
+            });
+            createVm({ pack: moods });
+            expect(vm.getSnapshot()).toMatchObject({ canShare: true, canCopyLink: false, canStopSharing: false });
+
+            vm.sharePack();
+
+            expect(createDialog).toHaveBeenCalledWith(expect.anything(), {
+                title: "Share Daily moods?",
+                ariaLabel: "Share Daily moods?",
+                description:
+                    "Anyone who gets its link or sees a sticker sent from it can add it. The pack moves into a public " +
+                    "room that only you can change, so the pack and your Matrix ID, @me:example.org, become public.",
+                button: "Share",
+            });
+            await vi.waitFor(() => expect(toasts()).toEqual(["Daily moods is shared. Copy its link from the … menu."]));
+            expect(sharePack).toHaveBeenCalledWith(test.client, moods);
+            expect(onFinished).not.toHaveBeenCalled();
+            expect(vm.getSnapshot()).toMatchObject({ canShare: false, canCopyLink: true, canStopSharing: true });
+        });
+
+        it("offers nothing more for a pack just shared until it arrives in its new room", async () => {
+            vi.spyOn(Modal, "createDialog").mockReturnValue({ finished: Promise.resolve([true]) } as never);
+            vi.mocked(sharePack).mockResolvedValue({ roomId: SHARED, stateKey: "moods" });
+            createVm({ pack: packIn(MINE, "moods") });
+
+            vm.sharePack();
+
+            await vi.waitFor(() => expect(sharePack).toHaveBeenCalled());
+            await vi.waitFor(() =>
+                expect(vm.getSnapshot()).toMatchObject({
+                    title: "Daily moods",
+                    canShare: false,
+                    canEdit: false,
+                    canDelete: false,
+                    busy: false,
+                }),
+            );
+
+            sharedRoom("public", true);
+
+            expect(vm.getSnapshot()).toMatchObject({ canEdit: true, canCopyLink: true, canStopSharing: true });
+        });
+
+        it("shares nothing when the user changes their mind", async () => {
+            vi.spyOn(Modal, "createDialog").mockReturnValue({ finished: Promise.resolve([false]) } as never);
+            createVm({ pack: packIn(MINE, "moods") });
+
+            vm.sharePack();
+            await Promise.resolve();
+
+            expect(sharePack).not.toHaveBeenCalled();
+        });
+
+        it("says when a pack couldn't be shared", async () => {
+            vi.spyOn(Modal, "createDialog").mockReturnValue({ finished: Promise.resolve([true]) } as never);
+            vi.mocked(sharePack).mockRejectedValue(new Error("offline"));
+            createVm({ pack: packIn(MINE, "moods") });
+
+            vm.sharePack();
+
+            await vi.waitFor(() => expect(toasts()).toEqual(["Couldn't share the pack"]));
+            expect(vm.getSnapshot()).toMatchObject({ canShare: true, busy: false });
+        });
+
+        it("copies a shared pack's link, and stops sharing it", async () => {
+            sharedRoom("public", true);
+            createVm({ pack: packIn(SHARED, "moods") });
+
+            vm.copyLink();
+
+            await vi.waitFor(() => expect(toasts()).toEqual(["Link copied"]));
+            expect(copyPlainTextToClipboard).toHaveBeenCalledWith(
+                "https://matrix.to/#/!shared:example.org?dev.hloth.telement.snapshot=mxc%3A%2F%2Fexample.org%2Fsnapshot",
+            );
+
+            vm.stopSharing();
+
+            await vi.waitFor(() => expect(stopSharingPack).toHaveBeenCalledWith(test.client, packIn(SHARED, "moods")));
+            await vi.waitFor(() => expect(toasts()).toContain("Daily moods is no longer shared."));
+            expect(onFinished).not.toHaveBeenCalled();
+        });
+
+        it("offers to share again a pack whose room stopped being shared", () => {
+            sharedRoom("invite", false);
+            createVm({ pack: packIn(SHARED, "moods") });
+
+            expect(vm.getSnapshot()).toMatchObject({ canShare: true, canCopyLink: false, canStopSharing: false });
+            vm.stopSharing();
+            vm.copyLink();
+            expect(stopSharingPack).not.toHaveBeenCalled();
+            expect(copyPlainTextToClipboard).not.toHaveBeenCalled();
+        });
+
+        it("says when a pack couldn't stop being shared", async () => {
+            sharedRoom("public", true);
+            vi.mocked(stopSharingPack).mockRejectedValueOnce(new Error("offline"));
+            createVm({ pack: packIn(SHARED, "moods") });
+
+            vm.stopSharing();
+
+            await vi.waitFor(() => expect(toasts()).toEqual(["Couldn't stop sharing the pack"]));
+        });
+
+        it("shows someone's shared pack from the snapshot a sticker names, without joining its room", async () => {
+            let resolve!: (snapshot: typeof snapshotOf) => void;
+            vi.mocked(loadPackSnapshot).mockReturnValue(new Promise((r) => (resolve = r)));
+            const lookup = {
+                kind: "unreadable" as const,
+                roomId: SHARED,
+                stateKey: "moods",
+                via: ["example.org"],
+                snapshot: SNAPSHOT,
+            };
+            createVm({ sticker: fox, lookup, sender: { userId: "@mira:example.org", name: "Mira" } });
+            expect(vm.getSnapshot()).toMatchObject({ title: "Sticker pack", loading: true });
+
+            resolve(snapshotOf);
+
+            await vi.waitFor(() => expect(vm.getSnapshot().loading).toBe(false));
+            expect(loadPackSnapshot).toHaveBeenCalledWith(test.client, SNAPSHOT, {
+                url: SNAPSHOT,
+                roomId: SHARED,
+                stateKey: "moods",
+            });
+            expect(test.client.joinRoom).not.toHaveBeenCalled();
+            expect(vm.getSnapshot()).toMatchObject({
+                title: "Daily moods",
+                single: undefined,
+                action: { kind: "add", label: "Add 1 sticker" },
+                note: "Saved to your own packs. Later changes to the pack won't reach your copy.",
+                canShare: false,
+                canCopyLink: true,
+                canStopSharing: false,
+            });
+
+            vm.runAction();
+
+            await vi.waitFor(() =>
+                expect(addStickerPack).toHaveBeenCalledWith(
+                    test.client,
+                    expect.objectContaining({ roomId: SHARED, snapshot: { url: SNAPSHOT, via: ["example.org"] } }),
+                ),
+            );
+        });
+
+        it("explains a pack in another room when its snapshot can't be loaded", async () => {
+            vi.mocked(loadPackSnapshot).mockRejectedValue(new PackSnapshotError("The snapshot isn't JSON"));
+            const lookup = {
+                kind: "unreadable" as const,
+                roomId: SHARED,
+                stateKey: "moods",
+                via: [],
+                snapshot: SNAPSHOT,
+            };
+            createVm({ sticker: fox, lookup });
+
+            await vi.waitFor(() =>
+                expect(vm.getSnapshot()).toMatchObject({
+                    loading: false,
+                    single: { explanation: "This pack is in a room you're not in.", favorite: false },
+                }),
+            );
+        });
+
+        it("opens the pack a link names, from its snapshot", async () => {
+            vi.mocked(loadPackSnapshot).mockResolvedValue(snapshotOf);
+
+            createVm({ link: { roomId: SHARED, via: ["example.org"], snapshot: SNAPSHOT } });
+
+            await vi.waitFor(() => expect(vm.getSnapshot().title).toBe("Daily moods"));
+            expect(loadPackSnapshot).toHaveBeenCalledWith(test.client, SNAPSHOT, { url: SNAPSHOT, roomId: SHARED });
+        });
+
+        it("opens the pack itself from a link when the user is in its room", async () => {
+            sharedRoom("public", true);
+            vi.mocked(loadPackSnapshot).mockResolvedValue(snapshotOf);
+
+            createVm({ link: { roomId: SHARED, via: ["example.org"], snapshot: SNAPSHOT } });
+
+            await vi.waitFor(() =>
+                expect(vm.getSnapshot()).toMatchObject({ title: "Daily moods", canStopSharing: true }),
+            );
+        });
+
+        it("says when a link's pack can't be loaded, without a sticker to show", async () => {
+            vi.mocked(loadPackSnapshot).mockRejectedValue(new Error("offline"));
+
+            createVm({ link: { roomId: SHARED, via: [], snapshot: SNAPSHOT } });
+
+            await vi.waitFor(() =>
+                expect(vm.getSnapshot()).toMatchObject({
+                    title: "Sticker pack",
+                    loading: false,
+                    stickers: [],
+                    single: { emoji: "", explanation: "This pack couldn't be loaded." },
+                }),
+            );
+            expect(vm.getSnapshot().single?.favorite).toBeUndefined();
+        });
+
+        it("forgets a snapshot that loads after the sheet closed", async () => {
+            let resolve!: (snapshot: typeof snapshotOf) => void;
+            vi.mocked(loadPackSnapshot).mockReturnValue(new Promise((r) => (resolve = r)));
+            createVm({ link: { roomId: SHARED, via: [], snapshot: SNAPSHOT } });
+
+            vm.dispose();
+            resolve(snapshotOf);
+            await Promise.resolve();
+
+            expect(vm.getSnapshot().loading).toBe(true);
+        });
     });
 });

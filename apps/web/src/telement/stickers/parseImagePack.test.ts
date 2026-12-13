@@ -170,6 +170,40 @@ describe("parseImagePackContent", () => {
         expect(parseImagePackContent({ images: {} })?.copiedFrom).toBeUndefined();
     });
 
+    it("reads where a copy of a shared pack says to join its original and its snapshot", () => {
+        const copy = (source: object) =>
+            parseImagePackContent({ images: {}, pack: { "dev.hloth.telement.source": source } })?.copiedFrom;
+        const original = { room_id: "!hikes:example.org", state_key: "trail" };
+
+        expect(
+            copy({ ...original, "via": ["example.org", 7], "dev.hloth.telement.snapshot": "mxc://example.org/s" }),
+        ).toEqual({
+            roomId: "!hikes:example.org",
+            stateKey: "trail",
+            via: ["example.org"],
+            snapshot: "mxc://example.org/s",
+        });
+        expect(
+            copy({ ...original, "via": "example.org", "dev.hloth.telement.snapshot": "https://example.org/s" }),
+        ).toEqual({
+            roomId: "!hikes:example.org",
+            stateKey: "trail",
+            via: [],
+        });
+    });
+
+    it("reads a shared pack's snapshot, ignoring one that isn't media", () => {
+        const snapshot = (value: unknown) =>
+            parseImagePackContent({ images: {}, pack: { "dev.hloth.telement.snapshot": value } })?.snapshot;
+
+        expect(snapshot({ url: "mxc://example.org/s", via: ["example.org", null] })).toEqual({
+            url: "mxc://example.org/s",
+            via: ["example.org"],
+        });
+        expect(snapshot({ url: "https://example.org/s", via: [] })).toBeUndefined();
+        expect(snapshot("mxc://example.org/s")).toBeUndefined();
+    });
+
     it("reads each image's emoji", () => {
         const pack = parseImagePackContent({
             images: {

@@ -8,31 +8,38 @@ Please see LICENSE files in the repository root for full details.
 import React, { type JSX, type KeyboardEvent, useId } from "react";
 import FocusLock from "react-focus-lock";
 import { type MatrixClient, type MatrixEvent, THREAD_RELATION_TYPE } from "matrix-js-sdk/src/matrix";
-import { StickerPackSheetView, useCreateAutoDisposedViewModel } from "@element-hq/web-shared-components";
+import { StickerPackSheetView } from "@element-hq/web-shared-components";
 
 import Modal from "../../Modal";
 import { TimelineRenderingType } from "../../contexts/RoomContext";
 import { ImagePackStore } from "./ImagePackStore";
 import { stickerEntryFromContent } from "./stickerCollections";
 import { getComposerReply } from "../composer/composerReplies";
+import { SDKContextClass } from "../../contexts/SDKContextClass";
+import type { PackLink } from "./packLink";
 import {
     StickerPackSheetViewModel,
     type StickerPackSheetViewModelProps,
 } from "../../viewmodels/telement/stickers/StickerPackSheetViewModel";
 
+interface StickerPackSheetProps {
+    vm: StickerPackSheetViewModel;
+    /** Closes the sheet, as the dialog manager gives its dialogs. */
+    onFinished: () => void;
+}
+
 /**
  * A sticker pack's preview, as a dialog: Telegram's sheet over the app, keeping the focus until it closes on Escape,
  * on its × or by clicking beside it.
  */
-export function StickerPackSheet(props: Readonly<StickerPackSheetViewModelProps>): JSX.Element {
-    const vm = useCreateAutoDisposedViewModel(() => new StickerPackSheetViewModel(props));
+export function StickerPackSheet({ vm, onFinished }: Readonly<StickerPackSheetProps>): JSX.Element {
     const titleId = useId();
 
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
         // Its menu's keys reach here through the portal it opens in, and close only the menu
         if (event.key !== "Escape" || !event.currentTarget.contains(event.target as Node)) return;
         event.stopPropagation();
-        props.onFinished();
+        onFinished();
     };
 
     return (
@@ -46,10 +53,16 @@ export function StickerPackSheet(props: Readonly<StickerPackSheetViewModelProps>
 }
 
 /**
- * Opens a sticker pack's preview over the app.
+ * Opens a sticker pack's preview over the app. Its view model lasts as long as the sheet is open rather than while it
+ * shows: the app shows one dialog at a time, so a confirmation asked over the sheet takes it away until it closes, and
+ * the sheet must come back as it was, following a pack that was shared meanwhile.
  */
 export function openStickerPackSheet(props: Omit<StickerPackSheetViewModelProps, "onFinished">): void {
-    Modal.createDialog(StickerPackSheet, props, "mx_TelementStickerPackSheet");
+    let close = (): void => {};
+    const vm = new StickerPackSheetViewModel({ ...props, onFinished: () => close() });
+    const dialog = Modal.createDialog(StickerPackSheet, { vm }, "mx_TelementStickerPackSheet");
+    close = dialog.close;
+    void dialog.finished.then(() => vm.dispose());
 }
 
 /**
@@ -78,6 +91,22 @@ export function openStickerSheetForEvent(client: MatrixClient, event: MatrixEven
                   replyToEvent: getComposerReply(room.roomId, threadId),
                   context: threadId ? TimelineRenderingType.Thread : TimelineRenderingType.Room,
               }
+            : undefined,
+    });
+}
+
+/**
+ * Opens the preview of the shared pack a link names, from its snapshot, without joining the pack's room. Stickers
+ * clicked in it go to the chat being looked at, if any.
+ */
+export function openStickerSheetForLink(client: MatrixClient, link: PackLink): void {
+    const roomId = SDKContextClass.instance.roomViewStore.getRoomId();
+    const room = roomId ? client.getRoom(roomId) : null;
+    openStickerPackSheet({
+        client,
+        target: { link },
+        sendTo: room
+            ? { room, replyToEvent: getComposerReply(room.roomId), context: TimelineRenderingType.Room }
             : undefined,
     });
 }

@@ -225,6 +225,25 @@ export function favoriteStickerOrigins(client: MatrixClient): Set<string> {
 }
 
 /**
+ * Points the recent and favorite stickers from a pack at the pack's new place, after it moved to be shared, so that
+ * stickers sent from them name it.
+ */
+export async function moveStickerSources(
+    client: MatrixClient,
+    from: { roomId: string; stateKey: string },
+    to: { roomId: string; stateKey: string },
+): Promise<void> {
+    const moved = (entry: StickerEntry): StickerEntry =>
+        entry.source?.room_id === from.roomId && entry.source.state_key === from.stateKey
+            ? { ...entry, source: { ...entry.source, room_id: to.roomId, state_key: to.stateKey } }
+            : entry;
+    for (const type of [RECENT_STICKERS_EVENT_TYPE, FAVORITE_STICKERS_EVENT_TYPE] as const) {
+        const stickers = readList(client, type);
+        if (stickers.some((entry) => moved(entry) !== entry)) await writeList(client, type, (list) => list.map(moved));
+    }
+}
+
+/**
  * Removes a sticker, by its image, from the favorites.
  */
 export function removeFavoriteSticker(client: MatrixClient, url: string): Promise<void> {

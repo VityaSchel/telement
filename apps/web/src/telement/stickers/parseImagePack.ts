@@ -14,6 +14,7 @@ import {
     type ImagePackImage,
     type ImagePackMeta,
     type ImagePackUsage,
+    PACK_SNAPSHOT_FIELD,
     PACK_SOURCE_FIELD,
 } from "./imagePackEvents";
 import { readStickerEmoji } from "./stickerEmoji";
@@ -47,8 +48,10 @@ export interface ParsedImagePack {
     /** Empty means every usage. */
     usage: ImagePackUsage[];
     attribution?: string;
-    /** For a copy of a pack from elsewhere, the pack it was copied from. */
-    copiedFrom?: { roomId: string; stateKey: string };
+    /** For a copy of a pack from elsewhere, the pack it was copied from, with a shared pack's servers and snapshot. */
+    copiedFrom?: { roomId: string; stateKey: string; via?: string[]; snapshot?: string };
+    /** For a shared pack, its latest snapshot and the servers to join its room through. */
+    snapshot?: { url: string; via: string[] };
     /** Every image whatever its usage, by order and then shortcode. */
     images: PackImage[];
     /** The content as stored, with any keys Telement doesn't know. */
@@ -101,12 +104,32 @@ function parseImage(shortcode: string, value: unknown): PackImage | null {
     };
 }
 
+function serverList(value: unknown): string[] {
+    return Array.isArray(value) ? value.filter((server): server is string => typeof server === "string") : [];
+}
+
+function isMxc(value: unknown): value is string {
+    return typeof value === "string" && value.startsWith("mxc://");
+}
+
 function readCopiedFrom(meta: ImagePackMeta): ParsedImagePack["copiedFrom"] {
     const source = meta[PACK_SOURCE_FIELD];
     if (!isRecord(source) || typeof source.room_id !== "string" || typeof source.state_key !== "string") {
         return undefined;
     }
-    return { roomId: source.room_id, stateKey: source.state_key };
+    const snapshot = source[PACK_SNAPSHOT_FIELD];
+    return {
+        roomId: source.room_id,
+        stateKey: source.state_key,
+        ...(source.via !== undefined && { via: serverList(source.via) }),
+        ...(isMxc(snapshot) && { snapshot }),
+    };
+}
+
+function readSnapshot(meta: ImagePackMeta): ParsedImagePack["snapshot"] {
+    const snapshot = meta[PACK_SNAPSHOT_FIELD];
+    if (!isRecord(snapshot) || !isMxc(snapshot.url)) return undefined;
+    return { url: snapshot.url, via: serverList(snapshot.via) };
 }
 
 function compareImages(a: PackImage, b: PackImage): number {
@@ -134,6 +157,7 @@ export function parseImagePackContent(content: unknown): ParsedImagePack | null 
         usage: usageList(meta.usage),
         attribution: stringOrUndefined(meta.attribution),
         copiedFrom: readCopiedFrom(meta),
+        snapshot: readSnapshot(meta),
         images,
         content,
     };

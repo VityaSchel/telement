@@ -10,6 +10,7 @@ import {
     type StickerPackSheetViewModel as StickerPackSheetViewModelInterface,
     type StickerPackSheetViewSnapshot,
 } from "@element-hq/web-shared-components";
+import { copyPlainTextToClipboard } from "@element-hq/element-web-shared-utils";
 import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
 
@@ -18,22 +19,27 @@ import { type TimelineRenderingType } from "../../../contexts/RoomContext";
 import {
     addStickerPack,
     confirmPackDeletion,
+    confirmPackSharing,
     type ImagePack,
     ImagePackSource,
     ImagePackStore,
     ImagePackStoreEvent,
     isFavoriteSticker,
+    loadPackSnapshot,
     moveLegacyPack,
+    type PackLink,
     PackTooLargeError,
     readStickerEmoji,
     removeStickerPack,
     sendSticker,
+    sharePack,
     showStickerToast,
     stickerAnimation,
     type StickerEntry,
     stickerEntry,
     type StickerPackLookup,
     StickerPackStatus,
+    stopSharingPack,
     toggleFavoriteSticker,
     watchStickerAnimation,
 } from "../../../telement/stickers";
@@ -51,7 +57,7 @@ export interface StickerSheetSendTarget {
 }
 
 /**
- * What the sheet shows: a pack, or a sticker and what was found of its pack.
+ * What the sheet shows: a pack, a sticker and what was found of its pack, or the pack a link names.
  */
 export type StickerSheetTarget =
     | { pack: ImagePack }
@@ -60,7 +66,8 @@ export type StickerSheetTarget =
           lookup: StickerPackLookup;
           /** Who sent the sticker, to say who could add its pack. */
           sender?: { userId: string; name: string };
-      };
+      }
+    | { link: PackLink };
 
 export interface StickerPackSheetViewModelProps {
     client: MatrixClient;
@@ -83,19 +90,22 @@ function locationOf(pack: ImagePack): PackWhereabouts {
 }
 
 /**
- * View model of a sticker pack's preview sheet, opened from a sticker in a chat or in the Stickers tab. It shows the
- * pack the sticker came from when Telement can read it, with what the user can do with it as its status says (add a
- * copy, remove it, delete a pack they made, move the legacy pack), and else the sticker alone with why. It follows the
- * pack's changes, and sends a sticker clicked to the chat it was opened from.
+ * View model of a sticker pack's preview sheet, opened from a sticker in a chat, a link to a shared pack, or the
+ * Stickers tab. It shows the pack the sticker came from when Telement can read it, or a shared pack from its snapshot
+ * without joining its room, with what the user can do with it as its status says (add a copy, remove it, edit, share
+ * or delete a pack they made, move the legacy pack), and else the sticker alone with why. It follows the pack's
+ * changes, and sends a sticker clicked to the chat it was opened from.
  */
 export class StickerPackSheetViewModel
     extends BaseViewModel<StickerPackSheetViewSnapshot, StickerPackSheetViewModelProps>
     implements StickerPackSheetViewModelInterface
 {
     private readonly store: ImagePackStore;
-    private readonly location?: PackWhereabouts;
+    private location?: PackWhereabouts;
     private pack?: ImagePack;
     private busy = false;
+    /** Whether the pack's snapshot is being loaded, or failed to load. */
+    private snapshotState?: "loading" | "failed";
 
     public constructor(props: StickerPackSheetViewModelProps) {
         super(props, {
@@ -103,16 +113,20 @@ export class StickerPackSheetViewModel
             stickers: [],
             canEdit: false,
             canDelete: false,
+            canShare: false,
+            canCopyLink: false,
+            canStopSharing: false,
             canSend: !!props.sendTo,
             busy: false,
             animation: stickerAnimation(),
         });
         this.store = ImagePackStore.of(props.client);
         const { target } = props;
-        const pack = "pack" in target ? target.pack : target.lookup.kind === "pack" ? target.lookup.pack : undefined;
-        this.location = pack && locationOf(pack);
-        this.pack = pack;
-        this.update();
+        let pack: ImagePack | undefined;
+        if ("pack" in target) pack = target.pack;
+        else if ("lookup" in target && target.lookup.kind === "pack") pack = target.lookup.pack;
+        this.showPackFound(pack);
+        this.loadSnapshot();
 
         this.disposables.trackListener(this.store, ImagePackStoreEvent.Update, this.update);
         this.disposables.track(watchStickerAnimation(() => this.snapshot.merge({ animation: stickerAnimation() })));
@@ -126,7 +140,53 @@ export class StickerPackSheetViewModel
         return this.store.getPack(location.roomId, location.stateKey);
     }
 
+    private showPackFound(pack: ImagePack | undefined): void {
+        this.location = pack && locationOf(pack);
+        this.pack = pack;
+        this.update();
+    }
+
+    /** The snapshot a sticker or link names, for a pack in a room the user isn't in. */
+    private snapshotToLoad(): { url: string; roomId: string; stateKey?: string } | undefined {
+        const { target } = this.props;
+        if ("link" in target) return { url: target.link.snapshot, roomId: target.link.roomId };
+        if ("lookup" in target && target.lookup.kind === "unreadable" && target.lookup.snapshot) {
+            return { url: target.lookup.snapshot, roomId: target.lookup.roomId, stateKey: target.lookup.stateKey };
+        }
+        return undefined;
+    }
+
+    /**
+     * Shows a shared pack from its snapshot, through the user's server, so that no one sees them join the pack's room.
+     * The pack itself shows instead when the user is in its room, as the sharer is.
+     */
+    private loadSnapshot(): void {
+        const wanted = this.snapshotToLoad();
+        if (!wanted) return;
+        this.snapshotState = "loading";
+        this.update();
+        loadPackSnapshot(this.props.client, wanted.url, wanted)
+            .then((snapshot) => {
+                if (this.isDisposed) return;
+                const pack =
+                    this.store.getPack(snapshot.roomId, snapshot.stateKey) ??
+                    this.store.packFromSnapshot(snapshot, wanted.url);
+                this.snapshotState = pack ? undefined : "failed";
+                this.showPackFound(pack);
+            })
+            .catch((e) => {
+                logger.warn("Failed to load a shared sticker pack's snapshot", e);
+                if (this.isDisposed) return;
+                this.snapshotState = "failed";
+                this.update();
+            });
+    }
+
     private update = (): void => {
+        if (this.snapshotState === "loading") {
+            this.snapshot.merge({ title: _t("telement|stickers|sticker_pack"), loading: true });
+            return;
+        }
         if (this.location) {
             // A pack that went, deleted here or elsewhere, keeps showing as it was until the sheet closes
             this.pack = this.currentPack() ?? this.pack;
@@ -150,6 +210,7 @@ export class StickerPackSheetViewModel
                 action = { kind: "add", label: _t("telement|stickers|add_pack", { count }) };
                 const roomName = pack.roomId && client.getRoom(pack.roomId)?.name;
                 if (roomName) note = _t("telement|stickers|copy_note", { room: roomName });
+                else if (pack.source === ImagePackSource.Snapshot) note = _t("telement|stickers|copy_note_shared");
                 break;
             }
             case StickerPackStatus.Copy:
@@ -161,21 +222,43 @@ export class StickerPackSheetViewModel
                 action = { kind: "move", label: _t("telement|stickers|move_legacy_pack") };
                 break;
         }
+        // A pack just shared moved to a room of its own, which the sheet shows once it arrives
+        const moving = !!this.location?.roomId && pack.roomId !== this.location.roomId;
+        const created = status === StickerPackStatus.Created && !moving;
+        const shared = this.store.isPackShared(pack);
         this.snapshot.merge({
             title: name,
             stickers: pack.stickers.map((image) => stickerItem(client, image.shortcode, stickerEntry(image, pack))),
             single: undefined,
             action,
             note,
-            canEdit: status === StickerPackStatus.Created,
-            canDelete: status === StickerPackStatus.Created,
+            canEdit: created,
+            canDelete: created,
+            canShare: created && !shared,
+            canCopyLink: this.store.getPackLink(pack) !== undefined,
+            canStopSharing: created && shared,
             busy: this.busy,
+            loading: false,
         });
     }
 
     private showSticker(): void {
         const { client, target } = this.props;
         if ("pack" in target) return;
+        const sharing = { canShare: false, canCopyLink: false, canStopSharing: false, loading: false };
+        if ("link" in target) {
+            this.snapshot.merge({
+                title: _t("telement|stickers|sticker_pack"),
+                stickers: [],
+                single: { emoji: "", explanation: _t("telement|stickers|pack_link_failed") },
+                action: undefined,
+                note: undefined,
+                canEdit: false,
+                canDelete: false,
+                ...sharing,
+            });
+            return;
+        }
         const { sticker, lookup, sender } = target;
         let explanation: string;
         if (lookup.kind === "unreadable") explanation = _t("telement|stickers|pack_in_other_room");
@@ -197,6 +280,7 @@ export class StickerPackSheetViewModel
             note: undefined,
             canEdit: false,
             canDelete: false,
+            ...sharing,
         });
     }
 
@@ -225,15 +309,23 @@ export class StickerPackSheetViewModel
         this.close();
     };
 
-    /** Does the main button's work once at a time, then says how it went and closes the sheet. */
-    private async act(work: () => Promise<unknown>, done: string, failed: (e: unknown) => string): Promise<void> {
+    /**
+     * Does the main button's work, or a menu item's, once at a time, then says how it went and closes the sheet, unless
+     * asked to stay open on the pack.
+     */
+    private async act(
+        work: () => Promise<unknown>,
+        done: string,
+        failed: (e: unknown) => string,
+        { close = true } = {},
+    ): Promise<void> {
         if (this.busy) return;
         this.busy = true;
         this.snapshot.merge({ busy: true });
         try {
             await work();
             showStickerToast(done);
-            this.close();
+            if (close) this.close();
         } catch (e) {
             logger.error("Failed to change the sticker packs", e);
             showStickerToast(failed(e));
@@ -297,6 +389,51 @@ export class StickerPackSheetViewModel
                 () => _t("telement|stickers|pack_remove_failed"),
             );
         });
+    };
+
+    /**
+     * Shares a pack the user made once they confirm, as it makes the pack and their Matrix ID public. The sheet stays
+     * open on the pack, which moved to a room of its own, so that its link can be copied.
+     */
+    public sharePack = (): void => {
+        const pack = this.pack;
+        const { client } = this.props;
+        if (!pack || !this.getSnapshot().canShare) return;
+        const name = pack.name ?? "";
+        void confirmPackSharing(name, client.getSafeUserId()).then((confirmed) => {
+            if (!confirmed) return;
+            void this.act(
+                async () => {
+                    const location = await sharePack(client, pack);
+                    this.location = { legacy: false, ...location };
+                    this.update();
+                },
+                _t("telement|stickers|pack_shared", { name }),
+                () => _t("telement|stickers|pack_share_failed"),
+                { close: false },
+            );
+        });
+    };
+
+    public copyLink = (): void => {
+        const link = this.pack && this.store.getPackLink(this.pack);
+        if (!link) return;
+        void copyPlainTextToClipboard(link).then((copied) => {
+            if (copied) showStickerToast(_t("share|link_copied"));
+        });
+    };
+
+    /** Stops sharing a pack the user shared. It can be shared again, so it doesn't ask first. */
+    public stopSharing = (): void => {
+        const pack = this.pack;
+        if (!pack || !this.getSnapshot().canStopSharing) return;
+        const name = pack.name ?? "";
+        void this.act(
+            () => stopSharingPack(this.props.client, pack),
+            _t("telement|stickers|pack_unshared", { name }),
+            () => _t("telement|stickers|pack_unshare_failed"),
+            { close: false },
+        );
     };
 
     public toggleFavorite = (): void => {

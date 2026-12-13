@@ -146,6 +146,8 @@ import { type URLParams } from "../../vector/url_utils.ts";
 import { type QrLoginCredentials } from "../views/auth/LoginWithQR.tsx";
 import { configureFromCompletedOAuthLogin } from "../../Lifecycle";
 import { LegacyCryptoUnsupportedViewModel } from "../../viewmodels/crypto/legacyCryptoUnsupportedViewModel.ts";
+import { readPackLinkSnapshot } from "../../telement/stickers/packLink";
+import { openStickerSheetForLink } from "../../telement/stickers/StickerPackSheet";
 
 const AUTH_SCREENS = ["register", "mobile_register", "login", "forgot_password", "start_sso", "start_cas", "welcome"];
 
@@ -1907,6 +1909,17 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
             if (params?.via) {
                 if (typeof params.via === "string") via = [params.via];
                 else via = params.via;
+            }
+
+            // Telement: a link to a shared sticker pack opens the pack from its snapshot, without joining its room
+            const packSnapshot = readPackLinkSnapshot(params);
+            const client = MatrixClientPeg.get();
+            if (packSnapshot && client && roomString.startsWith("!") && !eventId) {
+                openStickerSheetForLink(client, { roomId: roomString, via, snapshot: packSnapshot });
+                if (this.state.page_type === PageType.RoomView && this.state.currentRoomId) {
+                    this.notifyNewScreen("room/" + this.state.currentRoomId, true);
+                }
+                return;
             }
 
             const payload: ViewRoomPayload = {

@@ -10,7 +10,15 @@ Please see LICENSE files in the repository root for full details.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ClientEvent, EventType, type ICreateRoomOpts, type Room } from "matrix-js-sdk/src/matrix";
 
-import { ImagePackEventType, ImagePackRoomsEventType, LEGACY_USER_PACK_EVENT_TYPE } from "./imagePackEvents";
+import {
+    ImagePackEventType,
+    ImagePackRoomsEventType,
+    LEGACY_USER_PACK_EVENT_TYPE,
+    PACK_SNAPSHOT_FIELD,
+    PACK_SOURCE_FIELD,
+    SHARED_PACK_ROOM_FIELD,
+} from "./imagePackEvents";
+import { FAVORITE_STICKERS_EVENT_TYPE } from "./stickerCollections";
 import { type ImagePack, ImagePackStore } from "./ImagePackStore";
 import { ImagePackRoomType } from "./imagePackRoom";
 import {
@@ -664,6 +672,226 @@ describe("ImagePackWriter", () => {
             await writer.disablePack("!a:example.org", "dogs");
 
             expect(test.client.setAccountData).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("sharing", () => {
+        const SHARED = "!shared:example.org";
+        const OTHER = "!other:example.org";
+        const SNAPSHOT = "mxc://example.org/snapshot";
+        const moods = {
+            images: { grin: { "url": "mxc://example.org/grin", "fi.mau.msc4389.order": 0 } },
+            pack: { display_name: "Daily moods", avatar_url: "mxc://example.org/icon" },
+        };
+        const naming = (url: string, content: typeof moods = moods): object => ({
+            ...content,
+            pack: { ...content.pack, [PACK_SNAPSHOT_FIELD]: { url, via: ["example.org"] } },
+        });
+        const packAt = (roomId: string, stateKey: string): ImagePack => {
+            const store = ImagePackStore.of(test.client);
+            const pack = store.getPack(roomId, stateKey)!;
+            store.destroy();
+            return pack;
+        };
+        const sharedRoom = (joinRule = "public", ...state: ReturnType<typeof packEvent>[]): Room =>
+            makeRoom(test, SHARED, {
+                type: ImagePackRoomType.Unstable,
+                createContent: { [SHARED_PACK_ROOM_FIELD]: true },
+                joinRule,
+                state: [...permissions(SHARED), ...state],
+            });
+        const uploadedSnapshot = async (call = 0): Promise<unknown> => {
+            const [blob] = vi.mocked(test.client.uploadContent).mock.calls[call];
+            return JSON.parse(await (blob as Blob).text());
+        };
+
+        beforeEach(() => {
+            vi.mocked(test.client.uploadContent).mockResolvedValue({ content_uri: SNAPSHOT });
+            vi.mocked(test.client.createRoom).mockImplementation(async () => {
+                sharedRoom();
+                return { room_id: SHARED };
+            });
+        });
+
+        it("moves a pack into a public room of its own that only the user may change, naming its snapshot", async () => {
+            packRoom(packEvent(PACK_ROOM, "moods", moods));
+            setAccountData(test, ImagePackRoomsEventType.Stable, {
+                rooms: { [PACK_ROOM]: { moods: { "com.enovale.msc4377.order": "b" } } },
+            });
+            const grin = { url: "mxc://example.org/grin", body: "", info: {} };
+            setAccountData(test, FAVORITE_STICKERS_EVENT_TYPE, {
+                stickers: [{ ...grin, source: { room_id: PACK_ROOM, state_key: "moods", shortcode: "grin" } }],
+            });
+
+            expect(await writer.sharePack(packAt(PACK_ROOM, "moods"))).toEqual({ roomId: SHARED, stateKey: "moods" });
+
+            expect(vi.mocked(test.client.createRoom).mock.calls[0][0]).toEqual({
+                name: "Daily moods",
+                topic: "A sticker pack shared from Telement.",
+                preset: "public_chat",
+                visibility: "private",
+                creation_content: { "type": "com.beeper.image_pack", "dev.hloth.telement.shared_pack": true },
+                initial_state: [{ type: "m.room.avatar", state_key: "", content: { url: "mxc://example.org/icon" } }],
+                power_level_content_override: { events_default: 100, state_default: 100, invite: 100 },
+            });
+            expect(test.client.setRoomTag).toHaveBeenCalledWith(SHARED, "m.lowpriority", {});
+            expect(sent()).toEqual([
+                [SHARED, ImagePackEventType.Stable, naming(SNAPSHOT), "moods"],
+                [SHARED, ImagePackEventType.Unstable, naming(SNAPSHOT), "moods"],
+                [PACK_ROOM, ImagePackEventType.Stable, {}, "moods"],
+                [PACK_ROOM, ImagePackEventType.Unstable, {}, "moods"],
+            ]);
+            expect(await uploadedSnapshot()).toEqual({
+                type: "dev.hloth.telement.image_pack_snapshot",
+                version: 1,
+                room_id: SHARED,
+                state_key: "moods",
+                via: ["example.org"],
+                content: moods,
+            });
+            expect(accountData(ImagePackRoomsEventType.Stable)).toEqual({
+                rooms: { [SHARED]: { moods: { "com.enovale.msc4377.order": "b" } } },
+            });
+            expect(accountData(FAVORITE_STICKERS_EVENT_TYPE)).toEqual({
+                stickers: [{ ...grin, source: { room_id: SHARED, state_key: "moods", shortcode: "grin" } }],
+            });
+        });
+
+        it("shares a pack again in the room made to share it", async () => {
+            sharedRoom("invite", packEvent(SHARED, "moods", moods));
+
+            expect(await writer.sharePack(packAt(SHARED, "moods"))).toEqual({ roomId: SHARED, stateKey: "moods" });
+
+            expect(test.client.createRoom).not.toHaveBeenCalled();
+            expect(sent()).toEqual([
+                [SHARED, EventType.RoomJoinRules, { join_rule: "public" }, ""],
+                [SHARED, ImagePackEventType.Stable, naming(SNAPSHOT), "moods"],
+                [SHARED, ImagePackEventType.Unstable, naming(SNAPSHOT), "moods"],
+            ]);
+        });
+
+        it("stops sharing: the room becomes invite-only and the pack names no snapshot", async () => {
+            sharedRoom("public", packEvent(SHARED, "moods", naming("mxc://example.org/old")));
+
+            await writer.stopSharing(packAt(SHARED, "moods"));
+
+            expect(sent()).toEqual([
+                [SHARED, EventType.RoomJoinRules, { join_rule: "invite" }, ""],
+                [SHARED, ImagePackEventType.Stable, moods, "moods"],
+                [SHARED, ImagePackEventType.Unstable, moods, "moods"],
+            ]);
+            expect(test.client.uploadContent).not.toHaveBeenCalled();
+        });
+
+        it("uploads a new snapshot whenever a shared pack changes", async () => {
+            sharedRoom("public", packEvent(SHARED, "moods", naming("mxc://example.org/old")));
+
+            await writer.renamePack(SHARED, "moods", "Moods");
+
+            const renamed = { ...moods, pack: { ...moods.pack, display_name: "Moods" } };
+            expect(sent()[0]).toEqual([SHARED, ImagePackEventType.Stable, naming(SNAPSHOT, renamed), "moods"]);
+            expect(await uploadedSnapshot()).toMatchObject({ content: renamed });
+        });
+
+        it("writes a pack in a room made to share it but no longer shared without a snapshot", async () => {
+            sharedRoom("invite", packEvent(SHARED, "moods", moods));
+
+            await writer.renamePack(SHARED, "moods", "Moods");
+
+            expect(sent()[0][2]).toEqual({ ...moods, pack: { ...moods.pack, display_name: "Moods" } });
+            expect(test.client.uploadContent).not.toHaveBeenCalled();
+        });
+
+        it("checks a shared pack's size before uploading its snapshot", async () => {
+            sharedRoom("public");
+            const images = { big: { url: "mxc://example.org/big", body: "x".repeat(MAX_PACK_CONTENT_BYTES) } };
+
+            await expect(writer.writePack(SHARED, "moods", { images })).rejects.toThrow(PackTooLargeError);
+            expect(test.client.uploadContent).not.toHaveBeenCalled();
+        });
+
+        it("closes the room of a shared pack it deletes, which holds nothing else", async () => {
+            sharedRoom("public", packEvent(SHARED, "moods", naming(SNAPSHOT)));
+
+            await writer.deletePack(SHARED, "moods");
+
+            expect(sent()).toEqual([
+                [SHARED, ImagePackEventType.Stable, {}, "moods"],
+                [SHARED, ImagePackEventType.Unstable, {}, "moods"],
+                [SHARED, EventType.RoomJoinRules, { join_rule: "invite" }, ""],
+            ]);
+            expect(test.client.leave).toHaveBeenCalledWith(SHARED);
+            expect(test.client.uploadContent).not.toHaveBeenCalled();
+        });
+
+        it("keeps a deleted shared pack deleted when its room can't be closed", async () => {
+            sharedRoom("public", packEvent(SHARED, "moods", naming(SNAPSHOT)));
+            vi.mocked(test.client.leave).mockRejectedValueOnce(new Error("offline"));
+
+            await expect(writer.deletePack(SHARED, "moods")).resolves.toBeUndefined();
+        });
+
+        it("adds new packs to the private pack room, never to a shared one", async () => {
+            sharedRoom("public");
+            packRoom();
+
+            expect((await writer.getOrCreatePackRoom()).roomId).toBe(PACK_ROOM);
+        });
+
+        it("names the servers and snapshot of a public pack it copies, so stickers from the copy name the original", async () => {
+            packRoom();
+            makeRoom(test, OTHER, {
+                creator: "@ana:elsewhere.org",
+                joinRule: "public",
+                state: [
+                    stateEvent(OTHER, EventType.RoomMember, "@ana:elsewhere.org", { membership: "join" }),
+                    stateEvent(OTHER, EventType.RoomMember, ME, { membership: "join" }),
+                    stateEvent(OTHER, EventType.RoomPowerLevels, "", { users: { "@ana:elsewhere.org": 100 } }),
+                    packEvent(OTHER, "moods", naming(SNAPSHOT)),
+                ],
+            });
+
+            await writer.copyPack(packAt(OTHER, "moods"));
+
+            const meta = (sent()[0][2] as { pack: Record<string, unknown> }).pack;
+            expect(meta[PACK_SNAPSHOT_FIELD]).toBeUndefined();
+            expect(meta[PACK_SOURCE_FIELD]).toEqual({
+                "room_id": OTHER,
+                "state_key": "moods",
+                "via": ["elsewhere.org", "example.org"],
+                "dev.hloth.telement.snapshot": SNAPSHOT,
+            });
+        });
+
+        it("names the servers and snapshot of a pack it copies from its snapshot", async () => {
+            packRoom();
+            const store = ImagePackStore.of(test.client);
+            const pack = store.packFromSnapshot(
+                { roomId: OTHER, stateKey: "moods", via: ["elsewhere.org"], content: moods },
+                SNAPSHOT,
+            )!;
+            store.destroy();
+
+            await writer.copyPack(pack);
+
+            expect((sent()[0][2] as { pack: Record<string, unknown> }).pack[PACK_SOURCE_FIELD]).toEqual({
+                "room_id": OTHER,
+                "state_key": "moods",
+                "via": ["elsewhere.org"],
+                "dev.hloth.telement.snapshot": SNAPSHOT,
+            });
+        });
+
+        it("names only the room of a pack it copies from a private room", async () => {
+            packRoom();
+            makeRoom(test, OTHER, { state: [packEvent(OTHER, "moods", moods)] });
+
+            await writer.copyPack(packAt(OTHER, "moods"));
+
+            expect((sent()[0][2] as { pack: Record<string, unknown> }).pack[PACK_SOURCE_FIELD]).toEqual({
+                room_id: OTHER,
+                state_key: "moods",
+            });
         });
     });
 });

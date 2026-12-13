@@ -9,7 +9,6 @@ import {
     EventType,
     type IContent,
     type ISendEventResponse,
-    JoinRule,
     KnownMembership,
     type MatrixClient,
     type MatrixEvent,
@@ -21,20 +20,16 @@ import type { ImageInfo, StickerEventContent } from "matrix-js-sdk/src/types";
 import dis from "../../dispatcher/dispatcher";
 import SettingsStore from "../../settings/SettingsStore";
 import { TimelineRenderingType } from "../../contexts/RoomContext";
-import { RoomPermalinkCreator } from "../../utils/permalinks/Permalinks";
 import { addReplyToMessageContent } from "../../utils/Reply";
 import { attachMentions } from "../../utils/messages";
 import { doMaybeLocalRoomAction } from "../../utils/local-room";
-import { type ImageSourcePackReference, ImageSourcePacksField } from "./imagePackEvents";
+import { type ImageSourcePackReference, ImageSourcePacksField, PACK_SNAPSHOT_FIELD } from "./imagePackEvents";
+import { isReferenceablePackRoom } from "./imagePackRoom";
+import { packRoomVia } from "./packRoomVia";
+import { ImagePackStore } from "./ImagePackStore";
 import { addRecentSticker, type StickerEntry } from "./stickerCollections";
 import { isVideoSticker } from "./stickerAnimation";
 import { stickerDisplaySize } from "./stickerSize";
-
-/** How many servers a pack reference names to join its room through, as a permalink does. */
-const MAX_VIA_SERVERS = 3;
-
-/** The join rules under which MSC4459 lets a sticker name its pack: rooms anyone may find their way into. */
-const REFERENCEABLE_JOIN_RULES: string[] = [JoinRule.Public, JoinRule.Knock, JoinRule.KnockRestricted];
 
 export interface SendStickerOptions {
     /** The thread to send the sticker in, if any. */
@@ -52,21 +47,36 @@ export interface SendStickerOptions {
 
 /**
  * MSC4459's reference to the sticker's pack, only for a pack in a public or knockable room, as the MSC asks: naming a
- * private pack, such as one in the user's own pack room, would tell others of a room they can't join.
+ * private pack, such as one in the user's own pack room, would tell others of a room they can't join. A sticker from
+ * the user's copy of a shared pack names the original, and a shared pack's reference names its snapshot too, which
+ * Telement shows the pack from without joining its room.
  */
 function packReference(client: MatrixClient, sticker: StickerEntry): ImageSourcePackReference | undefined {
     const source = sticker.source;
-    const room = source && client.getRoom(source.room_id);
-    if (!source || room?.getMyMembership() !== KnownMembership.Join) return undefined;
-    if (!REFERENCEABLE_JOIN_RULES.includes(room.getJoinRule())) return undefined;
+    if (!source) return undefined;
+    const pack = ImagePackStore.of(client).getPack(source.room_id, source.state_key);
+    const original = pack?.copiedFrom;
+    if (original?.via) {
+        const originalRoom = client.getRoom(original.roomId);
+        const joined = originalRoom?.getMyMembership() === KnownMembership.Join;
+        if (joined && !isReferenceablePackRoom(originalRoom)) return undefined;
+        return {
+            room_id: original.roomId,
+            via: original.via,
+            state_key: original.stateKey,
+            shortcode: source.shortcode,
+            ...(original.snapshot && { [PACK_SNAPSHOT_FIELD]: original.snapshot }),
+        };
+    }
 
-    const permalinks = new RoomPermalinkCreator(room, null, false);
-    permalinks.load();
+    const room = client.getRoom(source.room_id);
+    if (room?.getMyMembership() !== KnownMembership.Join || !isReferenceablePackRoom(room)) return undefined;
     return {
         room_id: source.room_id,
-        via: permalinks.serverCandidates?.slice(0, MAX_VIA_SERVERS) ?? [],
+        via: packRoomVia(room),
         state_key: source.state_key,
         shortcode: source.shortcode,
+        ...(pack?.snapshot && { [PACK_SNAPSHOT_FIELD]: pack.snapshot.url }),
     };
 }
 

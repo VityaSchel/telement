@@ -28,10 +28,23 @@ const StickerPackSheetViewWrapperImpl = ({
     runAction,
     editPack,
     deletePack,
+    sharePack,
+    copyLink,
+    stopSharing,
     toggleFavorite,
     ...snapshot
 }: StickerPackSheetViewProps): ReactNode => {
-    const vm = useMockedViewModel(snapshot, { close, send, runAction, editPack, deletePack, toggleFavorite });
+    const vm = useMockedViewModel(snapshot, {
+        close,
+        send,
+        runAction,
+        editPack,
+        deletePack,
+        sharePack,
+        copyLink,
+        stopSharing,
+        toggleFavorite,
+    });
     return (
         <div style={{ boxShadow: "var(--tl-shadow-floating)", width: "fit-content", borderRadius: 26 }}>
             <StickerPackSheetView vm={vm} />
@@ -52,6 +65,9 @@ const meta = {
         note: "Saved to your own packs. Later changes in Weekend hikes won't reach your copy.",
         canEdit: false,
         canDelete: false,
+        canShare: false,
+        canCopyLink: false,
+        canStopSharing: false,
         canSend: true,
         busy: false,
         animation: "loop",
@@ -60,6 +76,9 @@ const meta = {
         runAction: fn(),
         editPack: fn(),
         deletePack: fn(),
+        sharePack: fn(),
+        copyLink: fn(),
+        stopSharing: fn(),
         toggleFavorite: fn(),
     },
 } satisfies Meta<typeof StickerPackSheetViewWrapper>;
@@ -85,12 +104,49 @@ export const LegacyPack: Story = {
     args: { title: "From other apps", action: { kind: "move", label: "Move to Telement's packs" }, note: undefined },
 };
 
+/** A pack the user made and shared: its menu copies its link or stops sharing it. */
+export const SharedOwnPack: Story = {
+    args: {
+        title: "Daily moods",
+        action: undefined,
+        note: undefined,
+        canEdit: true,
+        canDelete: true,
+        canCopyLink: true,
+        canStopSharing: true,
+    },
+};
+
+/** Someone's shared pack, shown from its snapshot without joining its room. */
+export const SharedPack: Story = {
+    args: {
+        note: "Saved to your own packs. Later changes to the pack won't reach your copy.",
+        canCopyLink: true,
+    },
+};
+
+/** A shared pack while its snapshot loads. */
+export const Loading: Story = {
+    args: { title: "Sticker pack", stickers: [], action: undefined, note: undefined, loading: true },
+};
+
+/** A link to a pack whose snapshot couldn't be loaded. */
+export const LinkFailed: Story = {
+    args: {
+        title: "Sticker pack",
+        stickers: [],
+        single: { emoji: "", explanation: "This pack couldn't be loaded." },
+        action: undefined,
+        note: undefined,
+    },
+};
+
 /** A sticker whose pack Telement can't read. */
 export const PackNotShared: Story = {
     args: {
         title: "Sticker",
         stickers: emojiStickers(["🦊"]),
-        single: { emoji: "🦊", explanation: "This pack isn't shared, so only Mira can add it.", favorite: false },
+        single: { emoji: "🦊", explanation: "This pack isn't shared. Ask Mira to share it.", favorite: false },
         action: undefined,
         note: undefined,
     },

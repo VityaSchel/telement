@@ -29,6 +29,9 @@ const SNAPSHOT: StickerPackSheetViewSnapshot = {
     note: "Saved to your own packs. Later changes in Weekend hikes won't reach your copy.",
     canEdit: false,
     canDelete: false,
+    canShare: false,
+    canCopyLink: false,
+    canStopSharing: false,
     canSend: true,
     busy: false,
     animation: "loop",
@@ -41,6 +44,9 @@ class TestSheetViewModel implements StickerPackSheetViewModel {
     public readonly runAction = vi.fn();
     public readonly editPack = vi.fn();
     public readonly deletePack = vi.fn();
+    public readonly sharePack = vi.fn();
+    public readonly copyLink = vi.fn();
+    public readonly stopSharing = vi.fn();
     public readonly toggleFavorite = vi.fn();
 
     public constructor(private snapshot: StickerPackSheetViewSnapshot) {}
@@ -141,6 +147,89 @@ describe("StickerPackSheetView", () => {
         expect(vm.deletePack).toHaveBeenCalled();
     });
 
+    it("offers to share a pack the user made, before deleting it", async () => {
+        const { vm } = renderSheet({
+            action: undefined,
+            note: undefined,
+            canEdit: true,
+            canDelete: true,
+            canShare: true,
+        });
+
+        await userEvent.click(screen.getByRole("button", { name: "Pack options" }));
+        const menu = await screen.findByRole("menu");
+        expect(
+            within(menu)
+                .getAllByRole("menuitem")
+                .map((item) => item.textContent),
+        ).toEqual(["Share pack", "Delete pack"]);
+        await userEvent.click(within(menu).getByRole("menuitem", { name: "Share pack" }));
+        expect(vm.sharePack).toHaveBeenCalled();
+    });
+
+    it("offers to copy a shared pack's link, and its maker to stop sharing it", async () => {
+        const { vm } = renderSheet({
+            action: undefined,
+            note: undefined,
+            canEdit: true,
+            canDelete: true,
+            canCopyLink: true,
+            canStopSharing: true,
+        });
+
+        await userEvent.click(screen.getByRole("button", { name: "Pack options" }));
+        const menu = await screen.findByRole("menu");
+        expect(
+            within(menu)
+                .getAllByRole("menuitem")
+                .map((item) => item.textContent),
+        ).toEqual(["Copy link", "Stop sharing", "Delete pack"]);
+        await userEvent.click(within(menu).getByRole("menuitem", { name: "Copy link" }));
+        expect(vm.copyLink).toHaveBeenCalled();
+        await userEvent.click(screen.getByRole("button", { name: "Pack options" }));
+        await userEvent.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Stop sharing" }));
+        expect(vm.stopSharing).toHaveBeenCalled();
+    });
+
+    it("offers someone else's shared pack only Copy link in its menu", async () => {
+        renderSheet({ canCopyLink: true });
+
+        await userEvent.click(screen.getByRole("button", { name: "Pack options" }));
+        expect(
+            within(await screen.findByRole("menu"))
+                .getAllByRole("menuitem")
+                .map((item) => item.textContent),
+        ).toEqual(["Copy link"]);
+    });
+
+    it("has no menu for a pack it can do nothing more with", () => {
+        renderSheet();
+
+        expect(screen.queryByRole("button", { name: "Pack options" })).toBeNull();
+    });
+
+    it("shows a spinner while the pack loads", () => {
+        renderSheet({ title: "Sticker pack", stickers: [], action: undefined, note: undefined, loading: true });
+
+        expect(screen.getByRole("heading", { name: "Sticker pack" })).toBeVisible();
+        expect(screen.getByLabelText("Loading…")).toBeVisible();
+        expect(screen.queryByRole("button", { name: "Add to favorites" })).toBeNull();
+    });
+
+    it("says why a linked pack isn't there, without a sticker or Add to favorites", () => {
+        renderSheet({
+            title: "Sticker pack",
+            stickers: [],
+            single: { emoji: "", explanation: "This pack couldn't be loaded." },
+            action: undefined,
+            note: undefined,
+        });
+
+        expect(screen.getByText("This pack couldn't be loaded.")).toBeVisible();
+        expect(screen.queryByRole("button", { name: "Add to favorites" })).toBeNull();
+        expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Close"]);
+    });
+
     it("has no buttons at the bottom for a pack it can't edit", () => {
         renderSheet({ action: undefined, note: undefined, canDelete: true });
 
@@ -154,7 +243,7 @@ describe("StickerPackSheetView", () => {
         const { vm } = renderSheet({
             title: "Sticker",
             stickers: [{ id: "fox", src: emojiImage("🦊"), label: "🦊" }],
-            single: { emoji: "🦊", explanation: "This pack isn't shared, so only Mira can add it.", favorite: false },
+            single: { emoji: "🦊", explanation: "This pack isn't shared. Ask Mira to share it.", favorite: false },
             action: undefined,
             note: undefined,
         });
@@ -162,7 +251,7 @@ describe("StickerPackSheetView", () => {
         expect(screen.getByRole("heading", { name: "Sticker" })).toBeVisible();
         const sticker = screen.getByRole("button", { name: "🦊" }).getBoundingClientRect();
         expect([sticker.width, sticker.height]).toEqual([160, 160]);
-        expect(screen.getByText("This pack isn't shared, so only Mira can add it.")).toBeVisible();
+        expect(screen.getByText("This pack isn't shared. Ask Mira to share it.")).toBeVisible();
         // The fade over stickers scrolling away under the buttons would cover the explanation's last line
         const footer = screen.getByRole("button", { name: "Add to favorites" }).parentElement!;
         expect(getComputedStyle(footer, "::before").content).toBe("none");

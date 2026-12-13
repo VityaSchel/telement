@@ -1532,7 +1532,7 @@ https://claude.ai/artifact/B77Bpn4Arj95B1PLDnEvgj (P1 b, P2 a, P3 a, P4 a, S1 a,
       stickers.", "<pack> is no longer in your stickers.") and closes the sheet; the sheet follows the pack as it
       changes elsewhere. Clicking a sticker sends it to the chat the sheet was opened from, as the composer would, and
       closes the sheet. A sticker whose pack Telement can't read shows alone at 160px, with its emoji, why ("This pack
-      isn't shared, so only <sender> can add it.", "This pack is in a room you're not in.", or for a sticker bridged
+      isn't shared. Ask <sender> to share it.", "This pack is in a room you're not in.", or for a sticker bridged
       from Telegram "This sticker comes from a pack outside Matrix." with Open the pack) and Add to favorites (D8 a).
       Toasts are Element's non-urgent toasts, at the bottom of the window for three seconds.
     - In the timeline (`MStickerBody`, with hooks in Element's `ImageBodyBaseInner` for the box, the animation and
@@ -1653,7 +1653,38 @@ https://claude.ai/artifact/B77Bpn4Arj95B1PLDnEvgj (P1 b, P2 a, P3 a, P4 a, S1 a,
       relation, waits for a local room to be created, and then clears the reply being written and scrolls to the
       bottom as the composer does. It names the pack (MSC4459, `com.beeper.msc4459.image_source_packs`, with up to
       three servers to join through) only for a pack in a public or knockable room, as the MSC asks, so never for the
-      private pack room.
+      private pack room. Since 2026-12-13 it names a shared pack's snapshot too, and a sticker from the user's copy of a
+      shared pack names the original (see Sharing packs).
+    - **Sharing packs** (2026-12-13, K1 a and K2 a, see [Next version](#next-version)): the sheet's "…" menu of a pack
+      the user made has Share pack, which asks first ("Share <pack>?": anyone who gets its link or sees a sticker sent
+      from it can add it, and the pack and the user's Matrix ID become public) and then moves the pack
+      (`ImagePackWriter.sharePack`) into a room of its own: MSC4476's type with `dev.hloth.telement.shared_pack` in its
+      creation content (so it is never taken for the private pack room, `isSharedPackRoom`), public to join but not in
+      the server's directory, guests forbidden, named after the pack with its icon as avatar, a fixed English topic,
+      low priority, and only its creator may send anything. The pack keeps its state key and its place among the
+      enabled packs, its recent and favorite stickers follow it (`moveStickerSources`), and its old copy is deleted. The
+      sheet stays open on the pack ("<pack> is shared. Copy its link from the … menu."), whose menu then has Copy link
+      and Stop sharing; Stop sharing makes the room invite-only and the pack name no snapshot, without asking, as
+      sharing again (in the same room) is one click away. Deleting a shared pack also makes its room invite-only and
+      leaves it. The sheet's view model lasts as long as the sheet is open (`openStickerPackSheet`), as Element shows
+      one dialog at a time: the confirmation takes the sheet away until it closes, and the sheet then comes back on the
+      moved pack.
+    - A shared pack's **snapshot** (`packSnapshot.ts`) is a JSON file in the media repository
+      (`{type: "dev.hloth.telement.image_pack_snapshot", version: 1, room_id, state_key, via, content}`), uploaded
+      unencrypted on sharing and on every change to the pack, which names the latest in its `pack` part
+      (`dev.hloth.telement.snapshot: {url, via}`). Stickers sent from the pack name it in their MSC4459 reference
+      (`dev.hloth.telement.snapshot`), and Copy link gives
+      `https://matrix.to/#/<room>?via=…&dev.hloth.telement.snapshot=<mxc>` (`packLink.ts`). Telement shows someone
+      else's shared pack from the snapshot a sticker or link names (a spinner meanwhile), through the user's server,
+      without joining its room (K2 a, the user's note: joining would show the room's members who added the pack); the
+      snapshot must be of the pack named and at most 128 KiB, and is fetched once per session. Add copies it as any
+      pack, with "Saved to your own packs. Later changes to the pack won't reach your copy.", and the copy's source
+      keeps the original's servers and snapshot, so stickers sent from the copy name the original while it is shared
+      (checked when the user is in its room). A sticker or link naming an older snapshot shows the pack as it was then.
+      Other clients ignore the field and join the room as usual. A pack link opens the sheet in place of the room
+      (`MatrixChat`'s room screen, with `tryTransformPermalinkToLocalHref` keeping the snapshot), and isn't shown as a
+      room pill, which would show the room's ID; when its snapshot can't be loaded, the sheet says "This pack couldn't
+      be loaded.". A sticker sent from someone's pack in the sheet without adding it names no pack.
     - Recent and favorite stickers sync in account data, `dev.hloth.telement.recent_stickers` and
       `dev.hloth.telement.favorite_stickers` (`{"stickers": [...]}`, newest first, one entry per image), 20 of each
       (D10's recommendation; Telegram keeps 5 favorites without Premium). An entry keeps the whole image and its pack
@@ -3103,6 +3134,7 @@ Deferred work:
 | 2026-12-12 | A Forgejo workflow puts each published release's deb in apt, after checking its signed checksum.                                                | [Updates](#updates)                                                                  |
 | 2026-12-12 | The message search bar searches only its room; the chat list's search field finds messages of all chats.                                        | [Behavior changes](#behavior-changes)                                                |
 | 2026-12-12 | A round video note is known by its flag and shown by its video mimetype, whatever its body names.                                               | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-13 | Sticker packs can be shared from their own public room; others add them from a snapshot without joining it.                                     | [Stickers pane](#stickers-pane)                                                      |
 
 ## Upstream merge log
 

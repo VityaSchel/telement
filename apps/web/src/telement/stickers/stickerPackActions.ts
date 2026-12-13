@@ -47,6 +47,21 @@ export async function removeStickerPack(client: MatrixClient, pack: ImagePack): 
 }
 
 /**
+ * Shares a pack the user made, from a public room of its own (see {@link ImagePackWriter.sharePack}). Sharing makes
+ * the pack and the user's Matrix ID public, so the caller asks first.
+ */
+export function sharePack(client: MatrixClient, pack: ImagePack): Promise<PackLocation> {
+    return ImagePackWriter.of(client).sharePack(pack);
+}
+
+/**
+ * Stops sharing a pack the user shared (see {@link ImagePackWriter.stopSharing}).
+ */
+export function stopSharingPack(client: MatrixClient, pack: ImagePack): Promise<void> {
+    return ImagePackWriter.of(client).stopSharing(pack);
+}
+
+/**
  * Moves the legacy personal pack of older apps into the user's own packs: a copy in their pack room, after which
  * Telement no longer offers the legacy pack. Its account data stays for the apps that use it.
  *

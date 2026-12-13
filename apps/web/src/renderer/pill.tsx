@@ -16,6 +16,7 @@ import { PushProcessor } from "matrix-js-sdk/src/pushprocessor";
 import { Pill } from "../components/views/elements/Pill";
 import { PillType } from "../components/views/elements/PillType";
 import { parsePermalink } from "../utils/permalinks/Permalinks";
+import { parsePackLink } from "../telement/stickers/packLink";
 import { type PermalinkParts } from "../utils/permalinks/PermalinkConstructor";
 import { hasParentMatching, type RendererMap, type ParentNode } from "./utils.ts";
 
@@ -32,6 +33,8 @@ const AT_ROOM_REGEX = PushProcessor.getPushRuleGlobRegex("@room", true, "gmi");
 const shouldBePillified = (node: Element, href: string, parts: PermalinkParts | null, isHtml: boolean): boolean => {
     // permalink parser didn't return any parts
     if (!parts) return false;
+    // Telement: a link to a shared sticker pack opens the pack, and a pill would show its room's ID
+    if (parsePackLink(href)) return false;
 
     const text = textContent(node);
 

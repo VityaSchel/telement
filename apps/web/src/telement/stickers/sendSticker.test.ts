@@ -17,13 +17,17 @@ import { TimelineRenderingType } from "../../contexts/RoomContext";
 import { LOCAL_ROOM_ID_PREFIX, LocalRoom } from "../../models/LocalRoom";
 import { buildStickerContent, sendSticker } from "./sendSticker";
 import { RECENT_STICKERS_EVENT_TYPE, type StickerEntry } from "./stickerCollections";
+import { ImagePackRoomType } from "./imagePackRoom";
+import { ImagePackStore } from "./ImagePackStore";
 import {
     makeRoom,
     ME,
+    packEvent,
     setAccountData,
     setUpStickerTestClient,
     stateEvent,
     type StickerTestClient,
+    updateRoomState,
 } from "./__mocks__/stickerTestClient";
 
 const ROOM = "!chat:example.org";
@@ -291,6 +295,94 @@ describe("sendSticker", () => {
             expect(buildStickerContent(room, fromPack("!unknown:example.org"))).not.toHaveProperty(
                 "com.beeper.msc4459.image_source_packs",
             );
+        });
+
+        describe("of a shared pack", () => {
+            const SNAPSHOT = "mxc://example.org/snapshot";
+            const ORIGINAL = "!original:other.org";
+            const MINE = "!mine:example.org";
+            const cats = (meta: object = {}): object => ({
+                images: { cat: { url: "mxc://example.org/cat" } },
+                pack: { display_name: "Cats", ...meta },
+            });
+            const copyOf = (source: object): void => {
+                makeRoom(test, MINE, {
+                    type: ImagePackRoomType.Unstable,
+                    state: [packEvent(MINE, "cats-copy", cats({ "dev.hloth.telement.source": source }))],
+                });
+            };
+            const reference = (content: object): unknown =>
+                (content as Record<string, Record<string, unknown>>)["com.beeper.msc4459.image_source_packs"]?.[
+                    "mxc://example.org/cat"
+                ];
+
+            afterEach(() => {
+                ImagePackStore.of(test.client).destroy();
+            });
+
+            it("names the snapshot of a shared pack, which Telement shows the pack from", () => {
+                const shared = packRoom("!public:example.org", JoinRule.Public);
+                updateRoomState(test, shared, [
+                    packEvent(
+                        shared.roomId,
+                        "cats",
+                        cats({ "dev.hloth.telement.snapshot": { url: SNAPSHOT, via: [] } }),
+                    ),
+                ]);
+
+                expect(reference(buildStickerContent(room, fromPack(shared.roomId)))).toEqual({
+                    "room_id": shared.roomId,
+                    "via": ["example.org", "other.org"],
+                    "state_key": "cats",
+                    "shortcode": "cat",
+                    "dev.hloth.telement.snapshot": SNAPSHOT,
+                });
+            });
+
+            it("names the original of a copy of a shared pack, with its servers and snapshot", () => {
+                copyOf({
+                    "room_id": ORIGINAL,
+                    "state_key": "cats",
+                    "via": ["other.org"],
+                    "dev.hloth.telement.snapshot": SNAPSHOT,
+                });
+
+                expect(
+                    reference(
+                        buildStickerContent(room, {
+                            ...sticker,
+                            source: { room_id: MINE, state_key: "cats-copy", shortcode: "cat" },
+                        }),
+                    ),
+                ).toEqual({
+                    "room_id": ORIGINAL,
+                    "via": ["other.org"],
+                    "state_key": "cats",
+                    "shortcode": "cat",
+                    "dev.hloth.telement.snapshot": SNAPSHOT,
+                });
+            });
+
+            it("names no original that stopped being shared, when the user is in its room", () => {
+                packRoom(ORIGINAL, JoinRule.Invite);
+                copyOf({ room_id: ORIGINAL, state_key: "cats", via: ["other.org"] });
+
+                const content = buildStickerContent(room, {
+                    ...sticker,
+                    source: { room_id: MINE, state_key: "cats-copy", shortcode: "cat" },
+                });
+                expect(content).not.toHaveProperty("com.beeper.msc4459.image_source_packs");
+            });
+
+            it("names nothing for a copy of a private pack", () => {
+                copyOf({ room_id: ORIGINAL, state_key: "cats" });
+
+                const content = buildStickerContent(room, {
+                    ...sticker,
+                    source: { room_id: MINE, state_key: "cats-copy", shortcode: "cat" },
+                });
+                expect(content).not.toHaveProperty("com.beeper.msc4459.image_source_packs");
+            });
         });
     });
 });

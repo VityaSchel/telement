@@ -128,6 +128,13 @@ Please see LICENSE files in the repository root for full details.
     }
 }
 
+/* A pack being loaded: a spinner where the stickers will be, as tall as a few rows */
+.loading {
+    display: grid;
+    place-items: center;
+    min-block-size: 200px;
+}
+
 /* A sticker whose pack can't be shown: large, its emoji under it, and why */
 .single {
     display: flex;
@@ -138,6 +145,11 @@ Please see LICENSE files in the repository root for full details.
     min-block-size: 0;
     overflow-y: auto;
     text-align: center;
+}
+
+/* Why a linked pack isn't there, with no buttons under it */
+.single:last-child {
+    padding-block-end: var(--cpd-space-6x);
 }
 
 .singleSticker .sticker,

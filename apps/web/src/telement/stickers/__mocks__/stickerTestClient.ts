@@ -86,6 +86,10 @@ export interface TestRoomOptions {
     creator?: string;
     membership?: Membership;
     name?: string;
+    /** The room's join rule; none by default, which reads as invite-only. */
+    joinRule?: string;
+    /** More of the room's creation content. */
+    createContent?: object;
     state?: MatrixEvent[];
 }
 
@@ -95,7 +99,15 @@ export interface TestRoomOptions {
 export function makeRoom(
     { client, rooms }: StickerTestClient,
     roomId: string,
-    { type, creator = ME, membership = KnownMembership.Join, name, state = [] }: TestRoomOptions = {},
+    {
+        type,
+        creator = ME,
+        membership = KnownMembership.Join,
+        name,
+        joinRule,
+        createContent,
+        state = [],
+    }: TestRoomOptions = {},
 ): Room {
     const room = new Room(roomId, client, ME);
     room.currentState.setStateEvents([
@@ -103,10 +115,11 @@ export function makeRoom(
             roomId,
             EventType.RoomCreate,
             "",
-            { room_version: "11", ...(type ? { type } : {}) },
+            { room_version: "11", ...(type ? { type } : {}), ...createContent },
             { sender: creator },
         ),
         ...(name ? [stateEvent(roomId, EventType.RoomName, "", { name })] : []),
+        ...(joinRule ? [stateEvent(roomId, EventType.RoomJoinRules, "", { join_rule: joinRule })] : []),
         ...state,
     ]);
     room.recalculate();

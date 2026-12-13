@@ -7,8 +7,15 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { type JSX, useId, useState } from "react";
 import classNames from "classnames";
-import { Heading, Menu, MenuItem } from "@vector-im/compound-web";
-import { CloseIcon, DeleteIcon, OverflowHorizontalIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
+import { Heading, InlineSpinner, Menu, MenuItem } from "@vector-im/compound-web";
+import {
+    CloseIcon,
+    DeleteIcon,
+    LinkIcon,
+    LockIcon,
+    OverflowHorizontalIcon,
+    PublicIcon,
+} from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import { type ViewModel, useViewModel } from "../../../core/viewmodel";
 import { _t } from "../../../core/i18n/i18n";
@@ -29,16 +36,18 @@ export type StickerPackSheetAction =
 export interface StickerPackSheetViewSnapshot {
     /** The pack's name, or "Sticker" for a sticker whose pack can't be shown. */
     title: string;
-    /** The pack's stickers, or the one sticker whose pack can't be shown. */
+    /** The pack's stickers, or the one sticker whose pack can't be shown, or none for a link to a pack that can't be. */
     stickers: StickerItem[];
     /**
      * Set for a sticker whose pack can't be shown, which the sheet shows large, with its emoji and why its pack isn't
-     * there, and whether it is among the user's favorites.
+     * there, and whether it is among the user's favorites. Without a sticker, as for a link to a pack that couldn't be
+     * loaded, only why shows.
      */
     single?: {
         emoji: string;
         explanation: string;
-        favorite: boolean;
+        /** Absent when there is no sticker to add to the favorites. */
+        favorite?: boolean;
         /** A link to the pack elsewhere, such as on Telegram for a sticker bridged from there. */
         link?: string;
     };
@@ -50,6 +59,14 @@ export interface StickerPackSheetViewSnapshot {
     canEdit: boolean;
     /** Whether the user may delete the pack, one they made, from the "…" menu. */
     canDelete: boolean;
+    /** Whether the "…" menu offers to share the pack, one the user made that isn't shared. */
+    canShare: boolean;
+    /** Whether the "…" menu offers to copy a link to the pack, a shared one. */
+    canCopyLink: boolean;
+    /** Whether the "…" menu offers to stop sharing the pack, a shared one the user made. */
+    canStopSharing: boolean;
+    /** Whether the pack is being loaded, which shows a spinner in place of its stickers. */
+    loading?: boolean;
     /** Whether clicking a sticker sends it to the chat the sheet was opened from. */
     canSend: boolean;
     /** Whether the main button's work is under way. */
@@ -65,6 +82,10 @@ export interface StickerPackSheetViewActions {
     runAction: () => void;
     editPack: () => void;
     deletePack: () => void;
+    /** Shares the pack, once the user confirms that it and their Matrix ID become public. */
+    sharePack: () => void;
+    copyLink: () => void;
+    stopSharing: () => void;
     /** Adds the one sticker of {@link StickerPackSheetViewSnapshot.single} to the favorites, or removes it. */
     toggleFavorite: () => void;
 }
@@ -123,7 +144,22 @@ function SheetSticker({ sticker, animation, onSend }: Readonly<SheetStickerProps
  * chat. A sticker whose pack can't be shown is shown alone, large, with its emoji, why, and Add to favorites.
  */
 export function StickerPackSheetView({ vm, titleId: givenTitleId }: Readonly<StickerPackSheetViewProps>): JSX.Element {
-    const { title, stickers, single, action, note, canEdit, canDelete, canSend, busy, animation } = useViewModel(vm);
+    const {
+        title,
+        stickers,
+        single,
+        action,
+        note,
+        canEdit,
+        canDelete,
+        canShare,
+        canCopyLink,
+        canStopSharing,
+        canSend,
+        busy,
+        loading,
+        animation,
+    } = useViewModel(vm);
     const ownTitleId = useId();
     const titleId = givenTitleId ?? ownTitleId;
     const [menuOpen, setMenuOpen] = useState(false);
@@ -131,12 +167,20 @@ export function StickerPackSheetView({ vm, titleId: givenTitleId }: Readonly<Sti
 
     let body: JSX.Element;
     let footer: JSX.Element | null = null;
-    if (single) {
+    if (loading) {
+        body = (
+            <div className={styles.loading}>
+                <InlineSpinner aria-label={_t("common|loading")} />
+            </div>
+        );
+    } else if (single) {
         body = (
             <div className={styles.single}>
-                <div className={styles.singleSticker}>
-                    <SheetSticker sticker={stickers[0]} animation={animation} onSend={onSend} />
-                </div>
+                {stickers[0] && (
+                    <div className={styles.singleSticker}>
+                        <SheetSticker sticker={stickers[0]} animation={animation} onSend={onSend} />
+                    </div>
+                )}
                 {single.emoji && (
                     <span className={styles.singleEmoji} aria-hidden>
                         {single.emoji}
@@ -150,15 +194,17 @@ export function StickerPackSheetView({ vm, titleId: givenTitleId }: Readonly<Sti
                 )}
             </div>
         );
-        footer = (
-            <div className={styles.footer}>
-                <button type="button" className={styles.textButton} onClick={vm.toggleFavorite}>
-                    {single.favorite
-                        ? _t("telement|stickers|remove_from_favorites")
-                        : _t("telement|stickers|add_to_favorites")}
-                </button>
-            </div>
-        );
+        if (single.favorite !== undefined) {
+            footer = (
+                <div className={styles.footer}>
+                    <button type="button" className={styles.textButton} onClick={vm.toggleFavorite}>
+                        {single.favorite
+                            ? _t("telement|stickers|remove_from_favorites")
+                            : _t("telement|stickers|add_to_favorites")}
+                    </button>
+                </div>
+            );
+        }
     } else {
         body = (
             <div className={styles.grid}>
@@ -210,7 +256,7 @@ export function StickerPackSheetView({ vm, titleId: givenTitleId }: Readonly<Sti
                 <Heading as="h2" id={titleId} className={styles.title}>
                     {title}
                 </Heading>
-                {canDelete ? (
+                {canShare || canCopyLink || canStopSharing || canDelete ? (
                     <Menu
                         open={menuOpen}
                         onOpenChange={setMenuOpen}
@@ -227,13 +273,39 @@ export function StickerPackSheetView({ vm, titleId: givenTitleId }: Readonly<Sti
                             </button>
                         }
                     >
-                        <MenuItem
-                            Icon={DeleteIcon}
-                            label={_t("telement|stickers|delete_pack")}
-                            kind="critical"
-                            onSelect={vm.deletePack}
-                            hideChevron
-                        />
+                        {canShare && (
+                            <MenuItem
+                                Icon={PublicIcon}
+                                label={_t("telement|stickers|share_pack")}
+                                onSelect={vm.sharePack}
+                                hideChevron
+                            />
+                        )}
+                        {canCopyLink && (
+                            <MenuItem
+                                Icon={LinkIcon}
+                                label={_t("telement|stickers|copy_link")}
+                                onSelect={vm.copyLink}
+                                hideChevron
+                            />
+                        )}
+                        {canStopSharing && (
+                            <MenuItem
+                                Icon={LockIcon}
+                                label={_t("telement|stickers|stop_sharing_pack")}
+                                onSelect={vm.stopSharing}
+                                hideChevron
+                            />
+                        )}
+                        {canDelete && (
+                            <MenuItem
+                                Icon={DeleteIcon}
+                                label={_t("telement|stickers|delete_pack")}
+                                kind="critical"
+                                onSelect={vm.deletePack}
+                                hideChevron
+                            />
+                        )}
                     </Menu>
                 ) : (
                     <span className={styles.headerSpacer} />

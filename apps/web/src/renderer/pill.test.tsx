@@ -143,6 +143,18 @@ describe("mention pills", () => {
         expect(asFragment()).toMatchSnapshot();
         expect(container.querySelector(".mx_Pill.mx_AtRoomPill")?.textContent).toBe("!@room");
     });
+
+    it("pillifies a room link, but leaves a link to a shared sticker pack a link", () => {
+        const room = "https://matrix.to/#/!other:example.org?via=example.org";
+        const pack = `${room}&amp;dev.hloth.telement.snapshot=mxc%3A%2F%2Fexample.org%2Fsnapshot`;
+
+        const { container } = renderPills(`<div><a href="${room}">${room}</a> <a href="${pack}">${pack}</a></div>`);
+
+        expect(container.querySelectorAll(".mx_Pill")).toHaveLength(1);
+        expect(container.querySelector("a:not(.mx_Pill)")?.getAttribute("href")).toContain(
+            "dev.hloth.telement.snapshot",
+        );
+    });
 });
 
 describe("keyword pills", () => {

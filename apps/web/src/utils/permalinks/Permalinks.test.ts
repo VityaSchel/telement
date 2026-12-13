@@ -469,6 +469,22 @@ describe("Permalinks", function () {
             );
         });
 
+        it("keeps the snapshot of a link to a shared sticker pack, which opens the pack", () => {
+            expect(
+                tryTransformPermalinkToLocalHref(
+                    "https://matrix.to/#/!pack:example.com?via=example.com" +
+                        "&dev.hloth.telement.snapshot=mxc%3A%2F%2Fexample.com%2Fsnapshot",
+                ),
+            ).toBe(
+                "#/room/!pack:example.com?via=example.com&dev.hloth.telement.snapshot=mxc%3A%2F%2Fexample.com%2Fsnapshot",
+            );
+            expect(
+                tryTransformPermalinkToLocalHref(
+                    "https://matrix.to/#/!pack:example.com?dev.hloth.telement.snapshot=mxc%3A%2F%2Fexample.com%2Fsnapshot",
+                ),
+            ).toBe("#/room/!pack:example.com?dev.hloth.telement.snapshot=mxc%3A%2F%2Fexample.com%2Fsnapshot");
+        });
+
         it("should correctly parse permalinks with http protocol", () => {
             expect(parsePermalink("http://matrix.to/#/@user:example.com")).toEqual(
                 new PermalinkParts(null, null, "@user:example.com", null),

@@ -22,6 +22,7 @@ import {
 } from "./ImagePackStore";
 import {
     makeRoom,
+    ME,
     packEvent,
     setAccountData,
     setUpStickerTestClient,
@@ -570,6 +571,83 @@ describe("ImagePackStore", () => {
         expect(store.getRoomPacks(room.roomId)).toEqual([]);
     });
 
+    describe("shared packs", () => {
+        const SNAPSHOT = "mxc://example.org/snapshot";
+        const sharedPack = { ...stickerPack("Cats", "cat"), pack: { display_name: "Cats" } };
+        const publicRoom = (joinRule: string, content: object = sharedPack): Room =>
+            makeRoom(test, "!public:example.org", {
+                joinRule,
+                state: [
+                    stateEvent("!public:example.org", EventType.RoomMember, ME, { membership: "join" }),
+                    packEvent("!public:example.org", "cats", content),
+                ],
+            });
+
+        it("shows a shared pack from its snapshot, as one the user can add", () => {
+            const pack = store.packFromSnapshot(
+                { roomId: "!public:example.org", stateKey: "cats", via: ["example.org"], content: sharedPack },
+                SNAPSHOT,
+            )!;
+
+            expect(pack).toMatchObject({
+                source: ImagePackSource.Snapshot,
+                roomId: "!public:example.org",
+                stateKey: "cats",
+                own: false,
+                name: "Cats",
+                snapshot: { url: SNAPSHOT, via: ["example.org"] },
+            });
+            expect(pack.stickers.map((image) => image.shortcode)).toEqual(["cat"]);
+            expect(store.getPackStatus(pack)).toBe(StickerPackStatus.Available);
+            expect(store.isPackShared(pack)).toBe(true);
+            expect(store.getPackLink(pack)).toBe(
+                "https://matrix.to/#/!public:example.org?via=example.org" +
+                    "&dev.hloth.telement.snapshot=mxc%3A%2F%2Fexample.org%2Fsnapshot",
+            );
+        });
+
+        it("shows nothing for a snapshot without a pack", () => {
+            expect(
+                store.packFromSnapshot(
+                    { roomId: "!public:example.org", stateKey: "cats", via: [], content: {} },
+                    SNAPSHOT,
+                ),
+            ).toBeUndefined();
+        });
+
+        it("tells a pack in a public or knockable room as shared, and links to it while it names a snapshot", () => {
+            const named = {
+                ...sharedPack,
+                pack: { "display_name": "Cats", "dev.hloth.telement.snapshot": { url: SNAPSHOT, via: [] } },
+            };
+            publicRoom("public", named);
+            const pack = store.getPack("!public:example.org", "cats")!;
+
+            expect(pack.snapshot).toEqual({ url: SNAPSHOT, via: [] });
+            expect(store.isPackShared(pack)).toBe(true);
+            expect(store.getPackLink(pack)).toBe(
+                "https://matrix.to/#/!public:example.org?via=example.org" +
+                    "&dev.hloth.telement.snapshot=mxc%3A%2F%2Fexample.org%2Fsnapshot",
+            );
+        });
+
+        it("links to no shared pack without a snapshot, and to no pack that isn't shared", () => {
+            publicRoom("knock");
+            expect(store.isPackShared(store.getPack("!public:example.org", "cats")!)).toBe(true);
+            expect(store.getPackLink(store.getPack("!public:example.org", "cats")!)).toBeUndefined();
+
+            store.destroy();
+            store = ImagePackStore.of(test.client);
+            publicRoom("invite", {
+                ...sharedPack,
+                pack: { "dev.hloth.telement.snapshot": { url: SNAPSHOT, via: [] } },
+            });
+            const pack = store.getPack("!public:example.org", "cats")!;
+            expect(store.isPackShared(pack)).toBe(false);
+            expect(store.getPackLink(pack)).toBeUndefined();
+        });
+    });
+
     describe("findPackForSticker", () => {
         const sticker = (url: string, extra: object = {}): object => ({ body: "😺", url, info: {}, ...extra });
 
@@ -608,6 +686,25 @@ describe("ImagePackStore", () => {
                 shortcode: "cat",
                 via: ["example.org"],
             });
+        });
+
+        it("tells of the snapshot a sticker names for a shared pack, and ignores one that isn't media", () => {
+            const named = (snapshot: unknown): object =>
+                sticker("mxc://example.org/cat", {
+                    "com.beeper.msc4459.image_source_packs": {
+                        "mxc://example.org/cat": {
+                            "room_id": "!public:example.org",
+                            "state_key": "cats",
+                            "dev.hloth.telement.snapshot": snapshot,
+                        },
+                    },
+                });
+
+            expect(store.findPackForSticker(named("mxc://example.org/snapshot"))).toMatchObject({
+                kind: "unreadable",
+                snapshot: "mxc://example.org/snapshot",
+            });
+            expect(store.findPackForSticker(named("https://example.org/snapshot"))).not.toHaveProperty("snapshot");
         });
 
         it("finds a pack with the sticker's image among the room's, the user's own, then any room's", () => {

@@ -11,6 +11,8 @@ import {
     EventType,
     GuestAccess,
     HistoryVisibility,
+    JoinRule,
+    KnownMembership,
     type MatrixClient,
     Preset,
     type Room,
@@ -30,13 +32,19 @@ import {
     type ImagePackMeta,
     ImagePackRoomsEventType,
     PACK_ORDER_FIELD,
+    PACK_SNAPSHOT_FIELD,
     PACK_SOURCE_FIELD,
+    type PackSourceReference,
+    SHARED_PACK_ROOM_FIELD,
 } from "./imagePackEvents";
 import { type EnabledRooms, readEnabledRooms } from "./enabledPacks";
-import { findOwnPackRooms, ImagePackRoomType } from "./imagePackRoom";
+import { findOwnPackRooms, ImagePackRoomType, isReferenceablePackRoom, isSharedPackRoom } from "./imagePackRoom";
 import { isValidShortcode, parseImagePackContent, parseImagePackEvent, pickPackCopy } from "./parseImagePack";
 import { normalizeEmoji, withStickerEmoji } from "./stickerEmoji";
-import type { ImagePack } from "./ImagePackStore";
+import { type ImagePack, ImagePackSource } from "./ImagePackStore";
+import { packRoomVia } from "./packRoomVia";
+import { uploadPackSnapshot } from "./packSnapshot";
+import { moveStickerSources } from "./stickerCollections";
 
 /**
  * The pack room's name and topic. They stay English whatever the app's language: the room is created once and other
@@ -44,6 +52,11 @@ import type { ImagePack } from "./ImagePackStore";
  */
 const PACK_ROOM_NAME = "Telement stickers";
 const PACK_ROOM_TOPIC = "Your sticker packs from Telement. Leaving this room deletes them.";
+
+/**
+ * The topic of a room made to share one pack, in English for the same reason.
+ */
+const SHARED_PACK_ROOM_TOPIC = "A sticker pack shared from Telement.";
 
 /**
  * The most a pack's content may take, as JSON. A whole event may not exceed 64 KiB, and its envelope (IDs, hashes,
@@ -116,6 +129,17 @@ export interface PackLocation {
 }
 
 /**
+ * How a pack is written.
+ */
+export interface PackWriteOptions {
+    /**
+     * For a pack in a room made to share it, whether it is shared, so that its snapshot is uploaded and named, or
+     * no longer named; by default whether its room is public or knockable.
+     */
+    shared?: boolean;
+}
+
+/**
  * A pack just created: where it is and its content, which syncs only later.
  */
 export interface CreatedPack extends PackLocation {
@@ -127,6 +151,11 @@ export interface CreatedPack extends PackLocation {
  */
 export function packContentSize(content: ImagePackContent): number {
     return new TextEncoder().encode(JSON.stringify(content)).length;
+}
+
+function assertPackFits(content: ImagePackContent): void {
+    const size = packContentSize(content);
+    if (size > MAX_PACK_CONTENT_BYTES) throw new PackTooLargeError(size);
 }
 
 /**
@@ -261,7 +290,7 @@ export class ImagePackWriter {
      * no avatar, and is low priority, so that clients that show it as a chat put it out of the way.
      */
     public async getOrCreatePackRoom(): Promise<Room> {
-        const existing = findOwnPackRooms(this.client)[0];
+        const existing = findOwnPackRooms(this.client).find((room) => !isSharedPackRoom(room));
         if (existing) return existing;
         this.creatingRoom ??= this.createPackRoom().finally(() => {
             this.creatingRoom = undefined;
@@ -295,6 +324,113 @@ export class ImagePackWriter {
         return waitForRoom(this.client, roomId);
     }
 
+    private async createSharedPackRoom(pack: ImagePack): Promise<Room> {
+        const avatarUrl = pack.content.pack?.avatar_url;
+        const { room_id: roomId } = await this.client.createRoom({
+            name: pack.name,
+            topic: SHARED_PACK_ROOM_TOPIC,
+            // Public to join, guests forbidden, but not listed in the server's room directory
+            preset: Preset.PublicChat,
+            visibility: Visibility.Private,
+            creation_content: { type: ImagePackRoomType.Unstable, [SHARED_PACK_ROOM_FIELD]: true },
+            initial_state: avatarUrl
+                ? [{ type: EventType.RoomAvatar, state_key: "", content: { url: avatarUrl } }]
+                : [],
+            power_level_content_override: { events_default: 100, state_default: 100, invite: 100 },
+        });
+        this.client
+            .setRoomTag(roomId, DefaultTagID.LowPriority, {})
+            .catch((e) => logger.warn("Failed to make a shared sticker pack's room low priority", e));
+        return waitForRoom(this.client, roomId);
+    }
+
+    /**
+     * Shares a pack the user made: moves it into a public room of its own, which only they may change, and uploads
+     * its snapshot, which stickers sent from it and links to it name, so that Telement shows the pack without joining
+     * its room. The pack keeps its place among the enabled ones, and the recent and favorite stickers from it follow
+     * it. A pack whose room was made to share it, and which stopped being shared, is shared again in place.
+     *
+     * @returns where the pack is shared from.
+     */
+    public async sharePack(pack: ImagePack): Promise<PackLocation> {
+        const { roomId, stateKey } = pack;
+        if (roomId === undefined || stateKey === undefined) throw new Error("Only a pack in a room can be shared");
+        if (isSharedPackRoom(this.client.getRoom(roomId))) {
+            await this.client.sendStateEvent(roomId, EventType.RoomJoinRules, { join_rule: JoinRule.Public }, "");
+            await this.updatePack(roomId, stateKey, (content) => content, { shared: true });
+            return { roomId, stateKey };
+        }
+
+        const room = await this.createSharedPackRoom(pack);
+        const to = { roomId: room.roomId, stateKey };
+        await this.writePack(to.roomId, stateKey, structuredClone(pack.content), { shared: true });
+        await this.writeEnabledRooms((rooms) => {
+            const entry = rooms[roomId]?.[stateKey];
+            if (!entry) return false;
+            rooms[to.roomId] = { ...rooms[to.roomId], [stateKey]: entry };
+        });
+        await moveStickerSources(this.client, { roomId, stateKey }, to);
+        await this.deletePack(roomId, stateKey);
+        return to;
+    }
+
+    /**
+     * Stops sharing a pack: its room becomes invite-only, so no one else can join it, and the pack stops naming its
+     * snapshot, so stickers sent from it no longer name the pack. Those who added it keep their copies, and stickers
+     * already sent still show the snapshot they name.
+     */
+    public async stopSharing(pack: ImagePack): Promise<void> {
+        const { roomId, stateKey } = pack;
+        if (roomId === undefined || stateKey === undefined) return;
+        await this.client.sendStateEvent(roomId, EventType.RoomJoinRules, { join_rule: JoinRule.Invite }, "");
+        await this.updatePack(roomId, stateKey, (content) => content, { shared: false });
+    }
+
+    /**
+     * Closes the room a deleted pack was shared from, which holds nothing else: no one else may join it, and the user
+     * leaves it. A failure leaves an empty room, so it is only logged.
+     */
+    private async closeSharedPackRoom(roomId: string): Promise<void> {
+        try {
+            await this.client.sendStateEvent(roomId, EventType.RoomJoinRules, { join_rule: JoinRule.Invite }, "");
+            await this.client.leave(roomId);
+        } catch (e) {
+            logger.warn("Failed to close the room of a deleted shared sticker pack", e);
+        }
+    }
+
+    /**
+     * For a pack in a room made to share it, its content naming a new snapshot while it is shared, or naming none once
+     * it isn't. Deleted packs and other rooms' packs are written as they are.
+     */
+    private async withSnapshot(
+        room: Room | null,
+        stateKey: string,
+        content: ImagePackContent,
+        shared = !!room && isReferenceablePackRoom(room),
+    ): Promise<ImagePackContent> {
+        if (!room || !isSharedPackRoom(room) || content.images === undefined) return content;
+        const meta = omit(content.pack, PACK_SNAPSHOT_FIELD);
+        if (!shared) return { ...content, pack: meta };
+        const via = packRoomVia(room);
+        if (via.length === 0) via.push(this.client.getDomain()!);
+        const url = await uploadPackSnapshot(this.client, { roomId: room.roomId, stateKey, via, content });
+        return { ...content, pack: { ...meta, [PACK_SNAPSHOT_FIELD]: { url, via } } };
+    }
+
+    /**
+     * Where a copy says its pack came from beyond its room and state key: for a shared pack, the servers to join its
+     * room through and its snapshot, so that stickers sent from the copy name the original.
+     */
+    private sharedOrigin(pack: ImagePack): Pick<PackSourceReference, "via" | typeof PACK_SNAPSHOT_FIELD> {
+        if (pack.source === ImagePackSource.Snapshot && pack.snapshot) {
+            return { via: pack.snapshot.via, [PACK_SNAPSHOT_FIELD]: pack.snapshot.url };
+        }
+        const room = pack.roomId === undefined ? null : this.client.getRoom(pack.roomId);
+        if (room?.getMyMembership() !== KnownMembership.Join || !isReferenceablePackRoom(room)) return {};
+        return { via: packRoomVia(room), ...(pack.snapshot && { [PACK_SNAPSHOT_FIELD]: pack.snapshot.url }) };
+    }
+
     /**
      * Creates a pack in the user's pack room, creating the room first if need be, and enables it in every room. Given a
      * room, it creates the pack there instead, as one of that room's own packs, which its members see while they are in
@@ -325,14 +461,14 @@ export class ImagePackWriter {
         const room = await this.getOrCreatePackRoom();
         const firstSticker = pack.stickers[0]?.url;
         const meta: ImagePackMeta = {
-            ...omit(pack.content.pack, "display_name", "avatar_url", "usage", PACK_SOURCE_FIELD),
+            ...omit(pack.content.pack, "display_name", "avatar_url", "usage", PACK_SOURCE_FIELD, PACK_SNAPSHOT_FIELD),
             display_name: name,
             usage: ["sticker"],
         };
         // An icon the pack shows only because it is its first sticker follows the copy's own first sticker instead
         if (pack.avatarUrl && pack.avatarUrl !== firstSticker) meta.avatar_url = pack.avatarUrl;
         if (pack.roomId !== undefined && pack.stateKey !== undefined) {
-            meta[PACK_SOURCE_FIELD] = { room_id: pack.roomId, state_key: pack.stateKey };
+            meta[PACK_SOURCE_FIELD] = { room_id: pack.roomId, state_key: pack.stateKey, ...this.sharedOrigin(pack) };
         }
         // Only the stickers, without the per-image usage only unstable copies had, as Telement's own packs are
         const images: Record<string, ImagePackImage> = Object.fromEntries(
@@ -351,11 +487,17 @@ export class ImagePackWriter {
      * @throws PackTooLargeError if the content is larger than {@link MAX_PACK_CONTENT_BYTES}
      * @throws PackPermissionError if the user may change neither copy
      */
-    public async writePack(roomId: string, stateKey: string, content: ImagePackContent): Promise<PackWriteResult> {
-        const size = packContentSize(content);
-        if (size > MAX_PACK_CONTENT_BYTES) throw new PackTooLargeError(size);
-
+    public async writePack(
+        roomId: string,
+        stateKey: string,
+        content: ImagePackContent,
+        { shared }: PackWriteOptions = {},
+    ): Promise<PackWriteResult> {
+        assertPackFits(content);
         const room = this.client.getRoom(roomId);
+        content = await this.withSnapshot(room, stateKey, content, shared);
+        assertPackFits(content);
+
         const allowed = room ? canEditPacks(room, this.client.getSafeUserId()) : { stable: false, unstable: false };
         const types = [ImagePackEventType.Stable, ImagePackEventType.Unstable].filter((type) =>
             type === ImagePackEventType.Stable ? allowed.stable : allowed.unstable,
@@ -389,6 +531,7 @@ export class ImagePackWriter {
         roomId: string,
         stateKey: string,
         edit: (content: ImagePackContent) => ImagePackContent,
+        options?: PackWriteOptions,
     ): Promise<PackWriteResult> {
         const room = this.client.getRoom(roomId);
         const event =
@@ -398,7 +541,7 @@ export class ImagePackWriter {
                 room.currentState.getStateEvents(ImagePackEventType.Unstable, stateKey),
             );
         const current = (event && parseImagePackEvent(event)?.content) ?? { images: {} };
-        return this.writePack(roomId, stateKey, numberImages(edit(structuredClone(current))));
+        return this.writePack(roomId, stateKey, numberImages(edit(structuredClone(current))), options);
     }
 
     /**
@@ -452,6 +595,7 @@ export class ImagePackWriter {
     public async deletePack(roomId: string, stateKey: string): Promise<void> {
         await this.writePack(roomId, stateKey, {});
         await this.disablePack(roomId, stateKey);
+        if (isSharedPackRoom(this.client.getRoom(roomId))) await this.closeSharedPackRoom(roomId);
     }
 
     /**

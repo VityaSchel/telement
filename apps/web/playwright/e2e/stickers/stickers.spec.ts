@@ -211,3 +211,102 @@ test.describe("Stickers", () => {
         expect(content.info.thumbnail_url).not.toBe(content.url);
     });
 });
+
+test.describe("Shared sticker packs", () => {
+    test.use({ permissions: ["clipboard-write", "clipboard-read"] });
+
+    test("shares a pack, which Bob adds from a sticker and opens from its link without joining its room", async ({
+        page,
+        app,
+        user,
+        homeserver,
+        browser,
+        config,
+    }) => {
+        // Two Element Web sessions and a pack's upload: beyond the default budget
+        test.setTimeout(180_000);
+
+        const bob = await homeserver.registerUser("bob-sharing", "password", "Bob");
+        const roomId = await app.client.createRoom({ name: "Sticker room", invite: [bob.userId] });
+        await homeserver.csApi.request("POST", `/v3/join/${roomId}`, bob.accessToken, {});
+        await app.viewRoomById(roomId);
+
+        await app.getComposer().getByRole("button", { name: "Emoji" }).click();
+        await page.getByRole("tab", { name: "Stickers" }).click();
+        const tab = page.getByRole("region", { name: "Stickers" });
+        await tab.getByRole("button", { name: "Create a pack" }).click();
+        const editor = page.getByRole("dialog", { name: "Create a pack" });
+        await editor.getByRole("textbox", { name: "Name" }).fill("Test moods");
+        const chooser = page.waitForEvent("filechooser");
+        await editor.getByRole("button", { name: "Add" }).click();
+        await (await chooser).setFiles([getSampleFilePath("element.png")]);
+        await expect(editor.getByRole("progressbar")).toHaveCount(0, { timeout: 30_000 });
+        await giveEmoji(page, editor.getByRole("button", { name: "Sticker", exact: true }), "smile", "😄");
+        await editor.getByRole("button", { name: "Done" }).click();
+        await expect(page.getByText("Test moods has been added to your stickers.")).toBeVisible();
+
+        // Sent before the pack is shared, so it names no pack
+        await app.getComposer().getByRole("button", { name: "Emoji" }).click();
+        await tab.getByRole("button", { name: "😄", exact: true }).click();
+        await expect(timelineSticker(page, "😄")).toHaveCount(1);
+
+        await timelineSticker(page, "😄").click();
+        const sheet = page.getByRole("dialog", { name: "Test moods" });
+        await sheet.getByRole("button", { name: "Pack options" }).click();
+        await page.getByRole("menuitem", { name: "Share pack" }).click();
+        const confirmation = page
+            .getByRole("dialog")
+            .filter({ has: page.getByRole("heading", { name: "Share Test moods?" }) });
+        await expect(confirmation.getByText("become public", { exact: false })).toBeVisible();
+        await confirmation.getByRole("button", { name: "Share" }).click();
+        await expect(page.getByText("Test moods is shared. Copy its link from the … menu.")).toBeVisible();
+
+        await sheet.getByRole("button", { name: "Pack options" }).click();
+        await expect(page.getByRole("menuitem", { name: "Stop sharing" })).toBeVisible();
+        await page.getByRole("menuitem", { name: "Copy link" }).click();
+        await expect(page.getByText("Link copied")).toBeVisible();
+        const link = await app.getClipboard();
+        expect(link).toMatch(/^https:\/\/matrix\.to\/#\/!.+\?via=.+&dev\.hloth\.telement\.snapshot=mxc%3A%2F%2F/);
+        const sharedRoomId = decodeURIComponent(new URL(link).hash.slice(2).split("?")[0]);
+
+        // Sent from the shared pack, so it names the pack and its snapshot
+        await sheet.getByRole("button", { name: "😄", exact: true }).click();
+        await expect(sheet).not.toBeVisible();
+        await expect(timelineSticker(page, "😄")).toHaveCount(2);
+        await app.client.sendMessage(roomId, { msgtype: "m.text", body: link });
+
+        const bobContext = await browser.newContext({ baseURL: new URL(page.url()).origin });
+        const bobPage = await bobContext.newPage();
+        await routeConfigJson(bobContext, homeserver.baseUrl, config);
+        await populateLocalStorageWithCredentials(bobPage, bob);
+        await bobPage.goto(`/#/room/${roomId}`);
+        // A fresh session takes a while to sync
+        await expect(timelineSticker(bobPage, "😄")).toHaveCount(2, { timeout: 30_000 });
+
+        await timelineSticker(bobPage, "😄").first().click();
+        const lone = bobPage.getByRole("dialog", { name: "Sticker" });
+        await expect(lone.getByText("This pack isn't shared. Ask Alice to share it.")).toBeVisible();
+        await lone.getByRole("button", { name: "Close" }).click();
+
+        await timelineSticker(bobPage, "😄").last().click();
+        const bobSheet = bobPage.getByRole("dialog", { name: "Test moods" });
+        await expect(
+            bobSheet.getByText("Later changes to the pack won't reach your copy.", { exact: false }),
+        ).toBeVisible();
+        await bobSheet.getByRole("button", { name: "Add 1 sticker" }).click();
+        await expect(bobPage.getByText("Test moods has been added to your stickers.")).toBeVisible();
+
+        await bobPage.locator(".mx_RoomView_MessageList").getByRole("link", { name: link }).click();
+        await expect(bobSheet.getByRole("button", { name: "Remove 1 sticker" })).toBeVisible();
+        await expect(bobPage).toHaveURL(new RegExp(`#/room/${roomId}$`));
+
+        const { joined_rooms: joined } = await homeserver.csApi.request<{ joined_rooms: string[] }>(
+            "GET",
+            "/v3/joined_rooms",
+            bob.accessToken,
+        );
+        expect(joined).toContain(roomId);
+        expect(joined).not.toContain(sharedRoomId);
+        await bobContext.close();
+    });
+});

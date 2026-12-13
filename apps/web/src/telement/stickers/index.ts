@@ -19,7 +19,7 @@ export {
     type StickerPackLookup,
     StickerPackStatus,
 } from "./ImagePackStore";
-export { addStickerPack, moveLegacyPack, removeStickerPack } from "./stickerPackActions";
+export { addStickerPack, moveLegacyPack, removeStickerPack, sharePack, stopSharingPack } from "./stickerPackActions";
 export { PackTooLargeError } from "./ImagePackWriter";
 export { sendSticker } from "./sendSticker";
 export {
@@ -62,6 +62,9 @@ export {
 } from "./prepareStickerImage";
 export { uploadStickerImage } from "./uploadStickerImage";
 export { confirmPackDeletion } from "./confirmPackDeletion";
+export { confirmPackSharing } from "./confirmPackSharing";
+export { loadPackSnapshot } from "./packSnapshot";
+export { type PackLink } from "./packLink";
 
 /** @knipignore - the rest of the packs' API, for what comes after them */
 export {
