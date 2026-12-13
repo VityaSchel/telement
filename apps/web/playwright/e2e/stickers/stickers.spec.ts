@@ -110,7 +110,7 @@ test.describe("Stickers", () => {
             await expect(getRoomList(bobPage).getByText("Alice: 😄 Sticker")).toBeVisible();
             await bobContext.close();
 
-            // The pack room exists, yet neither the chat list nor Search shows it
+            // The pack room exists, yet neither the chat list nor its search shows it
             await expect
                 .poll(() =>
                     app.client.evaluate((client, name) => client.getRooms().some((r) => r.name === name), PACK_ROOM),
@@ -118,15 +118,15 @@ test.describe("Stickers", () => {
                 .toBe(true);
             await expect(getRoomList(page).getByText("Sticker room")).toBeVisible();
             await expect(getRoomList(page).getByText(PACK_ROOM)).toHaveCount(0);
-            // Opened with its button: the shortcut differs between the test's platform and the browser's in Docker
-            await page.getByRole("button", { name: /^Search \(/ }).click();
-            const spotlight = page.getByRole("dialog", { name: "Search dialog" });
-            const query = spotlight.getByRole("textbox", { name: "Search" });
-            await query.fill(PACK_ROOM);
-            await expect(spotlight.getByRole("option").filter({ hasText: PACK_ROOM })).toHaveCount(0);
-            await query.fill("Sticker room");
-            await expect(spotlight.getByRole("option").filter({ hasText: "Sticker room" })).not.toHaveCount(0);
-            await page.keyboard.press("Escape");
+            const search = page.getByRole("search").getByRole("combobox", { name: "Search", exact: false });
+            const chats = page.getByRole("region", { name: "Search results" }).getByRole("listbox", { name: "Chats" });
+            await search.fill(PACK_ROOM);
+            await expect(chats.getByRole("option").filter({ hasText: PACK_ROOM })).toHaveCount(0);
+            await search.fill("Sticker room");
+            await expect(chats.getByRole("option").filter({ hasText: "Sticker room" })).not.toHaveCount(0);
+            // The first Escape clears the field, the second closes the results
+            await search.press("Escape");
+            await search.press("Escape");
 
             const settings = await app.settings.openUserSettings("Stickers");
             const row = settings.getByRole("listitem").filter({ hasText: "Test moods" });
