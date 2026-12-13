@@ -117,8 +117,7 @@ Please see LICENSE files in the repository root for full details.
     pointer-events: none;
 }
 
-/* The length at the bottom left, mirroring the time and checks at the bottom right (EventTileView), and while it plays
-   with sound, the speed pill after it (PlaybackSpeedButtonView), as Telegram shows it on a playing round video */
+/* The length at the bottom left, mirroring the time and checks at the bottom right (EventTileView) */
 .badges {
     position: absolute;
     inset-block-end: var(--cpd-space-2x);
@@ -140,8 +139,7 @@ Please see LICENSE files in the repository root for full details.
     pointer-events: none;
 }
 
-/* A small note, as in the pinned messages card (150px): a smaller muted mark, and the length and speed nearer its
-   corner */
+/* A small note, as in the pinned messages card (150px): a smaller muted mark, and the length nearer its corner */
 @container (width < 200px) {
     .muted {
         top: 6px;
@@ -160,30 +158,16 @@ Please see LICENSE files in the repository root for full details.
     }
 }
 
-/* Over a colored chat wallpaper, the length and the speed pill after it are frosted pills like the time beside them and
-   the dates (EventTileView, tokens.css), 24px tall. The speed pill takes a gray tint under the pointer, and its focus
-   ring the focus color, as a white one wouldn't show on a light pill. */
+/* Over a colored chat wallpaper, the length is a frosted pill like the time beside it and the dates (EventTileView,
+   tokens.css), 24px tall */
 @media (forced-colors: none) {
     :is(:global(.cpd-theme-light), :global(.cpd-theme-dark)) :has(> [data-tl-wallpaper="gradient"]) {
-        .duration,
-        .speed {
+        .duration {
             padding: var(--cpd-space-1x) var(--cpd-space-2x);
             border-radius: calc(var(--cpd-space-6x) / 2);
             background-color: var(--tl-color-bg-wallpaper-pill);
             backdrop-filter: var(--tl-wallpaper-pill-backdrop-filter);
             color: var(--cpd-color-text-primary);
-        }
-
-        .speed {
-            block-size: var(--cpd-space-6x);
-        }
-
-        .speed:hover {
-            background-image: linear-gradient(var(--cpd-color-alpha-gray-300), var(--cpd-color-alpha-gray-300));
-        }
-
-        .speed:focus-visible {
-            outline-color: var(--cpd-color-border-focused);
         }
     }
 }

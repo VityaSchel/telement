@@ -11,26 +11,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import SettingsStore from "../../settings/SettingsStore";
 import { SettingLevel } from "../../settings/SettingLevel";
-import {
-    cyclePlaybackSpeed,
-    getPlaybackSpeed,
-    nextPlaybackSpeed,
-    setPlaybackSpeed,
-    watchPlaybackSpeed,
-} from "./playbackSpeed";
+import { getPlaybackSpeed, setPlaybackSpeed, watchPlaybackSpeed } from "./playbackSpeed";
 
 describe("playbackSpeed", () => {
     afterEach(async () => {
         await SettingsStore.setValue("VoiceMessages.playbackSpeed", null, SettingLevel.DEVICE, 1);
-    });
-
-    it("goes from 1× to 1.5×, 2×, 3× and back to 1×", () => {
-        expect([1, 1.5, 2, 3].map(nextPlaybackSpeed)).toEqual([1.5, 2, 3, 1]);
-    });
-
-    it("goes back to 1× after a speed it doesn't know", () => {
-        expect(nextPlaybackSpeed(1.25)).toBe(1);
-        expect(nextPlaybackSpeed(5)).toBe(1);
     });
 
     it("plays at the messages' own speed until one is chosen", () => {
@@ -58,27 +43,21 @@ describe("playbackSpeed", () => {
         expect(getPlaybackSpeed()).toBe(2.5);
     });
 
-    it("remembers the next speed on this device", async () => {
-        await cyclePlaybackSpeed();
+    it("remembers the speed on this device", async () => {
+        await setPlaybackSpeed(1.5);
         expect(getPlaybackSpeed()).toBe(1.5);
-        expect(SettingsStore.getValueAt(SettingLevel.DEVICE, "VoiceMessages.playbackSpeed")).toBe(1.5);
         expect(JSON.parse(localStorage.getItem("mx_local_settings")!)["VoiceMessages.playbackSpeed"]).toBe(1.5);
-
-        await cyclePlaybackSpeed();
-        await cyclePlaybackSpeed();
-        await cyclePlaybackSpeed();
-        expect(getPlaybackSpeed()).toBe(1);
     });
 
     it("tells its watchers each new speed until they stop watching", async () => {
         const callback = vi.fn();
         const stop = watchPlaybackSpeed(callback);
 
-        await cyclePlaybackSpeed();
-        await cyclePlaybackSpeed();
+        await setPlaybackSpeed(2);
+        await setPlaybackSpeed(0.5);
         stop();
-        await cyclePlaybackSpeed();
+        await setPlaybackSpeed(1.2);
 
-        expect(callback.mock.calls).toEqual([[1.5], [2]]);
+        expect(callback.mock.calls).toEqual([[2], [0.5]]);
     });
 });

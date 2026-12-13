@@ -292,10 +292,6 @@
             "sending": "Sending",
             "sent": "Sent"
         },
-        "playback_speed": {
-            "label": "Playback speed: %(speed)s",
-            "value": "%(speed)s×"
-        },
         "player": {
             "close": "Close player",
             "label": "Player",

@@ -26,7 +26,6 @@ import {
 import { InlineSpinner } from "@vector-im/compound-web";
 
 import { type ViewModel, useViewModel } from "../../../../core/viewmodel";
-import { PlaybackSpeedButton } from "../PlaybackSpeedButtonView";
 import styles from "./VideoNoteBodyView.module.css";
 
 /**
@@ -101,8 +100,8 @@ export interface VideoNoteBodyViewSnapshot {
      */
     durationLabel?: string;
     /**
-     * While it plays with sound or is paused: the speed it plays at, as a multiple of its own, which a pill beside its
-     * length shows and changes. It loops silently at its own speed.
+     * While it plays with sound or is paused: the speed it plays at, as a multiple of its own, which the player's speed
+     * menu sets. It loops silently at its own speed.
      */
     playbackSpeed?: number;
     /**
@@ -165,10 +164,6 @@ export interface VideoNoteBodyViewActions {
      * Invoked when the user stops the floating note.
      */
     onStop?: () => void;
-    /**
-     * Invoked when the user clicks the playback speed pill, which moves to the next speed.
-     */
-    onPlaybackSpeedClick?: () => void;
 }
 
 export type VideoNoteBodyViewModel = ViewModel<VideoNoteBodyViewSnapshot, VideoNoteBodyViewActions>;
@@ -564,17 +559,9 @@ export function VideoNoteBodyView({ vm, className }: Readonly<VideoNoteBodyViewP
                 </>,
                 circleRef.current,
             )}
-            {(durationLabel || playbackSpeed !== undefined) && !floatingStyle && (
+            {durationLabel && !floatingStyle && (
                 <div className={styles.badges}>
-                    {durationLabel && <span className={styles.duration}>{durationLabel}</span>}
-                    {playbackSpeed !== undefined && (
-                        <PlaybackSpeedButton
-                            speed={playbackSpeed}
-                            onClick={vm.onPlaybackSpeedClick}
-                            overMedia
-                            className={styles.speed}
-                        />
-                    )}
+                    <span className={styles.duration}>{durationLabel}</span>
                 </div>
             )}
         </div>

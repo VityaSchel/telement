@@ -515,16 +515,13 @@ What Telement changes in Element's behavior, apart from the features described f
   [Video messages](#video-messages-round-video-notes)): letting go sends, dragging left cancels and dragging up locks.
   A locked recording's Stop shows it in Element's player for review, with Delete and Send. Element's click to start and
   its live waveform while recording are gone.
-- **Playback speed** (2026-12-02), as on Telegram's phones: every voice message has a 20px pill after its length, "1×",
-  which a click, or Enter or Space on it, moves to 1.5×, 2×, 3× and back to 1×. There is one speed for voice and video
-  messages (`telement/media/playbackSpeed.ts`), which every pill on screen follows and the device remembers (the
-  `VoiceMessages.playbackSpeed` device setting); the next voice or video message that plays after one ends keeps it.
-  The pill is named "Playback speed: 1.5×", and only the clicked one reads the new speed out. It is 36px at every
-  speed, in the color of the length on a translucent fill of it, in every layout, thread and the Files card; the player
-  grows by the pill and its 6px gap (243px to 285px), so the waveform keeps its 39 bars. A video message playing with
-  sound shows the same pill after its length (see [Video messages](#video-messages-round-video-notes)). Audio files and
-  the composer's review of a recording play at their own speed, without a pill. `playwright/e2e/voice-messages` and
-  the video messages spec click the pills and time the progress.
+- **Playback speed**: there is one speed for voice and video messages (`telement/media/playbackSpeed.ts`), which the
+  device remembers (the `VoiceMessages.playbackSpeed` device setting), from 0.2× to 2.5× in steps of 0.1, as the
+  player's speed menu sets it (see Player below); the next voice or video message that plays after one ends keeps it.
+  From 2026-12-02 to 2026-12-13 a pill after each voice message's length, and after a playing video message's, moved it
+  through 1×, 1.5×, 2× and 3×, as on Telegram's phones; it went with the player (the user's pick P2 a), and the voice
+  player has its 243px again. Audio files and the composer's review of a recording play at their own speed.
+  `playwright/e2e/voice-messages` and the video messages spec time the progress at 1.5×.
 - **Voice messages keep their pitch at any speed** (2026-12-02). Element played them from a decoded buffer through an
   `AudioContext`, which can only play faster by sounding higher, so every voice message and audio file now plays
   through an `<audio>` element with `preservesPitch` (`audio/Playback.ts`); files up to 5 MB are still decoded for
@@ -558,8 +555,8 @@ What Telement changes in Element's behavior, apart from the features described f
   (`PlaybackManager.holdPlayback`) so that it plays on in other chats and screens; at its end it plays the next voice
   or video message of its room or thread, skipping other messages, up to the newest, loading a voice message whose
   tile isn't shown, and then closes. Close stops it. No volume control. The system's media keys and Now Playing (the
-  sender and the room) play, pause, step, seek and stop it. To come: round video messages as the player's tracks, so
-  that they play on in other chats too, and the pills on the messages going.
+  sender and the room) play, pause, step, seek and stop it. The speed pills on the messages went with it. To come:
+  round video messages as the player's tracks, so that they play on in other chats too.
 - **Settings tabs** (2026-11-23): the user settings keep Element's tab names in a new order: Account, Notifications,
   Appearance (with a theme icon), Sidebar, Preferences, Voice & video, Security & privacy, Encryption, Devices,
   Keyboard, Labs, Ignored users (a lab) and Help & about. Within Preferences, the five desktop toggles moved to the
@@ -1154,11 +1151,9 @@ https://claude.ai/artifact/B77Bpn4Arj95B1PLDnEvgj (P1 b, P2 a, P3 a, P4 a, S1 a,
       doodle (its brightest in dark themes). The typing notice keeps its avatars in the avatar column. Other people's
       bubbles are white in light themes. Pattern only keeps the plain page's look.
     - **Marks on the wallpaper** (2026-12-02): the times that sit on it, beside a video message, under a sticker and
-      under large emoji, and a video message's length and the speed pill after it while it plays, are the same pills
-      in place of the dark badges (black at 55%, which nearly vanished on dark Blue): 24px tall, the text 4px from the
-      top and bottom and 8px from the ends, in the primary color, opaque with Reduce transparency. The speed pill takes
-      a gray tint under the pointer and the focus color for its ring. A picture's time stays a dark badge over the
-      picture.
+      under large emoji, and a video message's length, are the same pills in place of the dark badges (black at 55%,
+      which nearly vanished on dark Blue): 24px tall, the text 4px from the top and bottom and 8px from the ends, in the
+      primary color, opaque with Reduce transparency. A picture's time stays a dark badge over the picture.
     - **Motion:** sending a message, sticker or poll in a timeline moves its gradient one step over 0.5 s (ease-out,
       repainted only while it moves); reactions, edits and redactions don't, and reduced motion keeps it still.
     - **Accessibility:** high contrast themes and forced colors draw no wallpaper and keep today's pills and bubbles;
@@ -1279,9 +1274,8 @@ https://claude.ai/artifact/B77Bpn4Arj95B1PLDnEvgj (P1 b, P2 a, P3 a, P4 a, S1 a,
       silently while it is in the part of the timeline that shows and the window is visible, when "Autoplay video
       messages" is on (the default); otherwise, and under reduced motion, it shows its first frame and loops while
       hovered or focused. A click plays it with sound from the start: it grows to 360px, a thin white ring (3px, 80%)
-      fills from the top, and its pill counts up, with the playback speed pill of voice messages after it (see
-      [Behavior changes](#behavior-changes)), at whose speed it plays with its pitch kept, as Telegram shows the speed
-      on a playing round video; it loops silently at its own speed. Another click pauses it. Other audio, a voice
+      fills from the top, and its pill counts up; it plays at the speed of voice messages (see
+      [Behavior changes](#behavior-changes)) with its pitch kept, and loops silently at its own speed. Another click pauses it. Other audio, a voice
       message included, pauses it, and it pauses them; when it ends, the next voice or video message in the room or
       thread plays, at the same speed, skipping other messages, up to the newest (the player, 2026-12-13; until then the
       chain stopped at a message of another kind). There is no unplayed mark. Scrolled out of the

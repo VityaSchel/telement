@@ -61,54 +61,35 @@ function measureSpeed(tile: Locator): Promise<number> {
 }
 
 test.describe("Voice messages", () => {
-    test("play faster from the speed pill beside their length, which the device remembers", async ({
-        page,
-        app,
-        user,
-    }) => {
+    test("play faster at the speed of the player's menu, which the device remembers", async ({ page, app, user }) => {
         const roomId = await app.client.createRoom({ name: "Voice" });
         await app.viewRoomById(roomId);
         await sendVoiceMessage(app.client, roomId);
         const tile = page.locator(".mx_EventTile").filter({ has: page.locator(".mx_MVoiceMessageBody") });
-        const pill = tile.getByRole("button", { name: /^Playback speed/ });
         await expect(tile.getByRole("button", { name: "Play", exact: true })).toBeEnabled();
-        await expect(pill).toHaveAccessibleName("Playback speed: 1×");
-        await expect(pill).toHaveText("1×");
+        // The message has no speed of its own: the player under the header sets it
+        await expect(tile.getByRole("button", { name: /^Playback speed/ })).toHaveCount(0);
 
-        // A click moves it to 1.5×, which screen readers hear
-        await pill.click();
-        await expect(pill).toHaveAccessibleName("Playback speed: 1.5×");
-        await expect(pill).toHaveText("1.5×");
-        await expect(tile.getByRole("status").filter({ hasText: "Playback speed" })).toHaveText("Playback speed: 1.5×");
+        await tile.getByRole("button", { name: "Play", exact: true }).click();
+        const player = page.getByRole("region", { name: "Player" });
+        await player.getByRole("button", { name: "Playback speed: 1x" }).click();
+        await expect(page.getByRole("dialog", { name: "Playback speed" }).getByRole("slider")).toBeFocused();
+        for (let step = 0; step < 5; step++) await page.keyboard.press("ArrowRight");
+        await expect(player.getByRole("button", { name: "Playback speed: 1.5x" })).toBeVisible();
+        await page.keyboard.press("Escape");
 
         // The message plays half as fast again: its seek bar and length keep up with it
-        await tile.getByRole("button", { name: "Play", exact: true }).click();
         const speed = await measureSpeed(tile);
         expect(speed).toBeGreaterThan(1.25);
         expect(speed).toBeLessThan(1.8);
         await tile.getByRole("button", { name: "Pause", exact: true }).click();
 
-        // The keyboard moves it on too, to 2×, 3× and back to 1×
-        await pill.focus();
-        await page.keyboard.press("Enter");
-        await expect(pill).toHaveText("2×");
-        await page.keyboard.press("Space");
-        await expect(pill).toHaveText("3×");
-        await page.keyboard.press("Enter");
-        await expect(pill).toHaveText("1×");
-        await expect(tile.getByRole("button", { name: "Play", exact: true })).toBeVisible();
-
         // This device remembers it
-        await pill.click();
-        await expect(pill).toHaveText("1.5×");
         await page.reload();
         // The reloaded app syncs and downloads the message again
-        await expect(
-            page
-                .locator(".mx_EventTile")
-                .filter({ has: page.locator(".mx_MVoiceMessageBody") })
-                .getByRole("button", { name: "Playback speed: 1.5×" }),
-        ).toBeVisible({ timeout: 30_000 });
+        const reloaded = page.locator(".mx_EventTile").filter({ has: page.locator(".mx_MVoiceMessageBody") });
+        await reloaded.getByRole("button", { name: "Play", exact: true }).click({ timeout: 30_000 });
+        await expect(player.getByRole("button", { name: "Playback speed: 1.5x" })).toBeVisible();
     });
 
     test.describe("keep playing while you reply", () => {
@@ -196,15 +177,15 @@ test.describe("Voice messages", () => {
             await expect(preview).not.toBeVisible();
             await expectFirstPlaysOn(first, second, since);
 
-            // Only its end plays the next one, at the speed it plays at
-            const pill = first.getByRole("button", { name: /^Playback speed/ });
-            for (const speed of ["1.5×", "2×", "3×"]) {
-                await pill.click();
-                await expect(pill).toHaveText(speed);
-            }
+            // Only its end plays the next one, at the speed it plays at, the fastest of the player's menu
+            const player = page.getByRole("region", { name: "Player" });
+            await player.getByRole("button", { name: "Playback speed: 1x" }).click();
+            await page.keyboard.press("End");
+            await expect(player.getByRole("button", { name: "Playback speed: 2.5x" })).toBeVisible();
+            await page.keyboard.press("Escape");
             await expect(second.getByRole("button", { name: "Pause", exact: true })).toBeVisible({ timeout: 20_000 });
             await expect(first.getByRole("button", { name: "Play", exact: true })).toBeVisible();
-            await expect(second.getByRole("button", { name: "Playback speed: 3×" })).toBeVisible();
+            await expect(player.getByRole("button", { name: "Playback speed: 2.5x" })).toBeVisible();
         });
 
         test("when you reply in a thread to a message or to the one playing", async ({ page, app, bot }) => {

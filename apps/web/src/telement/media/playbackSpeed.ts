@@ -6,15 +6,12 @@ Please see LICENSE files in the repository root for full details.
 */
 
 /*
- * How fast voice and video messages play on this device, as Telegram's pill beside their length sets it: one speed
- * for all of them, which a click on any pill moves to the next one and the device remembers.
+ * How fast voice and video messages play on this device, as the player's speed menu sets it: one speed for all of them,
+ * which the device remembers.
  */
 
 import SettingsStore from "../../settings/SettingsStore";
 import { SettingLevel } from "../../settings/SettingLevel";
-
-/** The speeds the pill goes through, in order, as on Telegram's phones. */
-export const PLAYBACK_SPEEDS: readonly number[] = [1, 1.5, 2, 3];
 
 /** The slowest and fastest speeds of the player's menu, as Telegram's slider goes, in steps of 0.1. */
 export const PLAYBACK_SPEED_RANGE = { min: 0.2, max: 2.5 } as const;
@@ -33,21 +30,6 @@ export function getPlaybackSpeed(): number {
 /** Plays voice and video messages on this device at this speed, as the player's menu sets it. */
 export function setPlaybackSpeed(speed: number): Promise<void> {
     return SettingsStore.setValue("VoiceMessages.playbackSpeed", null, SettingLevel.DEVICE, toMenuSpeed(speed));
-}
-
-/** The speed after this one: 1×, 1.5×, 2×, 3× and back to 1×. */
-export function nextPlaybackSpeed(speed: number): number {
-    return PLAYBACK_SPEEDS[(PLAYBACK_SPEEDS.indexOf(speed) + 1) % PLAYBACK_SPEEDS.length];
-}
-
-/** Moves voice and video messages on this device to the next speed. */
-export function cyclePlaybackSpeed(): Promise<void> {
-    return SettingsStore.setValue(
-        "VoiceMessages.playbackSpeed",
-        null,
-        SettingLevel.DEVICE,
-        nextPlaybackSpeed(getPlaybackSpeed()),
-    );
 }
 
 /**

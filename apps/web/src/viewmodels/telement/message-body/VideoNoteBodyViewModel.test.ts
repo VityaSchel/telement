@@ -13,7 +13,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubClient } from "test-utils";
 
 import SettingsStore from "../../../settings/SettingsStore";
-import { SettingLevel } from "../../../settings/SettingLevel";
 import { type Media, mediaFromContent } from "../../../customisations/Media";
 import { PlaybackManager } from "../../../audio/PlaybackManager";
 import { type MediaEventHelper } from "../../../utils/MediaEventHelper";
@@ -219,17 +218,14 @@ describe("VideoNoteBodyViewModel", () => {
             expect(vm.getSnapshot().playbackState).toBe(VideoNotePlaybackState.PLAYING);
         });
 
-        it("plays at the speed voice messages play at, shown beside its length, which its pill moves on", async () => {
+        it("plays at the speed voice messages play at, following the player's speed menu", async () => {
             playbackSpeed = 1.5;
-            const setValue = vi.spyOn(SettingsStore, "setValue").mockResolvedValue(undefined);
             const vm = createVm();
             expect(vm.getSnapshot().playbackSpeed).toBeUndefined();
 
             await vm.onToggle();
             expect(vm.getSnapshot().playbackSpeed).toBe(1.5);
 
-            vm.onPlaybackSpeedClick();
-            expect(setValue).toHaveBeenCalledWith("VoiceMessages.playbackSpeed", null, SettingLevel.DEVICE, 2);
             playbackSpeed = 2;
             playbackSpeedWatcher!();
             expect(vm.getSnapshot().playbackSpeed).toBe(2);

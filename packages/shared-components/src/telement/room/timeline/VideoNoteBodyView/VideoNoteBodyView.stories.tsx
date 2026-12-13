@@ -33,7 +33,6 @@ const VideoNoteBodyViewWrapperImpl = ({
     onHoverChange,
     onFloatingCornerChange,
     onStop,
-    onPlaybackSpeedClick,
     ...snapshotProps
 }: VideoNoteBodyViewProps): ReactNode => {
     const vm = useMockedViewModel(snapshotProps, {
@@ -46,7 +45,6 @@ const VideoNoteBodyViewWrapperImpl = ({
         onHoverChange,
         onFloatingCornerChange,
         onStop,
-        onPlaybackSpeedClick,
     });
     // The note floats in a corner of the timeline it scrolls in, which this box stands for
     return (
@@ -117,14 +115,6 @@ export const Playing: Story = {
         durationLabel: "0:02",
         playbackSpeed: 1,
         toggleLabel: "Pause video message",
-    },
-};
-
-/** Playing with sound at twice its speed, which voice messages play at too. */
-export const PlayingFaster: Story = {
-    args: {
-        ...Playing.args,
-        playbackSpeed: 2,
     },
 };
 

@@ -322,11 +322,7 @@ test.describe("Video messages", () => {
         await expect(pinned.getByText("0:03")).toBeVisible();
     });
 
-    test("plays a note faster from the speed pill beside its length, at the speed voice messages share", async ({
-        page,
-        app,
-        user,
-    }) => {
+    test("plays a note at the speed voice messages share, without a speed of its own", async ({ page, app, user }) => {
         const roomId = await app.client.createRoom({ name: "Notes" });
         await app.viewRoomById(roomId);
         const file = await readSampleFile("5secvid.webm", null);
@@ -340,15 +336,14 @@ test.describe("Video messages", () => {
         });
         const note = notes(page);
         await expect(note).toHaveCount(1);
+        // As the player's speed menu sets it
+        await page.evaluate(() =>
+            window.mxSettingsStore.setValue("VoiceMessages.playbackSpeed", null, "device" as never, 1.5),
+        );
 
-        // Only a note playing with sound shows the pill, beside its length
-        await expect(note.getByRole("button", { name: /^Playback speed/ })).toHaveCount(0);
         await note.getByRole("button", { name: "Play video message" }).click();
-        const pill = note.getByRole("button", { name: /^Playback speed/ });
-        await expect(pill).toHaveAccessibleName("Playback speed: 1×");
-
-        await pill.click();
-        await expect(pill).toHaveText("1.5×");
+        await expect(note.getByRole("button", { name: "Pause video message" })).toBeVisible();
+        await expect(note.getByRole("button", { name: /^Playback speed/ })).toHaveCount(0);
         const video = note.locator("video");
         expect(
             await video.evaluate((element: HTMLVideoElement) => [element.playbackRate, element.preservesPitch]),
@@ -361,12 +356,5 @@ test.describe("Video messages", () => {
         });
         expect(speed).toBeGreaterThan(1.25);
         expect(speed).toBeLessThan(1.8);
-
-        // Voice messages play at it too, as this device remembers
-        expect(
-            await page.evaluate(
-                () => JSON.parse(localStorage.getItem("mx_local_settings")!)["VoiceMessages.playbackSpeed"],
-            ),
-        ).toBe(1.5);
     });
 });

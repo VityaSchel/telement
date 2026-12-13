@@ -1012,8 +1012,8 @@ export const SETTINGS: Settings = {
         default: false,
     },
     "VoiceMessages.playbackSpeed": {
-        // not really a setting: how fast voice and video messages play, which the pill beside their length cycles
-        // through and each device remembers, as in Telegram
+        // not really a setting: how fast voice and video messages play, which the player's speed menu sets and
+        // each device remembers, as in Telegram
         supportedLevels: [SettingLevel.DEVICE],
         default: 1,
     },

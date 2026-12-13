@@ -36,7 +36,7 @@ import {
     type VideoNotePlayer,
 } from "../../../telement/video-notes/videoNotePlayback";
 import { MessagePlayer } from "../../../telement/player/MessagePlayer";
-import { cyclePlaybackSpeed, getPlaybackSpeed, watchPlaybackSpeed } from "../../../telement/media/playbackSpeed";
+import { getPlaybackSpeed, watchPlaybackSpeed } from "../../../telement/media/playbackSpeed";
 
 /** Telegram's note in the chat, whatever the size of pictures. */
 export const VIDEO_NOTE_DIAMETER = 280;
@@ -118,8 +118,8 @@ interface InternalState {
  * View model for a round video note (MSC4546) in the timeline.
  *
  * The note loops silently while it is on screen, when video messages may autoplay, or while it is hovered otherwise.
- * Clicking it plays it with sound from the start, growing it, at the speed voice messages play at, which a pill
- * beside its length changes, and only one note plays with sound at a time, pausing any other media; at its end, the
+ * Clicking it plays it with sound from the start, growing it, at the speed voice messages play at, which the player's
+ * speed menu sets, and only one note plays with sound at a time, pausing any other media; at its end, the
  * next voice or video message plays. Scrolled away while it plays, it floats in a corner of the chat. A note this
  * device is sending plays from memory, with its upload's progress.
  */
@@ -479,10 +479,6 @@ export class VideoNoteBodyViewModel
 
     public onStop = (): void => {
         this.stopPlaying();
-    };
-
-    public onPlaybackSpeedClick = (): void => {
-        void cyclePlaybackSpeed();
     };
 
     /** Pauses the note while it plays with sound, as other media starts. */
