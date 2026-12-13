@@ -126,4 +126,58 @@ test.describe("Player", () => {
         await expect(player).toHaveCount(0);
         await expect(first.getByRole("button", { name: "Play", exact: true })).toBeVisible();
     });
+
+    test("plays a round video message on in another chat, floating, and back in its place", async ({
+        page,
+        app,
+        user,
+    }) => {
+        expect(user.userId).toBeTruthy();
+        const roomId = await app.client.createRoom({ name: "Hike" });
+        await app.client.createRoom({ name: "Garden" });
+        await app.viewRoomById(roomId);
+        const file = await readSampleFile("5secvid.webm", null);
+        const upload = await app.client.uploadContent(file, { name: "Video message.webm", type: "video/webm" });
+        await app.client.sendEvent(roomId, null, "m.room.message", {
+            "msgtype": "m.video",
+            "body": "Video message.webm",
+            "url": upload.content_uri,
+            "info": { mimetype: "video/webm", w: 512, h: 512, duration: 5000, size: file.byteLength },
+            "org.interferolog.circle": true,
+        });
+        const timeline = page.getByTestId("timeline");
+        await timeline.getByRole("button", { name: "Play video message" }).click();
+
+        const player = getPlayer(page);
+        await expect(player).toContainText("AliceVideo message");
+        // The videos playing with sound: where each is, and how far it has played
+        const playing = (): Promise<{ inTimeline: boolean; time: number }[]> =>
+            page.evaluate(() =>
+                [...document.querySelectorAll("video")]
+                    .filter((video) => !video.muted && !video.paused)
+                    .map((video) => ({
+                        inTimeline: !!video.closest("[data-testid='timeline']"),
+                        time: video.currentTime,
+                    })),
+            );
+        await expect.poll(async () => (await playing()).map(({ inTimeline }) => inTimeline)).toEqual([true]);
+        await expect.poll(async () => (await playing())[0]?.time ?? 0).toBeGreaterThan(0.3);
+
+        // In another chat it plays on, floating in a corner, as the pane shows
+        await app.viewRoomByName("Garden");
+        await expect(page.getByRole("main").getByRole("heading", { name: "Garden" })).toBeVisible();
+        await expect.poll(async () => (await playing()).map(({ inTimeline }) => inTimeline)).toEqual([false]);
+        const inGarden = (await playing())[0].time;
+        await expect.poll(async () => (await playing())[0]?.time ?? 0).toBeGreaterThan(inGarden);
+        await expect(player.getByRole("button", { name: "Pause" })).toBeVisible();
+
+        // Back in its chat, it plays on in its message, from where it got to
+        await app.viewRoomById(roomId);
+        await expect.poll(async () => (await playing()).map(({ inTimeline }) => inTimeline)).toEqual([true]);
+        expect((await playing())[0].time).toBeGreaterThan(inGarden);
+
+        await player.getByRole("button", { name: "Close player" }).click();
+        await expect(player).toHaveCount(0);
+        await expect(page.getByTestId("timeline").getByRole("button", { name: "Play video message" })).toBeVisible();
+    });
 });

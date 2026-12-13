@@ -24,6 +24,7 @@ import {
     type VideoNoteBodyViewModel,
     type VideoNoteBodyViewSnapshot,
 } from "./VideoNoteBodyView";
+import { VideoNoteSlotView } from "./VideoNoteSlotView";
 
 const { Preview, Looping, Small, Playing, Paused, Floating, Uploading, Hidden, ErrorState } = composeStories(stories);
 
@@ -405,6 +406,61 @@ describe("VideoNoteBodyView", () => {
             fireEvent.click(screen.getByRole("button", { name: "Stop video message" }));
 
             expect(vm.onStop).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    describe("for Telement's player", () => {
+        const playingSnapshot: VideoNoteBodyViewSnapshot = {
+            ...readySnapshot,
+            diameter: 360,
+            loopPreview: false,
+            playbackState: VideoNotePlaybackState.PLAYING,
+            durationLabel: "0:02",
+            toggleLabel: "Pause video message",
+        };
+        const area = new DOMRect(100, 50, 600, 400);
+
+        it("puts its circle in the message's place while it shows, and floats it in the player's area otherwise", async () => {
+            const vm = new TestVideoNoteViewModel(playingSnapshot);
+            let anchor: HTMLElement | null = null;
+            const onAnchor = vi.fn((element: HTMLElement | null) => (anchor = element));
+            const slot = render(<VideoNoteSlotView vm={vm} onAnchor={onAnchor} />);
+            expect(anchor).toBeInstanceOf(HTMLElement);
+            expect(anchor!.getBoundingClientRect().width).toBe(360);
+
+            const host = { anchor, floatingBounds: () => area };
+            const { container, rerender } = render(<VideoNoteBodyView vm={vm} host={host} />);
+            const circle = anchor!.querySelector(`.${styles.circle}`)!;
+            expect(circle.querySelector("video")).not.toBeNull();
+            expect(screen.getByText("0:02")).toBeVisible();
+            // The host renders nothing of its own
+            expect(container.querySelector(`.${styles.root}`)).not.toBeVisible();
+
+            vm.update({ floating: { corner: VideoNoteCorner.TOP_RIGHT, stopLabel: "Stop video message" } });
+            await new Promise(requestAnimationFrame);
+            expect(circle.parentElement).toBe(document.body);
+            const box = circle.getBoundingClientRect();
+            expect([box.left, box.top]).toEqual([area.right - 16 - 200, area.top + 16]);
+            expect(screen.queryByText("0:02")).toBeNull();
+
+            // Its message gone, as in another chat, it still floats
+            slot.unmount();
+            expect(onAnchor).toHaveBeenLastCalledWith(null);
+            expect(vm.onVisibilityChange).toHaveBeenLastCalledWith(false, true);
+            rerender(<VideoNoteBodyView vm={vm} host={{ anchor: null, floatingBounds: () => area }} />);
+            expect(circle.parentElement).toBe(document.body);
+        });
+
+        it("moves the playing video to where the player's line is dragged", () => {
+            const vm = new TestVideoNoteViewModel(playingSnapshot);
+            const { container } = render(<VideoNoteBodyView vm={vm} />);
+            const video = getVideo(container);
+
+            vm.update({ seek: { seconds: 1.5, key: 1 } });
+            expect(video.currentTime).toBe(1.5);
+            video.currentTime = 0.2;
+            vm.update({ seek: { seconds: 1.5, key: 2 } });
+            expect(video.currentTime).toBe(1.5);
         });
     });
 });

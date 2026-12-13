@@ -32,7 +32,9 @@ vi.mock("../../../telement/video-notes/VideoNoteUpload", async (importOriginal) 
     ...(await importOriginal<typeof import("../../../telement/video-notes/VideoNoteUpload")>()),
     getVideoNoteUpload: vi.fn(),
 }));
-vi.mock("../../../telement/player/MessagePlayer", () => ({ MessagePlayer: { instance: { playAfter: vi.fn() } } }));
+vi.mock("../../../telement/player/MessagePlayer", () => ({
+    MessagePlayer: { instance: { playAfter: vi.fn(), followVideoNote: vi.fn(), forgetVideoNote: vi.fn() } },
+}));
 
 describe("VideoNoteBodyViewModel", () => {
     let autoplayVideo: boolean;
@@ -115,6 +117,8 @@ describe("VideoNoteBodyViewModel", () => {
         viewModels.splice(0).forEach((vm) => vm.dispose());
         vi.restoreAllMocks();
         vi.mocked(MessagePlayer.instance.playAfter).mockClear();
+        vi.mocked(MessagePlayer.instance.followVideoNote).mockClear();
+        vi.mocked(MessagePlayer.instance.forgetVideoNote).mockClear();
     });
 
     it("hides media until the user reveals it", () => {
@@ -189,6 +193,61 @@ describe("VideoNoteBodyViewModel", () => {
 
             const exported = createVm({ forExport: true });
             expect(exported.getSnapshot()).toMatchObject({ loopPreview: false, src: "mxc://server/note" });
+        });
+    });
+
+    describe("for the player", () => {
+        it("joins the player as it plays with sound, and leaves it as it stops", async () => {
+            const vm = createVm();
+            expect([vm.event.getId(), vm.durationSeconds, vm.playing]).toEqual(["$note:server", 7, false]);
+
+            await vm.onToggle();
+            expect(vm.playing).toBe(true);
+            expect(MessagePlayer.instance.followVideoNote).toHaveBeenCalledWith(vm);
+
+            vm.onStop();
+            expect(MessagePlayer.instance.forgetVideoNote).toHaveBeenCalledWith(vm);
+        });
+
+        it("pauses, plays on, moves and stops as the player's pane asks", async () => {
+            const vm = createVm();
+            await vm.onToggle();
+            vm.onTimeUpdate(2, 7);
+
+            vm.pause();
+            expect(vm.playing).toBe(false);
+            vm.resume();
+            expect(vm.getSnapshot().playbackState).toBe(VideoNotePlaybackState.PLAYING);
+            expect(vm.currentTimeSeconds).toBe(2);
+
+            vm.seekTo(5);
+            expect(vm.getSnapshot()).toMatchObject({ seek: { seconds: 5, key: 1 }, progress: 5 / 7 });
+            vm.seekTo(5);
+            expect(vm.getSnapshot().seek).toEqual({ seconds: 5, key: 2 });
+
+            vm.stop();
+            expect(vm.getSnapshot()).toMatchObject({ playbackState: VideoNotePlaybackState.PREVIEW, seek: undefined });
+            vm.seekTo(1);
+            expect(vm.getSnapshot().seek).toBeUndefined();
+        });
+
+        it("plays on when a tile showing it again brings a helper of its own for the same message", async () => {
+            const event = createEvent();
+            const vm = createVm({ mxEvent: event });
+            await vm.onToggle();
+
+            vm.setEvent(event, createHelper());
+
+            expect(vm.playing).toBe(true);
+        });
+
+        it("destroys a helper it owns as it goes, as one the player made for it", () => {
+            const helper = { ...createHelper(), destroy: vi.fn() } as unknown as MediaEventHelper;
+            const vm = createVm({ mediaEventHelper: helper, ownsMediaEventHelper: true });
+
+            vm.dispose();
+
+            expect(helper.destroy).toHaveBeenCalled();
         });
     });
 

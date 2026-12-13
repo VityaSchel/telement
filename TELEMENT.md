@@ -555,8 +555,14 @@ What Telement changes in Element's behavior, apart from the features described f
   (`PlaybackManager.holdPlayback`) so that it plays on in other chats and screens; at its end it plays the next voice
   or video message of its room or thread, skipping other messages, up to the newest, loading a voice message whose
   tile isn't shown, and then closes. Close stops it. No volume control. The system's media keys and Now Playing (the
-  sender and the room) play, pause, step, seek and stop it. The speed pills on the messages went with it. To come:
-  round video messages as the player's tracks, so that they play on in other chats too.
+  sender and the room) play, pause, step, seek and stop it. The speed pills on the messages went with it. A round video
+  message that plays with sound is the player's track too ("Video message"): the player keeps its view model
+  (`VideoNoteTrack`) and renders it from outside the timeline (`PlayingVideoNote` in `LoggedInView`, the view's
+  `host`), moving its circle into the message's place (`VideoNoteSlotView`, which the tile shows while the player plays
+  its note) while it shows and floating it in a corner of the open chat's timeline, or of the main area, otherwise, so
+  that it plays on in other chats and screens and goes back into its message, still playing, when its chat opens again.
+  A tile showing the message again uses the same view model; the next video message of a chat that isn't open plays
+  from a view model of the player's own (`playDetachedVideoNote`). The pane's line moves it (`seek` in its snapshot).
 - **Settings tabs** (2026-11-23): the user settings keep Element's tab names in a new order: Account, Notifications,
   Appearance (with a theme icon), Sidebar, Preferences, Voice & video, Security & privacy, Encryption, Devices,
   Keyboard, Labs, Ignored users (a lab) and Help & about. Within Preferences, the five desktop toggles moved to the
@@ -1278,7 +1284,8 @@ https://claude.ai/artifact/B77Bpn4Arj95B1PLDnEvgj (P1 b, P2 a, P3 a, P4 a, S1 a,
       [Behavior changes](#behavior-changes)) with its pitch kept, and loops silently at its own speed. Another click pauses it. Other audio, a voice
       message included, pauses it, and it pauses them; when it ends, the next voice or video message in the room or
       thread plays, at the same speed, skipping other messages, up to the newest (the player, 2026-12-13; until then the
-      chain stopped at a message of another kind). There is no unplayed mark. Scrolled out of the
+      chain stopped at a message of another kind). There is no unplayed mark. Since 2026-12-13 the player renders the
+      playing note (see [Behavior changes](#behavior-changes)), so it also plays on, floating, in other chats. Scrolled out of the
       timeline while it plays, it floats as a 200px circle 16px inside the timeline's top right corner and keeps
       playing; a click pauses it, dragging it drops it in the nearest corner, which the next floating note takes too,
       and a cross on hover stops it. The circle's element moves to the page while it floats, as the timeline holds

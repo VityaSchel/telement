@@ -13,4 +13,6 @@ export {
     type VideoNoteBodyViewActions,
     type VideoNoteBodyViewModel,
     type VideoNoteBodyViewSnapshot,
+    type VideoNoteHost,
 } from "./VideoNoteBodyView";
+export { VideoNoteSlotView, type VideoNoteSlotViewProps } from "./VideoNoteSlotView";

@@ -15,8 +15,12 @@ import { type Playback, PlaybackState } from "../../audio/Playback";
 import { PlaybackManager } from "../../audio/PlaybackManager";
 import { MockedPlayback } from "../../audio/__mocks__";
 import { registerVideoNote } from "../video-notes/videoNotePlayback";
+import { playDetachedVideoNote } from "./playDetachedVideoNote";
+import { type PlayableVideoNote } from "./VideoNoteTrack";
 
 let speedWatcher: ((speed: number) => void) | undefined;
+vi.mock("./playDetachedVideoNote", () => ({ playDetachedVideoNote: vi.fn() }));
+
 vi.mock("../media/playbackSpeed", () => ({
     getPlaybackSpeed: () => 1.5,
     watchPlaybackSpeed: (callback: (speed: number) => void) => {
@@ -166,9 +170,9 @@ describe("MessagePlayer", () => {
         expect(PlaybackManager.instance.releasePlayback).toHaveBeenCalledWith(secondPlayback);
     });
 
-    it("plays the round video message that follows where the timeline shows it, else the one after it", async () => {
-        const [first, shownNote, hiddenNote, last] = [voice("$first"), note("$shown"), note("$hidden"), voice("$last")];
-        events = [first, shownNote];
+    it("plays the round video message that follows where the timeline shows it, else one of its own", async () => {
+        const [first, shownNote, hiddenNote] = [voice("$first"), note("$shown"), note("$hidden")];
+        events = [first, shownNote, hiddenNote];
         const playback = shown(first);
         const noteView = { pause: vi.fn(), playFromStart: vi.fn() };
         const unregister = registerVideoNote(shownNote, noteView);
@@ -176,14 +180,53 @@ describe("MessagePlayer", () => {
 
         playback.setState(PlaybackState.Stopped);
         await vi.waitFor(() => expect(noteView.playFromStart).toHaveBeenCalled());
-        expect(player.track).toBeNull();
         unregister();
 
-        events = [hiddenNote, last];
-        const lastPlayback = shown(last);
-        await player.playAfter(message("$before", {}));
         await player.playEvent(hiddenNote);
-        expect(lastPlayback.play).toHaveBeenCalled();
+        expect(playDetachedVideoNote).toHaveBeenCalledWith(hiddenNote);
+    });
+
+    it("keeps a round video message that plays with sound, as the track, until it stops or another plays", () => {
+        const shownNote = note("$shown");
+        events = [shownNote, voice("$after")];
+        let listener: () => void = () => {};
+        const view = {
+            event: shownNote,
+            playing: true,
+            currentTimeSeconds: 2,
+            durationSeconds: 8,
+            isDisposed: false,
+            subscribe: vi.fn((callback: () => void) => {
+                listener = callback;
+                return () => {};
+            }),
+            resume: vi.fn(),
+            pause: vi.fn(),
+            seekTo: vi.fn(),
+            stop: vi.fn(),
+            dispose: vi.fn(),
+        } satisfies PlayableVideoNote;
+        const onUpdate = vi.fn();
+        player.on(MessagePlayerEvent.Update, onUpdate);
+
+        player.followVideoNote(view);
+        expect(player.track).toMatchObject({ kind: "video", event: shownNote, playing: true, positionSeconds: 2 });
+        expect(player.videoNoteFor("$shown")).toBe(view);
+        expect(player.videoNoteFor("$after")).toBeUndefined();
+        expect(player.hasNext).toBe(true);
+        listener();
+        expect(onUpdate).toHaveBeenCalledTimes(2);
+
+        void player.seek(5);
+        expect(view.seekTo).toHaveBeenCalledWith(5);
+        void player.toggle();
+        expect(view.pause).toHaveBeenCalled();
+
+        // Stopping it from its floating circle lets go of it, which no tile shows, so it goes
+        player.forgetVideoNote(view);
+        expect(player.track).toBeNull();
+        expect(view.stop).toHaveBeenCalled();
+        expect(view.dispose).toHaveBeenCalled();
     });
 
     it("plays at the speed the device changes to", () => {

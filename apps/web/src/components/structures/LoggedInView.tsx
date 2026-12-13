@@ -27,6 +27,7 @@ import { GroupView, SeparatorView, Panel, LeftResizablePanelView } from "@elemen
 import { isOnlyCtrlOrCmdKeyEvent, Key } from "../../Keyboard";
 import PageTypes from "../../PageTypes";
 import { MessagePlayerPane } from "../../telement/player/MessagePlayerPane";
+import { PlayingVideoNote } from "../../telement/player/PlayingVideoNote";
 import MediaDeviceHandler from "../../MediaDeviceHandler";
 import dis from "../../dispatcher/dispatcher";
 import { type IMatrixClientCreds } from "../../utils/createMatrixClient";
@@ -705,6 +706,8 @@ class LoggedInView extends React.Component<IProps, IState> {
                     <MessagePlayerPane className="mx_RoomView_wrapper_player" />
                 )}
                 {pageElement}
+                {/* Telement: the round video message the player plays, wherever the user goes */}
+                <PlayingVideoNote />
             </div>
         );
 

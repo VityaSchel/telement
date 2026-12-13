@@ -36,6 +36,7 @@ import {
     type VideoNotePlayer,
 } from "../../../telement/video-notes/videoNotePlayback";
 import { MessagePlayer } from "../../../telement/player/MessagePlayer";
+import { type PlayableVideoNote } from "../../../telement/player/VideoNoteTrack";
 import { getPlaybackSpeed, watchPlaybackSpeed } from "../../../telement/media/playbackSpeed";
 
 /** Telegram's note in the chat, whatever the size of pictures. */
@@ -55,6 +56,11 @@ export interface VideoNoteBodyViewModelProps {
      * Helper for resolving encrypted and unencrypted media sources.
      */
     mediaEventHelper?: MediaEventHelper;
+    /**
+     * Telement: whether the view model destroys the helper as it goes, as one the player makes for a message no tile
+     * shows does.
+     */
+    ownsMediaEventHelper?: boolean;
     /**
      * Whether the note is being rendered for export instead of live playback.
      */
@@ -112,6 +118,8 @@ interface InternalState {
     hovered: boolean;
     /** How fast voice and video messages play with sound on this device. */
     playbackSpeed: number;
+    /** Where the player last moved the note to, with a new key for each move. */
+    seek: { seconds: number; key: number } | null;
 }
 
 /**
@@ -125,7 +133,7 @@ interface InternalState {
  */
 export class VideoNoteBodyViewModel
     extends BaseViewModel<VideoNoteBodyViewSnapshot, VideoNoteBodyViewModelProps>
-    implements VideoNoteBodyViewModelInterface, VideoNotePlayer
+    implements VideoNoteBodyViewModelInterface, VideoNotePlayer, PlayableVideoNote
 {
     private state: InternalState;
     private upload: VideoNoteUpload | null = null;
@@ -146,6 +154,7 @@ export class VideoNoteBodyViewModel
             windowVisible: true,
             hovered: false,
             playbackSpeed: getPlaybackSpeed(),
+            seek: null,
         };
         const upload = getVideoNoteUpload(props.mxEvent) ?? null;
         super(props, VideoNoteBodyViewModel.computeSnapshot(props, initialState, upload));
@@ -162,7 +171,28 @@ export class VideoNoteBodyViewModel
             this.unregister();
             this.watchUpload(null);
             if (isPlayingVideoNote(this)) setPlayingVideoNote(null);
+            if (this.props.ownsMediaEventHelper) this.props.mediaEventHelper?.destroy();
         });
+    }
+
+    /** The note's event. */
+    public get event(): MatrixEvent {
+        return this.props.mxEvent;
+    }
+
+    /** Whether it plays with sound now. */
+    public get playing(): boolean {
+        return this.state.playbackState === VideoNotePlaybackState.PLAYING;
+    }
+
+    /** How far it has played with sound. */
+    public get currentTimeSeconds(): number {
+        return this.state.currentTimeSeconds;
+    }
+
+    /** How long it lasts, 0 until known. */
+    public get durationSeconds(): number {
+        return VideoNoteBodyViewModel.getDurationSeconds(this.props, this.state) ?? 0;
     }
 
     /**
@@ -266,6 +296,7 @@ export class VideoNoteBodyViewModel
                 playing && !state.inTimeline
                     ? { corner: floatingCorner, stopLabel: _t("telement|video_note|stop") }
                     : undefined,
+            seek: playing ? (state.seek ?? undefined) : undefined,
         };
     }
 
@@ -358,12 +389,16 @@ export class VideoNoteBodyViewModel
         this.updateState({
             playbackState: VideoNotePlaybackState.PLAYING,
             currentTimeSeconds: fromStart ? 0 : this.state.currentTimeSeconds,
+            seek: fromStart ? null : this.state.seek,
         });
+        // The player holds it while it plays, so that it plays on in other chats
+        MessagePlayer.instance.followVideoNote(this);
     }
 
     private stopPlaying(): void {
         if (isPlayingVideoNote(this)) setPlayingVideoNote(null);
-        this.updateState({ playbackState: VideoNotePlaybackState.PREVIEW, currentTimeSeconds: 0 });
+        this.updateState({ playbackState: VideoNotePlaybackState.PREVIEW, currentTimeSeconds: 0, seek: null });
+        MessagePlayer.instance.forgetVideoNote(this);
     }
 
     private async playFromPreview(): Promise<void> {
@@ -380,6 +415,9 @@ export class VideoNoteBodyViewModel
 
     public setEvent(mxEvent: MatrixEvent, mediaEventHelper?: MediaEventHelper): void {
         if (this.props.mxEvent === mxEvent && this.props.mediaEventHelper === mediaEventHelper) return;
+        // Telement: a tile showing the note the player plays again brings a helper of its own for the same message,
+        // which mustn't stop it
+        if (this.props.mxEvent === mxEvent && this.state.playbackState !== VideoNotePlaybackState.PREVIEW) return;
         const eventChanged = this.props.mxEvent !== mxEvent;
         this.props = { ...this.props, mxEvent, mediaEventHelper };
         if (eventChanged) {
@@ -489,8 +527,27 @@ export class VideoNoteBodyViewModel
     }
 
     /** Plays the note with sound from the start, as the message before it ended. */
-    public playFromStart(): void {
+    public playFromStart(): Promise<void> {
         if (this.state.playbackState !== VideoNotePlaybackState.PREVIEW) this.stopPlaying();
-        void this.playFromPreview();
+        return this.playFromPreview();
+    }
+
+    /** Plays on a note paused with sound, as the player's pane does. */
+    public resume(): void {
+        if (this.state.playbackState === VideoNotePlaybackState.PAUSED && VideoNoteBodyViewModel.canPlay(this.props)) {
+            this.startPlaying(false);
+        }
+    }
+
+    /** Moves the note playing with sound to this time, as the player's line is dragged. */
+    public seekTo(seconds: number): void {
+        if (this.state.playbackState === VideoNotePlaybackState.PREVIEW) return;
+        const key = (this.state.seek?.key ?? 0) + 1;
+        this.updateState({ currentTimeSeconds: seconds, seek: { seconds, key } });
+    }
+
+    /** Stops the note playing with sound, back to its silent loop, as the player's close does. */
+    public stop(): void {
+        if (this.state.playbackState !== VideoNotePlaybackState.PREVIEW) this.stopPlaying();
     }
 }

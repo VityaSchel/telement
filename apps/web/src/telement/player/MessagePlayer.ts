@@ -17,8 +17,10 @@ import { MediaEventHelper } from "../../utils/MediaEventHelper";
 import { getPlaybackSpeed, watchPlaybackSpeed } from "../media/playbackSpeed";
 import { isVideoNote } from "../video-notes/isVideoNote";
 import { playVideoNote } from "../video-notes/videoNotePlayback";
+import { playDetachedVideoNote } from "./playDetachedVideoNote";
 import { type PlayerTrack, type PlayerTrackListener } from "./PlayerTrack";
 import { VoiceTrack } from "./VoiceTrack";
+import { type PlayableVideoNote, VideoNoteTrack } from "./VideoNoteTrack";
 
 export enum MessagePlayerEvent {
     /** The track changed, started or stopped playing, or moved. */
@@ -115,6 +117,26 @@ export class MessagePlayer
         });
     }
 
+    /**
+     * Takes a round video message that started playing with sound, from any view, and keeps its view model while it
+     * plays, so that it plays on, floating, in other chats.
+     */
+    public followVideoNote(note: PlayableVideoNote): void {
+        if (this.current instanceof VideoNoteTrack && this.current.note === note) return;
+        this.setTrack(new VideoNoteTrack(note, this));
+    }
+
+    /** Lets go of a round video message that stopped playing with sound. */
+    public forgetVideoNote(note: PlayableVideoNote): void {
+        if (this.current instanceof VideoNoteTrack && this.current.note === note) this.setTrack(null);
+    }
+
+    /** The view model of the round video message the player plays, if it is this event's. */
+    public videoNoteFor(eventId: string | undefined): PlayableVideoNote | undefined {
+        const track = this.current;
+        return track instanceof VideoNoteTrack && eventId && track.event.getId() === eventId ? track.note : undefined;
+    }
+
     /** Plays or pauses the track. */
     public toggle = async (): Promise<void> => {
         const track = this.current;
@@ -158,9 +180,9 @@ export class MessagePlayer
     /** Plays a voice or video message from where it was left. */
     public async playEvent(event: MatrixEvent): Promise<void> {
         if (isVideoNote(event.getContent())) {
-            // A round video message plays where the timeline shows it
-            this.setTrack(null);
-            if (!playVideoNote(event)) await this.playAfter(event);
+            // A round video message the timeline shows plays there, and becomes the track as it starts; another
+            // plays floating, from a view model of the player's own
+            if (!playVideoNote(event)) await playDetachedVideoNote(event);
             return;
         }
         const playback = await this.loadVoice(event);

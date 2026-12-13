@@ -9,6 +9,7 @@ import React, {
     type JSX,
     type PointerEvent,
     type SyntheticEvent,
+    useCallback,
     useEffect,
     useLayoutEffect,
     useRef,
@@ -124,6 +125,10 @@ export interface VideoNoteBodyViewSnapshot {
      * While the playing note is scrolled away: the corner of the chat it floats in, and the label of its stop button.
      */
     floating?: { corner: VideoNoteCorner; stopLabel: string };
+    /**
+     * Where to move the playing note to, as the player's line is dragged: a new key for each move.
+     */
+    seek?: { seconds: number; key: number };
 }
 
 export interface VideoNoteBodyViewActions {
@@ -168,6 +173,16 @@ export interface VideoNoteBodyViewActions {
 
 export type VideoNoteBodyViewModel = ViewModel<VideoNoteBodyViewSnapshot, VideoNoteBodyViewActions>;
 
+/**
+ * Where Telement's player renders a playing note from, outside the timeline, so that it plays on in other chats.
+ */
+export interface VideoNoteHost {
+    /** The message's place in the timeline (see {@link VideoNoteSlotView}), where the circle goes while it shows. */
+    anchor: HTMLElement | null;
+    /** The area the circle floats in a corner of otherwise, such as the timeline of the chat open now. */
+    floatingBounds: () => DOMRect | null;
+}
+
 interface VideoNoteBodyViewProps {
     /**
      * View model providing render state and actions.
@@ -177,6 +192,11 @@ interface VideoNoteBodyViewProps {
      * Optional host CSS class.
      */
     className?: string;
+    /**
+     * Telement: renders the note for the player, from outside the timeline. Its circle goes to the message's place
+     * while it shows, and floats in a corner of the container otherwise.
+     */
+    host?: VideoNoteHost;
 }
 
 /** Telegram's floating note: 200px, 16px from the chat's edges. */
@@ -194,6 +214,7 @@ function useVideoPlayback(
     playbackState: VideoNotePlaybackState,
     loopPreview: boolean,
     playbackSpeed: number,
+    seek: VideoNoteBodyViewSnapshot["seek"],
 ): React.RefObject<HTMLVideoElement | null> {
     const videoRef = useRef<HTMLVideoElement>(null);
     const previousPlaybackState = useRef<VideoNotePlaybackState>(playbackState);
@@ -221,6 +242,12 @@ function useVideoPlayback(
 
     useEffect(() => {
         const video = videoRef.current;
+        if (state !== VideoNoteBodyViewState.READY || !video || !seek) return;
+        video.currentTime = seek.seconds;
+    }, [state, seek]);
+
+    useEffect(() => {
+        const video = videoRef.current;
         if (state !== VideoNoteBodyViewState.READY || !video) return;
         const rate = playbackState === VideoNotePlaybackState.PREVIEW ? 1 : playbackSpeed;
         video.preservesPitch = true;
@@ -240,10 +267,10 @@ function playIgnoringInterruptions(video: HTMLVideoElement): void {
  * Tells the view model whether the note is on screen: in the part of its scrolling timeline that shows, in a window
  * that isn't hidden.
  */
-function useVisibility(element: React.RefObject<HTMLElement | null>, vm: VideoNoteBodyViewModel): void {
+function useVisibility(element: React.RefObject<HTMLElement | null>, vm: VideoNoteBodyViewModel, enabled = true): void {
     useEffect(() => {
         const target = element.current;
-        if (!target || typeof IntersectionObserver === "undefined") return;
+        if (!enabled || !target || typeof IntersectionObserver === "undefined") return;
         let intersecting = false;
         const report = (): void => vm.onVisibilityChange?.(intersecting, document.visibilityState !== "hidden");
         const observer = new IntersectionObserver(([entry]) => {
@@ -256,7 +283,7 @@ function useVisibility(element: React.RefObject<HTMLElement | null>, vm: VideoNo
             observer.disconnect();
             document.removeEventListener("visibilitychange", report);
         };
-    }, [element, vm]);
+    }, [element, vm, enabled]);
 }
 
 /** The scrolling timeline the note is in, whose corners the floating note goes to. */
@@ -268,41 +295,37 @@ function scrollingAncestor(element: HTMLElement): HTMLElement | null {
 }
 
 /**
- * Where the floating note goes on the page: a corner of the timeline the note is in.
+ * Where the floating note goes on the page: a corner of the timeline it floats in. It follows that timeline every frame
+ * while it floats, as the chat it floats in can change under it, as when another chat opens and lays out after it.
  */
 function useFloatingPlacement(
-    element: React.RefObject<HTMLElement | null>,
+    area: () => DOMRect | null,
     corner: VideoNoteCorner | undefined,
 ): { left: number; top: number } | undefined {
     const [placement, setPlacement] = useState<{ left: number; top: number }>();
 
     useLayoutEffect(() => {
-        const target = element.current;
-        if (!corner || !target) {
+        if (!corner) {
             setPlacement(undefined);
             return;
         }
-        const timeline = scrollingAncestor(target);
-        if (!timeline) return;
+        let frame = 0;
         const place = (): void => {
-            const bounds = timeline.getBoundingClientRect();
-            const left = corner.endsWith("left")
-                ? bounds.left + FLOATING_MARGIN
-                : bounds.right - FLOATING_MARGIN - FLOATING_SIZE;
-            const top = corner.startsWith("top")
-                ? bounds.top + FLOATING_MARGIN
-                : bounds.bottom - FLOATING_MARGIN - FLOATING_SIZE;
-            setPlacement({ left, top });
+            const bounds = area();
+            if (bounds) {
+                const left = corner.endsWith("left")
+                    ? bounds.left + FLOATING_MARGIN
+                    : bounds.right - FLOATING_MARGIN - FLOATING_SIZE;
+                const top = corner.startsWith("top")
+                    ? bounds.top + FLOATING_MARGIN
+                    : bounds.bottom - FLOATING_MARGIN - FLOATING_SIZE;
+                setPlacement((current) => (current?.left === left && current.top === top ? current : { left, top }));
+            }
+            frame = requestAnimationFrame(place);
         };
         place();
-        const observer = new ResizeObserver(place);
-        observer.observe(timeline);
-        window.addEventListener("resize", place);
-        return () => {
-            observer.disconnect();
-            window.removeEventListener("resize", place);
-        };
-    }, [element, corner]);
+        return () => cancelAnimationFrame(frame);
+    }, [area, corner]);
 
     return placement;
 }
@@ -334,7 +357,7 @@ interface Drag {
  * left, and the speed it plays at beside it, and a muted mark at its top. Scrolled away while it plays, it floats in a
  * corner of the chat. While it uploads, a ring with a cancel button sits in its middle.
  */
-export function VideoNoteBodyView({ vm, className }: Readonly<VideoNoteBodyViewProps>): JSX.Element {
+export function VideoNoteBodyView({ vm, className, host }: Readonly<VideoNoteBodyViewProps>): JSX.Element {
     const {
         state,
         diameter,
@@ -350,8 +373,9 @@ export function VideoNoteBodyView({ vm, className }: Readonly<VideoNoteBodyViewP
         errorLabel,
         upload,
         floating,
+        seek,
     } = useViewModel(vm);
-    const videoRef = useVideoPlayback(state, playbackState, loopPreview, playbackSpeed ?? 1);
+    const videoRef = useVideoPlayback(state, playbackState, loopPreview, playbackSpeed ?? 1, seek);
     const rootRef = useRef<HTMLDivElement>(null);
     // The circle is an element of its own, which moves from the timeline to the page while the note floats, as
     // anything fixed in the timeline would scroll with it: the timeline contains its layout. Moving the element keeps
@@ -361,8 +385,15 @@ export function VideoNoteBodyView({ vm, className }: Readonly<VideoNoteBodyViewP
     const drag = useRef<Drag | null>(null);
     const justDragged = useRef(false);
     const [dragOffset, setDragOffset] = useState<{ x: number; y: number } | null>(null);
-    useVisibility(rootRef, vm);
-    const placement = useFloatingPlacement(rootRef, floating?.corner);
+    // For the player, the message's place reports whether it shows (VideoNoteSlotView)
+    useVisibility(rootRef, vm, !host);
+    const hostBounds = host?.floatingBounds;
+    const floatingBounds = useCallback((): DOMRect | null => {
+        if (hostBounds) return hostBounds();
+        const timeline = rootRef.current && scrollingAncestor(rootRef.current);
+        return timeline?.getBoundingClientRect() ?? null;
+    }, [hostBounds]);
+    const placement = useFloatingPlacement(floatingBounds, floating?.corner);
     const floatingStyle = floating && placement;
     const ready = state === VideoNoteBodyViewState.READY;
 
@@ -372,7 +403,8 @@ export function VideoNoteBodyView({ vm, className }: Readonly<VideoNoteBodyViewP
         circle.style.left = floatingStyle ? `${floatingStyle.left}px` : "";
         circle.style.top = floatingStyle ? `${floatingStyle.top}px` : "";
         circle.style.transform = floatingStyle && dragOffset ? `translate(${dragOffset.x}px, ${dragOffset.y}px)` : "";
-        const parent = !ready ? null : floatingStyle ? document.body : rootRef.current;
+        const inPlace = host ? host.anchor : rootRef.current;
+        const parent = !ready ? null : floatingStyle ? document.body : inPlace;
         if (!parent) circle.remove();
         else if (circle.parentElement !== parent) parent.prepend(circle);
     });
@@ -450,11 +482,11 @@ export function VideoNoteBodyView({ vm, className }: Readonly<VideoNoteBodyViewP
         drag.current = null;
         if (!current?.moved) return;
         justDragged.current = true;
-        const timeline = rootRef.current && scrollingAncestor(rootRef.current);
-        if (timeline) {
+        const area = floatingBounds();
+        if (area) {
             const { start, dx, dy } = current;
             const dropped = new DOMRect(start.x + dx, start.y + dy, start.width, start.height);
-            vm.onFloatingCornerChange?.(nearestCorner(dropped, timeline.getBoundingClientRect()));
+            vm.onFloatingCornerChange?.(nearestCorner(dropped, area));
         }
         setDragOffset(null);
     };
@@ -472,6 +504,8 @@ export function VideoNoteBodyView({ vm, className }: Readonly<VideoNoteBodyViewP
             ref={rootRef}
             className={classNames(className, styles.root)}
             style={rootStyle}
+            // The player's note shows only in its circle, which goes to the message's place or floats
+            hidden={!!host}
             onPointerEnter={() => vm.onHoverChange?.(true)}
             onPointerLeave={() => vm.onHoverChange?.(false)}
             onFocus={() => vm.onHoverChange?.(true)}
@@ -559,7 +593,8 @@ export function VideoNoteBodyView({ vm, className }: Readonly<VideoNoteBodyViewP
                 </>,
                 circleRef.current,
             )}
-            {durationLabel && !floatingStyle && (
+            {/* For the player, the message's place shows the length (VideoNoteSlotView) */}
+            {durationLabel && !floatingStyle && !host && (
                 <div className={styles.badges}>
                     <span className={styles.duration}>{durationLabel}</span>
                 </div>
