@@ -10,6 +10,7 @@ import { type Locator, type Page } from "@playwright/test";
 import { populateLocalStorageWithCredentials, routeConfigJson } from "@element-hq/element-web-playwright-common";
 
 import { test, expect } from "../../element-web-test";
+import { type ElementAppPage } from "../../pages/ElementAppPage";
 import { getSampleFilePath } from "../../sample-files";
 import { getRoomList } from "../left-panel/room-list-panel/utils";
 
@@ -37,6 +38,22 @@ async function giveEmoji(page: Page, tile: Locator, name: string, emoji: string)
     await popover.getByRole("checkbox", { name: emoji, exact: true }).click();
     await page.keyboard.press("Escape");
     await expect(popover).not.toBeVisible();
+}
+
+/** Creates the pack "Test moods" of one 😄 sticker from the drawer, which closes once it is saved. */
+async function createOneStickerPack(page: Page, app: ElementAppPage): Promise<void> {
+    await app.getComposer().getByRole("button", { name: "Emoji" }).click();
+    await page.getByRole("tab", { name: "Stickers" }).click();
+    await page.getByRole("region", { name: "Stickers" }).getByRole("button", { name: "Create a pack" }).click();
+    const editor = page.getByRole("dialog", { name: "Create a pack" });
+    await editor.getByRole("textbox", { name: "Name" }).fill("Test moods");
+    const chooser = page.waitForEvent("filechooser");
+    await editor.getByRole("button", { name: "Add" }).click();
+    await (await chooser).setFiles([getSampleFilePath("element.png")]);
+    await expect(editor.getByRole("progressbar")).toHaveCount(0, { timeout: 30_000 });
+    await giveEmoji(page, editor.getByRole("button", { name: "Sticker", exact: true }), "smile", "😄");
+    await editor.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByText("Test moods has been added to your stickers.")).toBeVisible();
 }
 
 test.describe("Stickers", () => {
@@ -231,19 +248,8 @@ test.describe("Shared sticker packs", () => {
         await homeserver.csApi.request("POST", `/v3/join/${roomId}`, bob.accessToken, {});
         await app.viewRoomById(roomId);
 
-        await app.getComposer().getByRole("button", { name: "Emoji" }).click();
-        await page.getByRole("tab", { name: "Stickers" }).click();
+        await createOneStickerPack(page, app);
         const tab = page.getByRole("region", { name: "Stickers" });
-        await tab.getByRole("button", { name: "Create a pack" }).click();
-        const editor = page.getByRole("dialog", { name: "Create a pack" });
-        await editor.getByRole("textbox", { name: "Name" }).fill("Test moods");
-        const chooser = page.waitForEvent("filechooser");
-        await editor.getByRole("button", { name: "Add" }).click();
-        await (await chooser).setFiles([getSampleFilePath("element.png")]);
-        await expect(editor.getByRole("progressbar")).toHaveCount(0, { timeout: 30_000 });
-        await giveEmoji(page, editor.getByRole("button", { name: "Sticker", exact: true }), "smile", "😄");
-        await editor.getByRole("button", { name: "Done" }).click();
-        await expect(page.getByText("Test moods has been added to your stickers.")).toBeVisible();
 
         // Sent before the pack is shared, so it names no pack
         await app.getComposer().getByRole("button", { name: "Emoji" }).click();
@@ -308,5 +314,60 @@ test.describe("Shared sticker packs", () => {
         expect(joined).toContain(roomId);
         expect(joined).not.toContain(sharedRoomId);
         await bobContext.close();
+    });
+});
+
+test.describe("The drawer docked in the side pane", () => {
+    test("docks, stays open after sending and from chat to chat until closed, and goes back above the composer", async ({
+        page,
+        app,
+        user,
+    }) => {
+        test.setTimeout(120_000);
+        const first = await app.client.createRoom({ name: "First chat" });
+        const second = await app.client.createRoom({ name: "Second chat" });
+        await app.viewRoomById(first);
+        await createOneStickerPack(page, app);
+
+        const emojiButton = app.getComposer().getByRole("button", { name: "Emoji" });
+        await emojiButton.click();
+        await page.getByRole("button", { name: "Keep on the side" }).click();
+        const pane = page.locator(".mx_TelementComposerDrawerCard");
+        await expect(pane.getByRole("heading", { name: "Stickers" })).toBeVisible();
+        await expect(page.locator(".mx_TelementComposerDrawer_menu")).toHaveCount(0);
+        await expect(emojiButton).toHaveAttribute("aria-expanded", "true");
+
+        await pane.getByRole("button", { name: "😄", exact: true }).click();
+        await expect(timelineSticker(page, "😄")).toHaveCount(1);
+        await pane.getByRole("tab", { name: "Emoji" }).click();
+        await expect(pane.getByRole("heading", { name: "Emoji" })).toBeVisible();
+        await pane.getByRole("textbox", { name: "Search" }).fill("rocket");
+        await pane.getByRole("gridcell").filter({ hasText: "🚀" }).first().click();
+        await expect(app.getComposerField()).toHaveText("🚀");
+        await expect(pane).toBeVisible();
+
+        await app.viewRoomById(second);
+        await expect(pane.getByRole("heading", { name: "Emoji" })).toBeVisible();
+        // One pane at a time: room info takes its place, and the emoji button brings it back
+        // The room's name is a Room info button too; the header's icon button is the last
+        await page.locator(".mx_RoomHeader").getByRole("button", { name: "Room info" }).last().click();
+        await expect(pane).toHaveCount(0);
+        await emojiButton.click();
+        await expect(pane).toBeVisible();
+
+        await pane.getByRole("tab", { name: "Emoji" }).press("Escape");
+        await expect(pane).toHaveCount(0);
+        await expect(emojiButton).toBeFocused();
+        await app.viewRoomById(first);
+        await expect(app.getComposerField()).toBeVisible();
+        await expect(pane).toHaveCount(0);
+
+        await emojiButton.click();
+        await pane.getByRole("button", { name: "Show above the composer" }).click();
+        await expect(pane).toHaveCount(0);
+        await emojiButton.click();
+        await expect(
+            page.locator(".mx_TelementComposerDrawer_menu").getByRole("tab", { name: "Stickers" }),
+        ).toBeVisible();
     });
 });

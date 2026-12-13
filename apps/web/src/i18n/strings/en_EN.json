@@ -3143,7 +3143,8 @@
             "slide_to_cancel": "Slide to cancel",
             "stickers": "Stickers",
             "switched_to_video": "Switched to video messages",
-            "switched_to_voice": "Switched to voice messages"
+            "switched_to_voice": "Switched to voice messages",
+            "undock_drawer": "Show above the composer"
         },
         "console_dev_note": "If you know what you're doing, Telement is open-source, be sure to check out its source code (https://git.hloth.dev/valegram/telement) and contribute!",
         "credits": {

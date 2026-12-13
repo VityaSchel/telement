@@ -44,6 +44,7 @@ import {
 import { packIcon, packsInStripOrder, stickerItem } from "./stickerItem";
 import { openStickerPackSheet } from "../../../telement/stickers/StickerPackSheet";
 import { openPackEditor } from "../../../telement/stickers/openPackEditor";
+import { getComposerReply } from "../../../telement/composer/composerReplies";
 
 export interface StickerPickerViewModelProps {
     client: MatrixClient;
@@ -51,7 +52,10 @@ export interface StickerPickerViewModelProps {
     room: Room;
     /** The thread the composer writes in, if any. */
     threadId?: string | null;
-    /** The message the composer replies to, if any. */
+    /**
+     * The message the composer replies to, if any. Without it, stickers reply to the message the composer of the room,
+     * or of the thread, replies to when they are sent, as from the docked drawer, which stays open meanwhile.
+     */
     replyToEvent?: MatrixEvent;
     /** Where the composer is, whose reply preview goes once a sticker is sent. */
     timelineRenderingType: TimelineRenderingType;
@@ -240,11 +244,16 @@ export class StickerPickerViewModel
         this.update();
     };
 
+    private get replyTo(): MatrixEvent | undefined {
+        const { room, threadId, replyToEvent } = this.props;
+        return replyToEvent ?? getComposerReply(room.roomId, threadId);
+    }
+
     public send = (sectionId: string, stickerId: string): void => {
         const entry = this.entry(sectionId, stickerId);
         if (!entry) return;
-        const { room, threadId, replyToEvent, timelineRenderingType } = this.props;
-        sendSticker(room, entry, { threadId, replyTo: replyToEvent, context: timelineRenderingType }).catch((e) =>
+        const { room, threadId, timelineRenderingType } = this.props;
+        sendSticker(room, entry, { threadId, replyTo: this.replyTo, context: timelineRenderingType }).catch((e) =>
             logger.error("Failed to send a sticker", e),
         );
         this.props.onFinished();
@@ -277,7 +286,8 @@ export class StickerPickerViewModel
         const entries = this.sectionEntries.get(sectionId);
         const entry = entries?.entries.get(stickerId);
         if (!entries || !entry) return;
-        const { client, room, threadId, replyToEvent, timelineRenderingType } = this.props;
+        const { client, room, threadId, timelineRenderingType } = this.props;
+        const replyToEvent = this.replyTo;
         const source = entry.source;
         const pack = entries.pack ?? (source && this.store.getPack(source.room_id, source.state_key));
         const target = pack?.stickers.some((image) => image.url === entry.url)

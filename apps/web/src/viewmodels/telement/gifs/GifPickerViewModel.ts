@@ -37,6 +37,7 @@ import {
 import { gifAnimation, watchGifAnimation } from "../../../telement/gifs/gifAnimation";
 import { unsaveGif } from "../../../telement/gifs/toggleSavedGif";
 import { showStickerToast } from "../../../telement/stickers";
+import { getComposerReply } from "../../../telement/composer/composerReplies";
 
 export interface GifPickerViewModelProps {
     client: MatrixClient;
@@ -44,7 +45,10 @@ export interface GifPickerViewModelProps {
     room: Room;
     /** The thread the composer writes in, if any. */
     threadId?: string | null;
-    /** The message the composer replies to, if any. */
+    /**
+     * The message the composer replies to, if any. Without it, GIFs reply to the message the composer of the room, or
+     * of the thread, replies to when they are sent, as from the docked drawer, which stays open meanwhile.
+     */
     replyToEvent?: MatrixEvent;
     /** Where the composer is, whose reply preview goes once a GIF is sent. */
     timelineRenderingType: TimelineRenderingType;
@@ -355,7 +359,8 @@ export class GifPickerViewModel
         const gif = this.gridGifs.get(gifId);
         if (!gif) return;
         const { room, threadId, replyToEvent, timelineRenderingType } = this.props;
-        const options = { threadId, replyTo: replyToEvent, context: timelineRenderingType };
+        const replyTo = replyToEvent ?? getComposerReply(room.roomId, threadId);
+        const options = { threadId, replyTo, context: timelineRenderingType };
         const sending = "giphy" in gif ? sendGif(room, gif.giphy, options) : sendSavedGif(room, gif.saved, options);
         sending.catch((e) => {
             logger.error("Failed to send a GIF", e);

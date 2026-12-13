@@ -35,6 +35,7 @@ import { type XOR } from "../../@types/common";
 import { Key } from "../../Keyboard";
 import Modal from "../../Modal";
 import { RIGHT_PANEL_ID } from "../../telement/right-panel/panes";
+import { ComposerDrawerCard } from "../../telement/composer/ComposerDrawerCard";
 import ExtensionsCard from "../views/right_panel/ExtensionsCard";
 import MemberListView from "../views/rooms/MemberList/MemberListView";
 
@@ -311,6 +312,13 @@ export default class RightPanel extends React.Component<Props, IState> {
             case RightPanelPhases.Widget:
                 if (!!this.props.room && !!cardState?.widgetId) {
                     card = <WidgetCard room={this.props.room} widgetId={cardState.widgetId} />;
+                }
+                break;
+
+            case RightPanelPhases.ComposerDrawer:
+                if (!!this.props.room) {
+                    // A drawer per room, whose tabs send to it
+                    card = <ComposerDrawerCard key={this.props.room.roomId} room={this.props.room} />;
                 }
                 break;
         }

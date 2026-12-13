@@ -10,6 +10,16 @@ Please see LICENSE files in the repository root for full details.
     width: 340px;
 }
 
+/* Docked, the drawer is as wide as the side pane, and fills it under its header */
+.mx_TelementComposerDrawer.mx_TelementComposerDrawer_docked {
+    width: auto;
+}
+
+.mx_TelementComposerDrawerCard {
+    display: flex;
+    flex-direction: column;
+}
+
 /*
  * The drawer's corners are concentric with the pills at the top of its content, such as the emoji picker's category
  * tabs, and its tabs at the bottom: the pill's radius plus its inset (see ComposerDrawerView). The menu's corners add

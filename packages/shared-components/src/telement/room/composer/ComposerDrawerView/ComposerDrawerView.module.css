@@ -25,12 +25,64 @@ Please see LICENSE files in the repository root for full details.
     user-select: none;
 }
 
+/* Docked in the side pane, the drawer fills it, its tabs along the pane's bottom edge */
+.docked {
+    flex: 1;
+    min-block-size: 0;
+    border-radius: 0;
+}
+
+/* Docked, the active tab's content fills the pane, whatever size it takes above the composer */
+.docked .panel > * {
+    flex: 1;
+    inline-size: auto;
+    block-size: auto;
+    min-block-size: 0;
+    max-block-size: none;
+}
+
 /* Telegram for macOS keeps the drawer's tabs at the bottom, below the content */
-.tabs {
+.bar {
     display: flex;
     gap: var(--cpd-space-1x);
     padding: var(--composer-drawer-inset);
     border-top: var(--cpd-border-width-1) solid var(--cpd-color-separator-primary);
+}
+
+.tabs {
+    display: flex;
+    flex: 1;
+    gap: var(--cpd-space-1x);
+}
+
+/* As tall as the tabs, square, with the side pane's icon */
+.dock {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: var(--composer-drawer-tab-height);
+    block-size: var(--composer-drawer-tab-height);
+    padding: 0;
+    border: none;
+    border-radius: var(--tl-radius-control);
+    background: none;
+    color: var(--cpd-color-icon-secondary);
+    cursor: pointer;
+
+    svg {
+        inline-size: 20px;
+        block-size: 20px;
+    }
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-primary);
+        color: var(--cpd-color-icon-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+    }
 }
 
 .tab {

@@ -27,6 +27,7 @@ const { EmojiTab, SearchableTab } = composeStories(stories);
 
 class TestDrawerViewModel implements ComposerDrawerViewModel {
     private readonly listeners = new Set<() => void>();
+    public readonly dock = vi.fn();
     public readonly onTabSelected = vi.fn<NonNullable<ComposerDrawerViewActions["onTabSelected"]>>((id) => {
         this.snapshot = { ...this.snapshot, activeTab: id };
         act(() => this.listeners.forEach((listener) => listener()));
@@ -42,7 +43,7 @@ class TestDrawerViewModel implements ComposerDrawerViewModel {
     };
 }
 
-const createVm = (): TestDrawerViewModel =>
+const createVm = (changes: Partial<ComposerDrawerViewSnapshot> = {}): TestDrawerViewModel =>
     new TestDrawerViewModel({
         tabs: [
             { id: "emoji", label: "Emoji" },
@@ -50,6 +51,7 @@ const createVm = (): TestDrawerViewModel =>
             { id: "gifs", label: "GIFs" },
         ],
         activeTab: "emoji",
+        ...changes,
     });
 
 describe("ComposerDrawerView", () => {
@@ -103,7 +105,7 @@ describe("ComposerDrawerView", () => {
         render(<SearchableTab />);
 
         const tab = screen.getByRole("tab", { name: "Emoji" });
-        const drawer = tab.parentElement!.parentElement!;
+        const drawer = screen.getByRole("tabpanel").parentElement!;
         const fieldElement = screen.getByRole("textbox", { name: "Search" }).parentElement!;
         const field = fieldElement.getBoundingClientRect();
         const tabBox = tab.getBoundingClientRect();
@@ -134,7 +136,7 @@ describe("ComposerDrawerView", () => {
         // The first category, in the corner
         const category = await screen.findByRole("tab", { name: "Frequently Used" });
 
-        const drawer = screen.getByRole("tab", { name: "Emoji" }).parentElement!.parentElement!;
+        const drawer = screen.getByRole("tabpanel").parentElement!;
         const categoryBox = category.getBoundingClientRect();
         const drawerBox = drawer.getBoundingClientRect();
         const inset = categoryBox.top - drawerBox.top;
@@ -161,9 +163,7 @@ describe("ComposerDrawerView", () => {
     it("doesn't let the user select its text", () => {
         render(<EmojiTab />);
 
-        expect(
-            getComputedStyle(screen.getByRole("tab", { name: "Emoji" }).parentElement!.parentElement!).userSelect,
-        ).toBe("none");
+        expect(getComputedStyle(screen.getByRole("tabpanel").parentElement!).userSelect).toBe("none");
     });
 
     it("selects a tab on click", () => {
@@ -187,5 +187,45 @@ describe("ComposerDrawerView", () => {
         fireEvent.keyDown(screen.getByRole("tab", { name: "GIFs" }), { key: "ArrowRight" });
         expect(vm.onTabSelected).toHaveBeenLastCalledWith("emoji");
         expect(screen.getByRole("tab", { name: "Emoji" })).toHaveFocus();
+    });
+
+    it("offers to dock itself in the side pane after its tabs, where it can", () => {
+        const vm = createVm({ canDock: true });
+        render(<ComposerDrawerView vm={vm} />);
+
+        const dock = screen.getByRole("button", { name: "Keep on the side" });
+        const tabs = screen.getByRole("tablist").getBoundingClientRect();
+        expect(dock.getBoundingClientRect().left).toBeGreaterThanOrEqual(tabs.right);
+        expect(dock.getBoundingClientRect().height).toBe(screen.getByRole("tab", { name: "Emoji" }).offsetHeight);
+        expect(screen.getByRole("tablist")).not.toContainElement(dock);
+        fireEvent.click(dock);
+        expect(vm.dock).toHaveBeenCalled();
+    });
+
+    it("has no dock button where it can't be docked", () => {
+        render(<ComposerDrawerView vm={createVm()} />);
+
+        expect(screen.queryByRole("button", { name: "Keep on the side" })).toBeNull();
+    });
+
+    it("fills the side pane when docked, square, its content as large as the pane", () => {
+        render(
+            <div style={{ display: "flex", flexDirection: "column", width: 400, height: 700 }}>
+                {/* Sized by a class, as the pickers are */}
+                <style>{".popover-sized { width: 340px; height: 450px; overflow-y: auto; }"}</style>
+                <ComposerDrawerView vm={createVm()} docked>
+                    <div data-testid="content" className="popover-sized">
+                        <div style={{ height: 2000 }} />
+                    </div>
+                </ComposerDrawerView>
+            </div>,
+        );
+
+        const drawer = screen.getByRole("tabpanel").parentElement!;
+        expect([drawer.offsetWidth, drawer.offsetHeight]).toEqual([400, 700]);
+        expect(getComputedStyle(drawer).borderTopLeftRadius).toBe("0px");
+        const content = screen.getByTestId("content");
+        expect(content.offsetWidth).toBe(400);
+        expect(content.offsetHeight).toBe(700 - screen.getByRole("tablist").parentElement!.offsetHeight);
     });
 });

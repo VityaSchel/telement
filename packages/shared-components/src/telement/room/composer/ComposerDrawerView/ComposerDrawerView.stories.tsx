@@ -8,6 +8,7 @@ Please see LICENSE files in the repository root for full details.
 import React, { type ReactNode, useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { fn } from "storybook/test";
 import {
     ComposerDrawerView,
     type ComposerDrawerViewActions,
@@ -19,8 +20,8 @@ import { withViewDocs } from "../../../../../.storybook/withViewDocs";
 
 type ComposerDrawerViewProps = ComposerDrawerViewSnapshot & ComposerDrawerViewActions;
 
-const ComposerDrawerViewWrapperImpl = ({ onTabSelected, ...snapshot }: ComposerDrawerViewProps): ReactNode => {
-    const vm = useMockedViewModel(snapshot, { onTabSelected });
+const ComposerDrawerViewWrapperImpl = ({ onTabSelected, dock, ...snapshot }: ComposerDrawerViewProps): ReactNode => {
+    const vm = useMockedViewModel(snapshot, { onTabSelected, dock });
     return (
         <ComposerDrawerView vm={vm}>
             <div style={{ padding: 16 }}>Content of the {snapshot.activeTab} tab</div>
@@ -40,6 +41,7 @@ const meta = {
             { id: "stickers", label: "Stickers" },
         ],
         activeTab: "emoji",
+        dock: fn(),
     },
 } satisfies Meta<typeof ComposerDrawerViewWrapper>;
 
@@ -47,6 +49,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const EmojiTab: Story = {};
+
+/** Above the room's composer, whose drawer offers to dock itself in the side pane. */
+export const Dockable: Story = {
+    args: { canDock: true },
+};
 
 export const StickersTab: Story = {
     args: { activeTab: "stickers" },

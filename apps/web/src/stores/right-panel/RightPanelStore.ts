@@ -127,6 +127,11 @@ export default class RightPanelStore extends ReadyWatchingStore {
         return { state: {}, phase: null };
     }
 
+    /** Telement: whether a room's right panel shows its composer's docked drawer. */
+    public isComposerDrawerOpen(roomId: string): boolean {
+        return this.isOpenForRoom(roomId) && this.currentCardForRoom(roomId).phase === RightPanelPhases.ComposerDrawer;
+    }
+
     public currentCardForRoom(roomId: string): IRightPanelCard {
         const hist = this.byRoom[roomId]?.history ?? [];
         if (hist.length > 0) {
@@ -305,6 +310,10 @@ export default class RightPanelStore extends ReadyWatchingStore {
                     this.byRoom[this.viewedRoomId] ??
                     convertToStatePanel(SettingsStore.getValue("RightPanel.phases", this.viewedRoomId), room) ??
                     undefined;
+                // Telement: a room left with the drawer docked keeps it closed once it shows above the composer again
+                if (this.isComposerDrawerOpen(this.viewedRoomId) && !SettingsStore.getValue("ComposerDrawer.docked")) {
+                    this.byRoom[this.viewedRoomId].isOpen = false;
+                }
             } else {
                 logger.warn(
                     "Could not restore the right panel after load because there was no associated room object.",
@@ -421,9 +430,22 @@ export default class RightPanelStore extends ReadyWatchingStore {
 
     private handleViewedRoomChange(oldRoomId: string | null, newRoomId: string | null): void {
         if (!this.mxClient) return; // not ready, onReady will handle the first room
+        const drawerWasOpen = oldRoomId ? this.isComposerDrawerOpen(oldRoomId) : undefined;
         this.viewedRoomId = newRoomId;
         // load values from byRoomCache with the viewedRoomId.
         this.loadCacheFromSettings();
+
+        // Telement: the docked composer drawer stays open, or closed, from chat to chat, as Telegram's sidebar does
+        if (newRoomId && drawerWasOpen !== undefined && drawerWasOpen !== this.isComposerDrawerOpen(newRoomId)) {
+            if (drawerWasOpen) {
+                this.byRoom[newRoomId] = {
+                    history: [{ phase: RightPanelPhases.ComposerDrawer, state: {} }],
+                    isOpen: true,
+                };
+            } else {
+                this.byRoom[newRoomId].isOpen = false;
+            }
+        }
 
         // when we're switching to a room, clear out any stale MemberInfo cards
         // in order to fix https://github.com/vector-im/element-web/issues/21487

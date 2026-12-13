@@ -8,6 +8,7 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setComposerReply } from "../../../telement/composer/composerReplies";
 import { type Room } from "matrix-js-sdk/src/matrix";
 
 import SettingsStore from "../../../settings/SettingsStore";
@@ -369,6 +370,22 @@ describe("GifPickerViewModel", () => {
         expect(onFinished).toHaveBeenCalled();
         vm.send("unknown");
         expect(sendGif).toHaveBeenCalledTimes(1);
+    });
+
+    it("replies to what the composer replies to when a GIF is sent, from the docked drawer", async () => {
+        const replyToEvent = { getId: () => "$reply" } as never;
+        createVm({ threadId: "$thread", timelineRenderingType: TimelineRenderingType.Thread });
+        await vi.waitFor(() => expect(vm.getSnapshot().status).toBe("ready"));
+        setComposerReply(chat.roomId, "$thread", replyToEvent);
+
+        vm.send("1-cat");
+        setComposerReply(chat.roomId, "$thread");
+
+        expect(sendGif).toHaveBeenCalledWith(chat, expect.objectContaining({ id: "cat" }), {
+            threadId: "$thread",
+            replyTo: replyToEvent,
+            context: TimelineRenderingType.Thread,
+        });
     });
 
     it("sends one of the user's GIFs from their homeserver", () => {

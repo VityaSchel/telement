@@ -8,9 +8,9 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import React from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Room } from "matrix-js-sdk/src/matrix";
-import { mkEvent, stubClient } from "test-utils";
+import { getRoomContext, mkEvent, stubClient } from "test-utils";
 import { render, screen, waitFor, within } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 
@@ -19,6 +19,13 @@ import UIStore from "../../stores/UIStore";
 import { ComposerDrawerTab, ComposerDrawerViewModel } from "../../viewmodels/telement/composer/ComposerDrawerViewModel";
 import { ComposerDrawerButton } from "./ComposerDrawerButton";
 import SdkConfig from "../../SdkConfig";
+import { ScopedRoomContextProvider } from "../../contexts/ScopedRoomContext";
+import { TimelineRenderingType } from "../../contexts/RoomContext";
+import SettingsStore from "../../settings/SettingsStore";
+import { SettingLevel } from "../../settings/SettingLevel";
+import RightPanelStore from "../../stores/right-panel/RightPanelStore";
+import { RightPanelPhases } from "../../stores/right-panel/RightPanelStorePhases";
+import { UPDATE_EVENT } from "../../stores/AsyncStore";
 import type { StickersTabProps } from "./StickersTab";
 import type { GifsTabProps } from "./GifsTab";
 
@@ -68,7 +75,11 @@ describe("ComposerDrawerButton", () => {
 
     const renderButton = () => {
         const props = { addEmoji: vi.fn(() => true), room, replyToEvent };
-        render(<ComposerDrawerButton {...props} />);
+        render(
+            <ScopedRoomContextProvider {...getRoomContext(room, { timelineRenderingType: TimelineRenderingType.Room })}>
+                <ComposerDrawerButton {...props} />
+            </ScopedRoomContextProvider>,
+        );
         return props;
     };
 
@@ -217,5 +228,79 @@ describe("ComposerDrawerButton", () => {
         );
 
         await waitFor(() => expect(screen.queryByRole("tablist")).toBeNull());
+    });
+
+    describe("docked in the side pane", () => {
+        let paneOpen = false;
+
+        beforeEach(() => {
+            paneOpen = false;
+            vi.spyOn(RightPanelStore.instance, "isComposerDrawerOpen").mockImplementation(() => paneOpen);
+            vi.spyOn(RightPanelStore.instance, "setCard").mockImplementation(() => {
+                paneOpen = true;
+                RightPanelStore.instance.emit(UPDATE_EVENT);
+            });
+            vi.spyOn(RightPanelStore.instance, "hide").mockImplementation(() => {
+                paneOpen = false;
+                RightPanelStore.instance.emit(UPDATE_EVENT);
+            });
+        });
+
+        afterEach(() => {
+            vi.restoreAllMocks();
+            SettingsStore.reset();
+        });
+
+        it("offers to dock the room composer's drawer, which then opens in the side pane", async () => {
+            renderButton();
+            await userEvent.click(screen.getByRole("button", { name: "Emoji" }));
+
+            await userEvent.click(screen.getByRole("button", { name: "Keep on the side" }));
+
+            await waitFor(() => expect(screen.queryByRole("tablist")).toBeNull());
+            expect(SettingsStore.getValue("ComposerDrawer.docked")).toBe(true);
+            await waitFor(() =>
+                expect(RightPanelStore.instance.setCard).toHaveBeenCalledWith(
+                    { phase: RightPanelPhases.ComposerDrawer },
+                    true,
+                    room.roomId,
+                ),
+            );
+        });
+
+        it("opens and closes the docked drawer in the side pane, saying so", async () => {
+            await SettingsStore.setValue("ComposerDrawer.docked", null, SettingLevel.DEVICE, true);
+            renderButton();
+            const button = screen.getByRole("button", { name: "Emoji" });
+            expect(button).toHaveAttribute("aria-controls", "mx_RightPanel");
+            expect(button).not.toHaveAttribute("aria-haspopup");
+            expect(button).toHaveAttribute("aria-expanded", "false");
+
+            await userEvent.click(button);
+            expect(screen.queryByRole("tablist")).toBeNull();
+            expect(button).toHaveAttribute("aria-expanded", "true");
+            expect(button).toHaveClass("mx_EmojiButton_highlight");
+
+            await userEvent.click(button);
+            expect(RightPanelStore.instance.hide).toHaveBeenCalledWith(room.roomId);
+            expect(button).toHaveAttribute("aria-expanded", "false");
+        });
+
+        it("keeps a thread's drawer above its composer, without a dock button, as the thread fills the side pane", async () => {
+            await SettingsStore.setValue("ComposerDrawer.docked", null, SettingLevel.DEVICE, true);
+            render(
+                <ComposerDrawerButton
+                    addEmoji={vi.fn(() => true)}
+                    room={room}
+                    relation={{ rel_type: "m.thread", event_id: "$thread" }}
+                />,
+            );
+
+            await userEvent.click(screen.getByRole("button", { name: "Emoji" }));
+
+            expect(screen.getByRole("tablist")).toBeInTheDocument();
+            expect(screen.queryByRole("button", { name: "Keep on the side" })).toBeNull();
+            expect(RightPanelStore.instance.setCard).not.toHaveBeenCalled();
+        });
     });
 });

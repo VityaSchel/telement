@@ -26,4 +26,7 @@ export enum RightPanelPhases {
     // Thread stuff
     ThreadView = "ThreadView",
     ThreadPanel = "ThreadPanel",
+
+    // Telement: the room composer's emoji, stickers and GIFs drawer, docked
+    ComposerDrawer = "ComposerDrawer",
 }

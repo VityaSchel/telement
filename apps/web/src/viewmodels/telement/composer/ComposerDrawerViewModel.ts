@@ -20,11 +20,14 @@ export type ComposerDrawerTab = (typeof ComposerDrawerTab)[keyof typeof Composer
 export interface ComposerDrawerViewModelProps {
     /** Whether the drawer has a GIFs tab: only where GIF search has a GIPHY key. */
     showGifs?: boolean;
+    /** Docks the drawer in the side pane; without it, the drawer doesn't offer to dock. */
+    onDock?: () => void;
 }
 
 /**
- * View model of the composer's drawer, with its Emoji, Stickers and, where GIF search has a key, GIFs tabs. Like
- * Telegram, it reopens on the tab the user last used during the session.
+ * View model of the composer's drawer, with its Emoji, Stickers and, where GIF search has a key, GIFs tabs, and where
+ * it can be docked in the side pane, a button doing so. Like Telegram, it reopens on the tab the user last used during
+ * the session, docked or not.
  */
 export class ComposerDrawerViewModel extends BaseViewModel<ComposerDrawerViewSnapshot, ComposerDrawerViewModelProps> {
     private static lastActiveTab: ComposerDrawerTab = ComposerDrawerTab.Emoji;
@@ -43,6 +46,7 @@ export class ComposerDrawerViewModel extends BaseViewModel<ComposerDrawerViewSna
         super(props, {
             tabs: offered.map((id) => ({ id, label: labels[id] })),
             activeTab: offered.includes(lastActiveTab) ? lastActiveTab : ComposerDrawerTab.Emoji,
+            canDock: !!props.onDock,
         });
         this.offered = offered;
     }
@@ -52,5 +56,9 @@ export class ComposerDrawerViewModel extends BaseViewModel<ComposerDrawerViewSna
         if (!tab) return;
         ComposerDrawerViewModel.lastActiveTab = tab;
         this.snapshot.merge({ activeTab: tab });
+    };
+
+    public dock = (): void => {
+        this.props.onDock?.();
     };
 }

@@ -9,17 +9,24 @@ import React, { type JSX, useState } from "react";
 import classNames from "classnames";
 import FocusLock from "react-focus-lock";
 import { ReactionIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
-import { ComposerDrawerView, useCreateAutoDisposedViewModel, useViewModel } from "@element-hq/web-shared-components";
+import { useCreateAutoDisposedViewModel } from "@element-hq/web-shared-components";
 
 import { _t } from "../../languageHandler";
 import ContextMenu, { aboveLeftOf, type MenuProps, useContextMenu } from "../../components/structures/ContextMenu";
 import { type ButtonEvent } from "../../components/views/elements/AccessibleButton";
 import { CollapsibleButton } from "../../components/views/rooms/CollapsibleButton";
-import { EmojiPickerWithRecents } from "../../emojipicker/EmojiPickerWithRecents";
-import { ComposerDrawerTab, ComposerDrawerViewModel } from "../../viewmodels/telement/composer/ComposerDrawerViewModel";
-import { giphyApiKey } from "../gifs";
-import { GifsTab } from "./GifsTab";
-import { StickersTab, type StickersTabProps } from "./StickersTab";
+import { useSettingValue } from "../../hooks/useSettings";
+import { TimelineRenderingType } from "../../contexts/RoomContext";
+import { useScopedRoomContext } from "../../contexts/ScopedRoomContext";
+import { RIGHT_PANEL_ID } from "../right-panel/panes";
+import { ComposerDrawer, createComposerDrawerViewModel } from "./ComposerDrawer";
+import {
+    closeComposerDrawerPane,
+    dockComposerDrawer,
+    openComposerDrawerPane,
+    useComposerDrawerPaneOpen,
+} from "./composerDrawerPane";
+import { type StickersTabProps } from "./StickersTab";
 
 interface ComposerDrawerButtonProps extends Omit<StickersTabProps, "onFinished"> {
     /**
@@ -32,30 +39,15 @@ interface ComposerDrawerButtonProps extends Omit<StickersTabProps, "onFinished">
     menuPosition?: MenuProps;
 }
 
-interface ComposerDrawerProps extends Omit<ComposerDrawerButtonProps, "menuPosition"> {
+interface ComposerDrawerPopoverProps extends Omit<ComposerDrawerButtonProps, "menuPosition"> {
     onClose: () => void;
+    /** Docks the drawer in the side pane, for the room's composer, whose drawer can be docked. */
+    onDock?: () => void;
 }
 
-function ComposerDrawer({ addEmoji, onClose, ...tabProps }: ComposerDrawerProps): JSX.Element {
-    // Builds without a GIPHY key, such as forks', have no GIFs tab
-    const giphyKey = giphyApiKey();
-    const vm = useCreateAutoDisposedViewModel(() => new ComposerDrawerViewModel({ showGifs: giphyKey !== undefined }));
-    const { activeTab } = useViewModel(vm);
-
-    let content: JSX.Element;
-    if (activeTab === ComposerDrawerTab.Stickers) {
-        content = <StickersTab {...tabProps} onFinished={onClose} />;
-    } else if (activeTab === ComposerDrawerTab.Gifs && giphyKey) {
-        content = <GifsTab {...tabProps} apiKey={giphyKey} onFinished={onClose} />;
-    } else {
-        content = <EmojiPickerWithRecents onChoose={addEmoji} onFinished={onClose} showQuickReactions={false} />;
-    }
-
-    return (
-        <ComposerDrawerView vm={vm} className="mx_TelementComposerDrawer">
-            {content}
-        </ComposerDrawerView>
-    );
+function ComposerDrawerPopover({ onClose, onDock, ...drawerProps }: ComposerDrawerPopoverProps): JSX.Element {
+    const vm = useCreateAutoDisposedViewModel(() => createComposerDrawerViewModel(onDock));
+    return <ComposerDrawer {...drawerProps} vm={vm} onFinished={onClose} />;
 }
 
 /**
@@ -70,21 +62,36 @@ function isOutsideMenu(element: HTMLElement): boolean {
 
 /**
  * The emoji button of the Telegram composer layout. It opens a drawer with Emoji, Stickers and GIFs tabs above the
- * composer.
+ * composer, or, once the room composer's drawer was docked, opens and closes it in the side pane. A thread's composer,
+ * whose thread fills the side pane, always opens it above itself.
  */
 export function ComposerDrawerButton({ menuPosition, ...drawerProps }: ComposerDrawerButtonProps): JSX.Element {
     const [menuDisplayed, button, openMenu, closeMenu] = useContextMenu();
     // Taken when the drawer opens: the send button appearing with the first emoji moves this button, and the drawer
     // shouldn't jump under the pointer while emoji are being picked.
     const [besideButton, setBesideButton] = useState<MenuProps>();
+    const { timelineRenderingType } = useScopedRoomContext("timelineRenderingType");
+    const roomId = drawerProps.room.roomId;
+    const dockable = timelineRenderingType === TimelineRenderingType.Room && !drawerProps.relation;
+    const docked = useSettingValue("ComposerDrawer.docked") && dockable;
+    const paneOpen = useComposerDrawerPaneOpen(roomId);
 
     const onClick = (ev: ButtonEvent): void => {
+        if (docked) {
+            if (paneOpen) closeComposerDrawerPane(roomId);
+            else openComposerDrawerPane(roomId);
+            return;
+        }
         if (button.current) setBesideButton(aboveLeftOf(button.current.getBoundingClientRect()));
         openMenu(ev);
     };
+    const onDock = (): void => {
+        closeMenu();
+        void dockComposerDrawer(roomId);
+    };
 
     let drawer: JSX.Element | null = null;
-    if (menuDisplayed && besideButton) {
+    if (menuDisplayed && besideButton && !docked) {
         // Above the composer like its other menus, with the drawer's end on the end of the button that opened it
         const position = menuPosition ? { ...menuPosition, right: besideButton.right } : besideButton;
         drawer = (
@@ -95,23 +102,29 @@ export function ComposerDrawerButton({ menuPosition, ...drawerProps }: ComposerD
                 managed={false}
             >
                 <FocusLock returnFocus whiteList={isOutsideMenu}>
-                    <ComposerDrawer {...drawerProps} onClose={closeMenu} />
+                    <ComposerDrawerPopover
+                        {...drawerProps}
+                        onClose={closeMenu}
+                        onDock={dockable ? onDock : undefined}
+                    />
                 </FocusLock>
             </ContextMenu>
         );
     }
 
+    const expanded = docked ? paneOpen : menuDisplayed;
     return (
         <>
             <CollapsibleButton
                 className={classNames("mx_MessageComposer_button", {
-                    mx_EmojiButton_highlight: menuDisplayed,
+                    mx_EmojiButton_highlight: expanded,
                 })}
                 onClick={onClick}
                 title={_t("common|emoji")}
                 inputRef={button}
-                aria-haspopup={true}
-                aria-expanded={menuDisplayed}
+                aria-haspopup={docked ? undefined : true}
+                aria-expanded={expanded}
+                aria-controls={docked ? RIGHT_PANEL_ID : undefined}
             >
                 <ReactionIcon />
             </CollapsibleButton>

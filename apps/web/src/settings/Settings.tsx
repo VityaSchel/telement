@@ -286,6 +286,7 @@ export interface Settings {
     "recent_emoji": IBaseSetting<RecentEmojiData>;
     "VideoNotes.recordVideo": IBaseSetting<boolean>;
     "VoiceMessages.playbackSpeed": IBaseSetting<number>;
+    "ComposerDrawer.docked": IBaseSetting<boolean>;
     "Stickers.legacyPackMoved": IBaseSetting<boolean>;
     "Stickers.loopAnimated": IBaseSetting<boolean>;
     "Stickers.suggestByEmoji": IBaseSetting<boolean>;
@@ -1016,6 +1017,12 @@ export const SETTINGS: Settings = {
         // each device remembers, as in Telegram
         supportedLevels: [SettingLevel.DEVICE],
         default: 1,
+    },
+    "ComposerDrawer.docked": {
+        // not really a setting: whether the emoji, stickers and GIFs drawer of the room's composer is docked in the
+        // right panel rather than shown above the composer, which its dock button switches and each device remembers
+        supportedLevels: [SettingLevel.DEVICE],
+        default: false,
     },
     "Stickers.legacyPackMoved": {
         // not really a setting: whether the user moved the legacy personal pack of older apps into Telement's packs,

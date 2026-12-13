@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
     ComposerDrawerTab,
@@ -36,7 +36,17 @@ describe("ComposerDrawerViewModel", () => {
                 { id: ComposerDrawerTab.Stickers, label: "Stickers" },
             ],
             activeTab: ComposerDrawerTab.Emoji,
+            canDock: false,
         });
+    });
+
+    it("offers to dock where it can be docked, and docks", () => {
+        const onDock = vi.fn();
+        const vm = createVm({ onDock });
+
+        expect(vm.getSnapshot().canDock).toBe(true);
+        vm.dock();
+        expect(onDock).toHaveBeenCalled();
     });
 
     it("switches tabs and reopens on the tab used last", () => {

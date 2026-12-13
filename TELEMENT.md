@@ -2177,6 +2177,19 @@ https://claude.ai/artifact/B77Bpn4Arj95B1PLDnEvgj (P1 b, P2 a, P3 a, P4 a, S1 a,
       a Stickers tab with Telement's own packs (2026-11-29, see [Stickers pane](#stickers-pane)), which replaced the
       tab that opened Element's integration-manager sticker picker, and, where the build has a GIPHY key, a GIFs tab
       (2026-11-30, see [GIFs](#gifs)). Like Telegram, it reopens on the tab used last during the session.
+    - **Docked** (2026-12-13, the user's picks: one pane at a time, a dock button, the standard header, open until
+      closed): the drawer above the room's composer has a button after its tabs, Keep on the side (a sidebar icon),
+      which docks it in the right panel, as Telegram Desktop's sidebar toggle does, and each device remembers it
+      (`ComposerDrawer.docked`). Docked, the composer's emoji button opens and closes it there as a fourth side pane
+      (`RightPanelPhases.ComposerDrawer`, `ComposerDrawerCard`), in place of Room info, Threads or People, which in turn
+      replace it: the standard card header titled after the open tab (Emoji, Stickers or GIFs) with a button, Show above
+      the composer (a pop-out icon), that undocks it, over the drawer, which fills the pane with its tabs along the
+      bottom. Emoji go where the room's composer has its caret; stickers and GIFs go to the room, replying to what its
+      composer replies to when they are sent (`getComposerReply`). It stays open after sending and from chat to chat,
+      and closed once closed (`RightPanelStore.handleViewedRoomChange`), until the emoji button, Escape (which gives
+      the focus back to that button), another pane or undocking closes it; a chat left with it open keeps it closed
+      once it is undocked. A thread's composer, whose thread fills the right panel, always opens the drawer above itself,
+      without the dock button. The pane has its own drawer for each room, reopening on the tab used last.
     - The drawer keeps the focus inside it with its own focus lock (2026-11-30) rather than Element's `ContextMenu`
       one, as the lock must leave alone Compound's menus opened from the drawer (a sticker's, a GIF's): they are
       outside it, under the page's body, and keep the focus themselves while open. Element's lock pulled the focus
@@ -3135,6 +3148,7 @@ Deferred work:
 | 2026-12-12 | The message search bar searches only its room; the chat list's search field finds messages of all chats.                                        | [Behavior changes](#behavior-changes)                                                |
 | 2026-12-12 | A round video note is known by its flag and shown by its video mimetype, whatever its body names.                                               | [Video messages](#video-messages-round-video-notes)                                  |
 | 2026-12-13 | Sticker packs can be shared from their own public room; others add them from a snapshot without joining it.                                     | [Stickers pane](#stickers-pane)                                                      |
+| 2026-12-13 | The emoji, stickers and GIFs drawer can be docked as a side pane that stays open, as Telegram's sidebar.                                        | [One drawer](#one-emoji--stickers--gif-drawer-and-the-composer)                      |
 
 ## Upstream merge log
 

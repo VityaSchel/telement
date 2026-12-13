@@ -35,6 +35,7 @@ import {
 } from "../../../telement/stickers/__mocks__/stickerTestClient";
 import { openPackEditor } from "../../../telement/stickers/openPackEditor";
 import { StickerPickerViewModel, type StickerPickerViewModelProps } from "./StickerPickerViewModel";
+import { setComposerReply } from "../../../telement/composer/composerReplies";
 
 vi.mock("../../../telement/stickers/sendSticker", () => ({ sendSticker: vi.fn(() => Promise.resolve({})) }));
 vi.mock("../../../telement/stickers/StickerPackSheet", () => ({ openStickerPackSheet: vi.fn() }));
@@ -261,6 +262,28 @@ describe("StickerPickerViewModel", () => {
             { threadId: "$thread", replyTo, context: TimelineRenderingType.Thread },
         );
         expect(onFinished).toHaveBeenCalled();
+    });
+
+    it("replies to what the composer replies to when a sticker is sent, from the docked drawer", () => {
+        const replyTo = mkEvent({
+            event: true,
+            type: EventType.RoomMessage,
+            room: CHAT,
+            user: "@a:example.org",
+            content: {},
+        });
+        createVm();
+        const trail = vm.getSnapshot().sections[2];
+        setComposerReply(CHAT, null, replyTo);
+
+        vm.send(trail.id, trail.stickers[0].id);
+        setComposerReply(CHAT, null);
+        vm.send(trail.id, trail.stickers[0].id);
+
+        expect(vi.mocked(sendSticker).mock.calls.map(([, , options]) => options?.replyTo)).toEqual([
+            replyTo,
+            undefined,
+        ]);
     });
 
     it("opens a sticker's pack, closing the drawer, and its sheet sends where the composer would", () => {
