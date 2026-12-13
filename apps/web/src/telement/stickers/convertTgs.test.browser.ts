@@ -9,7 +9,14 @@ import { describe, expect, it } from "vitest";
 
 import { convertTgsToWebm, TARGET_VIDEO_BYTES } from "./convertTgs";
 import { StickerImageError } from "./prepareStickerImage";
-import { BALL_COLOR, handmadeLottie, handmadeTgs, SHADOW_OPACITY } from "./__mocks__/handmadeLottie";
+import {
+    BALL_COLOR,
+    FLASH_COLORS,
+    flashingLottie,
+    handmadeLottie,
+    handmadeTgs,
+    SHADOW_OPACITY,
+} from "./__mocks__/handmadeLottie";
 import { findElement, findElements, readEbml, readFloat, readText, readUint } from "./__mocks__/readWebm";
 
 /** A video as a muted video element plays it: its length and size, and a frame drawn into a canvas. */
@@ -75,6 +82,19 @@ describe("convertTgsToWebm", () => {
         const shadow = pixel(frame, 256 - 512 * 0.3 * 0.45, 256 + 512 * 0.3);
         expect(shadow[3]).toBeGreaterThan(255 * (SHADOW_OPACITY / 100) - 40);
         expect(shadow[3]).toBeLessThan(255 * (SHADOW_OPACITY / 100) + 40);
+    });
+
+    it("converts an animation whose colors switch at once, where only the picture's encoder starts a key frame", async () => {
+        const webm = await convertTgsToWebm(handmadeTgs(undefined, flashingLottie()), { upscale: true });
+
+        // After the third switch, the square is in its fourth color, opaque, on a transparent ground
+        const { frame } = await play(webm, 1.3);
+        expect(pixel(frame, 4, 4)[3]).toBe(0);
+        const square = pixel(frame, 256, 256);
+        expect(square[3]).toBeGreaterThan(250);
+        for (const [channel, value] of FLASH_COLORS[3].slice(0, 3).entries()) {
+            expect(Math.abs(square[channel] - value * 255)).toBeLessThan(24);
+        }
     });
 
     it("moves the ball as the animation does", async () => {

@@ -155,6 +155,51 @@ export function handmadeLottie({
     };
 }
 
+/** The colors {@link flashingLottie} switches between, every 0.4 seconds. */
+export const FLASH_COLORS = [
+    [0.05, 0.05, 0.05, 1],
+    [0.95, 0.9, 0.2, 1],
+    [0.1, 0.3, 0.9, 1],
+    [1, 1, 1, 1],
+    [0.8, 0.1, 0.1, 1],
+];
+
+/**
+ * An opaque rounded square on a transparent ground whose color switches at once every 0.4 seconds, for 2 seconds at
+ * 60 frames a second. A switch changes the picture a lot and its alpha not at all, so that Chromium's encoder starts a
+ * key frame for the picture and not for the alpha.
+ */
+export function flashingLottie(): Record<string, unknown> {
+    const frames = 120;
+    return {
+        v: "5.5.2",
+        fr: 60,
+        ip: 0,
+        op: frames,
+        w: 512,
+        h: 512,
+        ddd: 0,
+        assets: [],
+        layers: [
+            shapeLayer(1, "square", frames, transform(still([256, 256, 0])), [
+                {
+                    ty: "gr",
+                    it: [
+                        { ty: "rc", d: 1, s: still([400, 400]), p: still([0, 0]), r: still(40) },
+                        {
+                            ty: "fl",
+                            o: still(100),
+                            r: 1,
+                            c: { a: 1, k: FLASH_COLORS.map((color, index) => ({ t: index * 24, s: color, h: 1 })) },
+                        },
+                        groupTransform,
+                    ],
+                },
+            ]),
+        ],
+    };
+}
+
 /** The animation as a TGS file: its JSON, gzipped. */
 export function handmadeTgs(options?: HandmadeLottieOptions, lottie = handmadeLottie(options)): Blob {
     const json = new TextEncoder().encode(JSON.stringify(lottie));

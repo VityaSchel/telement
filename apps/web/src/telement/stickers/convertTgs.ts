@@ -57,6 +57,17 @@ const MIN_BITRATE_SHARE = 0.25;
 /** How many frames each encoder may hold before the next is drawn. */
 const MAX_QUEUED_FRAMES = 4;
 
+/** How many times an animation is encoded to line up the picture's key frames with its alpha's. */
+const MAX_KEY_FRAME_PASSES = 4;
+
+/** The frames that one of the two encoders made key frames and the other didn't. */
+class KeyFrameMismatch extends Error {
+    public constructor(public readonly frames: number[]) {
+        super(`The key frames of the picture and its alpha differ at frames ${frames.join(", ")}`);
+        this.name = "KeyFrameMismatch";
+    }
+}
+
 /** The conversions waiting for the one under way, as one at a time keeps the app responsive. */
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -153,14 +164,17 @@ function alphaPicture(pixels: ImageData): Uint8Array<ArrayBuffer> {
 }
 
 /**
- * Encodes the frames at one quality: each picture by one encoder (its alpha left out) and its alpha by another, with
- * key frames at the same places, and writes them as WebM.
+ * Encodes the frames at one quality: each picture by one encoder (its alpha left out) and its alpha by another, the
+ * frames given made key frames in both, and writes them as WebM.
+ *
+ * @throws KeyFrameMismatch when an encoder started a key frame of its own that the other didn't
  */
 async function encode(
     drawer: FrameDrawer,
     frameCount: number,
     frameRate: number,
     bitrates: (typeof BITRATES)[number],
+    keyFrames: ReadonlySet<number>,
     signal: AbortSignal,
 ): Promise<Uint8Array<ArrayBuffer>> {
     const { width, height } = drawer;
@@ -175,7 +189,7 @@ async function encode(
             signal.throwIfAborted();
             const pixels = drawer.draw(index / frameRate);
             const timestamp = index * frameDuration;
-            const keyFrame = index === 0;
+            const keyFrame = keyFrames.has(index);
             const frames = [
                 new VideoFrame(pixels.data, {
                     format: "RGBX",
@@ -212,10 +226,15 @@ async function encode(
     if (picture.chunks.length !== frameCount || alpha.chunks.length !== frameCount) {
         throw new Error(`Expected ${frameCount} frames, got ${picture.chunks.length} and ${alpha.chunks.length}`);
     }
+    // Each encoder may start a key frame of its own at a sudden change, such as colors that switch at once
+    const mismatched = picture.chunks.flatMap((chunk, index) =>
+        chunk.type === alpha.chunks[index].type ? [] : [index],
+    );
+    if (mismatched.length > 0) throw new KeyFrameMismatch(mismatched);
     const frames: WebmFrame[] = picture.chunks.map((chunk, index) => {
         const alphaChunk = alpha.chunks[index];
-        if (alphaChunk.timestamp !== chunk.timestamp || (alphaChunk.type === "key") !== (chunk.type === "key")) {
-            throw new Error(`The alpha of frame ${index} doesn't match its picture`);
+        if (alphaChunk.timestamp !== chunk.timestamp) {
+            throw new Error(`The alpha of frame ${index} doesn't match its picture's time`);
         }
         return {
             data: chunkBytes(chunk),
@@ -225,6 +244,28 @@ async function encode(
         };
     });
     return writeWebm({ codec: WEBM_CODEC, width, height, frameDuration, frames });
+}
+
+/**
+ * Encodes the animation with the picture's key frames where its alpha's are, as a player needs both at each key frame.
+ * Where the encoders disagree, those frames are made key frames in both and the animation is encoded again.
+ */
+async function encodeAligned(
+    drawer: FrameDrawer,
+    frameCount: number,
+    frameRate: number,
+    bitrates: (typeof BITRATES)[number],
+    signal: AbortSignal,
+): Promise<Uint8Array<ArrayBuffer>> {
+    const keyFrames = new Set([0]);
+    for (let pass = 1; ; pass++) {
+        try {
+            return await encode(drawer, frameCount, frameRate, bitrates, keyFrames, signal);
+        } catch (e) {
+            if (!(e instanceof KeyFrameMismatch) || pass === MAX_KEY_FRAME_PASSES) throw e;
+            for (const frame of e.frames) keyFrames.add(frame);
+        }
+    }
 }
 
 /** Whether the browser can encode VP9 at this size. */
@@ -292,7 +333,7 @@ export function convertTgsToWebm(file: Blob, { upscale, signal }: ConvertTgsOpti
             drawer = new FrameDrawer(tgs, width, height);
             let webm: Uint8Array<ArrayBuffer> | undefined;
             for (const bitrates of BITRATES) {
-                webm = await encode(drawer, frameCount, frameRate, bitrates, stop);
+                webm = await encodeAligned(drawer, frameCount, frameRate, bitrates, stop);
                 if (webm.length <= TARGET_VIDEO_BYTES) break;
             }
             return new Blob([webm!], { type: "video/webm" });

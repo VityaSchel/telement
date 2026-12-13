@@ -1685,7 +1685,9 @@ https://claude.ai/artifact/B77Bpn4Arj95B1PLDnEvgj (P1 b, P2 a, P3 a, P4 a, S1 a,
           Playwright's Chromium 158 and Electron 44's Chromium 152 alike), so each frame's pixels go to one VP9 encoder
           (`vp09.00.31.08`) as RGBX, and its alpha, as the luma of an I420 picture, to a second one, with the same key
           frames, which is how libvpx and FFmpeg keep VP9's alpha: as a second picture in each block's
-          `BlockAdditional`. No MediaRecorder: it records in real time and writes WebM without a length. The alpha
+          `BlockAdditional`. Each encoder may start a key frame of its own where the picture changes at once, such as
+          colors that switch, which the alpha's encoder doesn't follow; those frames are then made key frames in both
+          and the animation encoded again, four times at most (2026-12-13: Telegram Desktop's waving hand failed). No MediaRecorder: it records in real time and writes WebM without a length. The alpha
           encoder is tuned for screen content and gets more bits than the picture, 600 kbit/s against 500 (scaled by
           the area against 512×512's, a quarter at least): below that Chromium's real-time encoder leaves trails of
           moving shapes and blocks of haze in the transparent background, which show on a light chat, while its fixed
