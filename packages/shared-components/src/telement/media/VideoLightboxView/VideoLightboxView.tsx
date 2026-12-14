@@ -370,9 +370,10 @@ export function VideoLightboxView({ vm, videoRef, className }: Readonly<VideoLig
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
         if (event.altKey) return;
         if (event.ctrlKey || event.metaKey) {
-            if (event.key.toLowerCase() === "s" && canSave) {
+            if (event.key.toLowerCase() === "s") {
+                // The browser's own Save Page would save the app instead
                 event.preventDefault();
-                vm.onSaveClick();
+                if (canSave && !saving) vm.onSaveClick();
             }
             return;
         }
@@ -424,10 +425,12 @@ export function VideoLightboxView({ vm, videoRef, className }: Readonly<VideoLig
 
     const onSpeedMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
         if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-        const items = Array.from(speedMenuRef.current?.querySelectorAll<HTMLElement>("[role='menuitemradio']") ?? []);
-        const index = items.indexOf(document.activeElement as HTMLElement);
+        const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[role='menuitemradio']"));
         const step = event.key === "ArrowDown" ? 1 : -1;
-        items[(index + step + items.length) % items.length]?.focus();
+        const index = items.indexOf(document.activeElement as HTMLElement);
+        // From the menu itself, ArrowUp goes to the last speed as ArrowDown goes to the first
+        const from = index === -1 && step === -1 ? 0 : index;
+        items[(from + step + items.length) % items.length].focus();
         event.preventDefault();
         event.stopPropagation();
     };
@@ -648,6 +651,9 @@ export function VideoLightboxView({ vm, videoRef, className }: Readonly<VideoLig
                             })}
                             aria-haspopup="menu"
                             aria-expanded={speedMenuOpen}
+                            // Safari and macOS Firefox would move focus to the viewer, and that closes the open menu
+                            // before the click toggles it
+                            onMouseDown={(event): void => event.preventDefault()}
                             onClick={vm.toggleSpeedMenu}
                         >
                             {formatRate(playbackRate)}

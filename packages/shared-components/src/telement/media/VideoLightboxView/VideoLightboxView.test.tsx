@@ -313,6 +313,14 @@ describe("VideoLightboxView", () => {
 
         fireEvent.click(screen.getByRole("menuitemradio", { name: "2×" }));
         expect(actions.setPlaybackRate).toHaveBeenCalledWith(2);
+
+        // A click on the menu's padding focuses the menu itself
+        menu.focus();
+        fireEvent.keyDown(menu, { key: "ArrowUp" });
+        expect(screen.getByRole("menuitemradio", { name: "2×" })).toHaveFocus();
+        menu.focus();
+        fireEvent.keyDown(menu, { key: "ArrowDown" });
+        expect(screen.getByRole("menuitemradio", { name: "0.5×" })).toHaveFocus();
     });
 
     it("closes the speed menu when focus leaves it, not when focus moves into it", () => {
@@ -328,6 +336,25 @@ describe("VideoLightboxView", () => {
         });
 
         expect(actions.closeSpeedMenu).toHaveBeenCalledTimes(1);
+    });
+
+    it("closes the open speed menu when its button is pressed, also where a press would focus the viewer", () => {
+        const actions = createActions();
+        const vm = Object.assign(
+            new TestViewModel<VideoLightboxViewSnapshot>({ ...snapshot, speedMenuOpen: true }),
+            actions,
+        );
+        actions.toggleSpeedMenu.mockImplementation(() => vm.update({ speedMenuOpen: !vm.getSnapshot().speedMenuOpen }));
+        actions.closeSpeedMenu.mockImplementation(() => vm.update({ speedMenuOpen: false }));
+        render(<VideoLightboxView vm={vm} />);
+        const button = screen.getByRole("button", { name: "Playback speed: 1×" });
+
+        // Safari and macOS Firefox focus the viewer instead of a pressed button, unless the press keeps the focus
+        if (fireEvent.mouseDown(button)) screen.getByRole("dialog").focus();
+        fireEvent.click(button);
+
+        expect(screen.queryByRole("menu")).toBeNull();
+        expect(button).toHaveFocus();
     });
 
     it("moves focus back to the speed button when a speed is picked", async () => {
@@ -366,6 +393,19 @@ describe("VideoLightboxView", () => {
         fireEvent.keyDown(screen.getByRole("dialog"), { key: "s", ctrlKey: true });
 
         expect(actions.onSaveClick).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ["saving isn't allowed", { canSave: false }],
+        ["the video is being saved", { saving: true }],
+    ])("keeps Ctrl+S and Cmd+S from the browser's Save Page while %s", (_name, overrides) => {
+        const actions = renderView(overrides);
+        const dialog = screen.getByRole("dialog");
+
+        expect(fireEvent.keyDown(dialog, { key: "s", ctrlKey: true })).toBe(false);
+        expect(fireEvent.keyDown(dialog, { key: "S", metaKey: true })).toBe(false);
+
+        expect(actions.onSaveClick).not.toHaveBeenCalled();
     });
 
     it("leaves arrow keys to the volume slider", () => {
@@ -727,6 +767,29 @@ describe("VideoLightboxView", () => {
         const button = screen.getByRole("button", { name: "Playback speed: 1×" }).getBoundingClientRect();
         expect(menu.bottom).toBeCloseTo(bar.top - 8, 0);
         expect(menu.right).toBeCloseTo(button.right, 0);
+    });
+
+    it.each([
+        ["dark", false],
+        ["dark high contrast", true],
+    ])("gives the speed menu the menus' shadow of the %s theme", (_name, highContrast) => {
+        renderView({ speedMenuOpen: true, highContrast });
+
+        expect(getComputedStyle(screen.getByRole("menu", { name: "Playback speed" })).boxShadow).toBe(
+            "rgba(0, 0, 0, 0.5) 0px 4px 16px 0px",
+        );
+    });
+
+    it.each([
+        ["left-to-right", undefined, "to right"],
+        ["right-to-left", "rtl", "to left"],
+    ] as const)("fills the seek and volume sliders from their start in a %s layout", (_name, dir, direction) => {
+        renderInWindow(960, 560, {}, dir);
+
+        for (const name of ["Playback position", "Volume"]) {
+            const slider = screen.getByRole("slider", { name });
+            expect(getComputedStyle(slider).getPropertyValue("--fill-direction")).toBe(direction);
+        }
     });
 
     it("rounds the speed menu around its items, inset 4px from its outer edge like Telement's other menus", () => {
