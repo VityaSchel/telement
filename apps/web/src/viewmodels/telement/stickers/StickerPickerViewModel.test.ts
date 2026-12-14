@@ -180,6 +180,15 @@ describe("StickerPickerViewModel", () => {
             expect(vm.getSnapshot().query).toBe("😺");
         });
 
+        it("finds stickers by an emoji typed without U+FE0F, as Telegram writes some", () => {
+            setAccountData(test, FAVORITE_STICKERS_EVENT_TYPE, {
+                stickers: [{ ...sticker("peace", "\u270C\uFE0F"), body: "peace" }],
+            });
+            createVm();
+
+            expect(found("\u270C")).toEqual([["results", undefined, ["\u270C\uFE0F"]]]);
+        });
+
         it("finds stickers whose emoji match the words typed, and packs whose name holds them", () => {
             createVm();
 

@@ -31,6 +31,7 @@ import {
     setUpStickerTestClient,
     stateEvent,
     type StickerTestClient,
+    updateRoomState,
 } from "../../../telement/stickers/__mocks__/stickerTestClient";
 import { StickerPacksSettingsViewModel } from "./StickerPacksSettingsViewModel";
 
@@ -171,6 +172,18 @@ describe("StickerPacksSettingsViewModel", () => {
         expect(openStickerPackSheet).toHaveBeenCalledTimes(1);
     });
 
+    it("opens a pack the user made under the empty state key in the editor", () => {
+        updateRoomState(test, test.rooms.get(MINE)!, [packEvent(MINE, "", pack("Default", 1))]);
+        setAccountData(test, ImagePackRoomsEventType.Stable, {
+            rooms: { [MINE]: { "": { "com.enovale.msc4377.order": "0" } } },
+        });
+        createVm();
+
+        vm.openPack(item("Default").id);
+
+        expect(openPackEditor).toHaveBeenCalledWith(test.client, { roomId: MINE, stateKey: "" });
+    });
+
     it("creates a pack in the editor", () => {
         createVm().createPack();
 
@@ -288,6 +301,24 @@ describe("StickerPacksSettingsViewModel", () => {
         writes[1]();
         await vi.waitFor(() => expect(ImagePackStore.of(test.client).getEnabledPacks()[0].stateKey).toBe("party-copy"));
         expect(ids()[0]).toBe(party);
+    });
+
+    it("follows the account data's order again once a move lands with a pack removed meanwhile", () => {
+        vi.mocked(test.client.setAccountData).mockReturnValue(new Promise(() => {}));
+        const enable = (stateKeys: string[]): void => {
+            const order = stateKeys.map((key, index) => [key, { "com.enovale.msc4377.order": String(index) }]);
+            setAccountData(test, ImagePackRoomsEventType.Stable, { rooms: { [MINE]: Object.fromEntries(order) } });
+        };
+        const names = (): string[] => vm.getSnapshot().packs.map((entry) => entry.name);
+        createVm();
+
+        vm.movePack(item("Critters").id, 0);
+        // The move lands as another device removes the other packs
+        enable(["critters", "moods"]);
+        expect(names()).toEqual(["Critters", "Daily moods"]);
+
+        enable(["moods", "critters"]);
+        expect(names()).toEqual(["Daily moods", "Critters"]);
     });
 
     it("puts the list back and says so when moving fails", async () => {

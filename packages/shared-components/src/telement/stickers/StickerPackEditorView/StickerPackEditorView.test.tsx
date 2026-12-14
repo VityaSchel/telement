@@ -9,7 +9,7 @@ import React from "react";
 import userEvent from "@testing-library/user-event";
 import { render, screen, within } from "@test-utils";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent as keyboard } from "vitest/browser";
 // The layout assertions need the real spacing tokens, Compound's pill radius and Telement's radius tokens
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
 import "../../tokens.css";
@@ -109,6 +109,18 @@ describe("StickerPackEditorView", () => {
 
         await userEvent.type(name, "!");
         expect(vm.setName).toHaveBeenLastCalledWith("Work moods!");
+    });
+
+    it("rings the icon and a sticker focused from the keyboard 1px outside them, as the app's other focus rings", async () => {
+        renderEditor();
+
+        for (const control of [screen.getByRole("button", { name: "Change the pack's icon" }), tile("😀")]) {
+            for (let i = 0; i < 8 && document.activeElement !== control; i++) await keyboard.tab();
+
+            expect(control.matches(":focus-visible")).toBe(true);
+            const style = getComputedStyle(control);
+            expect([style.outlineStyle, style.outlineWidth, style.outlineOffset]).toEqual(["solid", "2px", "1px"]);
+        }
     });
 
     it("puts each sticker's first emoji in its tile's corner", () => {
@@ -324,6 +336,26 @@ describe("StickerPackEditorView", () => {
 
         expect(vm.selectSticker).toHaveBeenLastCalledWith(undefined);
         expect(dialogKeyDown).not.toHaveBeenCalled();
+    });
+
+    it("keeps the popover within the window as its emoji chips wrap onto more lines", async () => {
+        const vm = new TestEditorViewModel({ ...SNAPSHOT, selectedId: IDS[0] });
+        // A tile low in the window, so the popover rises from it to end 8px above the window's bottom
+        render(
+            <div style={{ width: 592, paddingTop: 480 }}>
+                <StickerPackEditorView vm={vm} />
+            </div>,
+        );
+        const popover = await screen.findByRole("dialog", { name: "The sticker's emoji" });
+        const bottom = (): number => Math.round(popover.getBoundingClientRect().bottom);
+        await vi.waitFor(() => expect(bottom()).toBe(window.innerHeight - 8));
+        const { height } = popover.getBoundingClientRect();
+
+        const emoji = ["😀", "😃", "😄", "😁", "😆", "😅", "🤣", "😂", "🙂", "🙃", "😉", "😊", "😇", "🥰", "😍", "🤩"];
+        vm.update({ stickers: MOOD_STICKERS.map((sticker, index) => (index === 0 ? { ...sticker, emoji } : sticker)) });
+
+        await vi.waitFor(() => expect(popover.getBoundingClientRect().height).toBeGreaterThan(height + 20));
+        await vi.waitFor(() => expect(bottom()).toBe(window.innerHeight - 8));
     });
 
     it("closes the popover on a click outside it", async () => {

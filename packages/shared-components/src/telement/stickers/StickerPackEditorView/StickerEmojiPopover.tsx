@@ -54,11 +54,11 @@ export function StickerEmojiPopover({
     const selected = useMemo(() => new Set(sticker.emoji), [sticker.emoji]);
     const full = sticker.emoji.length >= maxEmoji;
 
-    // Beside the tile, after it when the window has room, else before it, and within the window
+    // Beside the tile, after it when the window has room, else before it, and within the window as its chips wrap
     useLayoutEffect(() => {
+        const popover = ref.current;
+        if (!popover) return;
         const place = (): void => {
-            const popover = ref.current;
-            if (!popover) return;
             const tile = anchor.getBoundingClientRect();
             const { offsetWidth: width, offsetHeight: height } = popover;
             const after = tile.right + GAP;
@@ -69,9 +69,12 @@ export function StickerEmojiPopover({
             });
         };
         place();
+        const resizeObserver = new ResizeObserver(place);
+        resizeObserver.observe(popover);
         window.addEventListener("resize", place);
         window.addEventListener("scroll", place, true);
         return () => {
+            resizeObserver.disconnect();
             window.removeEventListener("resize", place);
             window.removeEventListener("scroll", place, true);
         };

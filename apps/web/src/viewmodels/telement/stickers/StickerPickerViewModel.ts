@@ -21,7 +21,6 @@ import { logger } from "matrix-js-sdk/src/logger";
 import { _t } from "../../../languageHandler";
 import SettingsStore from "../../../settings/SettingsStore";
 import { SettingLevel } from "../../../settings/SettingLevel";
-import { getEmojiRegex } from "../../../HtmlUtils";
 import { type TimelineRenderingType } from "../../../contexts/RoomContext";
 import {
     clearRecentStickers,
@@ -36,7 +35,7 @@ import {
     ImagePackStoreEvent,
 } from "../../../telement/stickers/ImagePackStore";
 import { moveLegacyPack } from "../../../telement/stickers/stickerPackActions";
-import { normalizeEmoji, readStickerEmoji } from "../../../telement/stickers/stickerEmoji";
+import { normalizeEmoji, readStickerEmoji, stickerEmojiList } from "../../../telement/stickers/stickerEmoji";
 import { sendSticker } from "../../../telement/stickers/sendSticker";
 import { toggleFavoriteSticker } from "../../../telement/stickers/toggleFavoriteSticker";
 import { showShortToast } from "../../../telement/toast/showShortToast";
@@ -74,11 +73,6 @@ interface SectionEntries {
     section: StickerPickerSection;
     entries: Map<string, StickerEntry>;
     pack?: ImagePack;
-}
-
-function emojiIn(text: string): string[] {
-    const emoji = getEmojiRegex();
-    return text.match(new RegExp(emoji.source, `${emoji.flags}g`)) ?? [];
 }
 
 /**
@@ -187,7 +181,7 @@ export class StickerPickerViewModel
     ): SectionEntries[] {
         const query = this.query.trim();
         const lowerQuery = query.toLowerCase();
-        const typedEmoji = emojiIn(query);
+        const typedEmoji = stickerEmojiList([query]);
         const wanted = new Set(
             (typedEmoji.length > 0
                 ? typedEmoji

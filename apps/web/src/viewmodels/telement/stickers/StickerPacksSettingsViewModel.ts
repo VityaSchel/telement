@@ -160,10 +160,12 @@ export class StickerPacksSettingsViewModel
 
         if (this.pendingOrder) {
             const order = this.pendingOrder;
+            // Packs added or removed meanwhile aren't in both lists, so only the packs both hold have to agree
+            const shown = rows.map((row) => row.item.id);
             if (
                 isEqual(
-                    rows.map((row) => row.item.id),
-                    order,
+                    shown.filter((id) => order.includes(id)),
+                    order.filter((id) => shown.includes(id)),
                 )
             )
                 this.pendingOrder = undefined;
@@ -194,7 +196,12 @@ export class StickerPacksSettingsViewModel
         if (!row || row.kind === "unreadable") return;
         const { client } = this.props;
         const { pack } = row;
-        if (row.kind === "pack" && row.status === StickerPackStatus.Created && pack.roomId && pack.stateKey) {
+        if (
+            row.kind === "pack" &&
+            row.status === StickerPackStatus.Created &&
+            pack.roomId &&
+            pack.stateKey !== undefined
+        ) {
             openPackEditor(client, { roomId: pack.roomId, stateKey: pack.stateKey });
         } else {
             openStickerPackSheet({ client, target: { pack } });
