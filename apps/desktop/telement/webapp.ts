@@ -64,6 +64,18 @@ function giphyApiKey(config: JsonObject): string | undefined {
     return typeof key === "string" && key.trim() ? key : undefined;
 }
 
+/** What the environment sets over config.local.json: the GIPHY key, and the Telegram API ID and hash only together. */
+function environmentConfig(env: NodeJS.ProcessEnv): { giphy?: JsonObject; telegram?: JsonObject } {
+    const key = env[GIPHY_KEY_VARIABLE]?.trim();
+    const telegramId = env[TELEGRAM_ID_VARIABLE]?.trim();
+    const telegramHash = env[TELEGRAM_HASH_VARIABLE]?.trim();
+    return {
+        giphy: key ? { giphy: { api_key: key } } : undefined,
+        telegram:
+            telegramId && telegramHash ? { telegram_api_id: telegramId, telegram_api_hash: telegramHash } : undefined,
+    };
+}
+
 /**
  * The config that Desktop packs: Telement's config.json in `releaseDir`, with the untracked config.local.json there
  * merged over it, and the GIPHY key and the Telegram API ID and hash from the environment over both. Git has only the
@@ -74,13 +86,9 @@ export function buildConfig(releaseDir: string, env: NodeJS.ProcessEnv = process
     const localConfig = path.join(releaseDir, LOCAL_CONFIG);
     if (fs.existsSync(localConfig)) config = mergeConfig(config, readJsonObject(localConfig));
 
-    const key = env[GIPHY_KEY_VARIABLE]?.trim();
-    if (key) config = mergeConfig(config, { giphy: { api_key: key } });
-    const telegramId = env[TELEGRAM_ID_VARIABLE]?.trim();
-    const telegramHash = env[TELEGRAM_HASH_VARIABLE]?.trim();
-    if (telegramId && telegramHash) {
-        config = mergeConfig(config, { telegram_api_id: telegramId, telegram_api_hash: telegramHash });
-    }
+    const { giphy, telegram } = environmentConfig(env);
+    if (giphy) config = mergeConfig(config, giphy);
+    if (telegram) config = mergeConfig(config, telegram);
     return config;
 }
 
@@ -88,6 +96,7 @@ export function buildConfig(releaseDir: string, env: NodeJS.ProcessEnv = process
 export function writeConfig(releaseDir: string, destination: string, env: NodeJS.ProcessEnv = process.env): void {
     const config = buildConfig(releaseDir, env);
     fs.writeFileSync(destination, JSON.stringify(config, null, 4) + "\n");
+    const fromEnvironment = environmentConfig(env);
 
     if (giphyApiKey(config) === undefined) {
         console.warn(
@@ -95,7 +104,7 @@ export function writeConfig(releaseDir: string, destination: string, env: NodeJS
                 `Put one in ${path.join(releaseDir, LOCAL_CONFIG)} or ${GIPHY_KEY_VARIABLE}.`,
         );
     } else {
-        const source = env[GIPHY_KEY_VARIABLE]?.trim() ? GIPHY_KEY_VARIABLE : LOCAL_CONFIG;
+        const source = fromEnvironment.giphy ? GIPHY_KEY_VARIABLE : LOCAL_CONFIG;
         console.log(`GIF search is on in this build, with the GIPHY key from ${source}.`);
     }
 
@@ -105,7 +114,7 @@ export function writeConfig(releaseDir: string, destination: string, env: NodeJS
                 `Put them in ${path.join(releaseDir, LOCAL_CONFIG)} or ${TELEGRAM_ID_VARIABLE} and ${TELEGRAM_HASH_VARIABLE}.`,
         );
     } else {
-        const source = env[TELEGRAM_ID_VARIABLE]?.trim()
+        const source = fromEnvironment.telegram
             ? `${TELEGRAM_ID_VARIABLE} and ${TELEGRAM_HASH_VARIABLE}`
             : LOCAL_CONFIG;
         console.log(`Importing from a Telegram account is on in this build, with the API ID and hash from ${source}.`);

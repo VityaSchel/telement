@@ -166,6 +166,36 @@ export function signFiles(dir: string, files: string[], secretKey: string, publi
     return files.map((file) => `${file}.minisig`);
 }
 
+/**
+ * Writes the feeds of the release in `dir` and signs its files, with the installer's blockmap if electron-builder made
+ * one, and returns what to attach. Throws naming every missing file before it writes or signs anything.
+ */
+export function prepareRelease(
+    dir: string,
+    details: FeedDetails,
+    secretKey: string,
+    publicKeyFile: string,
+): { assets: string[]; signatures: string[]; feeds: string[] } {
+    const files = releaseFiles(details.version);
+    const blockmap = `${files.windowsSetup}.blockmap`;
+    const assets = [
+        files.macDmg,
+        files.macZip.arm64,
+        files.macZip.x86_64,
+        files.windowsSetup,
+        ...(fs.existsSync(path.join(dir, blockmap)) ? [blockmap] : []),
+        files.windowsZip,
+        files.deb,
+        files.tarGz,
+    ];
+    const missing = assets.filter((file) => !fs.existsSync(path.join(dir, file)));
+    if (missing.length > 0) throw new Error(`Missing from ${dir}: ${missing.join(", ")}`);
+
+    const feeds = writeFeeds(dir, details);
+    const signatures = signFiles(dir, assets, secretKey, publicKeyFile);
+    return { assets, signatures, feeds };
+}
+
 /** The command that puts the release's deb in the apt repository, for whoever has a token to upload packages. */
 export function aptUploadCommand(debPath: string): string {
     const upload = `${APT_REPOSITORY}/pool/${APT_DISTRIBUTION}/${APT_COMPONENT}/upload`;
@@ -195,39 +225,22 @@ function main(): void {
     checkReleaseVersion(version);
 
     const notes = values.notes ? fs.readFileSync(values.notes, "utf8").trim() : undefined;
+    const details = { version, date: new Date().toISOString(), notes };
     const fileBase = values["file-base"];
-    const feeds = writeFeeds(dir, { version, date: new Date().toISOString(), notes }, fileBase);
     if (fileBase) {
+        const feeds = writeFeeds(dir, details, fileBase);
         console.log(`Wrote ${feeds.join(", ")} for a test, pointing at ${fileBase}`);
         return;
     }
 
-    const files = releaseFiles(version);
-    const blockmap = `${files.windowsSetup}.blockmap`;
-    const assets = [
-        files.macDmg,
-        files.macZip.arm64,
-        files.macZip.x86_64,
-        files.windowsSetup,
-        ...(fs.existsSync(path.join(dir, blockmap)) ? [blockmap] : []),
-        files.windowsZip,
-        files.deb,
-        files.tarGz,
-    ];
-    const missing = assets.filter((file) => !fs.existsSync(path.join(dir, file)));
-    if (missing.length > 0) {
-        for (const file of missing) console.error(`Missing: ${file}`);
-        process.exitCode = 1;
-        return;
-    }
     const secretKey = values["minisign-key"] ?? path.join(os.homedir(), ".minisign", "telement.key");
-    const signatures = signFiles(dir, assets, secretKey, MINISIGN_PUBLIC_KEY_FILE);
+    const { assets, signatures, feeds } = prepareRelease(dir, details, secretKey, MINISIGN_PUBLIC_KEY_FILE);
 
     console.log(`Signed ${assets.length} files and wrote the feeds of ${version}: ${feeds.join(", ")}`);
     console.log(`\nAttach to the release telement-v${version}, the feeds last, so that no feed names a missing file:`);
     for (const file of [...assets, ...signatures, ...feeds]) console.log(`  ${file}`);
     console.log("\nOnce the release is published, .forgejo/workflows/apt.yml puts the deb in apt; by hand it is:");
-    console.log(`  ${aptUploadCommand(path.join(dir, files.deb))}`);
+    console.log(`  ${aptUploadCommand(path.join(dir, releaseFiles(version).deb))}`);
 }
 
 if (fs.realpathSync(process.argv[1]) === import.meta.filename) main();

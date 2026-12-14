@@ -18,6 +18,7 @@ import {
     aptUploadCommand,
     checkReleaseVersion,
     macFeed,
+    prepareRelease,
     releaseFiles,
     releaseFileUrl,
     signFiles,
@@ -27,6 +28,8 @@ import {
 import { updateFeedUrl, WINDOWS_CHANNEL, WINDOWS_FEED_ASSET } from "./updateFeed.js";
 
 const DATE = "2026-12-08T12:00:00.000Z";
+
+const hasMinisign = spawnSync("minisign", ["-v"]).status === 0;
 
 /**
  * Where releases up to 1.12.37-1 look for their feeds: the latest release's. Later ones ask Forgejo's API for the
@@ -161,8 +164,58 @@ describe("release", () => {
         });
     });
 
+    describe("prepareRelease", () => {
+        let dir: string;
+        const files = releaseFiles("1.12.37-1");
+        const updateFiles = [files.macZip.arm64, files.macZip.x86_64, files.windowsSetup];
+
+        beforeEach(() => {
+            dir = fs.mkdtempSync(path.join(os.tmpdir(), "telement-release-"));
+            for (const file of updateFiles) fs.writeFileSync(path.join(dir, file), file);
+        });
+
+        afterEach(() => {
+            fs.rmSync(dir, { recursive: true });
+        });
+
+        it("names every file the release lacks before it writes a feed or signs anything", () => {
+            expect(() =>
+                prepareRelease(dir, { version: "1.12.37-1", date: DATE }, path.join(dir, "absent.key"), "absent.pub"),
+            ).toThrow(`Missing from ${dir}: ${files.macDmg}, ${files.windowsZip}, ${files.deb}, ${files.tarGz}`);
+            expect(fs.readdirSync(dir).sort()).toEqual([...updateFiles].sort());
+        });
+
+        it.skipIf(!hasMinisign)("signs every file, the blockmap too, and writes the feeds", () => {
+            spawnSync("minisign", ["-G", "-W", "-f", "-p", "test.pub", "-s", "test.key"], { cwd: dir });
+            const blockmap = `${files.windowsSetup}.blockmap`;
+            for (const file of [files.macDmg, blockmap, files.windowsZip, files.deb, files.tarGz]) {
+                fs.writeFileSync(path.join(dir, file), file);
+            }
+
+            const { assets, signatures, feeds } = prepareRelease(
+                dir,
+                { version: "1.12.37-1", date: DATE },
+                path.join(dir, "test.key"),
+                path.join(dir, "test.pub"),
+            );
+
+            expect(assets).toEqual([
+                files.macDmg,
+                files.macZip.arm64,
+                files.macZip.x86_64,
+                files.windowsSetup,
+                blockmap,
+                files.windowsZip,
+                files.deb,
+                files.tarGz,
+            ]);
+            expect(signatures).toEqual(assets.map((file) => `${file}.minisig`));
+            expect(feeds).toEqual(["telement-macos-arm64.json", "telement-macos-x86_64.json", WINDOWS_FEED_ASSET]);
+            for (const file of [...signatures, ...feeds]) expect(fs.existsSync(path.join(dir, file))).toBe(true);
+        });
+    });
+
     describe("signFiles", () => {
-        const hasMinisign = spawnSync("minisign", ["-v"]).status === 0;
         let dir: string;
 
         beforeEach(() => {

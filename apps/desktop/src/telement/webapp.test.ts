@@ -212,7 +212,7 @@ describe("web app of Desktop", () => {
             expect([fromEnv.telegram_api_id, fromEnv.telegram_api_hash]).toEqual(["12345", TELEGRAM_HASH]);
             const halfEnv = buildConfig(releaseDir(), { TELEMENT_TELEGRAM_API_ID: "12345" });
             expect([halfEnv.telegram_api_id, halfEnv.telegram_api_hash]).toEqual(["1", "0".repeat(32)]);
-            writeConfig(releaseDir(), path.join(directory, "config.json"), {});
+            writeConfig(releaseDir(), path.join(directory, "config.json"), { TELEMENT_TELEGRAM_API_ID: "12345" });
             expect(console.log).toHaveBeenCalledWith(
                 "Importing from a Telegram account is on in this build, with the API ID and hash from config.local.json.",
             );
