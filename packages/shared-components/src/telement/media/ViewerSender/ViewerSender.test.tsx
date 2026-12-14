@@ -9,6 +9,8 @@ import React from "react";
 import { render, screen } from "@test-utils";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { userEvent as keyboard } from "vitest/browser";
+import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
 
 import { ViewerSender, type ViewerSenderProps } from "./ViewerSender";
 
@@ -43,6 +45,17 @@ describe("ViewerSender", () => {
 
         await userEvent.click(screen.getByRole("button"));
         expect(props.onSenderClick).toHaveBeenCalled();
+    });
+
+    it("rings the avatar focused from the keyboard 1px outside it, as the app's other focus rings", async () => {
+        renderSender();
+        const avatar = screen.getByRole("button", { name: "View profile" });
+
+        await keyboard.tab();
+
+        expect(avatar.matches(":focus-visible")).toBe(true);
+        const style = getComputedStyle(avatar);
+        expect([style.outlineStyle, style.outlineWidth, style.outlineOffset]).toEqual(["solid", "2px", "1px"]);
     });
 
     it("shows the avatar alone where the profile can't open, and no date without one", () => {

@@ -227,6 +227,25 @@ describe("RecordButtonView", () => {
         expect(screen.getByRole("button", { name: "Send voice message" })).toBeInTheDocument();
     });
 
+    it("rings the send disc and the stop button focused from the keyboard 1px outside them", async () => {
+        renderButton({
+            mode: RecordMode.VOICE,
+            label: "Voice message",
+            phase: RecordPhase.LOCKED,
+            sendLabel: "Send voice message",
+            stopLabel: "Stop recording",
+        });
+
+        for (const name of ["Send voice message", "Stop recording"]) {
+            const button = screen.getByRole("button", { name });
+            for (let i = 0; i < 5 && document.activeElement !== button; i++) await userEvent.tab();
+
+            expect(button.matches(":focus-visible")).toBe(true);
+            const style = getComputedStyle(button);
+            expect([style.outlineStyle, style.outlineWidth, style.outlineOffset]).toEqual(["solid", "2px", "1px"]);
+        }
+    });
+
     it("waits to be sent after stopping at the limit", () => {
         renderButton({ phase: RecordPhase.STOPPED });
         expect(screen.getByRole("button", { name: "Send video message" })).toBeInTheDocument();

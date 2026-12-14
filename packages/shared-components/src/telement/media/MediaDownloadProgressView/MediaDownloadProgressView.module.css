@@ -54,7 +54,7 @@ Please see LICENSE files in the repository root for full details.
 
     &:focus-visible {
         outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
-        outline-offset: var(--cpd-border-width-2);
+        outline-offset: var(--cpd-border-width-1);
     }
 
     svg {

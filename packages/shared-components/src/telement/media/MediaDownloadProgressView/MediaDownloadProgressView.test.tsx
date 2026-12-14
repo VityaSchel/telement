@@ -9,6 +9,7 @@ import React from "react";
 import { composeStories } from "@storybook/react-vite";
 import { fireEvent, render, screen } from "@test-utils";
 import { describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
 import "../../tokens.css";
 
@@ -71,6 +72,17 @@ describe("MediaDownloadProgressView", () => {
         expect(getComputedStyle(button).color).toBe("rgb(255, 255, 255)");
         expect(getComputedStyle(button).borderRadius).toBe("50%");
         expect(getComputedStyle(document.querySelector("circle")!).stroke).toBe("rgb(255, 255, 255)");
+    });
+
+    it("rings the button focused from the keyboard 1px outside it, as the app's other focus rings", async () => {
+        render(<Downloading />);
+        const button = screen.getByRole("button", { name: "Cancel download" });
+
+        await userEvent.tab();
+
+        expect(button.matches(":focus-visible")).toBe(true);
+        const style = getComputedStyle(button);
+        expect([style.outlineStyle, style.outlineWidth, style.outlineOffset]).toEqual(["solid", "2px", "1px"]);
     });
 
     it("takes the place of a player's play button, at its size and in its colors", () => {

@@ -9,6 +9,7 @@ import React from "react";
 import userEvent from "@testing-library/user-event";
 import { render, screen, within } from "@test-utils";
 import { describe, expect, it, vi } from "vitest";
+import { userEvent as keyboard } from "vitest/browser";
 // The layout assertions need the real spacing tokens, Compound's pill radius and Telement's radius tokens
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
 import "../../tokens.css";
@@ -94,6 +95,17 @@ describe("StickerPackSheetView", () => {
         // Stickers scroll away under the buttons through a fade
         const footer = screen.getByRole("button", { name: "Add 7 stickers" }).parentElement!;
         expect(getComputedStyle(footer, "::before").content).not.toBe("none");
+    });
+
+    it("rings its pill focused from the keyboard 1px outside it, as the app's other focus rings", async () => {
+        renderSheet();
+        const pill = screen.getByRole("button", { name: "Add 7 stickers" });
+
+        for (let i = 0; i < 12 && document.activeElement !== pill; i++) await keyboard.tab();
+
+        expect(pill.matches(":focus-visible")).toBe(true);
+        const style = getComputedStyle(pill);
+        expect([style.outlineStyle, style.outlineWidth, style.outlineOffset]).toEqual(["solid", "2px", "1px"]);
     });
 
     it("sends the sticker clicked, unless it can't send from here", async () => {

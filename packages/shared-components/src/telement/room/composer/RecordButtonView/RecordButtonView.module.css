@@ -120,7 +120,7 @@ button.disc {
 button.disc:focus-visible,
 .stop:focus-visible {
     outline: 2px solid var(--cpd-color-border-focused);
-    outline-offset: 2px;
+    outline-offset: var(--cpd-border-width-1);
 }
 
 @media (prefers-reduced-motion: no-preference) {
