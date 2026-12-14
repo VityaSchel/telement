@@ -8,8 +8,10 @@ Please see LICENSE files in the repository root for full details.
 import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 
 import Modal from "../../Modal";
+import { _t } from "../../languageHandler";
+import { StickerPackEditorViewModel } from "../../viewmodels/telement/stickers/StickerPackEditorViewModel";
 import type { StickerPackDraft } from "./importStickerPack";
-import { StickerPackEditorCloseGuard, StickerPackEditorDialog } from "./StickerPackEditorDialog";
+import { StickerPackEditorDialog } from "./StickerPackEditorDialog";
 
 /**
  * What the pack editor opens on: a pack, by its room and state key, or a room to create a pack in.
@@ -20,22 +22,35 @@ export interface PackEditorTarget {
     stateKey?: string;
 }
 
+function editorTitle(target?: PackEditorTarget, draft?: StickerPackDraft): string {
+    if (target?.stateKey !== undefined) return _t("telement|stickers|edit_pack");
+    if (draft) return _t("telement|stickers|import_pack");
+    return _t("telement|stickers|create_pack");
+}
+
 /**
- * Opens the editor as a dialog that a click beside closes like its ×, asking first when there are changes.
+ * Opens the editor as a dialog that a click beside closes like its ×, asking first when there are changes. Its view
+ * model lasts as long as the dialog is open rather than while it shows: the app shows one dialog at a time, so a
+ * question asked over the editor takes it away until it is answered, and the editor must come back as it was.
  *
  * @returns whether Done saved the pack, once the editor closes
  */
 function openEditorDialog(client: MatrixClient, target?: PackEditorTarget, draft?: StickerPackDraft): Promise<boolean> {
-    const guard = new StickerPackEditorCloseGuard();
-    const { finished } = Modal.createDialog(
+    let close = (_saved?: boolean): void => {};
+    const vm = new StickerPackEditorViewModel({ client, target, draft, onFinished: (saved) => close(saved) });
+    const dialog = Modal.createDialog(
         StickerPackEditorDialog,
-        { client, target, draft, guard },
+        { vm, title: editorTitle(target, draft) },
         undefined,
         false,
         false,
-        { onBeforeClose: async (reason) => (reason === "backgroundClick" ? guard.confirmClose() : true) },
+        { onBeforeClose: async (reason) => (reason === "backgroundClick" ? vm.confirmClose() : true) },
     );
-    return finished.then(([saved]) => saved === true);
+    close = dialog.close;
+    return dialog.finished.then(([saved]) => {
+        vm.dispose();
+        return saved === true;
+    });
 }
 
 /**
