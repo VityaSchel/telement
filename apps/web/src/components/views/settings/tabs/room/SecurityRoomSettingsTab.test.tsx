@@ -314,9 +314,10 @@ describe("<SecurityRoomSettingsTab />", () => {
             const room = new Room(roomId, client, userId);
             setRoomStateEvents(room);
 
-            getComponent(room);
+            const { container } = getComponent(room);
 
             expect(screen.queryByText("Who can read history")).not.toBeInTheDocument();
+            expect(container.querySelector(".mx_SettingsSection_subSections:empty")).toBeNull();
         });
 
         it("uses shared as default history visibility when no state event found", () => {

@@ -585,7 +585,7 @@ export default class SecurityRoomSettingsTab extends React.Component<IProps, ISt
                         canonicalAliasEvent={canonicalAliasEvent}
                     />
                 </SettingsSection>
-                <SettingsSection>{historySection}</SettingsSection>
+                {historySection && <SettingsSection>{historySection}</SettingsSection>}
             </SettingsTab>
         );
     }
