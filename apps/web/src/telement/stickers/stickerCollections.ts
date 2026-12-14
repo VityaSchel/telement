@@ -176,6 +176,8 @@ export async function addFavoriteSticker(
     if (isFavoriteSticker(client, sticker.url)) return undefined;
     let replaced: StickerEntry | undefined;
     await writeList(client, FAVORITE_STICKERS_EVENT_TYPE, (stickers) => {
+        // Added by a write that hadn't synced back when this one was asked for
+        if (stickers.some((entry) => entry.url === sticker.url)) return stickers;
         const kept = stickers.slice(0, MAX_FAVORITE_STICKERS - 1);
         replaced = stickers[MAX_FAVORITE_STICKERS - 1];
         return [sticker, ...kept];

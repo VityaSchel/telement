@@ -105,6 +105,22 @@ describe("StickerPackEditorViewModel", () => {
 
     const labels = (): string[] => vm.getSnapshot().stickers.map((sticker) => sticker.label);
 
+    /** Holds the icon's uploads until each is answered, with the signal each was given. */
+    const holdIconUploads = () => {
+        const held: Array<{ resolve: (url: string) => void; reject: (e: unknown) => void; signal?: AbortSignal }> = [];
+        vi.mocked(test.client.uploadContent).mockImplementation(
+            (_, opts) =>
+                new Promise((resolve, reject) =>
+                    held.push({
+                        resolve: (url) => resolve({ content_uri: url }),
+                        reject,
+                        signal: opts?.abortController?.signal,
+                    }),
+                ),
+        );
+        return held;
+    };
+
     const confirmWith = (answer: boolean) =>
         vi.spyOn(Modal, "createDialog").mockReturnValue({ finished: Promise.resolve([answer]) } as never);
 
@@ -421,11 +437,35 @@ describe("StickerPackEditorViewModel", () => {
         expect(test.client.uploadContent).toHaveBeenCalledWith(expect.any(Blob), {
             type: "image/webp",
             includeFilename: false,
+            abortController: expect.any(AbortController),
         });
         expect(vm.getSnapshot().iconSrc).toMatch(/^blob:/);
         vm.save();
         await vi.waitFor(() => expect(onFinished).toHaveBeenCalledWith(true));
         expect(sentContent().pack!.avatar_url).toBe("mxc://example.org/icon");
+    });
+
+    it("keeps the icon picked last, stopping the upload of one picked before", async () => {
+        const held = holdIconUploads();
+        editMoods();
+
+        vm.changeIcon(png("first"));
+        await vi.waitFor(() => expect(held).toHaveLength(1));
+        vm.changeIcon(png("second"));
+        await vi.waitFor(() => expect(held).toHaveLength(2));
+
+        expect(held[0].signal?.aborted).toBe(true);
+        held[0].reject(new DOMException("Aborted", "AbortError"));
+        held[0].resolve("mxc://example.org/first");
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(vm.getSnapshot()).toMatchObject({ iconBusy: true, hasOwnIcon: false });
+
+        held[1].resolve("mxc://example.org/second");
+        await vi.waitFor(() => expect(vm.getSnapshot().iconBusy).toBe(false));
+        expect(toasts()).toEqual([]);
+        vm.save();
+        await vi.waitFor(() => expect(onFinished).toHaveBeenCalledWith(true));
+        expect(sentContent().pack!.avatar_url).toBe("mxc://example.org/second");
     });
 
     it("goes back to the first sticker, dropping the pack's own icon on Done", async () => {
@@ -731,6 +771,24 @@ describe("StickerPackEditorViewModel", () => {
                 expect(preparePackIcon).toHaveBeenCalledWith(expect.objectContaining({ name: "icon.webm" }));
             });
 
+            it("drops the set's icon once a pick that replaced its upload fails", async () => {
+                const held = holdIconUploads();
+                createVm({ draft: draft() });
+                await vi.waitFor(() => expect(held).toHaveLength(1));
+
+                vm.changeIcon(png("icon"));
+                await vi.waitFor(() => expect(held).toHaveLength(2));
+                held[0].reject(new DOMException("Aborted", "AbortError"));
+                held[1].reject(new Error("offline"));
+
+                await vi.waitFor(() => expect(toasts()).toEqual(["Couldn't change the icon"]));
+                expect(vm.getSnapshot()).toMatchObject({
+                    iconBusy: false,
+                    hasOwnIcon: false,
+                    iconSrc: "blob:cat.webp",
+                });
+            });
+
             it("asks before throwing it away, though nothing was changed", async () => {
                 createVm({ draft: draft() });
                 const createDialog = confirmWith(false);
@@ -832,7 +890,6 @@ describe("StickerPackEditorViewModel", () => {
 
         expect(createDialog).toHaveBeenCalledWith(expect.anything(), {
             title: "Delete Work moods?",
-            ariaLabel: "Delete Work moods?",
             description:
                 "This deletes the pack and its 3 stickers on all your devices. Stickers you already sent stay in their chats.",
             button: "Delete pack",
@@ -870,7 +927,6 @@ describe("StickerPackEditorViewModel", () => {
         await new Promise((resolve) => setTimeout(resolve));
         expect(createDialog).toHaveBeenCalledWith(expect.anything(), {
             title: "Discard your changes?",
-            ariaLabel: "Discard your changes?",
             description: "Your changes to this pack haven't been saved.",
             button: "Discard",
             danger: true,
@@ -882,15 +938,19 @@ describe("StickerPackEditorViewModel", () => {
         await vi.waitFor(() => expect(onFinished).toHaveBeenCalledWith(false));
     });
 
-    it("stops uploads and lets go of the images picked when it closes", async () => {
+    it("stops uploads, the icon's too, and lets go of the images picked when it closes", async () => {
+        const held = holdIconUploads();
         editMoods();
         vm.addFiles([png("cat")]);
+        vm.changeIcon(png("icon"));
         await vi.waitFor(() => expect(uploadStickerImage).toHaveBeenCalled());
+        await vi.waitFor(() => expect(held).toHaveLength(1));
         const signal = vi.mocked(uploadStickerImage).mock.lastCall?.[2]?.abortController?.signal;
 
         vm.dispose();
 
         expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:cat.png");
         expect(signal?.aborted).toBe(true);
+        expect(held[0].signal?.aborted).toBe(true);
     });
 });

@@ -41,7 +41,11 @@ import {
     TGS,
 } from "../../../telement/stickers/prepareStickerImage";
 import { StickerImageErrorReason, StickerImageError } from "../../../telement/stickers/stickerImageError";
-import { type StickerPackDraft, uploadImportedSticker } from "../../../telement/stickers/importStickerPack";
+import {
+    IMPORT_UPLOADS_AT_ONCE,
+    type StickerPackDraft,
+    uploadImportedSticker,
+} from "../../../telement/stickers/importStickerPack";
 import { uploadStickerImage } from "../../../telement/stickers/uploadStickerImage";
 import { showShortToast } from "../../../telement/toast/showShortToast";
 import { animationMode, watchAnimationMode } from "../../../telement/media/animationMode";
@@ -53,8 +57,6 @@ import { stickerItem } from "./stickerItem";
 const NEARLY_FULL = 0.9;
 /** The size of the server's thumbnail of a pack's icon: 64px at 2×. */
 const ICON_SIZE = 128;
-/** How many stickers upload at once, so that a whole imported set doesn't hit the server's rate limit. */
-const CONCURRENT_UPLOADS = 3;
 
 export interface StickerPackEditorViewModelProps {
     client: MatrixClient;
@@ -156,12 +158,14 @@ export class StickerPackEditorViewModel
     private name: string;
     private avatarUrl?: string;
     private iconPreview?: string;
+    /** The icon's upload, stopped when the editor closes or another icon is picked meanwhile. */
+    private iconUpload?: AbortController;
     private stickers: EditorSticker[];
     private nextId = 0;
     /** Set once the editor closes on its own, so that closing asks nothing more. */
     private finishing = false;
     private readonly objectUrls = new Set<string>();
-    /** Uploads waiting for one of the {@link CONCURRENT_UPLOADS} to finish. */
+    /** Uploads waiting for one of the {@link IMPORT_UPLOADS_AT_ONCE} to finish. */
     private readonly waitingUploads: Array<() => Promise<void>> = [];
     private runningUploads = 0;
 
@@ -228,14 +232,11 @@ export class StickerPackEditorViewModel
         this.disposables.track(() => {
             this.waitingUploads.length = 0;
             for (const sticker of this.stickers) sticker.abort?.abort();
+            this.iconUpload?.abort();
             for (const url of this.objectUrls) URL.revokeObjectURL(url);
         });
 
-        if (draft?.icon) {
-            void this.uploadIcon(draft.icon, () => {
-                this.iconPreview = undefined;
-            });
-        }
+        if (draft?.icon) void this.uploadIcon(draft.icon);
         for (const [sticker, blob] of draftStickers) this.queueUpload(sticker.id, blob, true);
     }
 
@@ -373,24 +374,31 @@ export class StickerPackEditorViewModel
         );
     };
 
-    /** Makes an image the pack's icon, small as icons are, once it is uploaded. */
-    private async uploadIcon(file: Blob, onFailure: (error: unknown) => void): Promise<void> {
+    /** Makes an image the pack's icon, small as icons are, once it is uploaded. The last one picked wins. */
+    private async uploadIcon(file: Blob, onFailure?: (error: unknown) => void): Promise<void> {
+        this.iconUpload?.abort();
+        const abortController = (this.iconUpload = new AbortController());
         this.snapshot.merge({ iconBusy: true });
         this.refresh();
         try {
             const icon = await preparePackIcon(file);
+            abortController.signal.throwIfAborted();
             const { content_uri: url } = await this.props.client.uploadContent(icon, {
                 type: icon.type,
                 includeFilename: false,
+                abortController,
             });
-            if (this.isDisposed) return;
+            abortController.signal.throwIfAborted();
             this.avatarUrl = url;
             this.iconPreview = this.objectUrl(icon);
         } catch (e) {
+            if (abortController.signal.aborted) return;
             logger.warn("Failed to change a sticker pack's icon", e);
-            if (!this.isDisposed) onFailure(e);
+            // A set's icon shows before it is uploaded, and goes once it won't be, also when a pick replaced it
+            if (!this.avatarUrl) this.iconPreview = undefined;
+            onFailure?.(e);
         } finally {
-            if (!this.isDisposed) {
+            if (!abortController.signal.aborted) {
                 this.snapshot.merge({ iconBusy: false });
                 this.refresh();
             }
@@ -414,14 +422,16 @@ export class StickerPackEditorViewModel
         for (const [sticker, file] of added) this.queueUpload(sticker.id, file, false);
     };
 
-    /** Uploads a sticker once fewer than {@link CONCURRENT_UPLOADS} are under way; it shows as uploading meanwhile. */
+    /**
+     * Uploads a sticker once fewer than {@link IMPORT_UPLOADS_AT_ONCE} are under way; it shows as uploading meanwhile.
+     */
     private queueUpload(id: string, file: Blob, imported: boolean): void {
         this.waitingUploads.push(() => this.upload(id, file, imported));
         this.startUploads();
     }
 
     private startUploads(): void {
-        while (this.runningUploads < CONCURRENT_UPLOADS && this.waitingUploads.length > 0) {
+        while (this.runningUploads < IMPORT_UPLOADS_AT_ONCE && this.waitingUploads.length > 0) {
             const upload = this.waitingUploads.shift()!;
             this.runningUploads++;
             void upload().finally(() => {

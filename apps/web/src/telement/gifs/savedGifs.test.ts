@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 
 import { accountDataClient } from "../../test/telement/accountDataClient";
@@ -116,5 +116,24 @@ describe("the user's GIFs", () => {
         const many = Array.from({ length: MAX_SAVED_GIFS }, (_, index) => gif(`n${index}`, index + 1));
         await addSavedGifs(client, many);
         expect(names(getSavedGifs(client))).toEqual(names(many));
+    });
+
+    it("keeps every GIF saved in a row while the writes wait for their sync", async () => {
+        // Each write resolves only once it is let through, as the client resolves it once it syncs back
+        const held: Array<() => void> = [];
+        vi.mocked(client.setAccountData).mockImplementation(async (type, content) => {
+            await new Promise<void>((resolve) => held.push(resolve));
+            setContent(type, content);
+            return {};
+        });
+
+        const saved = Promise.all([addSavedGif(client, gif("a")), addSavedGif(client, gif("b"))]);
+        await vi.waitFor(() => expect(held).toHaveLength(1));
+        held[0]();
+        await vi.waitFor(() => expect(held).toHaveLength(2));
+        held[1]();
+        await saved;
+
+        expect(names(getSavedGifs(client))).toEqual(["b", "a"]);
     });
 });

@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EventType, type Room } from "matrix-js-sdk/src/matrix";
+import { EventType, KnownMembership, Room } from "matrix-js-sdk/src/matrix";
 
 import { imagePackKey, ImagePackStore } from "../../../telement/stickers/ImagePackStore";
 import { PackTooLargeError } from "../../../telement/stickers/ImagePackWriter";
@@ -149,6 +149,27 @@ describe("RoomStickerPacksViewModel", () => {
 
             expect(vm.getSnapshot().createLabel).toBeUndefined();
             expect(vm.getSnapshot().packs.map((pack) => pack.name)).toEqual(["Trail days"]);
+        });
+
+        it("still follows the power levels once a gappy sync replaces the room's state", () => {
+            // With timeline support, as the app's client has it, a reset keeps the old timeline and its state
+            const room = new Room(HIKES, test.client, ME, { timelineSupport: true });
+            room.currentState.setStateEvents(
+                [...hikes.currentState.events.values()].flatMap((byKey) => [...byKey.values()]),
+            );
+            room.updateMyMembership(KnownMembership.Join);
+            test.rooms.set(HIKES, room);
+            hikes = room;
+            createVm();
+            const before = hikes.currentState;
+
+            hikes.resetLiveTimeline("back", "forward");
+            expect(hikes.currentState).not.toBe(before);
+            updateRoomState(test, hikes, [
+                stateEvent(HIKES, EventType.RoomPowerLevels, "", { users: { [ME]: 50 }, state_default: 100 }),
+            ]);
+
+            expect(vm.getSnapshot().createLabel).toBeUndefined();
         });
     });
 

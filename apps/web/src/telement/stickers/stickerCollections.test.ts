@@ -159,6 +159,57 @@ describe("recent and favorite stickers", () => {
         });
     });
 
+    describe("while writes wait for their sync", () => {
+        /** Holds each write until it is let through, as the client resolves it only once it syncs back. */
+        const holdWrites = (): (() => Promise<void>) => {
+            const held: Array<() => void> = [];
+            vi.mocked(client.setAccountData).mockImplementation(async (type, content) => {
+                await new Promise<void>((resolve) => held.push(resolve));
+                setList(type, content);
+                return {};
+            });
+            let released = 0;
+            return async () => {
+                await vi.waitFor(() => expect(held.length).toBeGreaterThan(released));
+                held[released++]();
+            };
+        };
+
+        it("keeps every sticker sent in a row in Recent", async () => {
+            const release = holdWrites();
+
+            const sent = Promise.all([addRecentSticker(client, entry("a")), addRecentSticker(client, entry("b"))]);
+            await release();
+            await release();
+            await sent;
+
+            expect(urls(getRecentStickers(client))).toEqual(["b", "a"]);
+        });
+
+        it("adds a favorite asked for twice once, and keeps another added meanwhile", async () => {
+            const release = holdWrites();
+
+            const added = Promise.all([
+                addFavoriteSticker(client, entry("a")),
+                addFavoriteSticker(client, entry("a")),
+                addFavoriteSticker(client, entry("b")),
+            ]);
+            for (let i = 0; i < 3; i++) await release();
+            await added;
+
+            expect(urls(getFavoriteStickers(client))).toEqual(["b", "a"]);
+        });
+
+        it("goes on with the next write when one fails", async () => {
+            vi.mocked(client.setAccountData).mockRejectedValueOnce(new Error("offline"));
+
+            await expect(addRecentSticker(client, entry("a"))).rejects.toThrow("offline");
+            await addRecentSticker(client, entry("b"));
+
+            expect(urls(getRecentStickers(client))).toEqual(["b"]);
+        });
+    });
+
     describe("moveStickerSources", () => {
         type PackPlace = { roomId: string; stateKey: string };
         const from: PackPlace = { roomId: "!old:example.org", stateKey: "pets" };

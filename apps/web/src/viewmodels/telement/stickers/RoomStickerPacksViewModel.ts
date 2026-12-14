@@ -61,8 +61,9 @@ export class RoomStickerPacksViewModel
         this.store = ImagePackStore.of(props.client);
         this.update();
         this.disposables.trackListener(this.store, ImagePackStoreEvent.Update, this.update);
-        // Power levels and memberships change who may change the packs
-        this.disposables.trackListener(props.room.currentState, RoomStateEvent.Update, this.update);
+        // Power levels and memberships change who may change the packs. The room passes on its current state's
+        // updates, also once a new live timeline replaces that state.
+        this.disposables.trackListener(props.room, RoomStateEvent.Update, this.update);
     }
 
     private item(pack: ImagePack, status: StickerPackStatus): StickerPackListItem {
