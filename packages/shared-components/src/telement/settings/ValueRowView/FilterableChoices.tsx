@@ -21,6 +21,7 @@ import { MenuScrollArea } from "@vector-im/compound-web";
 
 import { _t } from "../../../core/i18n/i18n";
 import { SearchFieldView } from "../../core/SearchFieldView";
+import { searchWords } from "../../core/searchText";
 import { filterChoices } from "./filterChoices";
 import { ValueRowMenuItem } from "./ValueRowMenuItem";
 import styles from "./ValueRowView.module.css";
@@ -47,9 +48,14 @@ interface FilterableChoicesProps {
     onClose: () => void;
 }
 
+/** Whether the query filters the list: one of only spaces or punctuation leaves it whole. */
+function filters(query: string): boolean {
+    return searchWords(query).length > 0;
+}
+
 /** Where the highlight starts: on the current choice in the whole list, on the first match once it is filtered. */
 function startIndex(choices: ValueRowChoice[], query: string): number {
-    if (query !== "") return 0;
+    if (filters(query)) return 0;
     return Math.max(
         choices.findIndex(({ checked }) => checked),
         0,
@@ -88,7 +94,7 @@ export function FilterableChoices({ choices, onClose }: Readonly<FilterableChoic
     useLayoutEffect(() => {
         const list = listRef.current;
         if (!list) return;
-        const current = query === "" ? list.querySelector<HTMLElement>("[aria-checked='true']") : null;
+        const current = filters(query) ? null : list.querySelector<HTMLElement>("[aria-checked='true']");
         list.scrollTop = current ? current.offsetTop - (list.clientHeight - current.offsetHeight) / 2 : 0;
     }, [query]);
 

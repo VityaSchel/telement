@@ -5,7 +5,15 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import React, {
+    type JSX,
+    type KeyboardEvent,
+    type RefObject,
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from "react";
 import classNames from "classnames";
 import { Menu } from "@vector-im/compound-web";
 import ChevronDownIcon from "@vector-im/compound-design-tokens/assets/web/icons/chevron-down";
@@ -109,6 +117,15 @@ export function ValueRowView({ vm, className }: Readonly<ValueRowViewProps>): JS
         useViewModel(vm);
     const [open, setOpen] = useState(false);
     const editing = customValue !== undefined;
+    const triggerRef = useRef<HTMLButtonElement>(null);
+    const returnFocusRef = useRef(false);
+
+    // The row replaces the field, so it takes the focus back after Enter or Escape, but not after a click away
+    useLayoutEffect(() => {
+        if (editing || !returnFocusRef.current) return;
+        returnFocusRef.current = false;
+        triggerRef.current?.focus();
+    }, [editing]);
 
     const start = (
         <>
@@ -135,7 +152,7 @@ export function ValueRowView({ vm, className }: Readonly<ValueRowViewProps>): JS
         return (
             <div className={rowClassName} data-settings-row="">
                 {start}
-                <CustomValueField vm={vm} label={label} value={customValue} />
+                <CustomValueField vm={vm} label={label} value={customValue} returnFocusRef={returnFocusRef} />
             </div>
         );
     }
@@ -174,7 +191,12 @@ export function ValueRowView({ vm, className }: Readonly<ValueRowViewProps>): JS
             // Aligned with the value at the row's end
             align="end"
             trigger={
-                <button type="button" className={classNames(rowClassName, rowStyles.interactive)} data-settings-row="">
+                <button
+                    ref={triggerRef}
+                    type="button"
+                    className={classNames(rowClassName, rowStyles.interactive)}
+                    data-settings-row=""
+                >
                     {start}
                     <span className={rowStyles.end}>
                         <span className={rowStyles.value}>{value}</span>
@@ -194,8 +216,17 @@ export function ValueRowView({ vm, className }: Readonly<ValueRowViewProps>): JS
     );
 }
 
+/** Props for {@link CustomValueField}. */
+interface CustomValueFieldProps {
+    vm: ValueRowViewModel;
+    label: string;
+    value: string;
+    /** Set when Enter or Escape leaves the field, for the row to take the focus back. */
+    returnFocusRef: RefObject<boolean>;
+}
+
 /** The field that takes the row's value's place while the user types one of their own. */
-function CustomValueField({ vm, label, value }: { vm: ValueRowViewModel; label: string; value: string }): JSX.Element {
+function CustomValueField({ vm, label, value, returnFocusRef }: Readonly<CustomValueFieldProps>): JSX.Element {
     const inputRef = useRef<HTMLInputElement>(null);
     // Set when Escape left the field, so that losing focus then doesn't apply what it held
     const cancelled = useRef(false);
@@ -209,11 +240,13 @@ function CustomValueField({ vm, label, value }: { vm: ValueRowViewModel; label: 
     const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
         if (event.key === "Enter") {
             event.preventDefault();
+            returnFocusRef.current = true;
             // Applied on blur, so that a dialog the change opens can't blur the field into applying it twice
             inputRef.current?.blur();
         } else if (event.key === "Escape") {
             event.preventDefault();
             event.stopPropagation();
+            returnFocusRef.current = true;
             cancelled.current = true;
             vm.cancelCustom();
         }

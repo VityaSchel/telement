@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React from "react";
+import React, { type JSX } from "react";
 import { composeStories } from "@storybook/react-vite";
 import userEvent from "@testing-library/user-event";
 import { userEvent as pointer } from "vitest/browser";
@@ -104,9 +104,9 @@ describe("ValueRowView", () => {
         expect(vm.startCustom).toHaveBeenCalled();
     });
 
-    it("replaces the value with a focused field, applying it on Enter", async () => {
+    it("replaces the value with a focused field, applying it on Enter and giving the focus back to the row", async () => {
         const vm = rowViewModel({ customLabel: "Custom…", customValue: "75" });
-        render(<ValueRowView vm={vm} />);
+        const { rerender } = render(<ValueRowView vm={vm} />);
         const field = screen.getByRole("spinbutton", { name: "Send messages" });
 
         await vi.waitFor(() => expect(field).toHaveFocus());
@@ -119,12 +119,16 @@ describe("ValueRowView", () => {
         await userEvent.keyboard("{Enter}");
         expect(vm.commitCustom).toHaveBeenCalledTimes(1);
         expect(vm.cancelCustom).not.toHaveBeenCalled();
+
+        // The view model ends the editing as it applies the value
+        rerender(<ValueRowView vm={rowViewModel({ customLabel: "Custom…" })} />);
+        expect(screen.getByRole("button")).toHaveFocus();
     });
 
-    it("leaves the field without applying it on Escape, which goes no further", async () => {
+    it("leaves the field without applying it on Escape, which goes no further, giving the focus back to the row", async () => {
         const vm = rowViewModel({ customLabel: "Custom…", customValue: "75" });
         const onKeyDown = vi.fn();
-        render(
+        const { rerender } = render(
             <div onKeyDown={onKeyDown}>
                 <ValueRowView vm={vm} />
             </div>,
@@ -138,6 +142,31 @@ describe("ValueRowView", () => {
         expect(vm.cancelCustom).toHaveBeenCalledTimes(1);
         expect(vm.commitCustom).not.toHaveBeenCalled();
         expect(onKeyDown).not.toHaveBeenCalled();
+
+        rerender(
+            <div onKeyDown={onKeyDown}>
+                <ValueRowView vm={rowViewModel({ customLabel: "Custom…" })} />
+            </div>,
+        );
+        expect(screen.getByRole("button")).toHaveFocus();
+    });
+
+    it("leaves the focus where the user clicked when the field loses it", async () => {
+        const vm = rowViewModel({ customLabel: "Custom…", customValue: "75" });
+        const view = (rowVm: typeof vm): JSX.Element => (
+            <>
+                <ValueRowView vm={rowVm} />
+                <input aria-label="Elsewhere" />
+            </>
+        );
+        const { rerender } = render(view(vm));
+        await vi.waitFor(() => expect(screen.getByRole("spinbutton")).toHaveFocus());
+
+        await userEvent.click(screen.getByRole("textbox", { name: "Elsewhere" }));
+        expect(vm.commitCustom).toHaveBeenCalledTimes(1);
+
+        rerender(view(rowViewModel({ customLabel: "Custom…" })));
+        expect(screen.getByRole("textbox", { name: "Elsewhere" })).toHaveFocus();
     });
 
     it("shows a value that can't be changed without a chevron or a menu", async () => {
@@ -394,6 +423,12 @@ describe("ValueRowView", () => {
             expect(
                 Math.abs(middle(current.getBoundingClientRect()) - middle(list().getBoundingClientRect())),
             ).toBeLessThanOrEqual(1);
+
+            // Spaces alone leave the whole list, and the highlight and the scroll with it
+            const scrollTop = list().scrollTop;
+            await pointer.fill(pill(), " ");
+            expect(highlighted()).toEqual(["America/Somewhere/Zone_20"]);
+            expect(list().scrollTop).toBe(scrollTop);
 
             await pointer.fill(pill(), "zone");
             expect(highlighted()).toEqual(["America/Somewhere/Zone_00"]);
