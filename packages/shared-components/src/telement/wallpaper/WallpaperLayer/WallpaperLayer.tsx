@@ -52,7 +52,12 @@ function useGradient(
     }, [canvas, colors]);
 
     useEffect(() => {
-        if (!colors || phase.current === step) return;
+        // Without a gradient the phase keeps up with the steps, so a gradient chosen later starts where they are
+        if (!colors) {
+            phase.current = step;
+            return;
+        }
+        if (phase.current === step) return;
         const from = phase.current;
         const start = performance.now();
         let frame = requestAnimationFrame(function move(now: number): void {

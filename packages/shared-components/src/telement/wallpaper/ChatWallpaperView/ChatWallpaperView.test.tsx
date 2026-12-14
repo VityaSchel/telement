@@ -150,4 +150,15 @@ describe("ChatWallpaperView", () => {
         expect(canvasPixels(look)).toEqual(gradientAt(2));
         expect(vi.getTimerCount()).toBe(0);
     });
+
+    it("starts a colored wallpaper chosen after Pattern only at the step reached meanwhile, without moving", () => {
+        vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"] });
+        const vm = new TestChatWallpaperViewModel({ preset: "pattern" });
+        renderInTimeline(vm);
+
+        vm.update({ step: 3 });
+        vm.update({ preset: "blue" });
+        expect(canvasPixels(shownLook())).toEqual(gradientAt(3));
+        expect(vi.getTimerCount()).toBe(0);
+    });
 });

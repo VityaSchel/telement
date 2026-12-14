@@ -34,8 +34,11 @@ Please see LICENSE files in the repository root for full details.
     pointer-events: none;
 }
 
-/* The hairline keeps a pale preview apart from the card */
+/* The page's color is the timeline's, not the settings card's that holds the picker. The hairline keeps a pale preview
+   apart from the card. */
 .preview {
+    --cpd-color-bg-canvas-default: var(--cpd-color-theme-bg);
+
     position: relative;
     display: grid;
     place-items: center;

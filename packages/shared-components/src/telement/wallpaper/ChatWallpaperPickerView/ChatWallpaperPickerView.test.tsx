@@ -140,4 +140,20 @@ describe("ChatWallpaperPickerView", () => {
             looks.filter((look) => getComputedStyle(look).display !== "none").map((look) => look.dataset.scheme),
         ).toEqual(["dark"]);
     });
+
+    it("previews on the timeline's page color, not that of the card it is in", () => {
+        document.body.classList.add("cpd-theme-dark");
+        render(
+            <div style={{ ["--cpd-color-bg-canvas-default" as string]: "rgb(1, 2, 3)" }}>
+                <ChatWallpaperPickerView vm={new TestPickerViewModel("blue")} />
+            </div>,
+        );
+        const page = tokenColor("--cpd-color-theme-bg");
+        const cover = preview("blue").querySelector("[data-scheme=dark] > div")!;
+        const ink = preview("pattern").querySelector("[data-scheme=dark]")!;
+
+        expect(getComputedStyle(preview("none")).backgroundColor).toBe(page);
+        expect(getComputedStyle(cover).backgroundColor).toBe(page);
+        expect(getComputedStyle(ink).backgroundColor).toBe(page);
+    });
 });
