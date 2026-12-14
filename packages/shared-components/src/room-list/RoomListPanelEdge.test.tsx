@@ -115,11 +115,12 @@ describe("Room list panel content edge", () => {
 
     it("puts the search field on the content edge", () => {
         const panel = renderInPanel(<Search />);
-        const buttons = [...screen.getByTestId("room-list-search").querySelectorAll("button")];
+        const field = screen.getByRole("combobox");
+        const explore = screen.getByRole("button", { name: "Explore rooms" });
 
-        expect(rect(buttons[0]).left - panel.left).toBe(EDGE);
-        expect(panel.right - rect(buttons.at(-1)!).right).toBe(EDGE);
-        expect(rect(buttons[0]).height).toBe(36);
+        expect(rect(field).left - panel.left).toBe(EDGE);
+        expect(rect(field).height).toBe(36);
+        expect(panel.right - rect(explore).right).toBe(EDGE);
     });
 
     it("makes the filters 28px chips on the content edge, four of them fitting at the default width", () => {
