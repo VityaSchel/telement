@@ -9,6 +9,7 @@ import { type MatrixEvent } from "matrix-js-sdk/src/matrix";
 
 import { type TimelineRenderingType } from "../../contexts/RoomContext";
 import { type ActionPayload } from "../../dispatcher/payloads";
+import shouldHideEvent from "../../shouldHideEvent";
 import { isContentActionable } from "../../utils/EventUtils";
 
 /**
@@ -27,9 +28,9 @@ export interface WalkReplyTargetPayload extends ActionPayload {
 }
 
 /**
- * Finds the message to reply to before or after the current one, among those one can reply to. Going back with no reply
- * starts from the newest; going forward past the newest stops replying (`null`). `undefined` means there's nothing to
- * do.
+ * Finds the message to reply to before or after the current one, among those the timeline shows and one can reply to,
+ * so edits and poll ends are skipped. Going back with no reply starts from the newest; going forward past the newest
+ * stops replying (`null`). `undefined` means there's nothing to do.
  *
  * @param events - The timeline's events, oldest first.
  * @param currentEventId - The message replied to now, if any.
@@ -39,7 +40,8 @@ export function findReplyTarget(
     currentEventId: string | undefined,
     direction: WalkReplyTargetPayload["direction"],
 ): MatrixEvent | null | undefined {
-    const messages = events.filter(isContentActionable);
+    // Actionable first, so hiding isn't checked for every membership event on each key press
+    const messages = events.filter((event) => isContentActionable(event) && !shouldHideEvent(event));
     const current = messages.findIndex((event) => event.getId() === currentEventId);
     if (direction === "previous") {
         return current === -1 ? messages.at(-1) : messages[current - 1];

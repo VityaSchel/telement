@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import { describe, expect, it } from "vitest";
-import { EventType, MatrixEvent, MsgType } from "matrix-js-sdk/src/matrix";
+import { EventType, M_POLL_END, MatrixEvent, MsgType, RelationType } from "matrix-js-sdk/src/matrix";
 
 import { findReplyTarget, replyWalkEventId } from "./replyWalk";
 
@@ -59,6 +59,31 @@ describe("findReplyTarget", () => {
 
     it("starts from the newest message when the one replied to isn't in the timeline", () => {
         expect(idOf(findReplyTarget(events, "$elsewhere", "previous"))).toBe("$third");
+    });
+
+    it("skips edits and poll ends, which the timeline doesn't show", () => {
+        const edit = new MatrixEvent({
+            type: EventType.RoomMessage,
+            event_id: "$edit",
+            room_id: "!room:server",
+            sender: "@alice:server",
+            content: {
+                "msgtype": MsgType.Text,
+                "body": "* edited",
+                "m.relates_to": { rel_type: RelationType.Replace, event_id: "$second" },
+            },
+        });
+        const pollEnd = new MatrixEvent({
+            type: M_POLL_END.name,
+            event_id: "$pollEnd",
+            room_id: "!room:server",
+            sender: "@alice:server",
+            content: { "m.relates_to": { rel_type: RelationType.Reference, event_id: "$poll" } },
+        });
+        const withHidden = [...events, edit, pollEnd];
+
+        expect(idOf(findReplyTarget(withHidden, undefined, "previous"))).toBe("$third");
+        expect(findReplyTarget(withHidden, "$third", "next")).toBeNull();
     });
 
     it("finds nothing in a timeline without messages", () => {
