@@ -61,6 +61,6 @@ export const MOCK_GIF_TABS: GifPickerTab[] = [
     { id: "emoji:cry", kind: "emoji", label: "cry", emoji: "😭" },
     { id: "emoji:party", kind: "emoji", label: "party", emoji: "🥳" },
     { id: "emoji:fire", kind: "emoji", label: "fire", emoji: "🔥" },
-    { id: "emoji:wow", kind: "emoji", label: "wow", emoji: "😮" },
     { id: "emoji:thank you", kind: "emoji", label: "thank you", emoji: "🙏" },
+    { id: "emoji:wow", kind: "emoji", label: "wow", emoji: "😮" },
 ];

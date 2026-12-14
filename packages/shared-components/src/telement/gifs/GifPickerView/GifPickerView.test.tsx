@@ -152,6 +152,21 @@ describe("GifPickerView", () => {
         expect(vm.submitSearch).not.toHaveBeenCalled();
     });
 
+    it("names the GIF the arrows mark from the search field to screen readers, and none before", async () => {
+        renderPicker();
+        const first = await gifButton("GIF 1");
+        const search = screen.getByRole("textbox", { name: "Search GIFs" });
+
+        await userEvent.click(search);
+        expect(search).not.toHaveAttribute("aria-activedescendant");
+
+        await userEvent.keyboard("[ArrowDown]");
+        expect(search).toHaveFocus();
+        expect(search).toHaveAttribute("aria-activedescendant", first.id);
+        await userEvent.keyboard("[ArrowRight]");
+        expect(search).toHaveAttribute("aria-activedescendant", (await gifButton("GIF 2")).id);
+    });
+
     it("moves through the grid with the arrow keys, down from the strip, and sends with Enter", async () => {
         const { vm } = renderPicker();
         await gifButton("GIF 1");
@@ -175,7 +190,7 @@ describe("GifPickerView", () => {
         expect(within(strip).getByRole("tab", { name: "laugh" })).toHaveFocus();
         expect(vm.selectTab).toHaveBeenLastCalledWith("emoji:laugh");
         await userEvent.keyboard("[End]");
-        expect(within(strip).getByRole("tab", { name: "thank you" })).toHaveFocus();
+        expect(within(strip).getByRole("tab", { name: "wow" })).toHaveFocus();
         await userEvent.keyboard("[Home]");
         expect(within(strip).getByRole("tab", { name: "Your GIFs" })).toHaveFocus();
     });
