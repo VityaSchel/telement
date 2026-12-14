@@ -63,6 +63,9 @@ const APP_STYLES =
     joinRuleSettingsStyles +
     compoundOverrides;
 
+/** Compound's own menu class, so that a menu drawn with it has Compound's own rules for Telement's to beat. */
+const COMPOUND_MENU_CLASS = compoundStyles.match(/\.(_menu_[\da-z]+_\d+)\s*\{/)![1];
+
 /**
  * Every kind of floating surface: a legacy menu, the server picker's menu, the autocomplete, a dropdown, a dialog and a
  * Compound menu, with the dividers between their groups or under their title.
@@ -85,16 +88,13 @@ const FLOATING_SURFACES = `
     </div>
     <ul class="mx_Dropdown_menu" data-surface="dropdown"></ul>
     <div class="mx_Dialog" data-surface="dialog"></div>
-    <div class="_menu_1x5h1_8" role="menu" data-surface="compound menu">
+    <div class="${COMPOUND_MENU_CLASS}" role="menu" data-surface="compound menu">
         ${renderToStaticMarkup(createElement(MenuTitle, { title: "Title" }))}
     </div>
 `;
 
 const icon = (Icon: typeof ReactionIcon, className?: string): string =>
     renderToStaticMarkup(createElement(Icon, { className }));
-
-/** Compound's own menu class, so that a menu drawn with it has Compound's shadow for Telement's to replace. */
-const COMPOUND_MENU_CLASS = compoundStyles.match(/\.(_menu_[\da-z]+_\d+)\s*\{/)![1];
 
 /** Compound's menu shadow, which light themes keep, and the much darker one menus have in dark themes. */
 const FLOATING_SHADOW = {

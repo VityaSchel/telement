@@ -96,6 +96,7 @@ describe("Compound's menus", () => {
         root?.unmount();
         root = undefined;
         document.body.innerHTML = "";
+        delete document.documentElement.dataset.whatintent;
     });
 
     it("insets the items 4px from the menu's edge as 32px rows, rounded concentrically with its corners", async () => {
@@ -274,7 +275,6 @@ describe("Compound's menus", () => {
         expect(file.matches(":focus-visible")).toBe(true);
         expect(getComputedStyle(file).outlineStyle).toBe("none");
         expect(getComputedStyle(file).backgroundColor).toBe(rest);
-        delete document.documentElement.dataset.whatintent;
     });
 
     it("leaves menus with a layout of their own to it", async () => {
