@@ -5,6 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
+import { TARGETS } from "../native.ts";
+
 /** Where the sources of a package that contains Rust code are, and what it's built for. */
 export interface RustPackage {
     /** Repository on GitHub, for a package of others. */
@@ -29,13 +31,8 @@ const NATIVE_TARGETS = [
     "x86_64-pc-windows-msvc",
 ];
 
-/** The targets of telement-media, which Desktop ships: see telement/native.ts. */
-const MEDIA_HELPER_TARGETS = [
-    "aarch64-apple-darwin",
-    "x86_64-apple-darwin",
-    "x86_64-pc-windows-gnu",
-    "x86_64-unknown-linux-musl",
-];
+/** The targets of telement-media, which Desktop ships. */
+const MEDIA_HELPER_TARGETS = Object.values(TARGETS).map(({ triple }) => triple);
 
 /** The crate of Desktop's media helper, which isn't a package, by its name in Cargo.toml. */
 export const MEDIA_HELPER_CRATE = "telement-media";
@@ -48,7 +45,7 @@ export const rustPackages: Record<string, RustPackage> = {
         manifest: "Cargo.toml",
         targets: WASM_TARGETS,
     },
-    // Its repository has no lock file, so these are the versions of the crates that cargo would choose today
+    // Its repository has no lock file, so crates.json has the crate versions cargo chose when crates.ts last ran
     "@matrix-org/seshat": {
         repository: "matrix-org/seshat",
         manifest: "seshat-node/Cargo.toml",

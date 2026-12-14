@@ -18,7 +18,7 @@ const TOLERANCE = 1;
  * how many fit depends on the window and on the font size.
  * @param pre - The block's `pre` element, collapsed or expanded.
  */
-export function isCollapsible(pre: HTMLElement): boolean {
+function isCollapsible(pre: HTMLElement): boolean {
     const { paddingBlockStart, paddingBlockEnd } = getComputedStyle(pre);
     const codeHeight = pre.scrollHeight - parseFloat(paddingBlockStart) - parseFloat(paddingBlockEnd);
     const collapsedHeight = document.documentElement.clientHeight * COLLAPSED_HEIGHT_SHARE;

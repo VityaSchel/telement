@@ -25,7 +25,7 @@ import { IconButton } from "@vector-im/compound-web";
 
 import { _t } from "../../../core/i18n/i18n";
 import { type ViewModel, useViewModel } from "../../../core/viewmodel";
-import { Avatar } from "../../core/Avatar";
+import { ViewerSender } from "../ViewerSender";
 import styles from "./DocumentLightboxView.module.css";
 
 export interface DocumentLightboxViewSnapshot {
@@ -193,10 +193,6 @@ export function DocumentLightboxView({
         vm.onPageInputCancel();
     };
 
-    const avatar = senderName ? (
-        <Avatar className={styles.avatar} id={senderId ?? ""} name={senderName} src={senderAvatarUrl} size="32px" />
-    ) : null;
-
     return (
         <div
             className={classNames(highContrast ? "cpd-theme-dark-hc" : "cpd-theme-dark", styles.root, className)}
@@ -211,29 +207,17 @@ export function DocumentLightboxView({
             <div className={styles.topBar}>
                 {/* Kept without a sender too, so that the title stays in the middle */}
                 <div className={styles.sender}>
-                    {avatar &&
-                        (canViewSender ? (
-                            <button
-                                type="button"
-                                className={styles.avatarButton}
-                                aria-label={_t("telement|video_lightbox|view_profile")}
-                                onClick={vm.onSenderClick}
-                            >
-                                {avatar}
-                            </button>
-                        ) : (
-                            avatar
-                        ))}
                     {senderName && (
-                        <div className={styles.senderText}>
-                            <span className={styles.senderName}>{senderName}</span>
-                            {dateLabel && (
-                                // A kind, as Compound's links carry, keeps the app's link color off the date's own
-                                <a className={styles.date} data-kind="primary" href={dateHref} onClick={vm.onDateClick}>
-                                    {dateLabel}
-                                </a>
-                            )}
-                        </div>
+                        <ViewerSender
+                            senderName={senderName}
+                            senderId={senderId ?? ""}
+                            senderAvatarUrl={senderAvatarUrl}
+                            canViewSender={canViewSender}
+                            dateLabel={dateLabel}
+                            dateHref={dateHref}
+                            onSenderClick={vm.onSenderClick}
+                            onDateClick={vm.onDateClick}
+                        />
                     )}
                 </div>
                 <div className={styles.title} id={titleId}>

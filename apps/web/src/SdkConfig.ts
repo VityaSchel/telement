@@ -13,6 +13,7 @@ import { type DeepReadonly } from "shared-types";
 import { SnakedObject } from "./utils/SnakedObject";
 import { type IConfigOptions, type ConfigOptions } from "./IConfigOptions";
 import { isObject, objectClone } from "./utils/objects";
+import { TELEMENT_SOURCE_URL } from "./telement/sourceUrl";
 
 // see element-web config.md for docs, or the IConfigOptions interface for dev docs
 export const DEFAULTS = {
@@ -45,7 +46,7 @@ export const DEFAULTS = {
     desktopBuilds: {
         available: true,
         logo: "vector-icons/1024.png",
-        url: "https://git.hloth.dev/valegram/telement",
+        url: TELEMENT_SOURCE_URL,
     },
 
     feedback: {
@@ -57,11 +58,11 @@ export const DEFAULTS = {
     desktop_builds: {
         available: true,
         logo: "vector-icons/1024.png",
-        url: "https://git.hloth.dev/valegram/telement",
-        url_macos: "https://git.hloth.dev/valegram/telement",
-        url_win64: "https://git.hloth.dev/valegram/telement",
-        url_win64arm: "https://git.hloth.dev/valegram/telement",
-        url_linux: "https://git.hloth.dev/valegram/telement",
+        url: TELEMENT_SOURCE_URL,
+        url_macos: TELEMENT_SOURCE_URL,
+        url_win64: TELEMENT_SOURCE_URL,
+        url_win64arm: TELEMENT_SOURCE_URL,
+        url_linux: TELEMENT_SOURCE_URL,
     },
     mobile_builds: {
         ios: "https://apps.apple.com/app/element-x-secure-chat-call/id1631335820",

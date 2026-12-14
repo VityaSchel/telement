@@ -6,6 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import MatrixToPermalinkConstructor from "../../utils/permalinks/MatrixToPermalinkConstructor";
+import { mxcUrl } from "../json";
 import { PACK_SNAPSHOT_FIELD } from "./imagePackEvents";
 
 /**
@@ -37,7 +38,7 @@ export function buildPackLink({ roomId, via, snapshot }: PackLink): string {
 export function readPackLinkSnapshot(query: URLSearchParams | Record<string, unknown> | undefined): string | undefined {
     const value =
         query instanceof URLSearchParams ? query.get(PACK_LINK_SNAPSHOT_PARAM) : query?.[PACK_LINK_SNAPSHOT_PARAM];
-    return typeof value === "string" && value.startsWith("mxc://") ? value : undefined;
+    return mxcUrl(value);
 }
 
 /**

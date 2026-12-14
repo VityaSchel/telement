@@ -5,6 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
+import { fitWithin, scaleSize } from "../media/fitWithin";
+
 /**
  * The longest side a sticker is shown at, in `info.w` and `info.h`.
  */
@@ -16,7 +18,8 @@ export const MAX_STICKER_DISPLAY_SIDE = 256;
  */
 export function stickerDisplaySize(width: number, height: number): { w: number; h: number } {
     const scale = Math.min(0.5, MAX_STICKER_DISPLAY_SIDE / Math.max(width, height));
-    return { w: Math.max(1, Math.round(width * scale)), h: Math.max(1, Math.round(height * scale)) };
+    const { width: w, height: h } = scaleSize(width, height, scale);
+    return { w, h };
 }
 
 /**
@@ -27,19 +30,12 @@ export const STICKER_FILE_SIDE = 512;
 
 /**
  * A still sticker's file size for an image of this size: scaled, up or down, so that its longest side is
- * {@link STICKER_FILE_SIDE}.
+ * {@link STICKER_FILE_SIDE}. With `upscale` false, it is only scaled down.
  */
-export function stickerFileSize(width: number, height: number): { width: number; height: number } {
-    const scale = STICKER_FILE_SIDE / Math.max(width, height);
-    return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
-}
-
-/**
- * An image's size fitted within `side` on its longest side, never larger than it is.
- */
-export function fitWithin(width: number, height: number, side: number): { width: number; height: number } {
-    const scale = Math.min(1, side / Math.max(width, height));
-    return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+export function stickerFileSize(width: number, height: number, upscale = true): { width: number; height: number } {
+    return upscale
+        ? scaleSize(width, height, STICKER_FILE_SIDE / Math.max(width, height))
+        : fitWithin(width, height, STICKER_FILE_SIDE);
 }
 
 /**

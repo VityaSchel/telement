@@ -69,13 +69,13 @@ describe("Menus holding the emoji picker", () => {
     });
 
     it("rounds the composer drawer's menu around the picker's category tabs and the drawer's tabs", () => {
-        const { menu } = render("mx_TelementComposerDrawer_menu");
+        const { menu } = render("mx_ComposerDrawer_menu");
 
         expect(radii(menu)).toEqual([CATEGORY_TABS_CORNER, CATEGORY_TABS_CORNER, TABS_CORNER, TABS_CORNER]);
     });
 
     it("rounds the reaction menu's bottom corners like its top ones, around the category tabs", () => {
-        const { menu } = render("mx_TelementEmojiPickerMenu");
+        const { menu } = render("mx_EmojiPickerMenu");
 
         expect(radii(menu)).toEqual([
             CATEGORY_TABS_CORNER,
@@ -86,7 +86,7 @@ describe("Menus holding the emoji picker", () => {
     });
 
     it("clips the reaction picker's bottom corners to the menu's inner edge", () => {
-        const { menu, picker } = render("mx_TelementEmojiPickerMenu");
+        const { menu, picker } = render("mx_EmojiPickerMenu");
         const box = menu.getBoundingClientRect();
         const border = parseFloat(getComputedStyle(menu).borderLeftWidth);
         const innerRadius = radii(menu)[3] - border;
@@ -95,7 +95,6 @@ describe("Menus holding the emoji picker", () => {
         // Inside the picker's 4px corner, outside the menu's 26px inner corner
         const x = box.left + border + 6;
         const y = box.bottom - border - 6;
-        expect(Math.hypot(innerRadius - 6, innerRadius - 6)).toBeGreaterThan(innerRadius);
         expect(document.elementFromPoint(x, y)).not.toBe(picker);
         expect(document.elementFromPoint(x + innerRadius, y - innerRadius)).toBe(picker);
     });

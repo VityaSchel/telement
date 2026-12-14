@@ -57,14 +57,7 @@ vi.mock("../../Resend", () => ({
 }));
 
 vi.mock("../../languageHandler", () => ({
-    _t: (key: string) => {
-        switch (key) {
-            case "common|image":
-                return "Image";
-            default:
-                return key;
-        }
-    },
+    _t: (key: string) => key,
     _td: (key: string) => key,
 }));
 

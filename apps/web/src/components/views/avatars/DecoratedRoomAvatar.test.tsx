@@ -132,7 +132,9 @@ describe("DecoratedRoomAvatar", () => {
         function decoration(container: HTMLElement): { cutout: boolean; icon: string | undefined } {
             return {
                 cutout: container.querySelector(".mx_DecoratedRoomAvatar_cutout") !== null,
-                icon: container.querySelector(".mx_DecoratedRoomAvatar_icon")?.className.split(" ").at(-1),
+                icon: [...(container.querySelector(".mx_DecoratedRoomAvatar_icon")?.classList ?? [])].find((c) =>
+                    c.startsWith("mx_DecoratedRoomAvatar_icon_"),
+                ),
             };
         }
 

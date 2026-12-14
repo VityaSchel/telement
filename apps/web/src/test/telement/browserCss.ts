@@ -55,20 +55,24 @@ function substitute(text: string, variables: Map<string, string>): string {
     });
 }
 
+/** Expands the `@mixin` calls in `css`, and those in the mixins' own bodies, leaving unknown mixins as they are. */
+function expandMixins(css: string, mixins: Map<string, Mixin>): string {
+    return css.replace(/@mixin\s+([\w-]+)\s*([^;]*);/g, (call, name: string, list: string) => {
+        const mixin = mixins.get(name);
+        if (!mixin) return call;
+        const values = splitList(list);
+        const parameters = new Map(mixin.parameters.map((parameter, i) => [parameter.slice(1), values[i]]));
+        return expandMixins(substitute(mixin.body, parameters), mixins);
+    });
+}
+
 /**
  * Turns an app stylesheet into CSS a browser test can load: `@mixin`s are expanded and `$variables` substituted, from
  * the stylesheet's own definitions and those of `sources` (such as `_common.pcss` or a theme). The browser does the
  * nesting, and drops whatever else postcss would have handled.
  */
 export function toBrowserCss(pcss: string, ...sources: string[]): string {
-    const mixins = collectMixins(sources);
-    const expanded = pcss.replace(/@mixin\s+([\w-]+)\s*([^;]*);/g, (call, name: string, list: string) => {
-        const mixin = mixins.get(name);
-        if (!mixin) return call;
-        const values = splitList(list);
-        const parameters = new Map(mixin.parameters.map((parameter, i) => [parameter.slice(1), values[i]]));
-        return substitute(mixin.body, parameters);
-    });
+    const expanded = expandMixins(pcss, collectMixins(sources));
 
     const variables = new Map<string, string>();
     for (const source of [...sources, pcss]) {
@@ -92,4 +96,21 @@ export function cornerRadii(element: Element): { x: number; y: number } {
     const scale = Math.min(1, width / (2 * x), height / (2 * y));
     const round = (radius: number): number => Math.round(radius * scale * 100) / 100;
     return { x: round(x), y: round(y) };
+}
+
+/** A CSS module's stylesheet as it applies outside the module, its `:global(…)` selectors as written. */
+export function unglobal(css: string): string {
+    return css.replace(/:global\(([^)]*)\)/g, "$1");
+}
+
+/**
+ * A CSS module's stylesheet with its local class names prefixed by the module's name, as the library build names them,
+ * so that several modules' `.root` don't collide. Selectors in `:global(…)` stay as they are.
+ */
+export function moduleCss(source: string, name: string): string {
+    const globals: string[] = [];
+    return source
+        .replace(/:global\(([^)]*)\)/g, (_match, selector: string) => `@global${globals.push(selector) - 1}@`)
+        .replace(/\.(-?[_a-zA-Z][\w-]*)/g, `.${name}_$1`)
+        .replace(/@global(\d+)@/g, (_match, index: string) => globals[Number(index)]);
 }

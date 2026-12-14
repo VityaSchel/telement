@@ -7,6 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 
+import { isRecord } from "../json";
 import { ImagePackRoomsEventType, type ImagePackRoomsEntry, PACK_ORDER_FIELD } from "./imagePackEvents";
 
 /**
@@ -22,10 +23,6 @@ export interface EnabledPackRef {
     stateKey: string;
     /** Its position among the enabled packs (MSC4377), if it has one. */
     order?: string;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function roomsOf(content: unknown): EnabledRooms {

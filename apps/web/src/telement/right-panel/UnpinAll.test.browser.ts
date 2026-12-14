@@ -42,7 +42,7 @@ function render(theme = "cpd-theme-light", pins = 1, dir = "ltr"): HTMLElement {
         <div class="${theme}" dir="${dir}" style="display: flex; width: 900px; height: 500px; background: var(--cpd-color-bg-canvas-default)">
             <div style="display: flex; flex: 1; flex-direction: column; justify-content: flex-end">
                 <div class="mx_MessageComposer"><div class="mx_MessageComposer_wrapper"><div class="mx_MessageComposer_row">
-                    <div class="mx_TelementAttachButton" style="display: flex; --cpd-icon-button-size: 36px"><svg width="20" height="20"></svg></div>
+                    <div class="mx_AttachButton" style="display: flex; --cpd-icon-button-size: 36px"><svg width="20" height="20"></svg></div>
                     <div class="mx_SendMessageComposer"><div class="mx_BasicMessageComposer"><div class="mx_BasicMessageComposer_input" role="textbox"><div>Hi</div></div></div></div>
                     <div class="mx_MessageComposer_actions"><div class="mx_MessageComposer_button" role="button"><svg></svg></div></div>
                 </div></div></div>

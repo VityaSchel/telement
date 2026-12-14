@@ -10,12 +10,12 @@
 use std::io::{Read, Seek, SeekFrom};
 
 use imgref::ImgVec;
-use rgb::RGBA8;
+use rgb::FromSlice;
 
 use crate::MediaError;
 use crate::animation::TimedFrame;
 
-pub const FRAMES_MAGIC: &[u8; 4] = b"TMF1";
+const FRAMES_MAGIC: &[u8; 4] = b"TMF1";
 const HEADER_LENGTH: u64 = 12;
 
 /// The frames of a raw frames file and the last one's duration.
@@ -50,7 +50,7 @@ pub fn read_frames<R: Read + Seek>(
         let duration = read_duration(&mut input)?;
         let mut bytes = vec![0u8; pixels_length];
         input.read_exact(&mut bytes)?;
-        let pixels = bytes.chunks_exact(4).map(|p| RGBA8::new(p[0], p[1], p[2], p[3])).collect();
+        let pixels = bytes.as_rgba().to_vec();
         Ok((ImgVec::new(pixels, width, height), duration))
     });
     Ok((frames, last_duration))
@@ -69,6 +69,8 @@ fn read_duration<R: Read>(input: &mut R) -> Result<f64, MediaError> {
 #[cfg(test)]
 mod tests {
     use std::io::Cursor;
+
+    use rgb::RGBA8;
 
     use super::*;
     use crate::{GifOptions, encode_gif};

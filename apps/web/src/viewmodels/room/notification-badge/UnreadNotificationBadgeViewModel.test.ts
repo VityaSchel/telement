@@ -77,7 +77,7 @@ describe("UnreadNotificationBadgeViewModel", () => {
 
         setUnreads(0, 2);
 
-        // A mention, which the badge draws in the accent rather than the red of messages that failed to send
+        // A mention: accent, not the unsent red
         expect(vm.getSnapshot()).toMatchObject({
             isHighlight: true,
             isUnsent: false,
@@ -134,7 +134,7 @@ describe("UnreadNotificationBadgeViewModel", () => {
 
         const vm = new UnreadNotificationBadgeViewModel({ room });
 
-        // Red, as the room list's mark for them is
+        // Drawn red, like the room list's unsent mark
         expect(vm.getSnapshot()).toMatchObject({
             shouldRender: true,
             symbol: "!",

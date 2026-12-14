@@ -45,9 +45,7 @@ export class Playback extends EventEmitter implements IDestroyable, PlaybackInte
      */
     public readonly thumbnailWaveform: number[];
 
-    private readonly context: AudioContext;
     private state = PlaybackState.Decoding;
-    private audioBuf?: AudioBuffer;
     private element?: HTMLAudioElement;
     private resampledWaveform: number[];
     private waveformObservable = new SimpleObservable<number[]>();
@@ -68,7 +66,6 @@ export class Playback extends EventEmitter implements IDestroyable, PlaybackInte
         super();
         // Capture the file size early as reading the buffer will result in a 0-length buffer left behind
         this.fileSize = this.buf.byteLength;
-        this.context = createAudioContext();
         this.resampledWaveform = arrayFastResample(seedWaveform ?? DEFAULT_WAVEFORM, PLAYBACK_WAVEFORM_SAMPLES);
         this.thumbnailWaveform = arrayFastResample(seedWaveform ?? DEFAULT_WAVEFORM, THUMBNAIL_WAVEFORM_SAMPLES);
         this.waveformObservable.update(this.resampledWaveform);
@@ -140,8 +137,8 @@ export class Playback extends EventEmitter implements IDestroyable, PlaybackInte
     }
 
     public destroy(): void {
-        // Telement: downstream callers hear where the clip got to before the user triggered an unload, but not that it
-        // stopped: its views went away, the clip didn't end, so the voice message queue mustn't play the next one.
+        // Telement: listeners hear where the clip got to, but not that it stopped: its views went away, the clip didn't
+        // end, so the voice message queue mustn't play the next one.
         this.clock.flagStop();
         this.removeAllListeners();
         this.clock.destroy();
@@ -166,12 +163,8 @@ export class Playback extends EventEmitter implements IDestroyable, PlaybackInte
 
         this.state = PlaybackState.Preparing;
 
-        // Telement: every clip plays through an audio element, which can play it faster while keeping its pitch, as
-        // a buffer played by the audio context can't: that one sounds higher as it goes faster. Clips of up to 5mb are
-        // also decoded, for their waveform. The point where we stop decoding is fairly arbitrary, though we don't
-        // want it to be too low: voice messages want to show a waveform but audio messages do not. Overall, the point
-        // of this is to avoid memory-related issues due to storing a massive audio buffer in memory, as that can
-        // balloon to far greater than the input buffer's byte length.
+        // Telement: every clip plays through an audio element, which keeps its pitch when sped up. Clips up to 5mb are
+        // also decoded for their waveform; larger ones aren't, as the decoded buffer can be far larger than the file.
         if (this.buf.byteLength > 5 * 1024 * 1024) {
             // 5mb
             logger.log("Audio file too large: processing through <audio /> element");
@@ -181,41 +174,45 @@ export class Playback extends EventEmitter implements IDestroyable, PlaybackInte
             element.onerror = deferred.reject;
             element.src = URL.createObjectURL(new Blob([this.buf]));
             await deferred.promise; // make sure the audio element is ready for us
+            this.clock.durationSeconds = element.duration;
         } else {
             // decodeAudioData detaches the buffer it is given, so what the element plays and the copy the fallback
             // needs have to be taken before we call it rather than inside the error handler.
             let playable = new Blob([this.buf]);
             const fallbackBuf = this.buf.slice(0);
+            let audioBuf: AudioBuffer;
+            const context = createAudioContext();
             try {
-                this.audioBuf = await this.context.decodeAudioData(this.buf);
-            } catch (e) {
-                logger.error("Error decoding recording:", e);
-                logger.warn("Trying to re-encode to WAV instead...");
-
                 try {
-                    // This error handler is largely for Safari, which doesn't support Opus/Ogg very well.
-                    const wav = await decodeOgg(fallbackBuf);
-                    playable = new Blob([wav]);
-                    this.audioBuf = await this.context.decodeAudioData(wav);
+                    audioBuf = await context.decodeAudioData(this.buf);
                 } catch (e) {
                     logger.error("Error decoding recording:", e);
-                    throw e;
+                    logger.warn("Trying to re-encode to WAV instead...");
+
+                    try {
+                        // This error handler is largely for Safari, which doesn't support Opus/Ogg very well.
+                        const wav = await decodeOgg(fallbackBuf);
+                        playable = new Blob([wav]);
+                        audioBuf = await context.decodeAudioData(wav);
+                    } catch (e) {
+                        logger.error("Error decoding recording:", e);
+                        throw e;
+                    }
                 }
+            } finally {
+                void context.close();
             }
 
             // Update the waveform to the real waveform once we have channel data to use. We don't
             // exactly trust the user-provided waveform to be accurate...
-            this.resampledWaveform = await PlaybackEncoder.instance.getPlaybackWaveform(
-                this.audioBuf.getChannelData(0),
-            );
+            this.resampledWaveform = await PlaybackEncoder.instance.getPlaybackWaveform(audioBuf.getChannelData(0));
 
             // The decoded length is known, so the element loads while the clip waits to be played
             this.createElement().src = URL.createObjectURL(playable);
+            this.clock.durationSeconds = audioBuf.duration;
         }
 
         this.waveformObservable.update(this.resampledWaveform);
-
-        this.clock.durationSeconds = this.audioBuf?.duration ?? this.element!.duration;
 
         // Signal that we're not decoding anymore. This is done last to ensure the clock is updated for
         // when the downstream callers try to use it.
@@ -254,8 +251,7 @@ export class Playback extends EventEmitter implements IDestroyable, PlaybackInte
     };
 
     /**
-     * The element paused by itself or by something other than this class, such as the keyboard's media keys: the
-     * interface follows it. It also pauses as the clip ends, which the "ended" event handles.
+     * Follows a pause from outside this class, such as the media keys; the end of the clip is handled by onPlaybackEnd.
      */
     private onElementPause = (): void => {
         const element = this.element;

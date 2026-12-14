@@ -17,22 +17,21 @@ import { isEqual } from "lodash";
 
 import { _t } from "../../../languageHandler";
 import SettingsStore from "../../../settings/SettingsStore";
+import { confirmPackDeletion } from "../../../telement/stickers/confirmPackDeletion";
 import {
-    confirmPackDeletion,
     type EnabledPack,
     type ImagePack,
     imagePackKey,
     ImagePackStore,
     ImagePackStoreEvent,
-    ImagePackWriter,
-    moveLegacyPack,
-    removeStickerPack,
-    showStickerToast,
     StickerPackStatus,
-} from "../../../telement/stickers";
+} from "../../../telement/stickers/ImagePackStore";
+import { ImagePackWriter } from "../../../telement/stickers/ImagePackWriter";
+import { moveLegacyPack, removeStickerPack } from "../../../telement/stickers/stickerPackActions";
+import { showShortToast } from "../../../telement/toast/showShortToast";
 import { importStickerZip, STICKER_ZIP_BOT } from "../../../telement/stickers/importStickerZip";
 import { openPackEditor } from "../../../telement/stickers/openPackEditor";
-import { openTelegramImportDialog } from "../../../telement/telegramImport/TelegramImportDialog";
+import { openTelegramImportDialog } from "../../../telement/telegram-import/TelegramImportDialog";
 import PlatformPeg from "../../../PlatformPeg";
 import { openStickerPackSheet } from "../../../telement/stickers/StickerPackSheet";
 import { packIcon } from "./stickerItem";
@@ -154,7 +153,7 @@ export class StickerPacksSettingsViewModel
                 continue;
             }
             const status = this.store.getPackStatus(ref.pack);
-            // A pack the user has a copy of shows as the copy, as in the Stickers tab
+            // As in the Stickers tab: a pack the user has a copy of shows as the copy, and empty packs not at all
             if (status === StickerPackStatus.Added || ref.pack.stickers.length === 0) continue;
             rows.push(this.packRow(ref.pack, status));
         }
@@ -224,7 +223,7 @@ export class StickerPacksSettingsViewModel
                 logger.error("Failed to reorder the sticker packs", e);
                 this.pendingOrder = undefined;
                 if (!this.isDisposed) this.update();
-                showStickerToast(_t("telement|stickers|pack_move_failed"));
+                showShortToast(_t("telement|stickers|pack_move_failed"));
             });
     };
 
@@ -234,10 +233,10 @@ export class StickerPacksSettingsViewModel
         this.snapshot.merge({ busyId: id });
         try {
             await work();
-            showStickerToast(done);
+            showShortToast(done);
         } catch (e) {
             logger.error("Failed to change the sticker packs", e);
-            showStickerToast(failed);
+            showShortToast(failed);
         } finally {
             if (!this.isDisposed) this.snapshot.merge({ busyId: undefined });
         }
@@ -263,7 +262,7 @@ export class StickerPacksSettingsViewModel
         if (row.kind === "legacy") {
             void this.act(
                 id,
-                () => moveLegacyPack(client, pack, _t("telement|stickers|legacy_pack_copy_name")),
+                () => moveLegacyPack(client, pack),
                 _t("telement|stickers|legacy_pack_moved"),
                 _t("telement|stickers|legacy_pack_move_failed"),
             );

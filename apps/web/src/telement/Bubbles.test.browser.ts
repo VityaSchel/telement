@@ -59,20 +59,9 @@ import textualEventStyles from "../../res/css/views/messages/_TextualEvent.pcss?
 import imageReplyBodyStyles from "../../res/css/views/messages/_MImageReplyBody.pcss?raw";
 import stickerBodyStyles from "../../res/css/views/messages/_MStickerBody.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
-import { cornerRadii, toBrowserCss } from "../test/telement/browserCss";
+import { cornerRadii, moduleCss, toBrowserCss, unglobal } from "../test/telement/browserCss";
 import { tokenColor } from "../test/telement/computedStyle";
-
-/**
- * A CSS module with its local class names prefixed by the module's name, as the library build names them, so that
- * several modules' `.root` don't collide. EventTileView's own names stay unprefixed, as the timestamp tests have them.
- */
-function moduleCss(source: string, name: string): string {
-    const globals: string[] = [];
-    return source
-        .replace(/:global\(([^)]*)\)/g, (_match, selector: string) => `@global${globals.push(selector) - 1}@`)
-        .replace(/\.(-?[_a-zA-Z][\w-]*)/g, `.${name}_$1`)
-        .replace(/@global(\d+)@/g, (_match, index: string) => globals[Number(index)]);
-}
+import { baselineOf } from "../test/telement/textMetrics";
 
 const timestamp = '<div class="slotTimestamp"><a class="mx_MessageTimestamp content">12:48</a></div>';
 const plain = (text: string): string => `<div class="mx_EventTile_body translate" dir="auto">${text}</div>`;
@@ -196,8 +185,8 @@ const HIDDEN_VIDEO = `
     <span class="mx_MVideoBody VideoBodyView_root">
         <div class="mx_MVideoBody_container VideoBodyView_container"
             style="width: 240px; max-width: 100%; max-height: 135px; aspect-ratio: 240 / 135">
-            <button type="button" class="VideoBodyView_hiddenButton">
-                <div class="VideoBodyView_hiddenButtonContent">${EYE}<span>Show video</span></div>
+            <button type="button" class="VideoBodyView_hiddenButton ImageBodyView_hiddenButton">
+                <div class="VideoBodyView_hiddenButtonContent ImageBodyView_hiddenButtonContent">${EYE}<span>Show video</span></div>
             </button>
         </div>
     </span>
@@ -252,12 +241,14 @@ const FAILED_PICTURE = `
     </span>
 `;
 
-/** A picture or video with its caption, as MessageEvent's CaptionBody renders them, in a media line. */
+/** Media or a card with the caption whose body markup is `body`, as MessageEvent's CaptionBody renders them. */
+function captionContent(media: string, body: string): string {
+    return `<div class="mx_EventTile_content">${media}<div class="mx_MTextBody mx_EventTile_caption TextualBody_root TextualBody_caption" data-event-layout="bubble">${body}</div></div>`;
+}
+
+/** Media or a card with its caption, as MessageEvent's CaptionBody renders them, in a media line. */
 function captioned(media: string, caption: string, options: TileOptions = {}, body = plain(caption)): string {
-    return tile(
-        `<div class="mx_EventTile_content">${media}<div class="mx_MTextBody mx_EventTile_caption TextualBody_root TextualBody_caption" data-event-layout="bubble">${body}</div></div>`,
-        { ...options, lineClass: "lineMedia" },
-    );
+    return tile(captionContent(media, body), { ...options, lineClass: "lineMedia" });
 }
 
 /** An audio player as AudioPlayerView renders it, in MAudioBody's span. */
@@ -328,11 +319,13 @@ const file = (name: string, buttons = [fileButton("Download")]): string => `
 
 const FILE = file("annual-report.pdf");
 
-const CARDS: Array<[string, string]> = [
+/** The players, which keep a column at their end for the time, unlike a file. */
+const PLAYERS: Array<[string, string]> = [
     ["an audio player", AUDIO],
     ["a voice message", VOICE],
-    ["a file", FILE],
 ];
+
+const CARDS: Array<[string, string]> = [...PLAYERS, ["a file", FILE]];
 
 /** What paints a card of its own outside a bubble: the media body of a player, the tile of a file. */
 function cardOf(line: Element): HTMLElement {
@@ -452,22 +445,24 @@ function textBoxes(element: Element): DOMRect[] {
     return boxes;
 }
 
-/**
- * Where the baseline of an element's last line of text is: an empty inline-block at the end of its text sits on it.
- * The element's children move into a span that holds it, so it is read last.
- */
-function baselineOf(element: Element): number {
-    const text = document.createElement("span");
-    text.append(...element.childNodes);
-    const probe = document.createElement("span");
-    probe.style.cssText = "display: inline-block; width: 0; height: 0";
-    text.append(probe);
-    element.append(text);
-    return probe.getBoundingClientRect().bottom;
-}
-
 function overlaps(a: DOMRect, b: DOMRect): boolean {
     return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+/** Expects the caption under `above` padded like a text bubble's text, the time at the end of its last line. */
+function expectCaptionLikeText(line: HTMLElement, above: DOMRect): void {
+    const bubble = box(line);
+    const caption = textBoxes(line.querySelector(".mx_EventTile_caption")!);
+    const time = timeOf(line);
+
+    // 12px padding plus the body's 1px, as in a text bubble
+    expect(caption[0].left - bubble.left).toBe(13);
+    expect(caption[0].top).toBeGreaterThanOrEqual(above.bottom + 8);
+    expect(bubble.right - time.right).toBe(12);
+    expect(bubble.bottom - time.bottom).toBe(8);
+    expect(caption.some((text) => overlaps(text, time))).toBe(false);
+    expect((time.top + time.bottom) / 2).toBeGreaterThan(caption.at(-1)!.top);
+    expect((time.top + time.bottom) / 2).toBeLessThan(caption.at(-1)!.bottom);
 }
 
 let stylesheet: HTMLStyleElement;
@@ -481,7 +476,7 @@ describe("Bubble layout", () => {
             @layer compound-web { ${compoundStyles} }
             @layer shared-components {
                 ${telementTokens}
-                ${eventTileViewStyles.replace(/:global\(([^)]*)\)/g, "$1")}
+                ${unglobal(eventTileViewStyles)}
                 ${messageTimestampViewStyles}
                 ${moduleCss(imageBodyViewStyles, "ImageBodyView")}
                 ${moduleCss(videoBodyViewStyles, "VideoBodyView")}
@@ -517,6 +512,7 @@ describe("Bubble layout", () => {
     afterEach(async () => {
         await userEvent.unhover(document.body);
         document.body.innerHTML = "";
+        document.documentElement.style.fontSize = "";
     });
 
     describe("media hidden by the media preview setting", () => {
@@ -580,20 +576,11 @@ describe("Bubble layout", () => {
             for (const line of [others, own]) {
                 const frame = box(line.querySelector(".mx_ImageBody_container, .mx_MVideoBody_container")!);
                 const bubble = box(line);
-                const caption = textBoxes(line.querySelector(".mx_EventTile_caption")!);
-                const time = timeOf(line);
 
                 expect(frame.top).toBe(bubble.top);
                 expect(frame.left).toBe(bubble.left);
                 expect(frame.right).toBe(bubble.right);
-                // 12px padding plus the body's 1px, as in a text bubble
-                expect(caption[0].left - bubble.left).toBe(13);
-                expect(caption[0].top).toBeGreaterThanOrEqual(frame.bottom + 8);
-                expect(bubble.right - time.right).toBe(12);
-                expect(bubble.bottom - time.bottom).toBe(8);
-                expect(caption.some((text) => overlaps(text, time))).toBe(false);
-                expect((time.top + time.bottom) / 2).toBeGreaterThan(caption.at(-1)!.top);
-                expect((time.top + time.bottom) / 2).toBeLessThan(caption.at(-1)!.bottom);
+                expectCaptionLikeText(line, frame);
             }
         });
 
@@ -903,48 +890,29 @@ describe("Bubble layout", () => {
             },
         );
 
-        it.each(CARDS.slice(0, 2))(
-            "keep a column at the end of %s for the time, in its bottom corner",
-            (_name, body) => {
-                render(tile(body, { lineClass: "lineMedia" }), tile(body, { own: true, lineClass: "lineMedia" }));
+        it.each(PLAYERS)("keep a column at the end of %s for the time, in its bottom corner", (_name, body) => {
+            render(tile(body, { lineClass: "lineMedia" }), tile(body, { own: true, lineClass: "lineMedia" }));
 
-                for (const line of all(".line")) {
-                    const time = timeOf(line);
-                    const contents = [...line.querySelectorAll(".slotBody *")]
-                        .map(box)
-                        .filter((rect) => rect.width > 0);
+            for (const line of all(".line")) {
+                const time = timeOf(line);
+                const contents = [...line.querySelectorAll(".slotBody *")].map(box).filter((rect) => rect.width > 0);
 
-                    expect(box(line).bottom - time.bottom).toBe(8);
-                    expect(contents.some((rect) => overlaps(rect, time))).toBe(false);
-                }
-            },
-        );
+                expect(box(line).bottom - time.bottom).toBe(8);
+                expect(contents.some((rect) => overlaps(rect, time))).toBe(false);
+            }
+        });
 
         it.each(CARDS)("put the caption of %s in the same bubble, with the time at its end", (_name, body) => {
-            const captioned = (caption: string, own = false): string =>
-                tile(
-                    `<div class="mx_EventTile_content">${body}<div class="mx_MTextBody mx_EventTile_caption TextualBody_root TextualBody_caption" data-event-layout="bubble">${plain(caption)}</div></div>`,
-                    { own, lineClass: "lineMedia" },
-                );
-            render(captioned("The demo from Friday's rehearsal"), captioned("Got it", true));
+            render(captioned(body, "The demo from Friday's rehearsal"), captioned(body, "Got it", { own: true }));
 
             for (const line of all(".line")) {
                 const bubble = box(line);
                 const card = box(cardOf(line));
-                const caption = textBoxes(line.querySelector(".mx_EventTile_caption")!);
-                const time = timeOf(line);
 
                 expect(getComputedStyle(line).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
                 expect(card.left - bubble.left).toBe(8);
                 expect(card.top - bubble.top).toBe(8);
-                // 12px padding plus the body's 1px, as in a text bubble
-                expect(caption[0].left - bubble.left).toBe(13);
-                expect(caption[0].top).toBeGreaterThanOrEqual(card.bottom + 8);
-                expect(bubble.right - time.right).toBe(12);
-                expect(bubble.bottom - time.bottom).toBe(8);
-                expect(caption.some((text) => overlaps(text, time))).toBe(false);
-                expect((time.top + time.bottom) / 2).toBeGreaterThan(caption.at(-1)!.top);
-                expect((time.top + time.bottom) / 2).toBeLessThan(caption.at(-1)!.bottom);
+                expectCaptionLikeText(line, card);
             }
         });
 
@@ -1014,8 +982,7 @@ describe("Bubble layout", () => {
     });
 
     describe("a file bubble", () => {
-        const withCaption = (name: string): string =>
-            `<div class="mx_EventTile_content">${file(name)}<div class="mx_MTextBody mx_EventTile_caption TextualBody_root TextualBody_caption" data-event-layout="bubble">${plain("Ok")}</div></div>`;
+        const withCaption = (name: string): string => captionContent(file(name), plain("Ok"));
 
         /** How many lines the file's name takes before it's cut short to one. */
         function nameLines(line: Element): number {
@@ -1110,17 +1077,13 @@ describe("Bubble layout", () => {
             "puts the time on the baseline of the file's size at the root font size %s",
             (fontSize) => {
                 document.documentElement.style.fontSize = fontSize;
-                try {
-                    render(tile(file("annual-report.pdf"), { lineClass: "lineMedia" }));
-                    const [line] = all(".line");
-                    const time = baselineOf(line.querySelector(".slotTimestamp > *")!);
+                render(tile(file("annual-report.pdf"), { lineClass: "lineMedia" }));
+                const [line] = all(".line");
+                const time = baselineOf(line.querySelector(".slotTimestamp > *")!);
 
-                    expect(
-                        Math.abs(time - baselineOf(line.querySelector(".MediaPreviewComponents_body")!)),
-                    ).toBeLessThanOrEqual(0.5);
-                } finally {
-                    document.documentElement.style.fontSize = "";
-                }
+                expect(
+                    Math.abs(time - baselineOf(line.querySelector(".MediaPreviewComponents_body")!)),
+                ).toBeLessThanOrEqual(0.5);
             },
         );
 
@@ -1184,20 +1147,16 @@ describe("Bubble layout", () => {
         it("keeps the icon centered beside the two lines and the time on the size's line when they outgrow the icon", () => {
             // Element's largest font size, where the name's and the size's lines are taller than the 44px icon
             document.documentElement.style.fontSize = "36px";
-            try {
-                render(tile(file("annual-report.pdf"), { lineClass: "lineMedia" }));
-                const [line] = all(".line");
-                const icon = box(line.querySelector(".MediaPreviewComponents_icon")!);
-                const name = box(line.querySelector(".MediaPreviewComponents_header")!);
-                const size = sizeOf(line).line;
+            render(tile(file("annual-report.pdf"), { lineClass: "lineMedia" }));
+            const [line] = all(".line");
+            const icon = box(line.querySelector(".MediaPreviewComponents_icon")!);
+            const name = box(line.querySelector(".MediaPreviewComponents_header")!);
+            const size = sizeOf(line).line;
 
-                expect(size.bottom - name.top).toBeGreaterThan(icon.height);
-                expect(icon.top - name.top).toBe(size.bottom - icon.bottom);
-                expect(box(line.querySelector(".slotTimestamp")!).bottom).toBe(size.bottom);
-                expect(box(line).bottom - size.bottom).toBe(8);
-            } finally {
-                document.documentElement.style.fontSize = "";
-            }
+            expect(size.bottom - name.top).toBeGreaterThan(icon.height);
+            expect(icon.top - name.top).toBe(size.bottom - icon.bottom);
+            expect(box(line.querySelector(".slotTimestamp")!).bottom).toBe(size.bottom);
+            expect(box(line).bottom - size.bottom).toBe(8);
         });
 
         it.each([
@@ -1301,11 +1260,11 @@ describe("Bubble layout", () => {
             render(lastOfRun([state]));
             const row = document.querySelector(".root")!;
             const band = bandOf(row);
-            const picture = box(row.querySelector(".slotAvatar > *")!);
+            const avatarBox = box(row.querySelector(".slotAvatar > *")!);
 
             expect(getComputedStyle(row, "::before").backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
             // At least the 8px the avatar keeps from the bubble
-            expect(picture.left - band.left).toBeGreaterThanOrEqual(8);
+            expect(avatarBox.left - band.left).toBeGreaterThanOrEqual(8);
             // The bubble stays 40px into the timeline, and the band 1px above and below the row: the bubbles of a run
             // are only 2px apart
             expect(box(row.querySelector(".line")!).left - box(document.querySelector("ol")!).left).toBe(40);
@@ -1317,13 +1276,13 @@ describe("Bubble layout", () => {
             render(lastOfRun(["stateSelected"]));
             const list = document.querySelector("ol")!;
             const row = document.querySelector(".root")!;
-            const picture = row.querySelector(".slotAvatar > *")!;
-            const leftToRight = { list: box(list), band: bandOf(row), picture: box(picture) };
+            const avatarElement = row.querySelector(".slotAvatar > *")!;
+            const leftToRight = { list: box(list), band: bandOf(row), avatar: box(avatarElement) };
 
             list.dir = "rtl";
             const band = bandOf(row);
 
-            expect(band.right - box(picture).right).toBe(leftToRight.picture.left - leftToRight.band.left);
+            expect(band.right - box(avatarElement).right).toBe(leftToRight.avatar.left - leftToRight.band.left);
             expect(box(list).right - band.right).toBe(leftToRight.band.left - leftToRight.list.left);
             expect(band.left - box(list).left).toBe(leftToRight.list.right - leftToRight.band.right);
         });
@@ -1344,10 +1303,10 @@ describe("Bubble layout", () => {
         it("keeps the avatar beside another person's selected bubble in the thread view clear of the band's start", () => {
             renderAt(380, lastOfRun(["stateSelected"], true));
             const row = document.querySelector(".root")!;
-            const picture = box(row.querySelector(".slotAvatar > *")!);
+            const avatarBox = box(row.querySelector(".slotAvatar > *")!);
 
-            expect(picture.width).toBe(32);
-            expect(picture.left - bandOf(row).left).toBeGreaterThanOrEqual(8);
+            expect(avatarBox.width).toBe(32);
+            expect(avatarBox.left - bandOf(row).left).toBeGreaterThanOrEqual(8);
             expect(box(row.querySelector(".line")!).left - box(document.querySelector("ol")!).left).toBe(40);
         });
     });

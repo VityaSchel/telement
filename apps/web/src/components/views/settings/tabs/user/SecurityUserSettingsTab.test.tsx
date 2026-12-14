@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 
 // @vitest-environment happy-dom
 
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "test-utils-rtl";
 import {
     getMockClientWithEventEmitter,
@@ -31,10 +31,10 @@ import defaultDispatcher from "../../../../../dispatcher/dispatcher";
 import { UIFeature } from "../../../../../settings/UIFeature";
 import SettingsStore from "../../../../../settings/SettingsStore";
 import { SettingLevel } from "../../../../../settings/SettingLevel";
-import { type SettingKey } from "../../../../../settings/Settings.tsx";
 import MatrixClientBackedController from "../../../../../settings/controllers/MatrixClientBackedController";
 import { MatrixClientPeg } from "../../../../../MatrixClientPeg";
 import SdkConfig from "../../../../../SdkConfig";
+import { hasModuleClass } from "../../../../../test/telement/moduleClass";
 
 describe("<SecurityUserSettingsTab />", () => {
     const getIgnoredUsers = vi.fn();
@@ -139,12 +139,12 @@ describe("<SecurityUserSettingsTab />", () => {
             const list = accept.parentElement!;
 
             expect([...list.children]).toEqual([accept, reject]);
-            // A list of rows, which the card puts 4px from its edges (ValueRowList)
+            // A list of rows, which the card puts 4px from its edges (SettingsRowList)
             expect(list).toHaveAttribute("data-settings-row");
             expect(list.parentElement).toHaveClass("mx_SettingsSubsection_content");
             expect(list.parentElement!.children).toHaveLength(1);
-            expect(accept.className).toMatch(/(^|\s)_accent_/);
-            expect(reject.className).toMatch(/(^|\s)_critical_/);
+            expect(hasModuleClass(accept, "accent")).toBe(true);
+            expect(hasModuleClass(reject, "critical")).toBe(true);
         });
 
         it("rejects every invite, both rows disabled and a spinner at the end of Reject all's until it is done", async () => {
@@ -192,21 +192,9 @@ describe("<SecurityUserSettingsTab />", () => {
 
             render(getComponent());
 
+            expect(screen.getByRole("heading", { name: "Privacy" })).toBeInTheDocument();
             expect(screen.queryByTestId("discoverySection")).toBeNull();
         });
-    });
-
-    it("does not render the discovery settings if 3pid features are disabled", async () => {
-        const original = SettingsStore.getValue;
-        vi.spyOn(SettingsStore, "getValue").mockImplementation((key, ...rest) =>
-            key === UIFeature.ThirdPartyID ? false : original(key, ...rest),
-        );
-
-        render(getComponent());
-
-        expect(screen.getByRole("heading", { name: "Privacy" })).toBeInTheDocument();
-        expect(screen.queryByTestId("discoverySection")).toBeNull();
-        vi.mocked(SettingsStore.getValue).mockRestore();
     });
 
     it("gathers what you share and what others can show you under Privacy, moved here from Preferences", () => {
@@ -275,17 +263,13 @@ describe("<SecurityUserSettingsTab />", () => {
         };
 
         const mockGetValue = (val: boolean) => {
-            const copyOfGetValueAt = SettingsStore.getValueAt;
-
-            SettingsStore.getValueAt = (
-                level: SettingLevel,
-                name: SettingKey,
-                roomId?: string,
-                isExplicit?: boolean,
-            ) => {
-                if (name === "sendReadReceipts") return val;
-                return copyOfGetValueAt(level, name, roomId, isExplicit);
-            };
+            const original = SettingsStore.getValueAt;
+            const getValueAt = vi
+                .spyOn(SettingsStore, "getValueAt")
+                .mockImplementation((level, name, roomId, isExplicit) =>
+                    name === "sendReadReceipts" ? val : original(level, name, roomId, isExplicit),
+                );
+            onTestFinished(() => getValueAt.mockRestore());
         };
 
         const expectSetValueToHaveBeenCalled = (
@@ -337,7 +321,6 @@ describe("<SecurityUserSettingsTab />", () => {
                 const toggle = getToggle();
 
                 await waitFor(() => expect(toggle).toBeDisabled());
-                console.log(toggle.innerHTML);
                 fireEvent.click(toggle);
                 expect(SettingsStore.setValue).not.toHaveBeenCalled();
             });

@@ -8,28 +8,10 @@ Please see LICENSE files in the repository root for full details.
 import { type Locator, type Page } from "@playwright/test";
 
 import { test, expect } from "../../element-web-test";
-import type { Client } from "../../pages/client";
-import { readSampleFile } from "../../sample-files";
+import { sendVideoNote } from "../video-notes/utils";
+import { sendVoiceMessage } from "../voice-messages/utils";
 
 test.use({ displayName: "Alice", botCreateOpts: { displayName: "Leo" } });
-
-/** A tone, sent as the composer sends a voice message. */
-async function sendVoiceMessage(client: Client, roomId: string, seconds: 8 | 30): Promise<string> {
-    const file = await readSampleFile(`voice-${seconds}sec.ogg`, null);
-    const upload = await client.uploadContent(file, { name: "Voice message.ogg", type: "audio/ogg" });
-    const { event_id: eventId } = await client.sendEvent(roomId, null, "m.room.message", {
-        "body": "Voice message.ogg",
-        "msgtype": "m.audio",
-        "url": upload.content_uri,
-        "info": { mimetype: "audio/ogg", size: file.byteLength, duration: seconds * 1000 },
-        "org.matrix.msc1767.audio": {
-            duration: seconds * 1000,
-            waveform: Array.from({ length: 40 }, (_, i) => 300 + (i % 4) * 200),
-        },
-        "org.matrix.msc3245.voice": {},
-    });
-    return eventId;
-}
 
 function getPlayer(page: Page): Locator {
     return page.getByRole("region", { name: "Player" });
@@ -132,19 +114,10 @@ test.describe("Player", () => {
         app,
         user,
     }) => {
-        expect(user.userId).toBeTruthy();
         const roomId = await app.client.createRoom({ name: "Hike" });
         await app.client.createRoom({ name: "Garden" });
         await app.viewRoomById(roomId);
-        const file = await readSampleFile("5secvid.webm", null);
-        const upload = await app.client.uploadContent(file, { name: "Video message.webm", type: "video/webm" });
-        await app.client.sendEvent(roomId, null, "m.room.message", {
-            "msgtype": "m.video",
-            "body": "Video message.webm",
-            "url": upload.content_uri,
-            "info": { mimetype: "video/webm", w: 512, h: 512, duration: 5000, size: file.byteLength },
-            "org.interferolog.circle": true,
-        });
+        await sendVideoNote(app.client, roomId);
         const timeline = page.getByTestId("timeline");
         await timeline.getByRole("button", { name: "Play video message" }).click();
 
@@ -160,24 +133,25 @@ test.describe("Player", () => {
                         time: video.currentTime,
                     })),
             );
-        await expect.poll(async () => (await playing()).map(({ inTimeline }) => inTimeline)).toEqual([true]);
+        const whereItPlays = async (): Promise<boolean[]> => (await playing()).map(({ inTimeline }) => inTimeline);
+        await expect.poll(whereItPlays).toEqual([true]);
         await expect.poll(async () => (await playing())[0]?.time ?? 0).toBeGreaterThan(0.3);
 
         // In another chat it plays on, floating in a corner, as the pane shows
         await app.viewRoomByName("Garden");
         await expect(page.getByRole("main").getByRole("heading", { name: "Garden" })).toBeVisible();
-        await expect.poll(async () => (await playing()).map(({ inTimeline }) => inTimeline)).toEqual([false]);
+        await expect.poll(whereItPlays).toEqual([false]);
         const inGarden = (await playing())[0].time;
         await expect.poll(async () => (await playing())[0]?.time ?? 0).toBeGreaterThan(inGarden);
         await expect(player.getByRole("button", { name: "Pause" })).toBeVisible();
 
         // Back in its chat, it plays on in its message, from where it got to
         await app.viewRoomById(roomId);
-        await expect.poll(async () => (await playing()).map(({ inTimeline }) => inTimeline)).toEqual([true]);
+        await expect.poll(whereItPlays).toEqual([true]);
         expect((await playing())[0].time).toBeGreaterThan(inGarden);
 
         await player.getByRole("button", { name: "Close player" }).click();
         await expect(player).toHaveCount(0);
-        await expect(page.getByTestId("timeline").getByRole("button", { name: "Play video message" })).toBeVisible();
+        await expect(timeline.getByRole("button", { name: "Play video message" })).toBeVisible();
     });
 });

@@ -22,7 +22,7 @@ exports[`ImageBodyView > matches snapshot for animated-preview story 1`] = `
             src="/static/image-body/install-spinner.png"
           />
           <p
-            class="ImageBodyView-module_gifLabel"
+            class="ImageBodyView-module_gifLabel MediaBadge-module_mediaBadge"
           >
             GIF
           </p>

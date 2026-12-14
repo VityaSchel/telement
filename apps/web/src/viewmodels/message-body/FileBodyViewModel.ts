@@ -51,7 +51,6 @@ export class FileBodyViewModel
         const isEncrypted = props.mediaEventHelper?.media.isEncrypted === true;
 
         const info = {
-            showInfo: true,
             infoLabel: presentableTextForFile(content, _t("common|attachment"), true, true),
             infoTooltip: presentableTextForFile(content, _t("common|attachment"), true),
             infoIcon: FileBodyViewModel.getInfoIcon(content),

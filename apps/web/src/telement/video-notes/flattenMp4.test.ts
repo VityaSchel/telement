@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { flattenMp4 } from "./flattenMp4";
 
@@ -215,7 +215,7 @@ function readChromiumFragments(data: Uint8Array): Map<number, FragmentSample[]> 
     return tracks;
 }
 
-function fixture(name: string): Uint8Array {
+function fixture(name: string): Uint8Array<ArrayBuffer> {
     const file = fileURLToPath(import.meta.resolve(`../../../test/unit-tests/video-notes/${name}`));
     return new Uint8Array(fs.readFileSync(file));
 }
@@ -254,7 +254,7 @@ const u32 = (...values: number[]): Uint8Array => {
 const u64 = (value: number): Uint8Array => u32(Math.floor(value / 2 ** 32), value % 2 ** 32);
 const ascii = (text: string): Uint8Array => new TextEncoder().encode(text);
 
-function makeBox(type: string, ...parts: Uint8Array[]): Uint8Array {
+function makeBox(type: string, ...parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
     const size = parts.reduce((sum, part) => sum + part.length, 8);
     const bytes = new Uint8Array(size);
     bytes.set(u32(size));
@@ -303,7 +303,7 @@ function makeTrak(track: MadeTrack, samplesInMoov: boolean): Uint8Array {
  * `chained`, the first track fragment of each moof says where in the file its data starts, each track fragment has two
  * runs, and no run has a data offset: its data follows the run before it.
  */
-function makeMp4(tracks: MadeTrack[], { chained = false, samplesInMoov = false } = {}): Uint8Array {
+function makeMp4(tracks: MadeTrack[], { chained = false, samplesInMoov = false } = {}): Uint8Array<ArrayBuffer> {
     const ftyp = makeBox("ftyp", ascii("isom"), u32(0x200), ascii("isomiso6mp41"));
     const moov = makeBox(
         "moov",
@@ -317,7 +317,7 @@ function makeMp4(tracks: MadeTrack[], { chained = false, samplesInMoov = false }
     const sampleNumbers = new Map(tracks.map((track) => [track.id, 0]));
     for (let index = 0; index < fragmentCount; index++) {
         const present = tracks.filter((track) => track.fragments[index]);
-        const moofFor = (moofLength: number): Uint8Array => {
+        const moofFor = (moofLength: number): Uint8Array<ArrayBuffer> => {
             let dataStart = moofLength + 8;
             return makeBox(
                 "moof",
@@ -380,10 +380,18 @@ describe("flattenMp4", () => {
         ["H.264 and AAC", "chromium-avc1-aac.mp4", "mp4a"],
         ["H.264 and Opus", "chromium-avc1-opus.mp4", "Opus"],
     ])("with Chromium's %s", (_, name, audioEntry) => {
-        const input = fixture(name);
-        const fragments = readChromiumFragments(input);
-        const { data, durationMs } = flattenMp4(input);
-        const flat = readFlat(data);
+        let input: Uint8Array<ArrayBuffer>;
+        let fragments: Map<number, FragmentSample[]>;
+        let data: Uint8Array<ArrayBuffer>;
+        let durationMs: number;
+        let flat: FlatFile;
+
+        beforeAll(() => {
+            input = fixture(name);
+            fragments = readChromiumFragments(input);
+            ({ data, durationMs } = flattenMp4(input));
+            flat = readFlat(data);
+        });
 
         it("writes ftyp, moov and mdat, without fragments", () => {
             expect(readBoxes(input).map((box) => box.type)).toContain("moof");
@@ -565,7 +573,7 @@ describe("flattenMp4", () => {
         expect(() => flattenMp4(input)).toThrow("Not an MP4 file");
     });
 
-    it.each<[string, () => Uint8Array, string]>([
+    it.each<[string, () => Uint8Array<ArrayBuffer>, string]>([
         ["a file cut short", () => fixture("chromium-avc1-aac.mp4").subarray(0, 5000), "doesn't fit"],
         ["an ftyp alone", () => makeBox("ftyp", ascii("isom"), u32(0x200)), "it has no moov box"],
         [

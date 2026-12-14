@@ -9,8 +9,10 @@ import type { MatrixClient, UploadOpts } from "matrix-js-sdk/src/matrix";
 import type { ImageInfo } from "matrix-js-sdk/src/types";
 
 import ContentMessages from "../../ContentMessages";
-import { type PreparedStickerImage, StickerImageError, StickerImageProblem } from "./prepareStickerImage";
+import { type PreparedStickerImage } from "./prepareStickerImage";
+import { StickerImageErrorReason, StickerImageError } from "./stickerImageError";
 import { stickerDisplaySize } from "./stickerSize";
+import { animatedFlags } from "../media/animatedFlags";
 
 /**
  * Uploads a prepared sticker image, unencrypted as pack images must be readable in every room, and returns its URL and
@@ -18,7 +20,7 @@ import { stickerDisplaySize } from "./stickerSize";
  * which is the sticker itself when still and its first frame when animated.
  *
  * @param uploadLimit - The server's upload limit, if known; ContentMessages' by default.
- * @throws StickerImageProblem when a file is above the upload limit
+ * @throws StickerImageError when a file is above the upload limit
  */
 export async function uploadStickerImage(
     client: MatrixClient,
@@ -29,12 +31,12 @@ export async function uploadStickerImage(
         abortController,
     }: Pick<UploadOpts, "progressHandler" | "abortController"> & { uploadLimit?: number | null } = {},
 ): Promise<{ url: string; info: ImageInfo }> {
-    const files = [prepared.file, prepared.still?.file].filter((file): file is Blob => file !== undefined);
-    if (uploadLimit !== null && files.some((file) => file.size > uploadLimit)) {
-        throw new StickerImageProblem(StickerImageError.TooLarge);
+    const { file, still } = prepared;
+    const files = [file, still?.file].filter((blob): blob is Blob => blob !== undefined);
+    if (uploadLimit !== null && files.some((blob) => blob.size > uploadLimit)) {
+        throw new StickerImageError(StickerImageErrorReason.TooLarge);
     }
 
-    const { file, still } = prepared;
     const upload = (blob: Blob, opts?: Pick<UploadOpts, "progressHandler">): Promise<string> =>
         client
             .uploadContent(blob, { type: blob.type, includeFilename: false, abortController, ...opts })
@@ -44,10 +46,9 @@ export async function uploadStickerImage(
     const display = stickerDisplaySize(prepared.width, prepared.height);
     const info: ImageInfo = {
         ...display,
-        "mimetype": file.type,
-        "size": file.size,
-        "is_animated": prepared.animated,
-        "org.matrix.msc4230.is_animated": prepared.animated,
+        mimetype: file.type,
+        size: file.size,
+        ...animatedFlags(prepared.animated),
     };
     if (still) {
         info.thumbnail_url = await upload(still.file);

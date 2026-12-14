@@ -42,7 +42,7 @@ describe("<UserOptionsSection />", () => {
         onInsertPillButton: () => vi.fn(),
         onReadReceiptButton: () => vi.fn(),
         onShareUserClick: () => vi.fn(),
-        onInviteUserButton: (fallbackRoomId: string, evt: Event) => Promise.resolve(),
+        onInviteUserButton: (fallbackRoomId: string) => Promise.resolve(),
         onOpenDmForUser: (member: Member) => Promise.resolve(),
     };
 

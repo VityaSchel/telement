@@ -33,11 +33,9 @@ export type AccessibleButtonKind =
     | "content_inline"
     | "danger"
     | "danger_outline"
-    | "danger_sm"
     | "danger_inline"
     | "link"
     | "link_inline"
-    | "link_sm"
     | "icon"
     | "icon_primary"
     | "icon_primary_outline";

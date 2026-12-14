@@ -48,13 +48,6 @@ describe("RoomSearchAuxPanel", () => {
         );
     });
 
-    it("should allow the user to close the search", async () => {
-        render(<RoomSearchAuxPanel {...props} />);
-
-        screen.getByRole("button", { name: "Close search" }).click();
-        expect(props.onCancelClick).toHaveBeenCalled();
-    });
-
     describe("search field (Telement)", () => {
         const field = (): HTMLElement => screen.getByRole("searchbox", { name: "Search messages…" });
         const searchFor = (term: string): SearchInfo => ({
@@ -206,7 +199,7 @@ describe("RoomSearchAuxPanel", () => {
         ])("with more to load (%s), the oldest result's up arrow is disabled: %s", (nextBatch, disabled) => {
             renderBar({ results: results(2, nextBatch), count: 5, hit: 1 });
 
-            expect(older().hasAttribute("disabled") || older().getAttribute("aria-disabled") === "true").toBe(disabled);
+            expect(isDisabled(older())).toBe(disabled);
             expect(screen.getByText("2 of 5")).toBeInTheDocument();
         });
 

@@ -9,7 +9,7 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import React from "react";
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, onTestFinished, vi } from "vitest";
 import {
     type IPushRule,
     type IPushRules,
@@ -45,6 +45,7 @@ import { clearAllModals, getMockClientWithEventEmitter, mkMessage, mockClientMet
 import Notifications from "./Notifications";
 import SettingsStore from "../../../settings/SettingsStore";
 import { StandardActions } from "../../../notifications/StandardActions";
+import { hasModuleClass } from "../../../test/telement/moduleClass";
 
 // don't pollute test output with error logs from mock rejections
 vi.mock("matrix-js-sdk/src/logger");
@@ -492,13 +493,15 @@ describe("<Notifications />", () => {
 
         it("lets Show message in desktop notification change while desktop notifications are on", async () => {
             const original = SettingsStore.getValue;
-            vi.spyOn(SettingsStore, "getValue").mockImplementation((setting, ...rest) =>
-                setting === "notificationsEnabled" ? true : original(setting, ...rest),
-            );
+            const getValue = vi
+                .spyOn(SettingsStore, "getValue")
+                .mockImplementation((setting, ...rest) =>
+                    setting === "notificationsEnabled" ? true : original(setting, ...rest),
+                );
+            onTestFinished(() => getValue.mockRestore());
             await getComponentAndWait();
 
             expect(screen.getByLabelText("Show message in desktop notification")).toBeEnabled();
-            vi.mocked(SettingsStore.getValue).mockRestore();
         });
 
         it("indents Consider all new activity as an unread message under the room list toggle it needs", async () => {
@@ -1298,7 +1301,7 @@ describe("<Notifications />", () => {
 
             // An accent row (ActionRowView), as marking rooms read destroys nothing
             expect(clearNotificationEl).toHaveAttribute("data-settings-row");
-            expect(clearNotificationEl.className).toMatch(/(^|\s)_accent_/);
+            expect(hasModuleClass(clearNotificationEl, "accent")).toBe(true);
             expect(clearNotificationEl).toHaveAccessibleName("Mark all as read");
             expect(clearNotificationEl.parentElement).toHaveClass("mx_SettingsSubsection_content");
             expect(clearNotificationEl.parentElement!.children).toHaveLength(1);

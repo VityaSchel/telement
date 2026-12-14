@@ -281,7 +281,7 @@ exports[`RoomListHeaderView > shows the Updating sync status after a spinner in 
           </span>
         </div>
         <h1
-          class="_typography_6v6n8_153 _font-heading-sm-semibold_6v6n8_93 RoomListHeaderView-module_visuallyHidden"
+          class="_typography_6v6n8_153 _font-heading-sm-semibold_6v6n8_93 RoomListHeaderView-module_visuallyHidden visuallyHidden-module_visuallyHidden"
           title="Rooms"
         >
           Rooms
@@ -442,7 +442,7 @@ exports[`RoomListHeaderView > shows the WaitingForNetwork sync status after a sp
           </span>
         </div>
         <h1
-          class="_typography_6v6n8_153 _font-heading-sm-semibold_6v6n8_93 RoomListHeaderView-module_visuallyHidden"
+          class="_typography_6v6n8_153 _font-heading-sm-semibold_6v6n8_93 RoomListHeaderView-module_visuallyHidden visuallyHidden-module_visuallyHidden"
           title="Rooms"
         >
           Rooms

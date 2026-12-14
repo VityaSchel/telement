@@ -253,7 +253,7 @@ describe("MessageEvent", () => {
             expect(renderMessageEvent().getByTestId("sticker-body")).toBeInTheDocument();
         });
 
-        it("should render a FileBody when the mimetype is not a picture's", () => {
+        it("should render a FileBody when the mimetype is neither a picture's nor a video's", () => {
             event = createSticker("application/octet-stream");
             const result = renderMessageEvent();
             expect(result.getByTestId("file-body")).toBeInTheDocument();

@@ -44,6 +44,7 @@ import { onDraftChanged } from "../../../telement/room-list/roomDrafts";
 import { getComposerReply } from "../../../telement/composer/composerReplies";
 import { sendSticker } from "../../../telement/stickers/sendSticker";
 import { FAVORITE_STICKERS_EVENT_TYPE } from "../../../telement/stickers/stickerCollections";
+import { SWITCH_RECORD_MODE } from "../../../telement/composer/switchRecordMode";
 
 vi.mock("../../../telement/stickers/sendSticker", () => ({ sendSticker: vi.fn(() => Promise.resolve({})) }));
 
@@ -120,6 +121,8 @@ describe("MessageComposer", () => {
 
     describe("for a Room", () => {
         const room = mkStubRoom("!roomId:server", "Room 1", cli);
+        const makeReply = (): MatrixEvent =>
+            mkEvent({ event: true, type: "m.room.message", room: room.roomId, user: "@a:server", content: {} });
 
         it("Renders a SendMessageComposer and the composer buttons by default", () => {
             wrapAndRender({ room });
@@ -156,13 +159,7 @@ describe("MessageComposer", () => {
         });
 
         it("tells which message it replies to, so that stickers sent from a pack's preview reply to it too", () => {
-            const reply = mkEvent({
-                event: true,
-                type: "m.room.message",
-                room: room.roomId,
-                user: "@a:server",
-                content: {},
-            });
+            const reply = makeReply();
             const { renderResult } = wrapAndRender({ room, replyToEvent: reply });
             expect(getComposerReply(room.roomId)).toBe(reply);
 
@@ -290,7 +287,7 @@ describe("MessageComposer", () => {
                 wrapAndRender({ room });
                 expect(screen.getByRole("button", { name: "Voice message" })).toBeInTheDocument();
 
-                act(() => dis.dispatch({ action: "switch_record_mode", context: TimelineRenderingType.Room }, true));
+                act(() => dis.dispatch({ action: SWITCH_RECORD_MODE, context: TimelineRenderingType.Room }, true));
 
                 expect(await screen.findByRole("button", { name: "Video message" })).toBeInTheDocument();
                 expect(screen.getByRole("status")).toHaveTextContent("Switched to video messages");
@@ -300,7 +297,7 @@ describe("MessageComposer", () => {
             it("leaves another timeline's composer alone", () => {
                 wrapAndRender({ room });
 
-                act(() => dis.dispatch({ action: "switch_record_mode", context: TimelineRenderingType.Thread }, true));
+                act(() => dis.dispatch({ action: SWITCH_RECORD_MODE, context: TimelineRenderingType.Thread }, true));
 
                 expect(screen.getByRole("button", { name: "Voice message" })).toBeInTheDocument();
             });
@@ -322,7 +319,7 @@ describe("MessageComposer", () => {
             });
 
             it("leaves the record button's mode alone when the room's shortcut is pressed", () => {
-                act(() => dis.dispatch({ action: "switch_record_mode", context: TimelineRenderingType.Room }, true));
+                act(() => dis.dispatch({ action: SWITCH_RECORD_MODE, context: TimelineRenderingType.Room }, true));
                 expect(SettingsStore.getValue("VideoNotes.recordVideo")).toBe(false);
             });
         });
@@ -342,19 +339,14 @@ describe("MessageComposer", () => {
                 );
             });
 
-            afterEach(() => {
+            afterEach(async () => {
                 vi.mocked(MatrixClientPeg.safeGet().getAccountData).mockRestore();
                 vi.mocked(sendSticker).mockClear();
+                await act(() => SettingsStore.setValue("Stickers.suggestByEmoji", null, SettingLevel.DEVICE, null));
             });
 
             it("suggests it while the message is 😂 alone, above the reply preview", async () => {
-                const reply = mkEvent({
-                    event: true,
-                    type: "m.room.message",
-                    room: room.roomId,
-                    user: "@a:server",
-                    content: {},
-                });
+                const reply = makeReply();
                 const { container } = wrapAndRender({ room, replyToEvent: reply }).renderResult;
 
                 addTextToComposer(container, "Hi 😂");
@@ -366,19 +358,13 @@ describe("MessageComposer", () => {
                 addTextToComposer(container, "😂");
 
                 const suggestions = await screen.findByRole("listbox", { name: "Suggested stickers" });
-                expect(suggestions.closest(".mx_TelementStickerSuggestions")!.nextElementSibling).toBe(
+                expect(suggestions.closest(".mx_StickerSuggestions")!.nextElementSibling).toBe(
                     document.querySelector(".mx_ReplyPreview"),
                 );
             });
 
             it("sends the sticker picked with the arrow keys on Enter, as a reply, and clears the emoji", async () => {
-                const reply = mkEvent({
-                    event: true,
-                    type: "m.room.message",
-                    room: room.roomId,
-                    user: "@a:server",
-                    content: {},
-                });
+                const reply = makeReply();
                 const { container } = wrapAndRender({ room, replyToEvent: reply }).renderResult;
                 addTextToComposer(container, "😂");
                 await screen.findByRole("option", { name: "😂" });
@@ -421,7 +407,6 @@ describe("MessageComposer", () => {
                 addTextToComposer(container, "😂");
 
                 expect(screen.queryByRole("listbox", { name: "Suggested stickers" })).toBeNull();
-                await SettingsStore.setValue("Stickers.suggestByEmoji", null, SettingLevel.DEVICE, null);
             });
         });
     });

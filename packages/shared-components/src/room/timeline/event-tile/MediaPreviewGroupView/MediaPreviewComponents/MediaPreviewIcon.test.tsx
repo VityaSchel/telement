@@ -14,6 +14,7 @@ import { render } from "@test-utils";
 import { describe, expect, it } from "vitest";
 
 import styles from "./MediaPreviewComponents.module.css";
+import tileStyles from "../MediaPreviewTile/MediaPreviewTile.module.css";
 import * as textStories from "../MediaPreviewTile/TextPreviewTile.stories";
 
 const { Default: FileCard } = composeStories(textStories);
@@ -28,9 +29,12 @@ describe("A file card's icon", () => {
         );
         const square = container.querySelector(`.${styles.icon}`)!.getBoundingClientRect();
         const text = container.querySelector(`.${styles.textContent}`)!.getBoundingClientRect();
+        const row = container.querySelector(`.${styles.leftGroup}`)!.getBoundingClientRect();
 
         expect(square.width).toBe(44);
         expect(square.height).toBe(44);
+        // Overflowing the row by its border, the icon was clipped in bubbles, where the card's padding is gone
+        expect(square.height).toBe(row.height);
         expect(text.height).toBeLessThan(44);
         expect(text.top - square.top).toBeCloseTo(square.bottom - text.bottom, 2);
     });
@@ -44,5 +48,16 @@ describe("A file card's icon", () => {
         expect(glyph.height).toBe(24);
         expect(glyph.left - square.left).toBe(10);
         expect(glyph.top - square.top).toBe(10);
+    });
+
+    it("is centered in the card and rounded concentrically", () => {
+        const { container } = render(<FileCard />);
+        const tile = container.querySelector(`.${tileStyles.tile}`)!.getBoundingClientRect();
+        const icon = container.querySelector<HTMLElement>(`.${styles.icon}`)!;
+        const square = icon.getBoundingClientRect();
+
+        expect(square.top - tile.top).toBe(tile.bottom - square.bottom);
+        expect(getComputedStyle(icon).borderRadius).toBe("4px");
+        expect(getComputedStyle(icon.querySelector("button")!).borderRadius).toBe("4px");
     });
 });

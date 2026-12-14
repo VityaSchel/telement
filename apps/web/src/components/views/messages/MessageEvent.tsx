@@ -196,14 +196,8 @@ export default class MessageEvent extends React.Component<IProps> implements IMe
                 BodyType = this.bodyTypes.get(MsgType.File)!;
             }
 
-            // Telement: round video notes, unless the caller chose how videos render (as reply quotes do)
-            if (
-                BodyType === VideoBodyFactory &&
-                !this.props.overrideBodyTypes?.[MsgType.Video] &&
-                isVideoNote(content)
-            ) {
-                BodyType = VideoNoteBodyFactory;
-            }
+            // Telement: round video notes
+            if (BodyType === VideoBodyFactory && isVideoNote(content)) BodyType = VideoNoteBodyFactory;
 
             // TODO: move to eventTypes when location sharing spec stabilises
             if (M_LOCATION.matches(type) || (type === EventType.RoomMessage && msgtype === MsgType.Location)) {

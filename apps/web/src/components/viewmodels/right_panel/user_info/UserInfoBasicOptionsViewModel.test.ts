@@ -206,7 +206,7 @@ describe("<UserOptionsSection />", () => {
         vi.spyOn(Modal, "createDialog");
 
         const { result } = renderUserInfoBasicOptionsViewModelHook();
-        const prom = result.current.onInviteUserButton("roomId", new Event("click"));
+        const prom = result.current.onInviteUserButton("roomId");
 
         // check that we have called .invite
         expect(spy).toHaveBeenCalledWith([defaultMember.userId]);

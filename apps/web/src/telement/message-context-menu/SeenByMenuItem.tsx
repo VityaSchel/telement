@@ -6,7 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React, { type JSX, type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { type User } from "matrix-js-sdk/src/matrix";
+import { User } from "matrix-js-sdk/src/matrix";
 import { AvatarStack } from "@vector-im/compound-web";
 import { DoubleCheckIcon } from "@element-hq/web-shared-components";
 
@@ -42,6 +42,10 @@ function getSubmenuPosition(item: HTMLElement): SeenBySubmenuPosition {
     return getSeenBySubmenuPosition(item.getBoundingClientRect(), menu, UIStore.instance.windowWidth);
 }
 
+function ReaderAvatar({ userId, roomMember }: IReadReceiptProps): JSX.Element {
+    return <MemberAvatar member={roomMember} fallbackUserId={userId} size="20px" aria-hidden="true" hideTitle />;
+}
+
 /**
  * Telegram's "Seen by" item, in the menu of a message of the user's own that someone has read: it says how many have
  * read it, ends with a face pile of the latest of them, and opens a submenu of all of them with the time each read it.
@@ -50,6 +54,7 @@ function getSubmenuPosition(item: HTMLElement): SeenBySubmenuPosition {
  */
 export function SeenByMenuItem({ readers, onFinished }: Props): JSX.Element {
     const [position, setPosition] = useState<SeenBySubmenuPosition>();
+    const isOpen = position !== undefined;
     const itemRef = useRef<HTMLLIElement>(null);
     const label = _t("timeline|read_receipt_title", { count: readers.length });
 
@@ -59,7 +64,7 @@ export function SeenByMenuItem({ readers, onFinished }: Props): JSX.Element {
     const close = (): void => setPosition(undefined);
 
     useEffect(() => {
-        if (!position) return;
+        if (!isOpen) return;
 
         // Pointing at another item of the message menu closes the submenu, as Compound's submenus do
         const menu = itemRef.current?.closest('[role="menu"]');
@@ -69,7 +74,7 @@ export function SeenByMenuItem({ readers, onFinished }: Props): JSX.Element {
         };
         menu?.addEventListener("pointerover", onPointerOver);
         return () => menu?.removeEventListener("pointerover", onPointerOver);
-    }, [position]);
+    }, [isOpen]);
 
     const onKeyDown = (event: KeyboardEvent): void => {
         // The message menu would close on Right arrow, which opens the submenu instead
@@ -89,21 +94,14 @@ export function SeenByMenuItem({ readers, onFinished }: Props): JSX.Element {
                 icon={<DoubleCheckIcon />}
                 label={label}
                 aria-haspopup="menu"
-                aria-expanded={!!position}
+                aria-expanded={isOpen}
                 onClick={open}
                 onMouseEnter={open}
                 onKeyDown={onKeyDown}
             >
                 <AvatarStack className="mx_SeenByMenuItem_faces">
-                    {readers.slice(0, FACE_PILE_SIZE).map(({ userId, roomMember }) => (
-                        <MemberAvatar
-                            key={userId}
-                            member={roomMember}
-                            fallbackUserId={userId}
-                            size="20px"
-                            aria-hidden="true"
-                            hideTitle
-                        />
+                    {readers.slice(0, FACE_PILE_SIZE).map((reader) => (
+                        <ReaderAvatar key={reader.userId} {...reader} />
                     ))}
                 </AvatarStack>
             </IconizedContextMenuOption>
@@ -112,37 +110,28 @@ export function SeenByMenuItem({ readers, onFinished }: Props): JSX.Element {
                     {...position}
                     className="mx_SeenByMenu"
                     menuClassName="mx_SeenByMenu_submenu"
-                    compact={true}
                     hasBackground={false}
                     onFinished={close}
                 >
                     <IconizedContextMenuOptionList first>
-                        {readers.map(({ userId, roomMember, ts }) => (
+                        {readers.map((reader) => (
                             <IconizedContextMenuOption
-                                key={userId}
+                                key={reader.userId}
                                 className="mx_SeenByMenu_reader"
-                                icon={
-                                    <MemberAvatar
-                                        member={roomMember}
-                                        fallbackUserId={userId}
-                                        size="20px"
-                                        aria-hidden="true"
-                                        hideTitle
-                                    />
-                                }
-                                label={roomMember?.name ?? userId}
+                                icon={<ReaderAvatar {...reader} />}
+                                label={reader.roomMember?.name ?? reader.userId}
                                 onClick={() => {
                                     dis.dispatch({
                                         action: Action.ViewUser,
-                                        // The right panel takes a user where the reader is no longer a member
-                                        // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
-                                        member: roomMember ?? ({ userId } as User),
+                                        member: reader.roomMember ?? new User(reader.userId),
                                         push: false,
                                     });
                                     onFinished();
                                 }}
                             >
-                                <span className="mx_SeenByMenu_time">{formatDate(new Date(ts), isTwelveHour)}</span>
+                                <span className="mx_SeenByMenu_time">
+                                    {formatDate(new Date(reader.ts), isTwelveHour)}
+                                </span>
                             </IconizedContextMenuOption>
                         ))}
                     </IconizedContextMenuOptionList>

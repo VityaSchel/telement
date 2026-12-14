@@ -35,7 +35,7 @@ import threadsActivityCentreStyles from "../../res/css/structures/_ThreadsActivi
 import threadPanelStyles from "../../res/css/views/right_panel/_ThreadPanel.pcss?raw";
 import decoratedRoomAvatarStyles from "../../res/css/views/avatars/_DecoratedRoomAvatar.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
-import { cornerRadii, toBrowserCss } from "../test/telement/browserCss";
+import { cornerRadii, toBrowserCss, unglobal } from "../test/telement/browserCss";
 import { settledStyle, tokenColor } from "../test/telement/computedStyle";
 import { EMPTY_STATE_VIEW_STYLES, emptyStateView } from "../test/telement/emptyStateView";
 
@@ -139,9 +139,7 @@ async function renderActivityCentre(rooms: string[]): Promise<HTMLElement> {
             ),
         ),
     );
-    for (let i = 0; i < 50 && !document.querySelector('[role="menu"]'); i++) {
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
+    await expect.poll(() => document.querySelector('[role="menu"]')).not.toBeNull();
     const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
     await Promise.all(menu.getAnimations().map((animation) => animation.finished));
     return menu;
@@ -208,7 +206,7 @@ describe("Thread menus", () => {
             }
             @layer compound-web { ${compoundStyles} }
             @layer shared-components {
-                ${eventTileViewStyles.replace(/:global\(([^)]*)\)/g, "$1")}
+                ${unglobal(eventTileViewStyles)}
                 ${EMPTY_STATE_VIEW_STYLES}
             }
             @layer app-web {
@@ -273,7 +271,7 @@ describe("Thread menus", () => {
             const chips = [...group.querySelectorAll("span")];
             const look = (element: Element): string[] => {
                 const { blockSize, font, color, backgroundColor, borderTopColor, borderTopLeftRadius, paddingInline } =
-                    settledStyle(element as HTMLElement);
+                    settledStyle(element);
                 return [blockSize, font, color, backgroundColor, borderTopColor, borderTopLeftRadius, paddingInline];
             };
 

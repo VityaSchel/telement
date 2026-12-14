@@ -15,18 +15,9 @@ import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import * as stories from "./ThreadSummary.stories";
+import { tokenColor } from "../../../../../test/utils/styles";
 
 const { Default, Open } = composeStories(stories);
-
-/** What a color token resolves to inside `scope`, as a computed color. */
-function tokenColor(token: string, scope: Element): string {
-    const probe = document.createElement("div");
-    probe.style.color = `var(${token})`;
-    scope.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
-}
 
 describe("Thread summary insets", () => {
     it("is a 40px row with its icon 8px from the start as from the top and bottom", () => {

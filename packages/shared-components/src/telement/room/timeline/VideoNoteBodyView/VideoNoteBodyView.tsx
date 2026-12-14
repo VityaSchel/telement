@@ -27,7 +27,9 @@ import {
 import { InlineSpinner } from "@vector-im/compound-web";
 
 import { type ViewModel, useViewModel } from "../../../../core/viewmodel";
+import { clamp } from "../../../../core/utils/numbers";
 import styles from "./VideoNoteBodyView.module.css";
+import { useNoteVisibility } from "./useNoteVisibility";
 
 /**
  * Render states of a video note body.
@@ -67,6 +69,7 @@ export const VideoNoteCorner = {
 
 export type VideoNoteCorner = (typeof VideoNoteCorner)[keyof typeof VideoNoteCorner];
 
+/** What {@link VideoNoteBodyView} shows. */
 export interface VideoNoteBodyViewSnapshot {
     /**
      * The current render state.
@@ -131,46 +134,48 @@ export interface VideoNoteBodyViewSnapshot {
     seek?: { seconds: number; key: number };
 }
 
+/** What {@link VideoNoteBodyView} can do. */
 export interface VideoNoteBodyViewActions {
     /**
      * Invoked when the user chooses to reveal hidden media.
      */
-    onPreviewClick?: () => void;
+    onPreviewClick: () => void;
     /**
      * Invoked when the user clicks the note to play or pause it.
      */
-    onToggle?: () => void;
+    onToggle: () => void;
     /**
      * Invoked as playback progresses.
      */
-    onTimeUpdate?: (currentTimeSeconds: number, durationSeconds: number) => void;
+    onTimeUpdate: (currentTimeSeconds: number, durationSeconds: number) => void;
     /**
      * Invoked when playback with sound reaches the end.
      */
-    onEnded?: () => void;
+    onEnded: () => void;
     /**
      * Invoked when the user cancels the upload of a note this device sends.
      */
-    onCancelUpload?: () => void;
+    onCancelUpload: () => void;
     /**
      * Invoked when the note scrolls into or out of the part of the timeline that shows, or the window is hidden or
      * shown again.
      */
-    onVisibilityChange?: (inTimeline: boolean, windowVisible: boolean) => void;
+    onVisibilityChange: (inTimeline: boolean, windowVisible: boolean) => void;
     /**
      * Invoked when the pointer or the focus comes onto the note or leaves it.
      */
-    onHoverChange?: (hovered: boolean) => void;
+    onHoverChange: (hovered: boolean) => void;
     /**
      * Invoked when the floating note is dragged to another corner.
      */
-    onFloatingCornerChange?: (corner: VideoNoteCorner) => void;
+    onFloatingCornerChange: (corner: VideoNoteCorner) => void;
     /**
      * Invoked when the user stops the floating note.
      */
-    onStop?: () => void;
+    onStop: () => void;
 }
 
+/** The view model of {@link VideoNoteBodyView}. */
 export type VideoNoteBodyViewModel = ViewModel<VideoNoteBodyViewSnapshot, VideoNoteBodyViewActions>;
 
 /**
@@ -179,7 +184,10 @@ export type VideoNoteBodyViewModel = ViewModel<VideoNoteBodyViewSnapshot, VideoN
 export interface VideoNoteHost {
     /** The message's place in the timeline (see {@link VideoNoteSlotView}), where the circle goes while it shows. */
     anchor: HTMLElement | null;
-    /** The area the circle floats in a corner of otherwise, such as the timeline of the chat open now. */
+    /**
+     * The area the circle floats in a corner of when the anchor isn't in a scrolling timeline, such as the timeline of
+     * the chat open now.
+     */
     floatingBounds: () => DOMRect | null;
 }
 
@@ -189,12 +197,12 @@ interface VideoNoteBodyViewProps {
      */
     vm: VideoNoteBodyViewModel;
     /**
-     * Optional host CSS class.
+     * Extra class name for the note's box.
      */
     className?: string;
     /**
-     * Telement: renders the note for the player, from outside the timeline. Its circle goes to the message's place
-     * while it shows, and floats in a corner of the container otherwise.
+     * Renders the note for the player, from outside the timeline: its circle goes to the message's place while it
+     * shows and floats in a corner otherwise.
      */
     host?: VideoNoteHost;
 }
@@ -226,8 +234,6 @@ function useVideoPlayback(
         const previous = previousPlaybackState.current;
         previousPlaybackState.current = playbackState;
         const inPreview = playbackState === VideoNotePlaybackState.PREVIEW;
-        video.muted = inPreview;
-        video.loop = inPreview;
 
         if (playbackState === VideoNotePlaybackState.PLAYING) {
             if (previous === VideoNotePlaybackState.PREVIEW) video.currentTime = 0;
@@ -261,29 +267,6 @@ function useVideoPlayback(
 function playIgnoringInterruptions(video: HTMLVideoElement): void {
     // play() rejects when a later pause() interrupts it, which is expected here.
     video.play()?.catch(() => {});
-}
-
-/**
- * Tells the view model whether the note is on screen: in the part of its scrolling timeline that shows, in a window
- * that isn't hidden.
- */
-function useVisibility(element: React.RefObject<HTMLElement | null>, vm: VideoNoteBodyViewModel, enabled = true): void {
-    useEffect(() => {
-        const target = element.current;
-        if (!enabled || !target || typeof IntersectionObserver === "undefined") return;
-        let intersecting = false;
-        const report = (): void => vm.onVisibilityChange?.(intersecting, document.visibilityState !== "hidden");
-        const observer = new IntersectionObserver(([entry]) => {
-            intersecting = entry.isIntersecting;
-            report();
-        });
-        observer.observe(target);
-        document.addEventListener("visibilitychange", report);
-        return () => {
-            observer.disconnect();
-            document.removeEventListener("visibilitychange", report);
-        };
-    }, [element, vm, enabled]);
 }
 
 /** The scrolling timeline the note is in, whose corners the floating note goes to. */
@@ -353,9 +336,9 @@ interface Drag {
 
 /**
  * Renders a round video message ("video note"), as Telegram does: a circle that loops silently while it is on
- * screen and plays with sound when clicked, growing while it plays, with a progress ring, its length at its bottom
- * left, and the speed it plays at beside it, and a muted mark at its top. Scrolled away while it plays, it floats in a
- * corner of the chat. While it uploads, a ring with a cancel button sits in its middle.
+ * screen and plays with sound when clicked, growing while it plays, with a progress ring, its length at its bottom left
+ * and a muted mark at its top. Scrolled away while it plays, it floats in a corner of the chat. While it uploads, a
+ * ring with a cancel button sits in its middle.
  */
 export function VideoNoteBodyView({ vm, className, host }: Readonly<VideoNoteBodyViewProps>): JSX.Element {
     const {
@@ -386,13 +369,12 @@ export function VideoNoteBodyView({ vm, className, host }: Readonly<VideoNoteBod
     const justDragged = useRef(false);
     const [dragOffset, setDragOffset] = useState<{ x: number; y: number } | null>(null);
     // For the player, the message's place reports whether it shows (VideoNoteSlotView)
-    useVisibility(rootRef, vm, !host);
-    const hostBounds = host?.floatingBounds;
+    useNoteVisibility(rootRef, vm, { enabled: !host });
     const floatingBounds = useCallback((): DOMRect | null => {
-        if (hostBounds) return hostBounds();
-        const timeline = rootRef.current && scrollingAncestor(rootRef.current);
-        return timeline?.getBoundingClientRect() ?? null;
-    }, [hostBounds]);
+        const inPlace = host ? host.anchor : rootRef.current;
+        const timeline = inPlace && scrollingAncestor(inPlace);
+        return timeline?.getBoundingClientRect() ?? host?.floatingBounds() ?? null;
+    }, [host]);
     const placement = useFloatingPlacement(floatingBounds, floating?.corner);
     const floatingStyle = floating && placement;
     const ready = state === VideoNoteBodyViewState.READY;
@@ -400,6 +382,9 @@ export function VideoNoteBodyView({ vm, className, host }: Readonly<VideoNoteBod
     useLayoutEffect(() => {
         const circle = circleRef.current!;
         circle.className = classNames(styles.circle, floatingStyle && styles.floating, dragOffset && styles.dragging);
+        const floatingSize = floatingStyle ? `${FLOATING_SIZE}px` : "";
+        circle.style.width = floatingSize;
+        circle.style.height = floatingSize;
         circle.style.left = floatingStyle ? `${floatingStyle.left}px` : "";
         circle.style.top = floatingStyle ? `${floatingStyle.top}px` : "";
         circle.style.transform = floatingStyle && dragOffset ? `translate(${dragOffset.x}px, ${dragOffset.y}px)` : "";
@@ -449,7 +434,7 @@ export function VideoNoteBodyView({ vm, className, host }: Readonly<VideoNoteBod
 
     const inPreview = playbackState === VideoNotePlaybackState.PREVIEW;
     const onTimeUpdate = (event: SyntheticEvent<HTMLVideoElement>): void => {
-        vm.onTimeUpdate?.(event.currentTarget.currentTime, event.currentTarget.duration);
+        vm.onTimeUpdate(event.currentTarget.currentTime, event.currentTarget.duration);
     };
 
     // A floating note is dragged by the pointer and snaps to the nearest corner; a press that doesn't move clicks it
@@ -486,7 +471,7 @@ export function VideoNoteBodyView({ vm, className, host }: Readonly<VideoNoteBod
         if (area) {
             const { start, dx, dy } = current;
             const dropped = new DOMRect(start.x + dx, start.y + dy, start.width, start.height);
-            vm.onFloatingCornerChange?.(nearestCorner(dropped, area));
+            vm.onFloatingCornerChange(nearestCorner(dropped, area));
         }
         setDragOffset(null);
     };
@@ -496,7 +481,7 @@ export function VideoNoteBodyView({ vm, className, host }: Readonly<VideoNoteBod
             justDragged.current = false;
             return;
         }
-        vm.onToggle?.();
+        vm.onToggle();
     };
 
     return (
@@ -506,10 +491,10 @@ export function VideoNoteBodyView({ vm, className, host }: Readonly<VideoNoteBod
             style={rootStyle}
             // The player's note shows only in its circle, which goes to the message's place or floats
             hidden={!!host}
-            onPointerEnter={() => vm.onHoverChange?.(true)}
-            onPointerLeave={() => vm.onHoverChange?.(false)}
-            onFocus={() => vm.onHoverChange?.(true)}
-            onBlur={() => vm.onHoverChange?.(false)}
+            onPointerEnter={() => vm.onHoverChange(true)}
+            onPointerLeave={() => vm.onHoverChange(false)}
+            onFocus={() => vm.onHoverChange(true)}
+            onBlur={() => vm.onHoverChange(false)}
         >
             {createPortal(
                 <>
@@ -536,7 +521,7 @@ export function VideoNoteBodyView({ vm, className, host }: Readonly<VideoNoteBod
                                 r="48.5"
                                 pathLength={1}
                                 strokeDasharray="1"
-                                strokeDashoffset={1 - Math.min(Math.max(progress, 0), 1)}
+                                strokeDashoffset={1 - clamp(progress, 0, 1)}
                                 vectorEffect="non-scaling-stroke"
                             />
                         </svg>
@@ -574,7 +559,7 @@ export function VideoNoteBodyView({ vm, className, host }: Readonly<VideoNoteBod
                                     r="20"
                                     pathLength={1}
                                     strokeDasharray="1"
-                                    strokeDashoffset={1 - Math.min(Math.max(upload.progress, 0), 1)}
+                                    strokeDashoffset={1 - clamp(upload.progress, 0, 1)}
                                 />
                             </svg>
                             <CloseIcon width="20" height="20" aria-hidden="true" />
@@ -594,11 +579,7 @@ export function VideoNoteBodyView({ vm, className, host }: Readonly<VideoNoteBod
                 circleRef.current,
             )}
             {/* For the player, the message's place shows the length (VideoNoteSlotView) */}
-            {durationLabel && !floatingStyle && !host && (
-                <div className={styles.badges}>
-                    <span className={styles.duration}>{durationLabel}</span>
-                </div>
-            )}
+            {durationLabel && !floatingStyle && !host && <span className={styles.duration}>{durationLabel}</span>}
         </div>
     );
 }

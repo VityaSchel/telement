@@ -6,7 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page, server, userEvent } from "vitest/browser";
 import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
 import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
 import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
@@ -74,8 +74,9 @@ import encryptionCardEmphasisedContentStyles from "../../res/css/views/settings/
 import headingStyles from "../../res/css/views/typography/_Heading.pcss?raw";
 import focusRing from "../../res/css/telement/FocusRing.pcss?raw";
 import { toBrowserCss } from "../test/telement/browserCss";
-import { tokenColor } from "../test/telement/computedStyle";
+import { keyboardFocus, textBox, tokenColor } from "../test/telement/computedStyle";
 import { loadInter } from "../test/telement/fonts";
+import { box, get, middle, renderThemed } from "../test/telement/dom";
 
 /** In the order _components.pcss imports them, Heading's last, as BaseDialog's title has to win over it. */
 const APP_STYLES = [
@@ -117,45 +118,44 @@ const APP_STYLES = [
     changeRecoveryKeyDialogStyles,
     keyBackupFailedDialogStyles,
     accessibleButtonStyles,
-    styledRadioButtonStyles,
     copyableTextStyles,
     fieldStyles,
     roomAliasFieldStyles,
+    styledRadioButtonStyles,
     pollHistoryStyles,
     pollHistoryListStyles,
     linkModalStyles,
     roomProfileSettingsStyles,
-    settingsSectionStyles,
-    settingsTabStyles,
     encryptionCardStyles,
     encryptionCardEmphasisedContentStyles,
+    settingsSectionStyles,
+    settingsTabStyles,
     spaceChildrenPickerStyles,
     headingStyles,
 ];
 
 /** The size of the app window in the screenshots the dialogs were measured in. */
 const WINDOW = { width: 1280, height: 800 };
-/** The browser project's own viewport (vitest.config.ts), restored for the files after this one. */
-const TEST_VIEWPORT = { width: 960, height: 720 };
 
 let stylesheet: HTMLStyleElement;
 let unloadInter: () => void;
 
 /** Puts `html` on the page, in the light theme and the app's font. */
 function render(html: string): void {
-    const stage = document.createElement("div");
-    stage.className = "cpd-theme-light";
-    // The theme defines the emoji font, which the app's font stack refers to; without it, Compound's font tokens fail
-    stage.style.cssText = "--emoji-font-family: ''; font-family: Inter";
-    stage.innerHTML = html;
-    document.body.append(stage);
+    renderThemed("cpd-theme-light", html);
 }
 
 /**
- * A dialog as Modal and BaseDialog render it: the wrapper and Glass frame, the body, the title as a size 3 Heading, the
- * close button after the children, and `className` on BaseDialog's own element, which is fixed width by default.
+ * A dialog as Modal and BaseDialog render it: the wrapper and Glass frame, the body, the title as a size 3 Heading with
+ * `titleClass`, the close button after the children, and `className` on BaseDialog's own element, which is fixed width
+ * unless `fixedWidth` is false.
  */
-function renderDialog(className: string, title: string, children: string, titleClass = "", fixedWidth = true): void {
+function renderDialog(
+    className: string,
+    title: string,
+    children: string,
+    { titleClass = "", fixedWidth = true }: { titleClass?: string; fixedWidth?: boolean } = {},
+): void {
     render(`
         <div class="mx_Dialog_wrapper">
             <div class="mx_Dialog_border">
@@ -207,12 +207,6 @@ const FOOTER = footer([
 ]);
 
 /** The box of a button's label, as drawn. */
-function labelBox(selector: string): DOMRect {
-    const range = document.createRange();
-    range.selectNodeContents(get(selector));
-    return range.getBoundingClientRect();
-}
-
 /**
  * Where a footer's last button sits in the dialog: its label's distance from the body's end edge, its box's from the
  * end and bottom edges, and how far the footer's line, as tall as the labels, is under what comes above it. The label
@@ -223,7 +217,7 @@ function footerEdges(button: string, above: string, footerSelector = ".mx_Dialog
     const body = box("[data-testid=body]");
     const buttonBox = box(button);
     return [
-        Math.round(body.right - labelBox(button).right),
+        Math.round(body.right - textBox(get(button)).right),
         body.right - buttonBox.right,
         body.bottom - buttonBox.bottom,
         box(footerSelector).top - box(above).bottom,
@@ -232,20 +226,6 @@ function footerEdges(button: string, above: string, footerSelector = ".mx_Dialog
 
 /** A footer label 24px from the end and bottom edges and 24px under what is above: the button's box 12px inside. */
 const ON_THE_EDGES = [24, 12, 12, 24];
-
-function get(selector: string): HTMLElement {
-    const element = document.querySelector<HTMLElement>(selector);
-    if (!element) throw new Error(`nothing matches ${selector}`);
-    return element;
-}
-
-function box(selector: string): DOMRect {
-    return get(selector).getBoundingClientRect();
-}
-
-function middle({ top, height }: DOMRect): number {
-    return top + height / 2;
-}
 
 function colorOf(token: string): string {
     return tokenColor(token, get(".cpd-theme-light"));
@@ -285,7 +265,9 @@ describe("Dialogs", () => {
     afterAll(async () => {
         stylesheet.remove();
         unloadInter();
-        await page.viewport(TEST_VIEWPORT.width, TEST_VIEWPORT.height);
+        // The browser project's own viewport, for the files after this one
+        const { viewport } = server.config.browser;
+        await page.viewport(viewport.width, viewport.height);
     });
 
     afterEach(() => {
@@ -374,7 +356,10 @@ describe("Dialogs", () => {
         });
 
         it("makes the unpin all dialog a 400px confirmation, with the shared title on the close button's line", () => {
-            renderDialog("mx_UnpinAllDialog", "Unpin all messages?", "", "mx_UnpinAllDialog_title", false);
+            renderDialog("mx_UnpinAllDialog", "Unpin all messages?", "", {
+                titleClass: "mx_UnpinAllDialog_title",
+                fixedWidth: false,
+            });
             const title = box(".mx_Dialog_title");
 
             expect(box("[data-testid=body]").width).toBe(400);
@@ -415,107 +400,38 @@ describe("Dialogs", () => {
 
     describe("widths", () => {
         it.each([
-            { kind: "a confirmation", className: "mx_QuestionDialog", wrapper: "", fixedWidth: true, width: 400 },
+            { kind: "a confirmation", className: "mx_QuestionDialog", width: 400 },
             {
                 kind: "the confirmation to leave a room",
                 className: "mx_QuestionDialog",
                 wrapper: "mx_LeaveRoomDialog",
-                fixedWidth: true,
                 width: 400,
             },
-            {
-                kind: "the confirmation to remove a message",
-                className: "mx_TextInputDialog",
-                wrapper: "",
-                fixedWidth: true,
-                width: 400,
-            },
-            {
-                kind: "the confirmation to remove a member",
-                className: "mx_ConfirmUserActionDialog",
-                wrapper: "",
-                fixedWidth: true,
-                width: 400,
-            },
-            {
-                kind: "the confirmation to sign out",
-                className: "mx_LogoutDialog",
-                wrapper: "",
-                fixedWidth: true,
-                width: 400,
-            },
+            { kind: "the confirmation to remove a message", className: "mx_TextInputDialog", width: 400 },
+            { kind: "the confirmation to remove a member", className: "mx_ConfirmUserActionDialog", width: 400 },
+            { kind: "the confirmation to sign out", className: "mx_LogoutDialog", width: 400 },
             {
                 kind: "the recovery key dialog, which shows the sign out dialog's cards",
                 className: "mx_ChangeRecoveryKeyDialog",
-                wrapper: "",
-                fixedWidth: true,
                 width: 400,
             },
-            {
-                kind: "a dialog nobody sized",
-                className: "mx_ReportEventDialog",
-                wrapper: "",
-                fixedWidth: true,
-                width: 480,
-            },
-            {
-                kind: "the report of a room",
-                className: "mx_ReportRoomDialog",
-                wrapper: "",
-                fixedWidth: true,
-                width: 480,
-            },
-            { kind: "the export of a chat", className: "mx_ExportDialog", wrapper: "", fixedWidth: true, width: 480 },
-            {
-                kind: "the deactivation of the account",
-                className: "mx_DeactivateAccountDialog",
-                wrapper: "",
-                fixedWidth: true,
-                width: 480,
-            },
-            {
-                kind: "the upgrade of a room",
-                className: "mx_RoomUpgradeWarningDialog",
-                wrapper: "",
-                fixedWidth: false,
-                width: 480,
-            },
-            { kind: "a message's source", className: "mx_ViewSource", wrapper: "", fixedWidth: true, width: 640 },
+            { kind: "a dialog nobody sized", className: "mx_ReportEventDialog", width: 480 },
+            { kind: "the report of a room", className: "mx_ReportRoomDialog", width: 480 },
+            { kind: "the export of a chat", className: "mx_ExportDialog", width: 480 },
+            { kind: "the deactivation of the account", className: "mx_DeactivateAccountDialog", width: 480 },
+            { kind: "the upgrade of a room", className: "mx_RoomUpgradeWarningDialog", fixedWidth: false, width: 480 },
+            { kind: "a message's source", className: "mx_ViewSource", width: 640 },
             {
                 kind: "developer tools",
                 className: "mx_QuestionDialog",
                 wrapper: "mx_DevtoolsDialog_wrapper",
-                fixedWidth: true,
                 width: 640,
             },
-            {
-                kind: "a widget's own dialog",
-                className: "mx_ModalWidgetDialog",
-                wrapper: "",
-                fixedWidth: true,
-                width: 640,
-            },
-            {
-                kind: "the screen sharing picker",
-                className: "mx_desktopCapturerSourcePicker",
-                wrapper: "",
-                fixedWidth: true,
-                width: 640,
-            },
-            {
-                kind: "a message's edits",
-                className: "mx_MessageEditHistoryDialog",
-                wrapper: "",
-                fixedWidth: true,
-                width: 640,
-            },
-            {
-                kind: "the sticker pack editor",
-                className: "mx_TelementStickerPackEditor",
-                wrapper: "",
-                fixedWidth: true,
-                width: 640,
-            },
+            { kind: "a widget's own dialog", className: "mx_ModalWidgetDialog", width: 640 },
+            { kind: "the screen sharing picker", className: "mx_desktopCapturerSourcePicker", width: 640 },
+            { kind: "a message's edits", className: "mx_MessageEditHistoryDialog", width: 640 },
+            { kind: "the sticker pack editor", className: "mx_StickerPackEditor", width: 640 },
+            { kind: "the notification exceptions", className: "mx_RoomNotificationExceptionsDialog", width: 640 },
             {
                 kind: "the rooms to add to a space",
                 className: "mx_AddExistingToSpaceDialog",
@@ -523,14 +439,10 @@ describe("Dialogs", () => {
                 fixedWidth: false,
                 width: 640,
             },
-        ])("makes $kind ($className) $width wide", ({ className, wrapper, fixedWidth, width }) => {
-            renderDialog(
-                className,
-                "Title",
-                `<div class="mx_Dialog_content"><p>Text</p></div>${FOOTER}`,
-                "",
+        ])("makes $kind ($className) $width wide", ({ className, wrapper, fixedWidth = true, width }) => {
+            renderDialog(className, "Title", `<div class="mx_Dialog_content"><p>Text</p></div>${FOOTER}`, {
                 fixedWidth,
-            );
+            });
             if (wrapper) addWrapperClass(wrapper);
 
             expect(box("[data-testid=body]").width).toBe(width);
@@ -624,7 +536,7 @@ describe("Dialogs", () => {
                 `<form class="${COMPOUND_FORM}">
                     ${reasonField("Describe the reason")}
                     <p class="mx_ReportRoomDialog_help" data-testid="help">Report this chat to your account provider.</p>
-                    ${switchRow("mx_ReportRoomDialog_leaveRoom", "Leave room")}
+                    ${switchRow("", "Leave room")}
                     ${FOOTER}
                 </form>`,
             );
@@ -713,16 +625,15 @@ describe("Dialogs", () => {
         ]);
 
         it.each([
-            { kind: "the key backup failure", className: "mx_KeyBackupFailedDialog", wrapper: "" },
-            { kind: "the registration email prompt", className: "mx_RegistrationEmailPromptDialog", wrapper: "" },
-            { kind: "a success dialog", className: "mx_SuccessDialog", wrapper: "" },
-        ])("keeps $kind's labels 24px under the content and from the end and bottom", ({ className, wrapper }) => {
+            { kind: "the key backup failure", className: "mx_KeyBackupFailedDialog" },
+            { kind: "the registration email prompt", className: "mx_RegistrationEmailPromptDialog" },
+            { kind: "a success dialog", className: "mx_SuccessDialog" },
+        ])("keeps $kind's labels 24px under the content and from the end and bottom", ({ className }) => {
             renderDialog(
                 className,
                 "Title",
                 `<div class="mx_Dialog_content"><p style="margin: 0" data-testid="text">Text</p></div>${CANCEL_AND_ACTION}`,
             );
-            if (wrapper) addWrapperClass(wrapper);
 
             expect(footerEdges("[data-testid=action]", ".mx_Dialog_content")).toEqual(ON_THE_EDGES);
         });
@@ -765,10 +676,10 @@ describe("Dialogs", () => {
                 <div class="mx_Dialog_wrapper mx_ConfirmKeyStorageOffDialog">
                     <div class="mx_Dialog_border">
                         <div class="mx_Dialog" data-testid="body">
-                            <div class="mx_EncryptionCard">
+                            <div class="mx_EncryptionCard mx_EncryptionCard_noBorder">
                                 <div class="mx_EncryptionCard_header"><h2>Are you sure you want to keep key storage turned off?</h2></div>
                                 <span data-testid="text">If you sign out of all your devices you will lose your message history.</span>
-                                ${footer([{ label: "Yes, dismiss" }, { label: "Go to Settings", testId: "action" }])}
+                                ${footer([{ label: "Yes, dismiss" }, { label: "Go to Settings", testId: "action" }], "mx_EncryptionCard_buttons")}
                             </div>
                         </div>
                     </div>
@@ -777,7 +688,9 @@ describe("Dialogs", () => {
             const body = box("[data-testid=body]");
 
             expect(box("[data-testid=text]").left - body.left).toBe(24);
-            expect(footerEdges("[data-testid=action]", "[data-testid=text]")).toEqual(ON_THE_EDGES);
+            expect(footerEdges("[data-testid=action]", "[data-testid=text]", ".mx_EncryptionCard_buttons")).toEqual(
+                ON_THE_EDGES,
+            );
         });
 
         describe("with a hero card for its body", () => {
@@ -874,8 +787,7 @@ describe("Dialogs", () => {
                 "Unpin all messages?",
                 `<div data-testid="text">This can't be undone.</div>
                 ${footer([{ label: "Cancel" }, { label: "Continue", destructive: true, testId: "action" }])}`,
-                "mx_UnpinAllDialog_title",
-                false,
+                { titleClass: "mx_UnpinAllDialog_title", fixedWidth: false },
             );
 
             expect(footerEdges("[data-testid=action]", "[data-testid=text]")).toEqual(ON_THE_EDGES);
@@ -893,8 +805,7 @@ describe("Dialogs", () => {
                     <div class="mx_ShareDialog_social" data-testid="text"><a href="#">X</a></div>
                     ${footer([{ label: "Copy link", testId: "action" }], "mx_ShareDialog_footer")}
                 </div>`,
-                "",
-                false,
+                { fixedWidth: false },
             );
 
             expect(footerEdges("[data-testid=action]", "[data-testid=text]", ".mx_ShareDialog_footer")).toEqual(
@@ -916,8 +827,7 @@ describe("Dialogs", () => {
                         </form>
                     </div>
                 </div>`,
-                "",
-                false,
+                { fixedWidth: false },
             );
 
             expect(footerEdges("[data-testid=action]", "[data-testid=text]")).toEqual(ON_THE_EDGES);
@@ -950,8 +860,8 @@ describe("Dialogs", () => {
             `);
             const body = box("[data-testid=body]");
 
-            expect(Math.round(labelBox("[data-testid=remove]").left - body.left)).toBe(24);
-            expect(Math.round(body.right - labelBox("[data-testid=action]").right)).toBe(24);
+            expect(Math.round(textBox(get("[data-testid=remove]")).left - body.left)).toBe(24);
+            expect(Math.round(body.right - textBox(get("[data-testid=action]")).right)).toBe(24);
             expect(body.bottom - box("[data-testid=action]").bottom).toBe(12);
             // On the dialog anatomy's edges, as every dialog is
             expect([box(".mx_Dialog_title").top - body.top, box(".mx_Dialog_title").left - body.left]).toEqual([
@@ -1108,14 +1018,11 @@ describe("Dialogs", () => {
                 const content = get(".mx_CompoundDialog_content");
                 content.scrollTop = content.scrollHeight;
                 const addOption = get("[data-testid=last]");
-                await userEvent.keyboard("{Shift}");
-                addOption.focus();
-                const style = getComputedStyle(addOption);
+                const style = await keyboardFocus(addOption);
                 const ringWidth = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
                 const button = addOption.getBoundingClientRect();
                 const scrollArea = content.getBoundingClientRect();
 
-                expect(addOption.matches(":focus-visible")).toBe(true);
                 expect(ringWidth).toBe(3);
                 expect(box(".mx_CompoundDialog_footer").top).toBe(scrollArea.bottom);
                 expect(scrollArea.bottom - button.bottom).toBe(24);
@@ -1141,8 +1048,7 @@ describe("Dialogs", () => {
                     { label: "Cancel", classes: "cancel" },
                     { label: "Leave space", classes: "mx_Dialog_primary danger", destructive: true, testId: "leave" },
                 ])}`,
-                "",
-                false,
+                { fixedWidth: false },
             );
             addWrapperClass("mx_LeaveSpaceDialog_wrapper");
         }
@@ -1225,15 +1131,13 @@ describe("Dialogs", () => {
                     className,
                     "Title",
                     `<div class="${content}"><p style="margin: 0; height: 1200px">Text</p>${PICKER}</div>${FOOTER}`,
-                    "",
-                    fixedWidth,
+                    { fixedWidth },
                 );
                 addWrapperClass(wrapper);
                 const scrollArea = get(`.${content}`);
                 scrollArea.scrollTop = scrollArea.scrollHeight;
                 const radio = get("[data-testid=radio]");
-                await userEvent.keyboard("{Shift}");
-                radio.focus();
+                await keyboardFocus(radio);
                 const style = getComputedStyle(get("[data-testid=circle]"));
                 const ringWidth = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
                 const circle = box("[data-testid=circle]");
@@ -1281,8 +1185,7 @@ describe("Dialogs", () => {
                         </div>
                     </div>
                 </div>`,
-                "",
-                false,
+                { fixedWidth: false },
             );
             addWrapperClass("mx_AddExistingToSpaceDialog_wrapper");
         }
@@ -1454,8 +1357,7 @@ describe("Dialogs", () => {
                     </div>
                 </div>`,
                 `<div class="mx_Dialog_content"></div>`,
-                "",
-                false,
+                { fixedWidth: false },
             );
         }
 
@@ -1607,7 +1509,7 @@ describe("Dialogs", () => {
                     ${state === "sending" ? `<div class="mx_InviteProgressBody">Preparing invitations…</div>` : suggestions}
                 </div>`,
             );
-            get(".mx_Dialog_wrapper").classList.add("mx_InviteDialog_flexWrapper");
+            addWrapperClass("mx_InviteDialog_flexWrapper");
         }
 
         it("is a 640px list dialog", () => {
@@ -1679,7 +1581,7 @@ describe("Dialogs", () => {
                         </div>
                     </div>
                 </div>`,
-                "mx_UserSettingsDialog_title",
+                { titleClass: "mx_UserSettingsDialog_title" },
             );
         }
 
@@ -1715,7 +1617,7 @@ describe("Dialogs", () => {
                 "mx_RoomSettingsDialog",
                 `<span class="mx_RoomSettingsDialog_title_strong">Design team:</span> General`,
                 "",
-                "mx_RoomSettingsDialog_title",
+                { titleClass: "mx_RoomSettingsDialog_title" },
             );
             const title = getComputedStyle(get(".mx_Dialog_title"));
 

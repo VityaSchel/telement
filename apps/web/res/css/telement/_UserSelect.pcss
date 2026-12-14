@@ -6,12 +6,8 @@ Please see LICENSE files in the repository root for full details.
 */
 
 /*
-Telement's text selection, set once for the whole app like its cursors (_Cursor.pcss): as in a native app, the text on
-controls can't be selected, so double-clicking a button or dragging a selection across the app highlights none of
-them, while messages, fields and composers stay selectable. What a control holds follows it.
-
-Controls inside message text are part of the message and stay selectable, like a revealed spoiler or a summary in
-formatted text. Links are not controls here, so links in messages and reply quotes stay selectable.
+Text on controls can't be selected, as in a native app (TELEMENT.md, "Text selection"). Controls inside message text,
+such as a revealed spoiler, stay selectable, and links aren't treated as controls.
 */
 :where(
     :is(

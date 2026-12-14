@@ -3,7 +3,7 @@
 exports[`ConfirmKeyStorageOffDialog > renders 1`] = `
 <DocumentFragment>
   <div
-    class="mx_EncryptionCard"
+    class="mx_EncryptionCard mx_EncryptionCard_noBorder"
   >
     <div
       class="mx_EncryptionCard_header"
@@ -57,7 +57,7 @@ exports[`ConfirmKeyStorageOffDialog > renders 1`] = `
       </a>
     </span>
     <div
-      class="_footer mx_Dialog_buttons"
+      class="_footer mx_EncryptionCard_buttons"
     >
       <button
         class="_button"

@@ -10,13 +10,14 @@ Please see LICENSE files in the repository root for full details.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventType, type Room } from "matrix-js-sdk/src/matrix";
 
-import NonUrgentToastStore from "../../../stores/NonUrgentToastStore";
-import { imagePackKey, ImagePackStore } from "../../../telement/stickers";
+import { imagePackKey, ImagePackStore } from "../../../telement/stickers/ImagePackStore";
+import { PackTooLargeError } from "../../../telement/stickers/ImagePackWriter";
 import { ImagePackRoomType } from "../../../telement/stickers/imagePackRoom";
 import { ImagePackEventType } from "../../../telement/stickers/imagePackEvents";
 import { addStickerPack, removeStickerPack } from "../../../telement/stickers/stickerPackActions";
 import { openPackEditor } from "../../../telement/stickers/openPackEditor";
 import { openStickerPackSheet } from "../../../telement/stickers/StickerPackSheet";
+import { showShortToast } from "../../../telement/toast/showShortToast";
 import {
     makeRoom,
     ME,
@@ -30,6 +31,7 @@ import { mayEditRoomPacks, RoomStickerPacksViewModel } from "./RoomStickerPacksV
 
 vi.mock("../../../telement/stickers/openPackEditor", () => ({ openPackEditor: vi.fn() }));
 vi.mock("../../../telement/stickers/StickerPackSheet", () => ({ openStickerPackSheet: vi.fn() }));
+vi.mock("../../../telement/toast/showShortToast");
 vi.mock("../../../telement/stickers/stickerPackActions", async (importOriginal) => ({
     ...(await importOriginal<object>()),
     addStickerPack: vi.fn(() => Promise.resolve({ roomId: "!mine:example.org", stateKey: "copy" })),
@@ -66,16 +68,27 @@ describe("RoomStickerPacksViewModel", () => {
         return vm;
     };
 
-    const toasts = (): string[] =>
-        vi.mocked(NonUrgentToastStore.instance.addToast).mock.calls.map(([toast]) => {
-            // The toast is a function component rendering its text
-            const renderToast = toast as unknown as () => { props: { children: string } };
-            return renderToast().props.children;
+    const toasts = (): string[] => vi.mocked(showShortToast).mock.calls.map(([text]) => text);
+
+    /** Gives the user a copy of the room's pack, so that it offers Remove. */
+    const makeCopy = (): void => {
+        makeRoom(test, MINE, {
+            type: ImagePackRoomType.Unstable,
+            state: [
+                packEvent(MINE, "copy", {
+                    ...trail,
+                    pack: {
+                        "display_name": "Trail days",
+                        "dev.hloth.telement.source": { room_id: HIKES, state_key: "trail" },
+                    },
+                }),
+            ],
         });
+    };
 
     beforeEach(() => {
         test = setUpStickerTestClient();
-        vi.spyOn(NonUrgentToastStore.instance, "addToast");
+        vi.mocked(showShortToast).mockClear();
     });
 
     afterEach(() => {
@@ -161,18 +174,7 @@ describe("RoomStickerPacksViewModel", () => {
         });
 
         it("offers Remove once the member has a copy", async () => {
-            makeRoom(test, MINE, {
-                type: ImagePackRoomType.Unstable,
-                state: [
-                    packEvent(MINE, "copy", {
-                        ...trail,
-                        pack: {
-                            "display_name": "Trail days",
-                            "dev.hloth.telement.source": { room_id: HIKES, state_key: "trail" },
-                        },
-                    }),
-                ],
-            });
+            makeCopy();
             createVm();
             expect(vm.getSnapshot().packs[0].action).toEqual({ kind: "remove", label: "Remove" });
 
@@ -182,13 +184,26 @@ describe("RoomStickerPacksViewModel", () => {
             expect(removeStickerPack).toHaveBeenCalled();
         });
 
-        it("says when adding fails", async () => {
-            vi.mocked(addStickerPack).mockRejectedValueOnce(new Error("offline"));
+        it.each([
+            ["fails", new Error("offline"), "Couldn't add the pack"],
+            ["is refused as too large", new PackTooLargeError(70_000), "This pack is too large to add"],
+        ])("says when adding %s", async (_, error, text) => {
+            vi.mocked(addStickerPack).mockRejectedValueOnce(error);
             createVm();
 
             vm.runAction(imagePackKey(HIKES, "trail"));
 
-            await vi.waitFor(() => expect(toasts()).toEqual(["Couldn't add the pack"]));
+            await vi.waitFor(() => expect(toasts()).toEqual([text]));
+        });
+
+        it("says when removing fails", async () => {
+            vi.mocked(removeStickerPack).mockRejectedValueOnce(new Error("offline"));
+            makeCopy();
+            createVm();
+
+            vm.runAction(imagePackKey(HIKES, "trail"));
+
+            await vi.waitFor(() => expect(toasts()).toEqual(["Couldn't remove the pack"]));
         });
 
         it("says the room has no packs when it has none with stickers", () => {

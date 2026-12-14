@@ -13,17 +13,11 @@ import compoundLightSemantic from "@vector-im/compound-design-tokens/assets/web/
 import compoundDarkTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-base.css?raw";
 import compoundDarkSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-semantic.css?raw";
 
-// The package's built bundle needs Node's `process`, so the preview's message is written out below and its stylesheet
-// is loaded from source, with its local class names
-// eslint-disable-next-line no-restricted-imports
-import eventTileViewStyles from "../../../../../../packages/shared-components/src/room/timeline/event-tile/EventTileView/EventTileView.module.css?raw";
-// The package doesn't export its token stylesheet on its own
-// eslint-disable-next-line no-restricted-imports
-import telementTokens from "../../../../../../packages/shared-components/src/telement/tokens.css?raw";
 import commonStyles from "../../../../res/css/_common.pcss?raw";
 import fontScalingPanelStyles from "../../../../res/css/views/settings/_FontScalingPanel.pcss?raw";
 import lightTheme from "../../../../res/themes/light/css/_light.pcss?raw";
 import { cornerRadii, toBrowserCss } from "../../../test/telement/browserCss";
+import { eventTileLayer, OWN_BUBBLE_TILE } from "../../../test/telement/eventTileFixture";
 import { tokenColor } from "../../../test/telement/computedStyle";
 
 /**
@@ -35,17 +29,7 @@ const preview = (theme = "cpd-theme-light", zoom = 1): string => `
         <div class="raised">
             <div class="mx_FontScalingPanel_preview">
                 <div style="zoom: ${zoom}">
-                    <div role="presentation">
-                        <div class="root mx_EventTile stateOwnEvent stateLastInSection layoutBubble">
-                            <div class="line mx_EventTile_line">
-                                <div class="slotBody">
-                                    <div class="mx_MTextBody mx_EventTile_content" data-event-layout="bubble">
-                                        <div class="mx_EventTile_body">Hey you. You're the best!</div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    <div role="presentation">${OWN_BUBBLE_TILE}</div>
                 </div>
             </div>
         </div>
@@ -75,10 +59,7 @@ describe("The font size preview", () => {
                 ${compoundBase} ${compoundSemantic}
                 ${compoundLightTheme} ${compoundLightSemantic} ${compoundDarkTheme} ${compoundDarkSemantic}
             }
-            @layer shared-components {
-                ${telementTokens}
-                ${eventTileViewStyles.replace(/:global\(([^)]*)\)/g, "$1")}
-            }
+            @layer shared-components { ${eventTileLayer()} }
             @layer app-web {
                 ${toBrowserCss(fontScalingPanelStyles, lightTheme, commonStyles)}
                 ${toBrowserCss(".raised { @mixin floatingSurface; }", commonStyles)}
@@ -93,17 +74,6 @@ describe("The font size preview", () => {
 
     afterEach(() => {
         document.body.innerHTML = "";
-    });
-
-    it("leaves only the card's padding under its bubble, not the gap the timeline leaves after a run", () => {
-        document.body.innerHTML = PREVIEW;
-        const card = document.querySelector(".mx_FontScalingPanel_preview")!;
-        const bubble = document.querySelector(".line")!;
-        const { borderBottomWidth, paddingBottom } = getComputedStyle(card);
-
-        expect(card.getBoundingClientRect().bottom - parseFloat(borderBottomWidth)).toBe(
-            bubble.getBoundingClientRect().bottom + parseFloat(paddingBottom),
-        );
     });
 
     it("puts your own bubble at the card's end, with its tail ending at the card's padding", () => {
@@ -126,7 +96,8 @@ describe("The font size preview", () => {
         const tailEnd = bubble.getBoundingClientRect().right - parseFloat(getComputedStyle(bubble, "::after").right);
         const endInset = card.right - tailEnd;
 
-        // As in the layout cards' previews
+        // As in the layout cards' previews. Under the bubble that is the card's padding alone, not the gap the timeline
+        // leaves after a run
         expect(endInset).toBe(12);
         expect([
             bubble.getBoundingClientRect().top - card.top,

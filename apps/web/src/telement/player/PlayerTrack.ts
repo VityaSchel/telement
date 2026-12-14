@@ -7,15 +7,13 @@ Please see LICENSE files in the repository root for full details.
 
 import { type MatrixEvent } from "matrix-js-sdk/src/matrix";
 
-/** What a message the player plays is: a voice message or a round video message. */
-export type PlayerTrackKind = "voice" | "video";
-
 /**
  * A voice or video message as the player plays it, whichever view of the message started it.
  */
 export interface PlayerTrack {
     readonly event: MatrixEvent;
-    readonly kind: PlayerTrackKind;
+    /** What it is: a voice message or a round video message. */
+    readonly kind: "voice" | "video";
     /** Whether it plays now. */
     readonly playing: boolean;
     /** How far it has played. */

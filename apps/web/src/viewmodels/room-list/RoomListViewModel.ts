@@ -673,12 +673,7 @@ export class RoomListViewModel
      * @param roomId - The room ID to find the index for (can be null/undefined)
      */
     private getActiveRoomIndex(roomId: string | null | undefined): number | undefined {
-        if (!roomId) {
-            return undefined;
-        }
-
-        const index = this.rooms.findIndex((room) => room.roomId === roomId);
-        return index >= 0 ? index : undefined;
+        return roomId ? this.findRoomIndex(this.rooms, roomId) : undefined;
     }
 
     /**

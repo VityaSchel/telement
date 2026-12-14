@@ -14,6 +14,7 @@ import {
 } from "@element-hq/web-shared-components";
 
 import { presentableTextForFile } from "../../../utils/FileUtils";
+import { getInfoDurationSeconds } from "../../../telement/media/getInfoDurationSeconds";
 
 /** Props for {@link AudioPlaceholderViewModel}. */
 export interface AudioPlaceholderViewModelProps {
@@ -37,12 +38,11 @@ export class AudioPlaceholderViewModel
 
     private static computeSnapshot(mxEvent: MatrixEvent): AudioPlayerViewSnapshot {
         const content = mxEvent.getContent<MediaEventContent>();
-        const durationMs = Number(content.info && "duration" in content.info ? content.info.duration : undefined);
         return {
             playbackState: "decoding",
             mediaName: presentableTextForFile(content, undefined, false),
             sizeBytes: content.info?.size,
-            durationSeconds: Number.isFinite(durationMs) ? durationMs / 1000 : 0,
+            durationSeconds: getInfoDurationSeconds(mxEvent),
             playedSeconds: 0,
             percentComplete: 0,
             error: false,

@@ -11,7 +11,7 @@ import React from "react";
 import { render, screen, waitFor } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 import { secureRandomString } from "matrix-js-sdk/src/randomstring";
-import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
+import { vi, describe, it, expect, beforeEach, afterEach, type Mock } from "vitest";
 import { mockPlatformPeg, unmockPlatformPeg } from "test-utils";
 
 import UploadConfirmDialog from "./UploadConfirmDialog.tsx";
@@ -133,7 +133,8 @@ describe("<UploadConfirmDialog />", () => {
             return { data: new Uint8Array(size), mimetype: "image/jpeg", width: 2560, height: 1440 };
         }
 
-        function renderDialog(file = screenshot, onFinished = vi.fn()): ReturnType<typeof vi.fn> {
+        function renderDialog(file = screenshot): Mock {
+            const onFinished = vi.fn();
             render(<UploadConfirmDialog file={file} currentIndex={0} totalFiles={1} onFinished={onFinished} />);
             return onFinished;
         }
@@ -219,14 +220,17 @@ describe("<UploadConfirmDialog />", () => {
             expect(await screen.findByText(`${original} → ${fileSize(420_000)}`)).toBeInTheDocument();
         });
 
-        it("isn't offered for a video, nor in a browser, which leaves the file to the upload", async () => {
+        it("isn't offered for a video", async () => {
             renderDialog(new File([new Uint8Array(100)], "clip.mp4", { type: "video/mp4" }));
             await waitFor(() => expect(screen.getByRole("button", { name: "Upload" })).toBeInTheDocument());
             expect(screen.queryByRole("checkbox", { name: "Compress images" })).not.toBeInTheDocument();
+            expect(compressMedia).not.toHaveBeenCalled();
+        });
 
+        it("isn't offered in a browser, which leaves the file to the upload", async () => {
             mockPlatformPeg({ compressMedia, supportsMediaCompression: () => false });
             const onFinished = renderDialog();
-            await userEvent.click(screen.getAllByRole("button", { name: "Upload" })[1]);
+            await userEvent.click(screen.getByRole("button", { name: "Upload" }));
             expect(screen.queryByRole("checkbox", { name: "Compress images" })).not.toBeInTheDocument();
             expect(onFinished).toHaveBeenCalledWith(true, false, undefined, undefined);
             expect(compressMedia).not.toHaveBeenCalled();

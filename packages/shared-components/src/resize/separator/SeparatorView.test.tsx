@@ -8,10 +8,11 @@
 import React from "react";
 import { render, screen } from "@test-utils";
 import { composeStories } from "@storybook/react-vite";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import * as stories from "./SeparatorView.stories";
+import styles from "./SeparatorView.module.css";
 import { BaseViewModel } from "../../core/viewmodel";
 import { ResizableGroup, Panel, type ResizerViewSnapshot, SeparatorView, type SeparatorViewActions } from "..";
 
@@ -92,9 +93,13 @@ describe("<SeparatorView />", () => {
         // The focus color and the gray, which the file doesn't load Compound's tokens for, as they change the layout
         document.documentElement.style.setProperty("--cpd-color-border-focused", "rgb(20, 112, 181)");
         document.documentElement.style.setProperty("--cpd-color-border-interactive-secondary", "rgb(189, 196, 204)");
+        onTestFinished(() => {
+            document.documentElement.style.removeProperty("--cpd-color-border-focused");
+            document.documentElement.style.removeProperty("--cpd-color-border-interactive-secondary");
+        });
         renderPanel({ isCollapsed: false });
         const separator = screen.getByRole("separator");
-        const line = separator.querySelector<HTMLElement>("[class*='activeSeparator']:not([class*='Container'])")!;
+        const line = separator.querySelector<HTMLElement>(`.${styles.activeSeparator}`)!;
 
         await userEvent.keyboard("{Shift}");
         separator.focus();
@@ -103,8 +108,6 @@ describe("<SeparatorView />", () => {
         const style = getComputedStyle(line);
         expect(style.borderRightWidth).toBe("2px");
         expect(style.borderRightColor).toBe("rgb(20, 112, 181)");
-        document.documentElement.style.removeProperty("--cpd-color-border-focused");
-        document.documentElement.style.removeProperty("--cpd-color-border-interactive-secondary");
     });
 
     it("should call onDoubleClick on double click", async () => {

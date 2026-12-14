@@ -63,16 +63,16 @@ describe("<RoomListPanel />", () => {
     it("shows the search's results in place of the chat list while its field is in use, until Escape", async () => {
         renderComponent();
         const field = screen.getByRole("combobox", { name: "Search (Ctrl+Shift+F)" });
-        expect(screen.queryByRole("listbox", { name: "Search results" })).toBeNull();
+        expect(screen.queryByRole("region", { name: "Search results" })).toBeNull();
         // Focus alone, as from landmark navigation, leaves the chat list where the keyboard expects it
         field.focus();
-        expect(screen.queryByRole("listbox", { name: "Search results" })).toBeNull();
+        expect(screen.queryByRole("region", { name: "Search results" })).toBeNull();
 
         await userEvent.click(field);
         expect(screen.getByRole("region", { name: "Search results" })).toBeInTheDocument();
         expect(field).toHaveAttribute("aria-expanded", "true");
         await userEvent.keyboard("{Escape}");
-        expect(screen.queryByRole("listbox", { name: "Search results" })).toBeNull();
+        expect(screen.queryByRole("region", { name: "Search results" })).toBeNull();
         expect(field).not.toHaveFocus();
     });
 

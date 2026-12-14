@@ -13,12 +13,13 @@ import { useMediaVisible } from "../../hooks/useMediaVisible";
 import { useTypedEventEmitterState } from "../../hooks/useEventEmitter";
 import { VideoNoteBodyViewModel } from "../../viewmodels/telement/message-body/VideoNoteBodyViewModel";
 import { MessagePlayer, MessagePlayerEvent } from "../player/MessagePlayer";
-import { holdVideoNote, releaseVideoNote, setVideoNoteAnchor } from "../player/VideoNoteTrack";
+import { holdVideoNote, releaseVideoNote } from "../player/VideoNoteTrack";
+import { setVideoNoteAnchor } from "../player/videoNoteAnchor";
 
 /**
- * The view model of a tile's note: the one the player plays, if it plays this message and the tile is the timeline's,
- * so that the note shows playing in it again once it is back, or a new one. It goes with the tile unless the player
- * plays it.
+ * The view model the player plays this message with, if it does and the tile is the timeline's, so that the note shows
+ * playing again once its tile is back; otherwise a new one. The tile disposes it when it goes, unless the player plays
+ * it.
  */
 function useVideoNoteViewModel(
     eventId: string | undefined,
@@ -39,7 +40,7 @@ function useVideoNoteViewModel(
             setVm(current);
         }
         holdVideoNote(current);
-        return () => releaseVideoNote(current, MessagePlayer.instance.videoNoteFor(current.event.getId()) === current);
+        return () => releaseVideoNote(current);
         // eslint-disable-next-line react-hooks/exhaustive-deps -- created once, as useCreateAutoDisposedViewModel does
     }, []);
 

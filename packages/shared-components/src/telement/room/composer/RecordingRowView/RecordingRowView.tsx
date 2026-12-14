@@ -21,6 +21,8 @@ export interface RecordingRowViewSnapshot {
     slideToCancel: boolean;
     /** How far left the pointer was dragged, in pixels, 0 or less. */
     dragX: number;
+    /** How far the pointer was dragged left toward canceling, from 0 to 1. */
+    cancelProgress: number;
     /** Whether the recording is running, which the dot pulses for. */
     recordingRunning: boolean;
     /** Read out by screen readers when it changes: what is recorded and, every 10 seconds, for how long. */
@@ -36,19 +38,21 @@ export interface RecordingRowViewProps {
     className?: string;
 }
 
-/** How far the pointer has to go left to cancel, over which the hint fades. */
-const CANCEL_DISTANCE = 120;
-
 /**
  * The composer's row while recording a voice or video message, as in Telegram: a dot in the accent, pulsing while it
  * records, the length, and how to cancel in the middle of the row.
  */
 export function RecordingRowView({ vm, className }: Readonly<RecordingRowViewProps>): JSX.Element {
-    const { recordingTime, recordingHint, slideToCancel, dragX, recordingRunning, recordingAnnouncement } =
-        useViewModel(vm);
-    const hintStyle = slideToCancel
-        ? { transform: `translateX(${dragX}px)`, opacity: Math.max(1 + dragX / CANCEL_DISTANCE, 0) }
-        : undefined;
+    const {
+        recordingTime,
+        recordingHint,
+        slideToCancel,
+        dragX,
+        cancelProgress,
+        recordingRunning,
+        recordingAnnouncement,
+    } = useViewModel(vm);
+    const hintStyle = slideToCancel ? { transform: `translateX(${dragX}px)`, opacity: 1 - cancelProgress } : undefined;
 
     return (
         <div className={classNames(className, styles.row)}>

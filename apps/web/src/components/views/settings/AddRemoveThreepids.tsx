@@ -15,7 +15,12 @@ import {
     ThreepidMedium,
 } from "matrix-js-sdk/src/matrix";
 import { emailLooksValid } from "@element-hq/element-web-shared-utils";
-import { ActionRowView, DialogFooterButton, DialogFooterView, ValueRowList } from "@element-hq/web-shared-components";
+import {
+    ActionRowView,
+    DialogFooterButton,
+    DialogFooterView,
+    SettingsRowList,
+} from "@element-hq/web-shared-components";
 import PlusIcon from "@vector-im/compound-design-tokens/assets/web/icons/plus";
 
 import AddThreepid, { type Binding, type ThirdPartyIdentifier } from "../../../AddThreepid";
@@ -78,13 +83,14 @@ const ExistingThreepid: React.FC<ExistingThreepidProps> = ({ mode, threepid, onC
     const [continueDisabled, setContinueDisabled] = useState(false);
     const [verificationCode, setVerificationCode] = useState("");
 
+    const address = formatThreepid(threepid);
+
     const onRemoveClick = useCallback(
-        (e: ButtonEvent) => {
+        async (e: ButtonEvent) => {
             e.stopPropagation();
             e.preventDefault();
 
             // Telement: asks in the app's confirmation dialog, rather than in the row
-            const address = formatThreepid(threepid);
             const isEmail = threepid.medium === ThreepidMedium.Email;
             const { finished } = Modal.createDialog(QuestionDialog, {
                 title: isEmail
@@ -96,23 +102,20 @@ const ExistingThreepid: React.FC<ExistingThreepidProps> = ({ mode, threepid, onC
                 button: _t("action|remove"),
                 danger: true,
             });
-            void finished.then(([confirmed]) => {
-                if (!confirmed) return;
-                client
-                    .deleteThreePid(threepid.medium, threepid.address)
-                    .then(() => {
-                        return onChange(threepid);
-                    })
-                    .catch((err) => {
-                        logger.error("Unable to remove contact information: " + err);
-                        Modal.createDialog(ErrorDialog, {
-                            title: _t("settings|general|error_remove_3pid"),
-                            description: err?.message ?? _t("invite|failed_generic"),
-                        });
-                    });
-            });
+            const [confirmed] = await finished;
+            if (!confirmed) return;
+            try {
+                // onChange is typed void, but the callers refresh asynchronously, and their errors are reported here too
+                await client.deleteThreePid(threepid.medium, threepid.address).then(() => onChange(threepid));
+            } catch (err) {
+                logger.error("Unable to remove contact information: " + err);
+                Modal.createDialog(ErrorDialog, {
+                    title: _t("settings|general|error_remove_3pid"),
+                    description: (err as Error | undefined)?.message ?? _t("invite|failed_generic"),
+                });
+            }
         },
-        [client, threepid, onChange],
+        [client, threepid, address, onChange],
     );
 
     const changeBinding = useCallback(
@@ -233,8 +236,6 @@ const ExistingThreepid: React.FC<ExistingThreepidProps> = ({ mode, threepid, onC
     const onVerificationCodeChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         setVerificationCode(e.target.value);
     }, []);
-
-    const address = formatThreepid(threepid);
 
     if (isVerifyingBind) {
         if (threepid.medium === ThreepidMedium.Email) {
@@ -596,9 +597,9 @@ export const AddRemoveThreepids: React.FC<AddRemoveThreepidsProps> = ({
     if (mode === "is" && threepids.length === 0) return null;
 
     return (
-        <ValueRowList className="mx_AddRemoveThreepids">
+        <SettingsRowList className="mx_AddRemoveThreepids">
             {existingEmailElements}
             {mode === "hs" && <AddThreepidSection medium={medium} disabled={disabled} onChange={onChange} />}
-        </ValueRowList>
+        </SettingsRowList>
     );
 };

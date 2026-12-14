@@ -7,7 +7,6 @@ Please see LICENSE files in the repository root for full details.
 
 import React, {
     type ComponentType,
-    type Dispatch,
     type JSX,
     type KeyboardEvent,
     type MouseEvent,
@@ -24,7 +23,6 @@ import { Virtuoso, type Components } from "react-virtuoso";
 import { ContextMenu, MenuItem } from "@vector-im/compound-web";
 import {
     BlockIcon,
-    CloseIcon,
     ErrorIcon,
     HourglassIcon,
     OfflineIcon,
@@ -36,22 +34,21 @@ import {
 import { type ViewModel, useViewModel } from "../../../core/viewmodel";
 import { _t } from "../../../core/i18n/i18n";
 import { AutoHideScrollbar } from "../../../core/utils/Scrollbar";
-import {
-    type IAction as RovingAction,
-    type IState as RovingState,
-    RovingGridIndexProvider,
-    RovingStateActionType,
-} from "../../../core/roving";
+import { RovingGridIndexProvider } from "../../../core/roving";
 import { RovingButton } from "../../../core/EmojiPicker/RovingButton";
 import { SearchFieldView } from "../../core/SearchFieldView";
 import { EmptyStateView } from "../../core/EmptyStateView";
+import type { MediaAnimation } from "../../core/MediaAnimation";
+import { usePickerGrid } from "../../core/usePickerGrid";
+import { PickerNotice } from "../../core/PickerNotice";
+import { useHoverOrFocus } from "../../core/useHoverOrFocus";
 import { GifStrip, type GifPickerTab } from "./GifStrip";
 import styles from "./GifPickerView.module.css";
 
 export type { GifPickerTab } from "./GifStrip";
 
 /** Telegram's three columns of GIFs, each cropped to fill its cell. */
-export const GIFS_PER_ROW = 3;
+const GIFS_PER_ROW = 3;
 
 /** A row's cells, 100px tall, and the 2px under them. */
 const ROW_HEIGHT = 102;
@@ -61,12 +58,6 @@ const LOADING_CELLS = 4 * GIFS_PER_ROW;
 
 /** GIPHY takes queries of up to 50 characters. */
 const MAX_QUERY_LENGTH = 50;
-
-/**
- * How GIFs move, as in chats: they loop, they show their first frame and play while hovered (GIFs don't play by
- * themselves), or they stay on their first frame (the system asks for reduced motion).
- */
-export type GifAnimation = "loop" | "hover" | "still";
 
 /**
  * A GIF in the grid.
@@ -104,7 +95,7 @@ export interface GifPickerViewSnapshot {
     showsSavedGifs: boolean;
     /** Whether to say, once, that GIFs come from GIPHY, which sees the searches. */
     showPrivacyNotice: boolean;
-    animation: GifAnimation;
+    animation: MediaAnimation;
 }
 
 export interface GifPickerViewActions {
@@ -114,7 +105,7 @@ export interface GifPickerViewActions {
     search: (query: string) => void;
     /** Searches what the field holds at once, as Enter asks. */
     submitSearch: () => void;
-    /** Sends a GIF to the room, which closes the drawer. */
+    /** Sends a GIF to the room. */
     send: (gifId: string) => void;
     /** Removes one of the user's GIFs from them, from its menu. */
     removeSavedGif: (gifId: string) => void;
@@ -155,7 +146,7 @@ function Placeholders({ count }: Readonly<{ count: number }>): JSX.Element {
 // Stable component identities, so that Virtuoso keeps its rows on every render. The grid's rows are its direct
 // children, as a grid may own only rows.
 const GridList: Components<GifRow, GridContext>["List"] = ({ ref, context: _context, ...props }) => (
-    <div {...props} ref={ref} className={styles.list} role="grid" />
+    <div {...props} ref={ref} role="grid" />
 );
 
 const GridItem: Components<GifRow, GridContext>["Item"] = ({ item: _item, context: _context, ...props }) => (
@@ -185,26 +176,16 @@ const GridFooter: Components<GifRow, GridContext>["Footer"] = ({ context }) => {
 
 const gridComponents = { List: GridList, Item: GridItem, Footer: GridFooter };
 
-/**
- * Whether a key pressed outside the search field belongs in it: a character typed without Ctrl, Alt or Meta, or
- * Backspace while there is a query to shorten. Space is left to the focused GIF, which it sends.
- */
-function isSearchKey(event: KeyboardEvent, query: string): boolean {
-    if (event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing) return false;
-    if (event.key === "Backspace") return query !== "";
-    return [...event.key].length === 1 && event.key.trim() !== "";
-}
-
 interface GifCellProps {
     gif: GifPickerGif;
     id: string;
-    animation: GifAnimation;
+    animation: MediaAnimation;
     onSend: (gifId: string) => void;
 }
 
 /** A GIF in the grid, cropped to fill its cell: sends on click, Enter or Space, and plays while hovered or focused. */
 const GifCell = React.memo(function GifCell({ gif, id, animation, onSend }: GifCellProps): JSX.Element {
-    const [active, setActive] = useState(false);
+    const [active, hoverOrFocusHandlers] = useHoverOrFocus();
     const moving = animation === "loop" || (animation === "hover" && active);
     return (
         <div role="gridcell" className={styles.cell} data-gif-id={gif.id}>
@@ -213,10 +194,7 @@ const GifCell = React.memo(function GifCell({ gif, id, animation, onSend }: GifC
                 className={styles.gif}
                 aria-label={gif.label}
                 onClick={() => onSend(gif.id)}
-                onMouseEnter={() => setActive(true)}
-                onMouseLeave={() => setActive(false)}
-                onFocus={() => setActive(true)}
-                onBlur={() => setActive(false)}
+                {...hoverOrFocusHandlers}
                 focusOnMouseOver
             >
                 <img
@@ -264,12 +242,8 @@ function emptyState(status: GifPickerStatus): EmptyState | undefined {
 }
 
 /**
- * The composer drawer's GIFs tab, as in Telegram for macOS: a strip of lists at the top (the user's GIFs, Trending,
- * then emoji, each searching GIPHY for its word), a search below it that scrolls away with the GIFs, and the list's GIFs
- * in a grid of three columns, each cropped to fill its cell, loading more at the end. Clicking a GIF sends it.
- * Right-clicking one of the user's GIFs, or Shift+F10 or the context menu key on it, opens its menu, which removes it;
- * GIPHY's GIFs have no menu, nor the browser's. Arrow keys move through the grid and typing anywhere searches. Gray
- * cells stand for GIFs that load, and one line says why there are none.
+ * The composer drawer's GIFs tab, as in Telegram for macOS: a strip of lists, a search that scrolls away with the GIFs,
+ * and a three-column grid that loads more at its end. Only the user's GIFs have a menu.
  */
 export function GifPickerView({ vm }: Readonly<GifPickerViewProps>): JSX.Element {
     const { tabs, selectedTab, query, gifs, status, more, showsSavedGifs, showPrivacyNotice, animation } =
@@ -318,81 +292,16 @@ export function GifPickerView({ vm }: Readonly<GifPickerViewProps>): JSX.Element
         [scrollElement, vm],
     );
 
-    const getGridCell = useCallback((node?: Element): Element | undefined => node?.parentElement ?? undefined, []);
-    const getRow = useCallback(
-        (node?: Element): Element | undefined => getGridCell(node)?.parentElement ?? undefined,
-        [getGridCell],
-    );
-    const getRovingNode = useCallback((cell: Element): HTMLElement | undefined => {
-        const node = cell.children[0];
-        return node instanceof HTMLElement ? node : undefined;
-    }, []);
-
-    const onKeyDown = useCallback(
-        (event: KeyboardEvent, state: RovingState, dispatch: Dispatch<RovingAction>): void => {
-            const search = searchRef.current;
-            if (search && event.target !== search && isSearchKey(event, query)) {
-                search.focus();
-                search.setSelectionRange(search.value.length, search.value.length);
-                return;
-            }
-
-            // Down from the strip goes to the GIFs, up to the search field below it, as Tab can't reach it in a menu
-            const tab = event.target instanceof HTMLElement ? event.target.closest("[role=tab]") : null;
-            if (tab && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-                if (event.key === "ArrowUp") search?.focus();
-                else if (state.nodes.length > 0) {
-                    setShowHighlight(true);
-                    (state.activeNode ?? state.nodes[0]).focus();
-                }
-                event.preventDefault();
-                event.stopPropagation();
-                return;
-            }
-
-            // The first arrow from the search field marks the first GIF rather than moving past it
-            if (state.activeNode && ["ArrowDown", "ArrowRight", "ArrowLeft", "ArrowUp"].includes(event.key)) {
-                if (!showHighlight) {
-                    setShowHighlight(true);
-                    if (state.nodes.length > 0) {
-                        dispatch({ type: RovingStateActionType.SetFocus, payload: { node: state.nodes[0] } });
-                    }
-                    event.preventDefault();
-                    event.stopPropagation();
-                }
-            }
-        },
-        [query, showHighlight],
-    );
-
-    // While typing in the search, the arrows move the marked GIF without taking the focus from the field
-    const shouldMoveFocus = useCallback((): boolean => document.activeElement !== searchRef.current, []);
-
-    const onGridNavigation = useCallback(
-        (_event: KeyboardEvent, focusNode: HTMLElement, state: RovingState): void => {
-            if (getRow(state.activeNode) !== getRow(focusNode)) {
-                focusNode.scrollIntoView({ behavior: "auto", block: "center", inline: "center" });
-            }
-        },
-        [getRow],
-    );
-
-    const onSearchKeyDown = useCallback(
-        (event: KeyboardEvent, onKeyDownHandler: (event: KeyboardEvent) => void): void => {
-            if (event.key !== "Enter") {
-                onKeyDownHandler(event);
-                return;
-            }
-            event.preventDefault();
-            event.stopPropagation();
-            const marked = showHighlight
-                ? scrollElement?.querySelector<HTMLElement>('[role="gridcell"] [tabindex="0"]')
-                : null;
-            if (marked) marked.click();
-            else vm.submitSearch();
-        },
-        [scrollElement, showHighlight, vm],
-    );
+    // Enter with no GIF marked searches at once
+    const submitSearch = useCallback((): void => vm.submitSearch(), [vm]);
+    const { gridProps, onSearchKeyDown } = usePickerGrid({
+        searchRef,
+        query,
+        showHighlight,
+        setShowHighlight,
+        scrollElement,
+        onSubmit: submitSearch,
+    });
 
     // GIPHY's GIFs have no menu, here or the browser's
     const preventContextMenu = useCallback((event: MouseEvent): void => event.preventDefault(), []);
@@ -501,15 +410,7 @@ export function GifPickerView({ vm }: Readonly<GifPickerViewProps>): JSX.Element
     }
 
     return (
-        <RovingGridIndexProvider
-            getGridCell={getGridCell}
-            getRow={getRow}
-            getRovingNode={getRovingNode}
-            handleInputFields
-            moveFocus={shouldMoveFocus}
-            onGridNavigation={onGridNavigation}
-            onKeyDown={onKeyDown}
-        >
+        <RovingGridIndexProvider {...gridProps}>
             {({ onKeyDownHandler }) => (
                 <section className={styles.picker} onKeyDown={onKeyDownHandler} aria-label={_t("telement|gifs|title")}>
                     <GifStrip
@@ -524,18 +425,11 @@ export function GifPickerView({ vm }: Readonly<GifPickerViewProps>): JSX.Element
                         wrappedRef={collectScrollElement}
                     >
                         {showPrivacyNotice && (
-                            <div className={styles.notice} role="note">
-                                <VisibilityOnIcon aria-hidden className={styles.noticeIcon} />
-                                <span className={styles.noticeText}>{_t("telement|gifs|privacy_notice")}</span>
-                                <button
-                                    type="button"
-                                    className={styles.noticeDismiss}
-                                    aria-label={_t("action|dismiss")}
-                                    onClick={vm.dismissPrivacyNotice}
-                                >
-                                    <CloseIcon aria-hidden />
-                                </button>
-                            </div>
+                            <PickerNotice
+                                Icon={VisibilityOnIcon}
+                                text={_t("telement|gifs|privacy_notice")}
+                                onDismiss={vm.dismissPrivacyNotice}
+                            />
                         )}
                         <SearchFieldView
                             className={styles.search}

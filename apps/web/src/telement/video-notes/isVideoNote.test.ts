@@ -21,7 +21,7 @@ describe("isVideoNote", () => {
             false,
         ],
         ["a circle key on a non-video message", { "msgtype": "m.image", "org.interferolog.circle": true }, false],
-    ])("with %s returns %s", (_name, content, expected) => {
+    ])("with %s returns $2", (_name, content, expected) => {
         expect(isVideoNote(content)).toBe(expected);
     });
 });

@@ -11,12 +11,6 @@ import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-c
 import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
 import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
 import compoundLightSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-semantic.css?raw";
-import compoundDarkTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-base.css?raw";
-import compoundDarkSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-semantic.css?raw";
-import compoundLightHcTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-hc-base.css?raw";
-import compoundLightHcSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-hc-semantic.css?raw";
-import compoundDarkHcTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-base.css?raw";
-import compoundDarkHcSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-semantic.css?raw";
 
 // The package's built bundle needs Node's `process`, so the views' DOM is written out below and their stylesheets are
 // loaded from source
@@ -34,24 +28,12 @@ import focusRingStyles from "../../res/css/telement/FocusRing.pcss?raw";
 import unreadMentionsButtonStyles from "../../res/css/telement/_UnreadMentionsButton.pcss?raw";
 import jumpToBottomButtonStyles from "../../res/css/views/rooms/_JumpToBottomButton.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
-import darkTheme from "../../res/themes/dark/css/_dark.pcss?raw";
-import lightHighContrastTheme from "../../res/themes/light-high-contrast/css/_light-high-contrast.pcss?raw";
-import { toBrowserCss } from "../test/telement/browserCss";
-import { colorChannels, contrastOver, tokenColor } from "../test/telement/computedStyle";
+import { moduleCss, toBrowserCss, unglobal } from "../test/telement/browserCss";
+import { colorChannels, compositeColor, contrastOver, tokenColor } from "../test/telement/computedStyle";
+import { COMPOUND_TOKENS, THEMES as THEME_SOURCES } from "../test/telement/themes";
 
-interface Theme {
-    name: string;
-    /** The theme stylesheets it is built from, in the order its entry point imports them. */
-    sources: string[];
-}
-
-/** Dark high contrast is the dark theme on a system that asks for more contrast. */
-const THEMES: Theme[] = [
-    { name: "cpd-theme-light", sources: [lightTheme] },
-    { name: "cpd-theme-dark", sources: [lightTheme, darkTheme] },
-    { name: "cpd-theme-light-hc", sources: [lightTheme, lightHighContrastTheme] },
-    { name: "cpd-theme-dark-hc", sources: [lightTheme, darkTheme] },
-];
+/** Each theme by name, as the tests' titles show it, with the theme stylesheets it is built from. */
+const THEMES = THEME_SOURCES.map(([name, sources]) => ({ name, sources }));
 
 type Layout = "Bubble" | "Group" | "Irc";
 
@@ -111,21 +93,14 @@ function loadStyles({ reducedMotion }: { reducedMotion: boolean }): void {
         @layer compound-tokens, compound-web, shared-components, app-web;
         @layer compound-tokens {
             ${focusRingStyles}
-            ${compoundBase} ${compoundSemantic}
-            ${compoundLightTheme} ${compoundLightSemantic} ${compoundDarkTheme} ${compoundDarkSemantic}
-            ${compoundLightHcTheme} ${compoundLightHcSemantic} ${compoundDarkHcTheme} ${compoundDarkHcSemantic}
+            ${COMPOUND_TOKENS}
         }
         @layer shared-components {
             ${telementTokens}
-            ${shared.replace(/:global\(([^)]*)\)/g, "$1")}
+            ${unglobal(shared)}
         }
         @layer app-web { ${themed} }
     `;
-}
-
-/** A CSS module's stylesheet with its local class names prefixed by the module's name, as the library build does. */
-function moduleCss(source: string, name: string): string {
-    return source.replace(/\.(-?[_a-zA-Z][\w-]*)/g, `.${name}_$1`);
 }
 
 /** Shows the rows in a room timeline of the theme. */
@@ -168,14 +143,6 @@ function colorDistance(actual: string, expected: string): number {
 }
 
 const alphaOf = (color: string): number => colorChannels(color)[3];
-
-/** The opaque color that a color drawn on an opaque one gives. */
-function blend(color: string, background: string): string {
-    const [red, green, blue, alpha] = colorChannels(color);
-    const under = colorChannels(background);
-    const [r, g, b] = [red, green, blue].map((channel, i) => channel * alpha + under[i] * (1 - alpha));
-    return `rgb(${r}, ${g}, ${b})`;
-}
 
 /** How far apart two opaque colors look: their distance in OKLab, in hundredths, where about 2 is just noticeable. */
 function perceivedDistance(first: string, second: string): number {
@@ -324,7 +291,8 @@ describe("Timeline navigation", () => {
 
             for (const time of [0, 0.25, 0.5, 0.75, 1].map((progress) => progress * end)) {
                 seekJump(tile, time);
-                const band = blend(gradientColor(getComputedStyle(tile, "::before").backgroundImage), page);
+                const fill = gradientColor(getComputedStyle(tile, "::before").backgroundImage);
+                const band = compositeColor(page, fill);
                 expect(contrastOver(getComputedStyle(text).color, band)).toBeGreaterThanOrEqual(4.5);
             }
             expect(
@@ -352,9 +320,13 @@ describe("Timeline navigation", () => {
         { name: "is jumped to", states: ["stateJumpedTo"], mark: (tile) => seekJump(tile, 0) },
     ];
 
-    /** The band drawn behind a bubble layout's row: its own fill, or a jump's, which is drawn over it. */
-    function bandOf(tile: Element): string {
-        const { backgroundColor, backgroundImage } = getComputedStyle(tile, "::before");
+    /**
+     * The band drawn behind a row, on the tile in the bubble layout and on its line in the others: its own fill, or a
+     * jump's, which is drawn over it.
+     */
+    function bandOf(tile: Element, layout: Layout = "Bubble"): string {
+        const { backgroundColor, backgroundImage } =
+            layout === "Bubble" ? getComputedStyle(tile, "::before") : getComputedStyle(tile.querySelector(".line")!);
         return backgroundImage === "none" ? backgroundColor : gradientColor(backgroundImage);
     }
 
@@ -407,8 +379,7 @@ describe("Timeline navigation", () => {
             const tile = scope.querySelector<HTMLElement>(".root")!;
             await mark(tile);
 
-            const { backgroundColor, backgroundImage } = getComputedStyle(tile.querySelector(".line")!);
-            const band = backgroundImage === "none" ? backgroundColor : gradientColor(backgroundImage);
+            const band = bandOf(tile, layout);
             expect(colorDistance(band, tokenColor("--tl-color-bg-message-selected", scope))).toBeLessThanOrEqual(1);
             expect(contrastOver(tokenColor("--cpd-color-text-secondary", tile), band)).toBeGreaterThanOrEqual(4.5);
         });
@@ -490,8 +461,7 @@ describe("Timeline navigation", () => {
             const tile = scope.querySelector<HTMLElement>(".root")!;
 
             expect((await focusRow(tile)).outlineStyle).toBe("none");
-            const band =
-                layout === "Bubble" ? bandOf(tile) : getComputedStyle(tile.querySelector(".line")!).backgroundColor;
+            const band = bandOf(tile, layout);
             expect(colorDistance(band, tokenColor("--tl-color-bg-message-selected", scope))).toBeLessThanOrEqual(1);
         });
 
@@ -522,10 +492,7 @@ describe("Timeline navigation", () => {
             (layout) => {
                 const scope = render("cpd-theme-light", row("Chosen", { layout, states: ["stateKeyboardTarget"] }));
                 const tile = scope.querySelector<HTMLElement>(".root")!;
-                const band =
-                    layout === "Bubble"
-                        ? getComputedStyle(tile, "::before").backgroundColor
-                        : getComputedStyle(tile.querySelector(".line")!).backgroundColor;
+                const band = bandOf(tile, layout);
 
                 expect(colorDistance(band, tokenColor("--tl-color-bg-message-selected", scope))).toBeLessThanOrEqual(1);
             },

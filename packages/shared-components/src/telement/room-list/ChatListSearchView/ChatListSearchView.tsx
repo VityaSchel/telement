@@ -13,14 +13,10 @@ import { type ViewModel, useViewModel } from "../../../core/viewmodel";
 import { _t } from "../../../core/i18n/i18n";
 import styles from "./ChatListSearchView.module.css";
 
-/** What a result is, which decides what selecting it does. */
-export type ChatListSearchItemKind = "chat" | "person" | "publicRoom" | "message";
-
 /** One result of the chat list's search. */
 export interface ChatListSearchItem {
     /** Unique among the results, and the id of its row, for the field's `aria-activedescendant`. */
     id: string;
-    kind: ChatListSearchItemKind;
     /** The chat's, person's or room's name; for a message, its chat's. */
     title: string;
     /** A second line: a person's Matrix ID, a public room's members, a message's sender and text. */
@@ -71,9 +67,12 @@ export interface ChatListSearchViewProps {
     vm: ChatListSearchViewModel;
     /** Draws a result's avatar at the size asked for. */
     renderAvatar: (item: ChatListSearchItem, size: string) => ReactNode;
-    /** The id of the list, which the search field controls. */
+    /** The id of the results region, which the search field controls. */
     id: string;
 }
+
+/** Keeps the focus in the search field, so that typing goes on. */
+const keepFieldFocus = (event: React.MouseEvent): void => event.preventDefault();
 
 /** A result's row, which the arrow keys can reach. */
 function Row({
@@ -92,8 +91,7 @@ function Row({
         if (active) ref.current?.scrollIntoView({ block: "nearest" });
     }, [active]);
     return (
-        // The field keeps the focus and points at the active row, as a combobox does, so the keyboard reaches the rows
-        // through the field rather than through the rows themselves
+        // Keys reach the rows through the field (aria-activedescendant), as in a combobox
         // oxlint-disable-next-line jsx-a11y/click-events-have-key-events
         <div
             ref={ref}
@@ -103,8 +101,7 @@ function Row({
             aria-selected={active}
             className={classNames(styles.row, { [styles.active]: active })}
             onClick={() => vm.select(item.id)}
-            // Keep the focus in the field, so that typing goes on
-            onMouseDown={(event) => event.preventDefault()}
+            onMouseDown={keepFieldFocus}
         >
             <span className={styles.avatar}>{renderAvatar(item, "42px")}</span>
             <span className={styles.text}>
@@ -149,12 +146,8 @@ function Section({
 }
 
 /**
- * The chat list's search results, as Telegram for macOS shows them in place of the chat list while its search field
- * is active. Before anything is typed: the chats opened last, as a strip of avatars, then the recent searches with
- * Clear. While typing: the user's chats that match, then people and public rooms of the server (five, with Show more),
- * then messages of all chats, which load further as the list scrolls to its end. The search field keeps the focus;
- * the arrow keys move through the rows, the options of the sections' listboxes, which sit in a region the field
- * controls.
+ * The chat list's search results, shown in its place while the search field is in use, as in Telegram for macOS. The
+ * field keeps the focus and points at the active option.
  */
 export function ChatListSearchView({ vm, renderAvatar, id }: Readonly<ChatListSearchViewProps>): JSX.Element {
     const snapshot = useViewModel(vm);
@@ -200,7 +193,7 @@ export function ChatListSearchView({ vm, renderAvatar, id }: Readonly<ChatListSe
                                 aria-selected={item.id === activeId}
                                 className={classNames(styles.peer, { [styles.active]: item.id === activeId })}
                                 onClick={() => vm.select(item.id)}
-                                onMouseDown={(event) => event.preventDefault()}
+                                onMouseDown={keepFieldFocus}
                             >
                                 {renderAvatar(item, "52px")}
                                 <span className={styles.peerName}>{item.title}</span>
@@ -217,7 +210,7 @@ export function ChatListSearchView({ vm, renderAvatar, id }: Readonly<ChatListSe
                                 type="button"
                                 className={styles.headingButton}
                                 onClick={vm.clearRecentSearches}
-                                onMouseDown={(event) => event.preventDefault()}
+                                onMouseDown={keepFieldFocus}
                             >
                                 {_t("action|clear")}
                             </button>
@@ -249,7 +242,7 @@ export function ChatListSearchView({ vm, renderAvatar, id }: Readonly<ChatListSe
                                     type="button"
                                     className={styles.headingButton}
                                     onClick={vm.showMoreGlobal}
-                                    onMouseDown={(event) => event.preventDefault()}
+                                    onMouseDown={keepFieldFocus}
                                 >
                                     {_t("telement|chat_search|show_more")}
                                 </button>

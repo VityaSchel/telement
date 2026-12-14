@@ -10,7 +10,7 @@ import { type EncryptedFile, type VideoInfo } from "matrix-js-sdk/src/types";
 
 import { BLURHASH_FIELD } from "../../utils/image-media";
 import { VIDEO_NOTE_UNSTABLE_KEY } from "./isVideoNote";
-import { type VideoNoteRecording } from "./VideoNoteRecorder";
+import { VIDEO_NOTE_SIZE, type VideoNoteRecording } from "./VideoNoteRecorder";
 
 /**
  * Where an uploaded file lives: `url` in unencrypted rooms, `file` in encrypted ones.
@@ -33,8 +33,8 @@ export interface VideoNoteContent extends IContent {
 }
 
 /**
- * The body other clients show for a video note. It is a file name because Element, and Telement, only show a video
- * as a video when the name's extension matches the mimetype.
+ * The body other clients show for a video note: a file name, as Element only shows a video as one when the name's
+ * extension matches its mimetype.
  */
 export const VIDEO_NOTE_BODY = "Video message.mp4";
 
@@ -43,26 +43,25 @@ export const VIDEO_NOTE_BODY = "Video message.mp4";
  * video. It is the content of the note's local echo while the files upload; {@link withUploadedFiles} adds them.
  */
 export function createVideoNoteContent(recording: VideoNoteRecording): VideoNoteContent {
-    const content = {
+    return {
         msgtype: MsgType.Video,
         body: VIDEO_NOTE_BODY,
         info: {
-            mimetype: recording.mimetype,
+            mimetype: recording.video.type,
             size: recording.video.size,
-            w: recording.size,
-            h: recording.size,
+            w: VIDEO_NOTE_SIZE,
+            h: VIDEO_NOTE_SIZE,
             duration: recording.durationMs,
             thumbnail_info: {
                 mimetype: recording.thumbnail.type,
                 size: recording.thumbnail.size,
-                w: recording.size,
-                h: recording.size,
+                w: VIDEO_NOTE_SIZE,
+                h: VIDEO_NOTE_SIZE,
             },
             ...(recording.blurhash && { [BLURHASH_FIELD]: recording.blurhash }),
         },
         [VIDEO_NOTE_UNSTABLE_KEY]: true,
-    } satisfies VideoNoteContent;
-    return content;
+    };
 }
 
 /**

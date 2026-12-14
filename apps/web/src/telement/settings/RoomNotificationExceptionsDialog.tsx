@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { type JSX } from "react";
 import { type Room } from "matrix-js-sdk/src/matrix";
-import { ValueRowList } from "@element-hq/web-shared-components";
+import { SettingsRowList } from "@element-hq/web-shared-components";
 
 import BaseDialog from "../../components/views/dialogs/BaseDialog";
 import { _t } from "../../languageHandler";
@@ -61,11 +61,11 @@ export function RoomNotificationExceptionsDialog({
             title={_t("telement|settings|notification_exceptions")}
             onFinished={onFinished}
         >
-            <ValueRowList>
+            <SettingsRowList>
                 {rooms.map((room) => (
                     <RoomNotificationExceptionRow key={room.roomId} room={room} />
                 ))}
-            </ValueRowList>
+            </SettingsRowList>
         </BaseDialog>
     );
 }

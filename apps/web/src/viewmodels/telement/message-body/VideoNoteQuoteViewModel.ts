@@ -36,14 +36,14 @@ export interface VideoNoteQuoteViewModelProps {
 /**
  * View model of the body of a reply quote of a round video note (MSC4546): "Video message" beside the note's still.
  *
- * The still is the note's thumbnail, decrypted in encrypted rooms. The quote draws a plain circle while it is
- * decrypted, when media is hidden, when the note has no still and when it can't be decrypted.
+ * The still is the note's thumbnail, decrypted in encrypted rooms; a plain circle stands in while it decrypts, while
+ * media is hidden, when the note has none, or when it can't be decrypted.
  */
 export class VideoNoteQuoteViewModel
     extends BaseViewModel<VideoNoteQuoteViewSnapshot, VideoNoteQuoteViewModelProps>
     implements VideoNoteQuoteViewModelInterface
 {
-    /** The decrypted still of a note in an encrypted room, once decrypted. */
+    /** The note's decrypted still, once ready. */
     private decryptedThumbnailUrl: string | null = null;
 
     public constructor(props: VideoNoteQuoteViewModelProps) {

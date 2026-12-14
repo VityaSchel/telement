@@ -12,6 +12,7 @@ import { rejectToast } from "@element-hq/element-web-playwright-common";
 import { test as base, expect } from "../../element-web-test";
 import type { ElementAppPage } from "../../pages/ElementAppPage";
 import type { Bot } from "../../pages/bot";
+import { getFilterExpandButton } from "../left-panel/room-list-panel/utils";
 
 const test = base.extend<{
     testRoom: { roomId: string; name: string };
@@ -57,10 +58,6 @@ test.describe("Sliding Sync", () => {
 
     function getRoomOptionsMenu(page: Page): Locator {
         return page.getByRole("button", { name: "Room options" });
-    }
-
-    function getFilterExpandButton(page: Page): Locator {
-        return getPrimaryFilters(page).getByRole("button", { name: "Expand filter list" });
     }
 
     test.use({

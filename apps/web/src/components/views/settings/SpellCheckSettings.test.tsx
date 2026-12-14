@@ -16,6 +16,7 @@ import userEvent from "@testing-library/user-event";
 import SpellCheckLanguages from "./SpellCheckSettings";
 import PlatformPeg from "../../../PlatformPeg";
 import type BasePlatform from "../../../BasePlatform";
+import { hasModuleClass } from "../../../test/telement/moduleClass";
 
 describe("<SpellCheckLanguages />", () => {
     beforeEach(() => {
@@ -42,7 +43,7 @@ describe("<SpellCheckLanguages />", () => {
         expect(rows.map((row) => row.firstElementChild!.textContent)).toEqual(["UK English", "German"]);
         const remove = within(rows[0] as HTMLElement).getByRole("button", { name: "Remove" });
         expect(rows[0].lastElementChild).toContainElement(remove);
-        expect(remove.className).toMatch(/(^|\s)_destructive_/);
+        expect(hasModuleClass(remove, "destructive")).toBe(true);
         expect(remove).toHaveAccessibleDescription("UK English");
     });
 

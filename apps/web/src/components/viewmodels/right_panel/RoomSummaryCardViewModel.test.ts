@@ -8,10 +8,10 @@
 // @vitest-environment happy-dom
 
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
-import { createElement, type ComponentType, type PropsWithChildren, Suspense } from "react";
+import { createElement, type ComponentType, Suspense } from "react";
 import { type MatrixClient, type Room, RoomMember } from "matrix-js-sdk/src/matrix";
 import { act, render as renderComponent, renderHook, screen, waitFor } from "test-utils-rtl";
-import { getRoomContext, mkStubRoom, stubClient, withClientContextRenderOptions } from "test-utils";
+import { getRoomContext, mkStubRoom, stubClient, withClientContextRenderOptions, withContexts } from "test-utils";
 
 import { useRoomSummaryCardViewModel } from "./RoomSummaryCardViewModel";
 import defaultDispatcher from "../../../dispatcher/dispatcher";
@@ -26,8 +26,6 @@ import { inviteToRoom } from "../../../utils/room/inviteToRoom";
 import DMRoomMap from "../../../utils/DMRoomMap";
 import * as hooks from "../../../hooks/useAccountData";
 import * as WithPresenceIndicator from "../../views/avatars/WithPresenceIndicator";
-import MatrixClientContext from "../../../contexts/MatrixClientContext";
-import { ScopedRoomContextProvider } from "../../../contexts/ScopedRoomContext";
 import * as getTagsForRoomUtils from "../../../utils/room/getTagsForRoom";
 
 vi.mock("../../../utils/room/inviteToRoom", () => ({
@@ -89,7 +87,7 @@ describe("useRoomSummaryCardViewModel", () => {
         const spy = vi.spyOn(defaultDispatcher, "dispatch").mockImplementation(() => {});
         const { result } = render();
 
-        result.current.onRoomSettingsClick(new Event("click"));
+        result.current.onRoomSettingsClick();
         expect(spy).toHaveBeenCalledWith({ action: "open_room_settings" });
     });
 
@@ -271,17 +269,10 @@ describe("useRoomSummaryCardViewModel", () => {
 
     describe("encryption", () => {
         const renderInRoomView = (isRoomEncrypted: boolean | null) =>
-            renderHook(() => useRoomSummaryCardViewModel(room, permalinkCreator), {
-                wrapper: ({ children }: PropsWithChildren) =>
-                    createElement(
-                        MatrixClientContext.Provider,
-                        { value: matrixClient },
-                        createElement(ScopedRoomContextProvider, {
-                            ...getRoomContext(room, { isRoomEncrypted }),
-                            children,
-                        }),
-                    ),
-            });
+            renderHook(
+                () => useRoomSummaryCardViewModel(room, permalinkCreator),
+                withContexts({ matrixClient, roomContext: getRoomContext(room, { isRoomEncrypted }) }),
+            );
 
         it("is unknown, rather than off, until it is known", async () => {
             vi.spyOn(matrixClient.getCrypto()!, "isEncryptionEnabledInRoom").mockResolvedValue(true);

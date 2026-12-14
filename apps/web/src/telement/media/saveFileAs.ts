@@ -44,25 +44,24 @@ async function download(fileName: string, loadFile: () => Promise<Blob>): Promis
  *
  * @param fileName - The name the dialog suggests.
  * @param loadFile - Loads the file's contents.
- * @returns Whether the file was saved, or `false` when the user cancelled the dialog.
  * @throws When the file could not be loaded or written.
  */
-export async function saveFileAs(fileName: string, loadFile: () => Promise<Blob>): Promise<boolean> {
+export async function saveFileAs(fileName: string, loadFile: () => Promise<Blob>): Promise<void> {
     const pickerWindow = window as unknown as SaveFilePickerWindow;
     if (!pickerWindow.showSaveFilePicker) {
         await download(fileName, loadFile);
-        return true;
+        return;
     }
 
     let picked: PickedFile;
     try {
         picked = await pickerWindow.showSaveFilePicker({ suggestedName: fileName });
     } catch (error) {
-        if (isCancelled(error)) return false;
+        if (isCancelled(error)) return;
         // The dialog is refused when the click is too long ago or the page is embedded, so download instead.
         logger.warn("Could not open the save dialog, downloading instead", error);
         await download(fileName, loadFile);
-        return true;
+        return;
     }
 
     try {
@@ -79,5 +78,4 @@ export async function saveFileAs(fileName: string, loadFile: () => Promise<Blob>
         await picked.remove?.().catch(() => {});
         throw error;
     }
-    return true;
 }

@@ -14,12 +14,13 @@ import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/c
 import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
 import compoundLightSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-semantic.css?raw";
 import sharedComponentsStyles from "@element-hq/web-shared-components/dist/element-web-shared-components.css?raw";
-import type {
-    ComposerDrawerView as ComposerDrawerViewType,
-    GifPickerGif,
-    GifPickerView as GifPickerViewType,
-    GifPickerViewSnapshot,
-    MockViewModel as MockViewModelType,
+import {
+    ComposerDrawerView,
+    type GifPickerGif,
+    GifPickerView,
+    type GifPickerViewSnapshot,
+    MockViewModel,
+    registerTranslations,
 } from "@element-hq/web-shared-components";
 
 // The package doesn't export its token stylesheet or its strings on their own
@@ -33,9 +34,6 @@ import { toBrowserCss } from "../../test/telement/browserCss";
 
 let stylesheet: HTMLStyleElement;
 let root: Root | undefined;
-let ComposerDrawerView: typeof ComposerDrawerViewType;
-let GifPickerView: typeof GifPickerViewType;
-let MockViewModel: typeof MockViewModelType;
 
 function gifs(count: number): GifPickerGif[] {
     // A wide picture, which the cells crop
@@ -74,8 +72,8 @@ function renderDrawer(changes: Partial<GifPickerViewSnapshot> = {}): void {
     root = createRoot(container);
     flushSync(() =>
         root!.render(
-            <div className="mx_ContextualMenu mx_TelementComposerDrawer_menu" style={{ position: "static" }}>
-                <ComposerDrawerView vm={drawerVm as never} className="mx_TelementComposerDrawer">
+            <div className="mx_ContextualMenu mx_ComposerDrawer_menu" style={{ position: "static" }}>
+                <ComposerDrawerView vm={drawerVm as never} className="mx_ComposerDrawer">
                     <GifPickerView vm={gifsVm as never} />
                 </ComposerDrawerView>
             </div>,
@@ -89,11 +87,7 @@ function box(element: Element | null): DOMRect {
 
 describe("the GIFs tab in the composer drawer", () => {
     beforeAll(async () => {
-        // The package's emoji dependency reads Node's `process`, which only the package's own tests polyfill
-        Object.assign(globalThis, { process: { env: {} } });
-        const sharedComponents = await import("@element-hq/web-shared-components");
-        ({ ComposerDrawerView, GifPickerView, MockViewModel } = sharedComponents);
-        sharedComponents.registerTranslations("en", sharedStrings);
+        registerTranslations("en", sharedStrings);
         stylesheet = document.createElement("style");
         stylesheet.textContent = `
             @layer compound-tokens, shared-components, app-web;
@@ -122,7 +116,7 @@ describe("the GIFs tab in the composer drawer", () => {
         renderDrawer();
         await expect.poll(() => document.querySelectorAll("[role=gridcell]").length).toBeGreaterThan(9);
 
-        const drawer = box(document.querySelector(".mx_TelementComposerDrawer"));
+        const drawer = box(document.querySelector(".mx_ComposerDrawer"));
         const search = box(document.querySelector("input")!.parentElement);
         const cells = [...document.querySelectorAll("[role=gridcell]")].map((cell) => cell.getBoundingClientRect());
         expect(drawer.width).toBe(340);

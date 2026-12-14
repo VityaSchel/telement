@@ -6,17 +6,16 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React from "react";
-import { render, waitFor } from "@test-utils";
+import { render, screen, waitFor } from "@test-utils";
 import { describe, expect, it } from "vitest";
 
-import videoSticker from "../../../../static/videoSticker.webm?inline";
-import videoStickerStill from "../../../../static/videoStickerStill.webp?inline";
-import { StickerImage, type StickerAnimation, type StickerItem } from "./StickerImage";
-import { emojiImage } from "../stickers-mock";
+import { StickerImage, type StickerItem } from "./StickerImage";
+import type { MediaAnimation } from "../../core/MediaAnimation";
+import { ballVideoSticker, emojiImage } from "../stickers-mock";
 
-const VIDEO: StickerItem = { id: "ball", src: videoSticker, stillSrc: videoStickerStill, video: true, label: "⚽" };
+const VIDEO = ballVideoSticker();
 
-function renderSticker(sticker: StickerItem, animation: StickerAnimation, active = false): HTMLElement {
+function renderSticker(sticker: StickerItem, animation: MediaAnimation, active = false): HTMLElement {
     return render(
         <div style={{ inlineSize: 120, blockSize: 120 }}>
             <StickerImage sticker={sticker} animation={animation} active={active} />
@@ -87,7 +86,7 @@ describe("StickerImage", () => {
                 </div>
             </div>,
         );
-        const scroller = container.firstElementChild!;
+        const scroller = screen.getByTestId("scroller");
         const video = container.querySelector("video")!;
         await waitFor(() => expect(video.readyState).toBeGreaterThanOrEqual(HTMLMediaElement.HAVE_CURRENT_DATA));
         expect(video.paused).toBe(true);

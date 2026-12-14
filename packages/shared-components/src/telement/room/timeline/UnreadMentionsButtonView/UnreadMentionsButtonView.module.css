@@ -11,7 +11,8 @@ Please see LICENSE files in the repository root for full details.
     block-size: var(--tl-control-size);
 }
 
-/* The timeline's jump to bottom button: an outlined circle around a 24px glyph, filled while hovered or pressed */
+/* The timeline's jump to bottom button (.mx_JumpToBottomButton_scrollDown in _JumpToBottomButton.pcss): an outlined
+   circle around a 24px glyph, filled while hovered or pressed */
 .button {
     display: flex;
     align-items: center;
@@ -45,7 +46,7 @@ Please see LICENSE files in the repository root for full details.
  * button's top end edge, its middle 6px in from the end and 4px down from the top.
  */
 .counter {
-    --badge-inset: round(calc((1.25rem - 1cap) / 2), 1px);
+    --badge-inset: var(--tl-counter-inset);
 
     position: absolute;
     inset-block-start: calc(var(--cpd-space-1x) - (1cap / 2 + var(--badge-inset)));

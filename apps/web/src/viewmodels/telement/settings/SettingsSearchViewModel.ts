@@ -10,6 +10,8 @@ import {
     type SettingsSearchResult,
     type SettingsSearchViewModel as SettingsSearchViewModelInterface,
     type SettingsSearchViewSnapshot,
+    normalizeSearchText,
+    searchWords,
 } from "@element-hq/web-shared-components";
 
 /** A place search can open, in the user's language. */
@@ -34,21 +36,17 @@ export interface SettingsSearchViewModelProps {
 /** The most results the list shows, which is more than a search narrowed by a word or two finds. */
 const MAX_RESULTS = 50;
 
-function normalize(text: string): string {
-    return text.toLocaleLowerCase().normalize("NFKD").replace(/\p{M}/gu, "");
-}
-
 /**
  * How well a target matches the words of a query: every word must start a word of its path. A match in the setting's
  * own label ranks above one in its tab's or group's name, and a label starting with the query above the rest.
  * @returns the rank, lower first, or undefined if it doesn't match
  */
 function rank(target: SettingsSearchTarget, words: string[], query: string): number | undefined {
-    const pathWords = target.path.map((part) => normalize(part).split(/[^\p{L}\p{N}]+/u));
+    const pathWords = target.path.map(searchWords);
     const all = pathWords.flat();
     if (!words.every((word) => all.some((candidate) => candidate.startsWith(word)))) return undefined;
 
-    const own = normalize(target.path[target.path.length - 1]);
+    const own = normalizeSearchText(target.path[target.path.length - 1]);
     if (own.startsWith(query)) return 0;
     const ownWords = pathWords[pathWords.length - 1];
     if (words.every((word) => ownWords.some((candidate) => candidate.startsWith(word)))) return 1;
@@ -70,9 +68,7 @@ export class SettingsSearchViewModel
     }
 
     public setQuery = (query: string): void => {
-        const words = normalize(query)
-            .split(/[^\p{L}\p{N}]+/u)
-            .filter(Boolean);
+        const words = searchWords(query);
         if (words.length === 0) {
             this.snapshot.merge({ query, results: [], activeIndex: 0 });
             return;
@@ -80,13 +76,12 @@ export class SettingsSearchViewModel
 
         // The labels are read in the language at the time of the search, as the settings show them
         this.targets = this.props.getTargets();
-        const normalized = normalize(query.trim());
+        const normalized = normalizeSearchText(query.trim());
         const results: SettingsSearchResult[] = this.targets
-            .map((target, index) => ({ target, index, rank: rank(target, words, normalized) }))
-            .filter(
-                (match): match is { target: SettingsSearchTarget; index: number; rank: number } =>
-                    match.rank !== undefined,
-            )
+            .flatMap((target, index) => {
+                const targetRank = rank(target, words, normalized);
+                return targetRank === undefined ? [] : [{ target, index, rank: targetRank }];
+            })
             .sort((a, b) => a.rank - b.rank || a.index - b.index)
             .slice(0, MAX_RESULTS)
             .map(({ target, index }) => ({ id: String(index), path: target.path }));

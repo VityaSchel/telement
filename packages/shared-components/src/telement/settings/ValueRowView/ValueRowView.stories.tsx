@@ -9,7 +9,8 @@ import React, { type JSX } from "react";
 import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ValueRowList, ValueRowView, type ValueRowViewActions, type ValueRowViewSnapshot } from "./ValueRowView";
+import { ValueRowView, type ValueRowViewActions, type ValueRowViewSnapshot } from "./ValueRowView";
+import { SettingsRowList } from "../SettingsRowList";
 import { useMockedViewModel } from "../../../core/viewmodel/useMockedViewModel";
 import { withViewDocs } from "../../../../.storybook/withViewDocs";
 import { SettingsStoryCard as SettingsCard } from "../SettingsStoryCard";
@@ -33,6 +34,32 @@ const ValueRowViewWrapperImpl = ({
 };
 
 const ValueRowViewWrapper = withViewDocs(ValueRowViewWrapperImpl, ValueRowView);
+
+function ValueRowListStory({
+    select,
+    startCustom,
+    setCustomValue,
+    commitCustom,
+    cancelCustom,
+    ...snapshot
+}: ValueRowViewProps): JSX.Element {
+    const actions = { select, startCustom, setCustomValue, commitCustom, cancelCustom };
+    const first = useMockedViewModel({ ...snapshot, label: "Default role" }, actions);
+    const second = useMockedViewModel({ ...snapshot, label: "Send messages" }, actions);
+    const third = useMockedViewModel(
+        { ...snapshot, label: "Remove users", value: "Moderator", selectedKey: "50" },
+        actions,
+    );
+    return (
+        <SettingsCard>
+            <SettingsRowList>
+                <ValueRowView vm={first} />
+                <ValueRowView vm={second} />
+                <ValueRowView vm={third} />
+            </SettingsRowList>
+        </SettingsCard>
+    );
+}
 
 const ROLES = [
     { key: "0", label: "Default" },
@@ -148,7 +175,7 @@ export const ManyOptions: Story = {
     },
 };
 
-/** The choices that hold what is typed, in any case and without accents, the first one highlighted. */
+/** Typing filters the options and highlights the first match. */
 export const FilteredOptions: Story = {
     ...ManyOptions,
     play: async (context) => {
@@ -160,26 +187,5 @@ export const FilteredOptions: Story = {
 
 /** Rows one under another in a list, without gaps, the first and last reaching into the card's padding. */
 export const List: Story = {
-    render: (args) => {
-        const RowsImpl = (): JSX.Element => {
-            const { select, startCustom, setCustomValue, commitCustom, cancelCustom } = args;
-            const actions = { select, startCustom, setCustomValue, commitCustom, cancelCustom };
-            const first = useMockedViewModel({ ...args, label: "Default role" }, actions);
-            const second = useMockedViewModel({ ...args, label: "Send messages" }, actions);
-            const third = useMockedViewModel(
-                { ...args, label: "Remove users", value: "Moderator", selectedKey: "50" },
-                actions,
-            );
-            return (
-                <SettingsCard>
-                    <ValueRowList>
-                        <ValueRowView vm={first} />
-                        <ValueRowView vm={second} />
-                        <ValueRowView vm={third} />
-                    </ValueRowList>
-                </SettingsCard>
-            );
-        };
-        return <RowsImpl />;
-    },
+    render: (args) => <ValueRowListStory {...args} />,
 };

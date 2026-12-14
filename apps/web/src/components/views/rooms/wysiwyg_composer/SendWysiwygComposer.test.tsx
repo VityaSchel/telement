@@ -18,7 +18,6 @@ import MatrixClientContext from "../../../../contexts/MatrixClientContext";
 import defaultDispatcher from "../../../../dispatcher/dispatcher";
 import { Action } from "../../../../dispatcher/actions";
 import { SendWysiwygComposer } from ".";
-import { aboveLeftOf } from "../../../structures/ContextMenu";
 import { type ComposerInsertPayload, ComposerType } from "../../../../dispatcher/payloads/ComposerInsertPayload";
 import { setSelection } from "./utils/selection";
 import { createMocks } from "./__mocks__";
@@ -71,7 +70,6 @@ describe("SendWysiwygComposer", () => {
                             onSend={onSend}
                             disabled={disabled}
                             isRichTextEnabled={isRichTextEnabled}
-                            menuPosition={aboveLeftOf({ top: 0, bottom: 0, right: 0 })}
                             placeholder={placeholder}
                         />
                     </RoomUploadContextProvider>

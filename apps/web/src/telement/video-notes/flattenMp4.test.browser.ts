@@ -15,7 +15,7 @@ const SEEK_TO = 1.5;
 
 /** A recording as MediaRecorder gives it, and how long it recorded for. */
 interface Recording {
-    data: Uint8Array;
+    data: Uint8Array<ArrayBuffer>;
     seconds: number;
 }
 
@@ -24,7 +24,7 @@ interface Playback {
     duration: number;
     seekable: [number, number][];
     seekedTo: number;
-    /** The colour in the middle of the frame shown after the seek. */
+    /** The color in the middle of the frame shown after the seek. */
     middle: number[];
 }
 
@@ -94,8 +94,8 @@ function on(target: EventTarget, type: string): Promise<void> {
     });
 }
 
-async function play(data: Uint8Array): Promise<Playback> {
-    const url = URL.createObjectURL(new Blob([data as Uint8Array<ArrayBuffer>], { type: "video/mp4" }));
+async function play(data: Uint8Array<ArrayBuffer>): Promise<Playback> {
+    const url = URL.createObjectURL(new Blob([data], { type: "video/mp4" }));
     const video = Object.assign(document.createElement("video"), { muted: true, preload: "auto", src: url });
     try {
         await on(video, "loadedmetadata");
@@ -126,8 +126,8 @@ function topLevelBoxes(data: Uint8Array): string[] {
     return types;
 }
 
-/** Plays a flat file, which must be as long as it says, seek anywhere and show a frame of the gradient where it lands. */
-async function expectPlayable(data: Uint8Array, durationMs: number): Promise<void> {
+/** Plays a flat file and expects it to last as long as it says, seek anywhere and show the gradient where it lands. */
+async function expectPlayable(data: Uint8Array<ArrayBuffer>, durationMs: number): Promise<void> {
     const playback = await play(data);
     expect(playback.duration).toBeCloseTo(durationMs / 1000, 2);
     expect(playback.seekable).toEqual([[0, playback.duration]]);

@@ -14,7 +14,8 @@ import {
     IconizedContextMenuOption,
     IconizedContextMenuOptionList,
 } from "../../components/views/context_menus/IconizedContextMenu";
-import { isFavoriteSticker, stickerEntryFromContent, toggleFavoriteSticker } from "../stickers";
+import { isFavoriteSticker, stickerEntryFromContent } from "../stickers/stickerCollections";
+import { toggleFavoriteSticker } from "../stickers/toggleFavoriteSticker";
 import { openStickerSheetForEvent } from "../stickers/StickerPackSheet";
 
 interface Props {

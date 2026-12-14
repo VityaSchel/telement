@@ -12,14 +12,15 @@ import { type Preview } from "./Preview";
 import { type TagID } from "../../room-list-v3/skip-list/tag";
 import { getSenderName, isSelf, shouldPrefixMessagesIn } from "./utils";
 import { _t } from "../../../languageHandler";
-import { readStickerEmoji } from "../../../telement/stickers";
+import { readStickerEmoji } from "../../../telement/stickers/stickerEmoji";
 
 export class StickerEventPreview implements Preview {
     public getTextFor(event: MatrixEvent, tagId?: TagID, isThread?: boolean): string | null {
         // Telement: Telegram's "😀 Sticker", from the sticker's emoji, rather than its text, which other apps can make
         // a long description
         const emoji = readStickerEmoji(event.getContent())[0];
-        const stickerName = emoji ? `${emoji} ${_t("telement|stickers|sticker")}` : _t("telement|stickers|sticker");
+        const sticker = _t("telement|stickers|sticker");
+        const stickerName = emoji ? `${emoji} ${sticker}` : sticker;
 
         if (isThread || isSelf(event) || !shouldPrefixMessagesIn(event.getRoomId()!, tagId)) {
             return stickerName;

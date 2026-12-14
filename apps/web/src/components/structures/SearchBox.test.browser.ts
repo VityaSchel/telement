@@ -19,6 +19,7 @@ import searchBoxStyles from "../../../res/css/structures/_SearchBox.pcss?raw";
 import spaceChildrenPickerStyles from "../../../res/css/views/spaces/_SpaceChildrenPicker.pcss?raw";
 import lightTheme from "../../../res/themes/light/css/_light.pcss?raw";
 import { cornerRadii, toBrowserCss } from "../../test/telement/browserCss";
+import { tokenColor } from "../../test/telement/computedStyle";
 
 /** The DOM SearchBox renders, inside the given containers, outermost first; the clear button shows once focused. */
 function renderSearchBox(containers: string[], focused = false): HTMLElement {
@@ -42,14 +43,7 @@ function renderSearchBox(containers: string[], focused = false): HTMLElement {
 }
 
 /** The color a Compound color token resolves to in the light theme. */
-function tokenColor(token: string): string {
-    const probe = document.createElement("span");
-    probe.style.color = `var(${token})`;
-    document.querySelector(".cpd-theme-light")!.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
-}
+const light = (token: string): string => tokenColor(token, document.querySelector(".cpd-theme-light")!);
 
 let stylesheet: HTMLStyleElement;
 
@@ -100,7 +94,7 @@ describe("SearchBox styles", () => {
         expect([icon.width, icon.height]).toEqual([20, 20]);
         expect(icon.left - pill.left).toBe(12);
         expect(icon.top - pill.top).toBe((36 - 20) / 2);
-        expect(getComputedStyle(magnifier).color).toBe(tokenColor("--cpd-color-icon-secondary"));
+        expect(getComputedStyle(magnifier).color).toBe(light("--cpd-color-icon-secondary"));
         // The input's own icon is gone, and its text starts after the magnifier and the gap
         expect(getComputedStyle(input).backgroundImage).toBe("none");
         const textStart = input.getBoundingClientRect().left + parseFloat(getComputedStyle(input).paddingLeft);
@@ -110,11 +104,7 @@ describe("SearchBox styles", () => {
     it("fills the pill without a visible border, and rings it in Compound's focus blue while focused", () => {
         const searchBox = renderSearchBox(["cpd-theme-light", "mx_Dialog"]);
         const style = getComputedStyle(searchBox);
-        const probe = document.createElement("span");
-        probe.style.backgroundColor = "var(--cpd-color-bg-subtle-secondary)";
-        document.querySelector(".cpd-theme-light")!.append(probe);
-        const fill = getComputedStyle(probe).backgroundColor;
-        probe.remove();
+        const fill = light("--cpd-color-bg-subtle-secondary");
 
         expect(style.backgroundColor).toBe(fill);
         expect(style.borderTopColor).toBe("rgba(0, 0, 0, 0)");
@@ -123,7 +113,7 @@ describe("SearchBox styles", () => {
         expect(getComputedStyle(searchBox).outlineStyle).toBe("solid");
         expect(getComputedStyle(searchBox).outlineWidth).toBe("2px");
         expect(getComputedStyle(searchBox).outlineOffset).toBe("-2px");
-        expect(getComputedStyle(searchBox).outlineColor).toBe(tokenColor("--cpd-color-border-focused"));
+        expect(getComputedStyle(searchBox).outlineColor).toBe(light("--cpd-color-border-focused"));
         // Unfocused again, the pill stays filled
         searchBox.querySelector("input")!.blur();
         searchBox.classList.add("mx_SearchBox_blurred");
@@ -188,9 +178,9 @@ describe("SearchBox styles", () => {
         expect(style.backgroundClip).toBe("content-box");
         expect(target.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)).toBe(16);
         expect(cornerRadii(clearButton)).toEqual({ x: 14, y: 14 });
-        expect(style.backgroundColor).toBe(tokenColor("--cpd-color-icon-tertiary"));
+        expect(style.backgroundColor).toBe(light("--cpd-color-icon-tertiary"));
         expect(getComputedStyle(clearButton.querySelector("svg")!).color).toBe(
-            tokenColor("--cpd-color-icon-on-solid-primary"),
+            light("--cpd-color-icon-on-solid-primary"),
         );
     });
 });

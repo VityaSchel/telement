@@ -9,7 +9,7 @@ import { type PackageReference } from "./store.ts";
 
 /** A work of others that Telement ships, with what its license requires to be shown. */
 export interface Notice extends PackageReference {
-    /** SPDX license expression, if there is one for the license. */
+    /** SPDX license expression, the license's name where SPDX has none, or "license below" where nothing names it. */
     license: string;
     /** What contains the work, for works without a version. */
     within?: string;
@@ -24,7 +24,10 @@ export interface Notice extends PackageReference {
 
 /** What to show for a work that has no license file of its own, or more than its license file says. */
 export interface Override {
-    /** SPDX license expression. Without it, the one of the package's metadata applies. */
+    /**
+     * SPDX license expression, or the license's name where SPDX has none. Without it, the one of the package's metadata
+     * applies.
+     */
     license?: string;
     /** Versions of a package for which this was checked. It applies to the caret ranges of them. */
     versions?: string[];

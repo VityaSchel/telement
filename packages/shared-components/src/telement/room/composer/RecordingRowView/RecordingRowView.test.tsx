@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
 import "../../../tokens.css";
 
-import { render, screen } from "@test-utils";
+import { cleanup, render, screen } from "@test-utils";
 import { MockViewModel } from "../../../../core/viewmodel";
 import { RecordingRowView, type RecordingRowViewSnapshot } from "./RecordingRowView";
 import styles from "./RecordingRowView.module.css";
@@ -20,6 +20,7 @@ const snapshot: RecordingRowViewSnapshot = {
     recordingHint: "Slide to cancel",
     slideToCancel: true,
     dragX: 0,
+    cancelProgress: 0,
     recordingRunning: true,
     recordingAnnouncement: "Recording a video message, 0:00",
 };
@@ -50,7 +51,7 @@ describe("RecordingRowView", () => {
     });
 
     it("moves the slide to cancel with the pointer, fading it", () => {
-        const row = renderRow({ dragX: -60 });
+        const row = renderRow({ dragX: -60, cancelProgress: 0.5 });
         const hint = screen.getByText("Slide to cancel");
         const rowBox = row.getBoundingClientRect();
         const hintBox = hint.getBoundingClientRect();
@@ -67,6 +68,9 @@ describe("RecordingRowView", () => {
     });
 
     it("pulses the dot only while recording", () => {
+        expect(renderRow().querySelector(`.${styles.dot}`)).toHaveClass(styles.pulsing);
+        cleanup();
+
         const row = renderRow({ recordingRunning: false });
         expect(row.querySelector(`.${styles.dot}`)).not.toHaveClass(styles.pulsing);
     });

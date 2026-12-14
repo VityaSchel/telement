@@ -115,9 +115,9 @@ export default class SettingsFlag extends React.Component<IProps, IState> {
     };
 
     public render(): React.ReactNode {
-        const cannotSet = !SettingsStore.canSetValue(this.props.name, this.props.roomId ?? null, this.props.level);
+        const disabled = !SettingsStore.canSetValue(this.props.name, this.props.roomId ?? null, this.props.level);
 
-        if (cannotSet && this.props.hideIfCannotSet) return null;
+        if (disabled && this.props.hideIfCannotSet) return null;
 
         const label = this.props.label ?? SettingsStore.getDisplayName(this.props.name, this.props.level);
         const description = SettingsStore.getDescription(this.props.name);
@@ -139,7 +139,7 @@ export default class SettingsFlag extends React.Component<IProps, IState> {
                 checked={this.state.value}
                 onChange={disabledMessage ? undefined : this.onChange}
                 name={this.props.name}
-                disabled={cannotSet || this.props.disabled}
+                disabled={disabled || this.props.disabled}
                 label={label ?? this.props.name}
                 helpMessage={helpMessage as string}
                 disabledMessage={disabledMessage}

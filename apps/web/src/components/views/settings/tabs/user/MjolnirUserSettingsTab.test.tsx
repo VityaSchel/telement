@@ -21,6 +21,7 @@ import SettingsStore from "../../../../../settings/SettingsStore";
 import { Mjolnir } from "../../../../../mjolnir/Mjolnir";
 import { type BanList, RULE_USER } from "../../../../../mjolnir/BanList";
 import { type ListRule } from "../../../../../mjolnir/ListRule";
+import { hasModuleClass } from "../../../../../test/telement/moduleClass";
 
 describe("<MjolnirUserSettingsTab />", () => {
     const userId = "@alice:server.org";
@@ -88,7 +89,7 @@ describe("<MjolnirUserSettingsTab />", () => {
             expect(list).toHaveClass("mx_MjolnirUserSettingsTab_list");
             expect(rows(list)).toEqual([["@spam:example.org", ["Remove"]]]);
             const remove = within(list).getByRole("button", { name: "Remove" });
-            expect(remove.className).toMatch(/(^|\s)_destructive_/);
+            expect(hasModuleClass(remove, "destructive")).toBe(true);
             expect(remove).toHaveAccessibleDescription("@spam:example.org");
 
             await userEvent.click(remove);
@@ -102,9 +103,9 @@ describe("<MjolnirUserSettingsTab />", () => {
             expect(list).toHaveClass("mx_MjolnirUserSettingsTab_list");
             expect(rows(list)).toEqual([["Spam list (!shared:server.org)", ["View rules", "Unsubscribe"]]]);
             const [viewRules, unsubscribe] = within(list).getAllByRole("button");
-            expect(viewRules.className).toMatch(/(^|\s)_button_/);
+            expect(hasModuleClass(viewRules, "button")).toBe(true);
             expect(viewRules.className).not.toMatch(/(^|\s)_destructive_/);
-            expect(unsubscribe.className).toMatch(/(^|\s)_destructive_/);
+            expect(hasModuleClass(unsubscribe, "destructive")).toBe(true);
             expect(unsubscribe).toHaveAccessibleDescription(/^Spam list \(.*!shared:server\.org.*\)$/);
 
             await userEvent.click(unsubscribe);

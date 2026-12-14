@@ -12,7 +12,7 @@ import { type ViewModel, useViewModel } from "../../../../core/viewmodel";
 import styles from "./VideoNoteCameraView.module.css";
 
 export interface VideoNoteCameraViewSnapshot {
-    /** The camera while it records, shown mirrored like a mirror; the recording isn't. */
+    /** The camera while it records, shown mirrored; the recording isn't. */
     cameraStream?: MediaStream;
     /** The recording's first frame, shown once the camera has stopped. */
     cameraPoster?: string;
@@ -43,10 +43,10 @@ export function VideoNoteCameraView({ vm, className, style }: Readonly<VideoNote
 
     useEffect(() => {
         const video = videoRef.current;
-        if (!video) return;
-        video.srcObject = cameraStream ?? null;
+        if (!video || !cameraStream) return;
+        video.srcObject = cameraStream;
         // play() rejects when the stream goes before it starts, which is expected here
-        if (cameraStream) video.play()?.catch(() => {});
+        video.play().catch(() => {});
     }, [cameraStream]);
 
     const progress = Math.min(Math.max(cameraProgress, 0), 1);
@@ -67,7 +67,7 @@ export function VideoNoteCameraView({ vm, className, style }: Readonly<VideoNote
             </svg>
             <div className={styles.circle}>
                 {cameraStream ? (
-                    <video ref={videoRef} className={styles.video} muted playsInline autoPlay />
+                    <video ref={videoRef} className={styles.video} muted playsInline />
                 ) : (
                     cameraPoster && <img className={styles.poster} src={cameraPoster} alt="" />
                 )}

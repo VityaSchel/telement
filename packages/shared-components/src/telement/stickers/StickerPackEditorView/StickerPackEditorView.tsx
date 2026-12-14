@@ -31,11 +31,12 @@ import { type ViewModel, useViewModel } from "../../../core/viewmodel";
 import { _t } from "../../../core/i18n/i18n";
 import { DialogFooterButton, DialogFooterView } from "../../core/DialogFooterView";
 import { useReorder } from "../../core/useReorder";
-import { type StickerAnimation, StickerImage, type StickerItem } from "../StickerImage";
+import { useHoverOrFocus } from "../../core/useHoverOrFocus";
+import { StickerImage, type StickerItem } from "../StickerImage";
+import type { MediaAnimation } from "../../core/MediaAnimation";
 import { StickerEmojiPopover } from "./StickerEmojiPopover";
 import styles from "./StickerPackEditorView.module.css";
 
-/** The image types a sticker or a pack's icon can be made from. */
 /** What a pack's icon is made from: an image. */
 const ICON_TYPES = "image/png,image/webp,image/gif";
 /** What stickers are made from: an image, a WebM video, or a Telegram animation (TGS), which browsers know by name. */
@@ -99,7 +100,7 @@ export interface StickerPackEditorViewSnapshot {
     canSave: boolean;
     /** Whether Done's save or Delete pack is under way. */
     busy: boolean;
-    animation: StickerAnimation;
+    animation: MediaAnimation;
 }
 
 export interface StickerPackEditorViewActions {
@@ -136,7 +137,7 @@ function hasFiles(event: DragEvent): boolean {
 interface EditorTileProps {
     sticker: StickerPackEditorSticker;
     selected: boolean;
-    animation: StickerAnimation;
+    animation: MediaAnimation;
     vm: StickerPackEditorViewModel;
     reorderProps: ReturnType<ReturnType<typeof useReorder>["getItemProps"]>;
     onArrowKey: (event: KeyboardEvent<HTMLElement>) => void;
@@ -157,7 +158,7 @@ function EditorTile({
     onArrowKey,
     needsEmojiId,
 }: Readonly<EditorTileProps>): JSX.Element {
-    const [active, setActive] = useState(false);
+    const [active, hoverOrFocusHandlers] = useHoverOrFocus();
     const errorDescriptionId = useId();
     if (sticker.status === "failed") {
         // Remove is the tile's only control, so it carries the whole reason for keyboard and screen reader users
@@ -202,10 +203,7 @@ function EditorTile({
             aria-expanded={selected}
             aria-busy={uploading || undefined}
             onClick={() => vm.selectSticker(selected ? undefined : sticker.id)}
-            onMouseEnter={() => setActive(true)}
-            onMouseLeave={() => setActive(false)}
-            onFocus={() => setActive(true)}
-            onBlur={() => setActive(false)}
+            {...hoverOrFocusHandlers}
             {...reorderProps}
             onKeyDown={(event) => {
                 reorderProps.onKeyDown(event);
@@ -244,11 +242,11 @@ function EditorTile({
 
 /**
  * The sticker pack editor, in a 640px dialog: the pack's 64px icon, whose menu changes it or goes back to the first
- * sticker, beside its name; an optional note in the Stickers tab's notice style; a grid of five stickers a row, after an Add tile that, like the whole grid, also takes
- * images dropped on it; a line saying how many stickers the pack has, or how close it is to what a pack can hold; and
- * Delete pack and Done at the bottom. Each tile shows its sticker's first emoji in its corner, or a red mark and border
- * while it has none, and a click opens a popover with the sticker's emoji and the emoji picker. Stickers move by
- * dragging, or with Alt and the arrow keys.
+ * sticker, beside its name; an optional note in the Stickers tab's notice style; a grid of five stickers a row, after
+ * an Add tile that, like the whole grid, also takes images dropped on it; a line saying how many stickers the pack has,
+ * or how close it is to what a pack can hold; and Delete pack and Done at the bottom. Each tile shows its sticker's
+ * first emoji in its corner, or a red mark and border while it has none, and a click opens a popover with the
+ * sticker's emoji and the emoji picker. Stickers move by dragging, or with Alt and the arrow keys.
  */
 export function StickerPackEditorView({ vm }: Readonly<StickerPackEditorViewProps>): JSX.Element {
     const {

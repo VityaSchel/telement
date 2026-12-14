@@ -13,6 +13,7 @@ import { CloseIcon, PauseSolidIcon, PlaySolidIcon } from "@vector-im/compound-de
 import { _t } from "../../../core/i18n/i18n";
 import { type ViewModel, useViewModel } from "../../../core/viewmodel";
 import styles from "./MessagePlayerView.module.css";
+import { controlIconButtonProps } from "../../core/controlIconButtonProps";
 
 /** The slowest and fastest speeds of Telegram's speed menu, and its step. */
 export const PLAYER_SPEED_RANGE = { min: 0.2, max: 2.5, step: 0.1 } as const;
@@ -161,10 +162,8 @@ function SpeedMenu({ vm, speed }: Readonly<{ vm: MessagePlayerViewModel; speed: 
 }
 
 /**
- * The player of voice and video messages, as Telegram shows it under the chat's header, made like the pinned messages
- * banner: the previous message, play or pause, the next message, who sent it and what it is with how far it has
- * played (which shows the message), the speed with Telegram's menu, and close. A thin line along its bottom shows how
- * far it has played and can be dragged.
+ * The player's pane under the chat's header, made like the pinned messages banner: previous, play or pause, next, the
+ * sender and kind with the time (opens the message), the speed menu and close, over a draggable progress line.
  *
  * @example
  * ```tsx
@@ -179,8 +178,7 @@ export function MessagePlayerView({ vm, className }: Readonly<MessagePlayerViewP
         <div className={classNames(styles.pane, className)} role="region" aria-label={_t("telement|player|label")}>
             <div className={styles.controls}>
                 <IconButton
-                    size="var(--tl-control-size)"
-                    style={{ padding: "var(--cpd-space-1-5x)" }}
+                    {...controlIconButtonProps}
                     disabled={!hasPrevious}
                     onClick={vm.previous}
                     tooltip={_t("telement|player|previous")}
@@ -189,8 +187,7 @@ export function MessagePlayerView({ vm, className }: Readonly<MessagePlayerViewP
                     <PreviousIcon />
                 </IconButton>
                 <IconButton
-                    size="var(--tl-control-size)"
-                    style={{ padding: "var(--cpd-space-1-5x)" }}
+                    {...controlIconButtonProps}
                     onClick={vm.togglePlay}
                     tooltip={playing ? _t("action|pause") : _t("action|play")}
                     aria-label={playing ? _t("action|pause") : _t("action|play")}
@@ -198,8 +195,7 @@ export function MessagePlayerView({ vm, className }: Readonly<MessagePlayerViewP
                     {playing ? <PauseSolidIcon /> : <PlaySolidIcon />}
                 </IconButton>
                 <IconButton
-                    size="var(--tl-control-size)"
-                    style={{ padding: "var(--cpd-space-1-5x)" }}
+                    {...controlIconButtonProps}
                     disabled={!hasNext}
                     onClick={vm.next}
                     tooltip={_t("telement|player|next")}
@@ -217,8 +213,7 @@ export function MessagePlayerView({ vm, className }: Readonly<MessagePlayerViewP
             </button>
             <SpeedMenu vm={vm} speed={speed} />
             <IconButton
-                size="var(--tl-control-size)"
-                style={{ padding: "var(--cpd-space-1-5x)" }}
+                {...controlIconButtonProps}
                 onClick={vm.close}
                 tooltip={_t("telement|player|close")}
                 aria-label={_t("telement|player|close")}

@@ -14,18 +14,10 @@ import { render, screen } from "@test-utils";
 import { describe, expect, it } from "vitest";
 
 import * as stories from "./ImageBodyView.stories.tsx";
+import styles from "./ImageBodyView.module.css";
+import { tokenColor } from "../../../../../test/utils/styles";
 
 const { Default, LoadingWithSpinner, LoadingWithProgress, LoadingWithProgressOverBlurhash } = composeStories(stories);
-
-/** The color a Compound token resolves to inside `parent`. */
-function tokenColor(token: string, parent: Element): string {
-    const probe = document.createElement("span");
-    probe.style.backgroundColor = `var(${token})`;
-    parent.append(probe);
-    const color = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return color;
-}
 
 describe("A picture's placeholder while it loads", () => {
     it.each(["cpd-theme-light", "cpd-theme-dark"])(
@@ -41,7 +33,7 @@ describe("A picture's placeholder while it loads", () => {
             const frame = placeholder.parentElement!;
 
             expect(getComputedStyle(placeholder).backgroundColor).toBe(
-                tokenColor("--cpd-color-bg-subtle-secondary", page),
+                tokenColor("--cpd-color-bg-subtle-secondary", page, "backgroundColor"),
             );
             expect(getComputedStyle(placeholder).backgroundColor).not.toBe(getComputedStyle(page).backgroundColor);
             expect(getComputedStyle(frame).overflow).toBe("hidden");
@@ -54,7 +46,7 @@ describe("A picture's placeholder while it loads", () => {
 
         const ring = screen.getByRole("progressbar", { name: "Downloading" });
         expect(screen.queryByRole("progressbar", { name: "Loading…" })).toBeNull();
-        const box = document.querySelector("[class*='placeholder']")!.getBoundingClientRect();
+        const box = document.querySelector(`.${styles.placeholder}`)!.getBoundingClientRect();
         const button = screen.getByRole("button", { name: "Cancel download" }).getBoundingClientRect();
         expect(button.left + button.width / 2).toBeCloseTo(box.left + box.width / 2, 0);
         expect(button.top + button.height / 2).toBeCloseTo(box.top + box.height / 2, 0);

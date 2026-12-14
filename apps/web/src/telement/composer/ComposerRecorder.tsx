@@ -12,12 +12,12 @@ import {
     RecordButtonView,
     RecordingRowView,
     RecordMode,
-    RecordPhase,
     VideoNoteCameraView,
     useViewModel,
 } from "@element-hq/web-shared-components";
 
 import { type ComposerRecorderViewModel } from "../../viewmodels/telement/composer/ComposerRecorderViewModel";
+import { findComposerTimeline } from "./composerTimeline";
 
 interface ComposerRecorderProps {
     /** The view model recording from this composer. */
@@ -33,9 +33,7 @@ function useCameraPosition(anchor: React.RefObject<HTMLElement | null>, shown: b
             setPosition(null);
             return;
         }
-        const timeline = anchor.current
-            .closest(".mx_RoomView_body, .mx_ThreadView")
-            ?.querySelector<HTMLElement>(".mx_RoomView_timeline, .mx_ThreadView_timelinePanelWrapper");
+        const timeline = findComposerTimeline(anchor.current);
         if (!timeline) return;
         const place = (): void => {
             const rect = timeline.getBoundingClientRect();
@@ -55,14 +53,13 @@ function useCameraPosition(anchor: React.RefObject<HTMLElement | null>, shown: b
 }
 
 /**
- * The composer's record button with what shows while it records: the round button and lock over the composer's
- * corner and, for a video message, the camera over the chat, which is dimmed. While a recording is locked, Escape and Enter anywhere
- * cancel and send it, and a click anywhere else asks whether to discard it.
+ * The composer's record button, with the round button and lock over the composer's corner while recording and, for a
+ * video message, the camera over the dimmed chat. While recording, Escape anywhere cancels; Enter sends a locked
+ * recording and a click elsewhere asks whether to discard it.
  */
 export function RecordButton({ vm }: Readonly<ComposerRecorderProps>): JSX.Element {
-    const { phase, mode } = useViewModel(vm);
+    const { recording, mode } = useViewModel(vm);
     const root = useRef<HTMLSpanElement>(null);
-    const recording = phase !== RecordPhase.IDLE;
     const showsCamera = recording && mode === RecordMode.VIDEO;
     const cameraPosition = useCameraPosition(root, showsCamera);
 

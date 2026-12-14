@@ -55,9 +55,9 @@ export function FlatVirtualizedList<Item, Context>(props: FlatVirtualizedListPro
     return (
         <Virtuoso
             // note that either the container of direct children must be focusable to be axe
-            // compliant, so the container can be focused while the focus is outside the list
-            // (useVirtualizedList sets its tabIndex; virtuoso wraps the children inside another
-            // couple of elements so setting it on those doesn't seem to work, unfortunately)
+            // compliant. useVirtualizedList makes the container a Tab stop while the focus is outside
+            // the list (virtuoso wraps the children inside another couple of elements so setting it
+            // on those doesn't seem to work, unfortunately)
             itemContent={getItemComponentInternal}
             data={props.items}
             {...virtuosoProps}

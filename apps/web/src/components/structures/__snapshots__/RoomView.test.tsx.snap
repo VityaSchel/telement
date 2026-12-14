@@ -416,7 +416,7 @@ exports[`RoomView > for a local room > in state NEW > should match the snapshot 
           class="mx_MessageComposer_wrapper"
         >
           <div
-            class="mx_TelementStickerSuggestions"
+            class="mx_StickerSuggestions"
             style="max-height: 0;"
           />
           <div
@@ -427,7 +427,7 @@ exports[`RoomView > for a local room > in state NEW > should match the snapshot 
               aria-expanded="false"
               aria-haspopup="menu"
               aria-labelledby="react-use-id-1"
-              class="_icon-button mx_TelementAttachButton"
+              class="_icon-button mx_AttachButton"
               data-kind="primary"
               data-state="closed"
               id="radix-react-use-id-2"
@@ -660,7 +660,7 @@ exports[`RoomView > for a local room > in state NEW > should match the snapshot 
                     </svg>
                   </button>
                   <span
-                    class="_announcement"
+                    class="_announcement _announcement _visuallyHidden"
                     role="status"
                   />
                 </span>
@@ -829,7 +829,7 @@ exports[`RoomView > for a local room > in state NEW > that is encrypted > should
           class="mx_MessageComposer_wrapper"
         >
           <div
-            class="mx_TelementStickerSuggestions"
+            class="mx_StickerSuggestions"
             style="max-height: 0;"
           />
           <div
@@ -840,7 +840,7 @@ exports[`RoomView > for a local room > in state NEW > that is encrypted > should
               aria-expanded="false"
               aria-haspopup="menu"
               aria-labelledby="react-use-id-2"
-              class="_icon-button mx_TelementAttachButton"
+              class="_icon-button mx_AttachButton"
               data-kind="primary"
               data-state="closed"
               id="radix-react-use-id-3"
@@ -1073,7 +1073,7 @@ exports[`RoomView > for a local room > in state NEW > that is encrypted > should
                     </svg>
                   </button>
                   <span
-                    class="_announcement"
+                    class="_announcement _announcement _visuallyHidden"
                     role="status"
                   />
                 </span>
@@ -1529,7 +1529,7 @@ exports[`RoomView > should hide the header when hideHeader=true 1`] = `
             class="mx_MessageComposer_wrapper"
           >
             <div
-              class="mx_TelementStickerSuggestions"
+              class="mx_StickerSuggestions"
               style="max-height: 0;"
             />
             <div
@@ -1540,7 +1540,7 @@ exports[`RoomView > should hide the header when hideHeader=true 1`] = `
                 aria-expanded="false"
                 aria-haspopup="menu"
                 aria-labelledby="react-use-id-1"
-                class="_icon-button mx_TelementAttachButton"
+                class="_icon-button mx_AttachButton"
                 data-kind="primary"
                 data-state="closed"
                 id="radix-react-use-id-2"
@@ -1773,7 +1773,7 @@ exports[`RoomView > should hide the header when hideHeader=true 1`] = `
                       </svg>
                     </button>
                     <span
-                      class="_announcement"
+                      class="_announcement _announcement _visuallyHidden"
                       role="status"
                     />
                   </span>
@@ -2077,7 +2077,7 @@ exports[`RoomView > should hide the pinned message banner when hidePinnedMessage
             class="mx_MessageComposer_wrapper"
           >
             <div
-              class="mx_TelementStickerSuggestions"
+              class="mx_StickerSuggestions"
               style="max-height: 0;"
             />
             <div
@@ -2088,7 +2088,7 @@ exports[`RoomView > should hide the pinned message banner when hidePinnedMessage
                 aria-expanded="false"
                 aria-haspopup="menu"
                 aria-labelledby="react-use-id-7"
-                class="_icon-button mx_TelementAttachButton"
+                class="_icon-button mx_AttachButton"
                 data-kind="primary"
                 data-state="closed"
                 id="radix-react-use-id-8"
@@ -2321,7 +2321,7 @@ exports[`RoomView > should hide the pinned message banner when hidePinnedMessage
                       </svg>
                     </button>
                     <span
-                      class="_announcement"
+                      class="_announcement _announcement _visuallyHidden"
                       role="status"
                     />
                   </span>
@@ -2625,7 +2625,7 @@ exports[`RoomView > should hide the right panel when hideRightPanel=true 1`] = `
             class="mx_MessageComposer_wrapper"
           >
             <div
-              class="mx_TelementStickerSuggestions"
+              class="mx_StickerSuggestions"
               style="max-height: 0;"
             />
             <div
@@ -2636,7 +2636,7 @@ exports[`RoomView > should hide the right panel when hideRightPanel=true 1`] = `
                 aria-expanded="false"
                 aria-haspopup="menu"
                 aria-labelledby="react-use-id-7"
-                class="_icon-button mx_TelementAttachButton"
+                class="_icon-button mx_AttachButton"
                 data-kind="primary"
                 data-state="closed"
                 id="radix-react-use-id-8"
@@ -2869,7 +2869,7 @@ exports[`RoomView > should hide the right panel when hideRightPanel=true 1`] = `
                       </svg>
                     </button>
                     <span
-                      class="_announcement"
+                      class="_announcement _announcement _visuallyHidden"
                       role="status"
                     />
                   </span>
@@ -3466,7 +3466,7 @@ exports[`RoomView > should not display the timeline when the room encryption is 
             class="mx_MessageComposer_wrapper"
           >
             <div
-              class="mx_TelementStickerSuggestions"
+              class="mx_StickerSuggestions"
               style="max-height: 0;"
             />
             <div
@@ -3477,7 +3477,7 @@ exports[`RoomView > should not display the timeline when the room encryption is 
                 aria-expanded="false"
                 aria-haspopup="menu"
                 aria-labelledby="react-use-id-9"
-                class="_icon-button mx_TelementAttachButton"
+                class="_icon-button mx_AttachButton"
                 data-kind="primary"
                 data-state="closed"
                 id="radix-react-use-id-10"
@@ -3710,7 +3710,7 @@ exports[`RoomView > should not display the timeline when the room encryption is 
                       </svg>
                     </button>
                     <span
-                      class="_announcement"
+                      class="_announcement _announcement _visuallyHidden"
                       role="status"
                     />
                   </span>
@@ -4062,7 +4062,7 @@ exports[`RoomView > video rooms > should render joined video room view 1`] = `
                 class="mx_MessageComposer_wrapper"
               >
                 <div
-                  class="mx_TelementStickerSuggestions"
+                  class="mx_StickerSuggestions"
                 />
                 <div
                   class="mx_MessageComposer_row"
@@ -4072,7 +4072,7 @@ exports[`RoomView > video rooms > should render joined video room view 1`] = `
                     aria-expanded="false"
                     aria-haspopup="menu"
                     aria-labelledby="react-use-id-6"
-                    class="_icon-button mx_TelementAttachButton"
+                    class="_icon-button mx_AttachButton"
                     data-kind="primary"
                     data-state="closed"
                     id="radix-react-use-id-7"
@@ -4305,7 +4305,7 @@ exports[`RoomView > video rooms > should render joined video room view 1`] = `
                           </svg>
                         </button>
                         <span
-                          class="_announcement"
+                          class="_announcement _announcement _visuallyHidden"
                           role="status"
                         />
                       </span>

@@ -15,17 +15,15 @@ import { type MatrixClient, type Room, RoomStateEvent } from "matrix-js-sdk/src/
 import { logger } from "matrix-js-sdk/src/logger";
 
 import { _t } from "../../../languageHandler";
+import { addStickerPack, removeStickerPack } from "../../../telement/stickers/stickerPackActions";
+import { canEditPacks, PackTooLargeError } from "../../../telement/stickers/ImagePackWriter";
 import {
-    addStickerPack,
-    canEditPacks,
     type ImagePack,
     ImagePackStore,
     ImagePackStoreEvent,
-    PackTooLargeError,
-    removeStickerPack,
-    showStickerToast,
     StickerPackStatus,
-} from "../../../telement/stickers";
+} from "../../../telement/stickers/ImagePackStore";
+import { showShortToast } from "../../../telement/toast/showShortToast";
 import { openPackEditor } from "../../../telement/stickers/openPackEditor";
 import { openStickerPackSheet } from "../../../telement/stickers/StickerPackSheet";
 import { packIcon } from "./stickerItem";
@@ -117,6 +115,26 @@ export class RoomStickerPacksViewModel
 
     public movePack = (): void => {};
 
+    /** Does a pack's action once at a time, then says how it went. */
+    private async act(
+        id: string,
+        work: () => Promise<unknown>,
+        done: string,
+        failed: (error: unknown) => string,
+    ): Promise<void> {
+        if (this.getSnapshot().busyId !== undefined) return;
+        this.snapshot.merge({ busyId: id });
+        try {
+            await work();
+            showShortToast(done);
+        } catch (e) {
+            logger.error("Failed to change the sticker packs", e);
+            showShortToast(failed(e));
+        } finally {
+            if (!this.isDisposed) this.snapshot.merge({ busyId: undefined });
+        }
+    }
+
     public runAction = (id: string): void => {
         const entry = this.packs.get(id);
         if (!entry || this.getSnapshot().busyId !== undefined) return;
@@ -127,24 +145,23 @@ export class RoomStickerPacksViewModel
             return;
         }
         const name = pack.name ?? "";
-        const adding = status === StickerPackStatus.Available;
-        this.snapshot.merge({ busyId: id });
-        const work = adding ? addStickerPack(client, pack) : removeStickerPack(client, pack);
-        work.then(
-            () =>
-                showStickerToast(
-                    adding
-                        ? _t("telement|stickers|pack_added", { name })
-                        : _t("telement|stickers|pack_removed", { name }),
-                ),
-            (e) => {
-                logger.error("Failed to change the sticker packs", e);
-                if (!adding) showStickerToast(_t("telement|stickers|pack_remove_failed"));
-                else if (e instanceof PackTooLargeError) showStickerToast(_t("telement|stickers|pack_too_large"));
-                else showStickerToast(_t("telement|stickers|pack_add_failed"));
-            },
-        ).finally(() => {
-            if (!this.isDisposed) this.snapshot.merge({ busyId: undefined });
-        });
+        if (status === StickerPackStatus.Available) {
+            void this.act(
+                id,
+                () => addStickerPack(client, pack),
+                _t("telement|stickers|pack_added", { name }),
+                (e) =>
+                    e instanceof PackTooLargeError
+                        ? _t("telement|stickers|pack_too_large")
+                        : _t("telement|stickers|pack_add_failed"),
+            );
+        } else {
+            void this.act(
+                id,
+                () => removeStickerPack(client, pack),
+                _t("telement|stickers|pack_removed", { name }),
+                () => _t("telement|stickers|pack_remove_failed"),
+            );
+        }
     };
 }

@@ -25,10 +25,6 @@ Please see LICENSE files in the repository root for full details.
             outline-offset: calc(-1 * var(--cpd-border-width-2));
         }
 
-        /* Laid out like Telement's search field (SearchFieldView): the input fills the pill, so a click anywhere but
-           the clear button focuses it, and the magnifier and the clear button sit over its padding */
-        position: relative;
-
         /* 12px from the start of the pill, counting its 1px border */
         .mx_SearchBox_icon {
             position: absolute;
@@ -46,7 +42,8 @@ Please see LICENSE files in the repository root for full details.
             }
         }
 
-        /* The text starts 8px after the magnifier and ends 8px before the clear button */
+        /* The input fills the pill, so a click anywhere but the clear button focuses it; the icons sit over its
+           padding. The text starts 8px after the magnifier and ends 8px before the clear button */
         > input.mx_textinput_icon.mx_textinput_search {
             align-self: stretch;
             padding-inline: calc(var(--cpd-space-3x) - 1px + var(--cpd-space-5x) + var(--cpd-space-2x))

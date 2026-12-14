@@ -17,7 +17,7 @@ exports[`<SpaceContextMenu /> > renders menu correctly 1`] = `
         [33mrole[39m=[32m"menu"[39m
       [36m>[39m
         [36m<ul[39m
-          [33mclass[39m=[32m"mx_IconizedContextMenu mx_SpacePanel_contextMenu mx_IconizedContextMenu_compact"[39m
+          [33mclass[39m=[32m"mx_IconizedContextMenu mx_SpacePanel_contextMenu"[39m
           [33mrole[39m=[32m"none"[39m
         [36m>[39m
           [36m<div[39m

@@ -8,14 +8,7 @@ Please see LICENSE files in the repository root for full details.
 import { describe, expect, it } from "vitest";
 
 import { ebmlDocType, isWebm } from "./loadStickerVideo";
-
-/** An EBML header of these children, each an ID and its bytes. */
-function header(...children: Array<[number[], number[]]>): Uint8Array<ArrayBuffer> {
-    const body = children.flatMap(([id, data]) => [...id, 0x80 | data.length, ...data]);
-    return new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x80 | body.length, ...body]);
-}
-
-const text = (value: string): number[] => [...new TextEncoder().encode(value)];
+import { header, text } from "./__mocks__/telegramStickersZip";
 
 describe("ebmlDocType", () => {
     it("reads the document type of an EBML header, among its other elements", () => {

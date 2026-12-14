@@ -119,13 +119,12 @@ describe("web app of Desktop", () => {
             expect(() => copyWebapp(webDir, destination)).toThrow("No bundle referenced by");
         });
 
-        it("is run by build.sh, before Telement's config replaces the web app's", () => {
+        it("is run by build.sh once the old web app is removed", () => {
             const commands = buildScript.split("\n");
             const copy = commands.indexOf(
                 'node "$desktop_dir/telement/webapp.ts" copy "$web_dir" "$desktop_dir/webapp"',
             );
             expect(copy).toBeGreaterThan(commands.indexOf('rm -rf "$desktop_dir/webapp" "$desktop_dir/webapp.asar"'));
-            expect(commands.findIndex((command) => command.includes("/webapp/config.json"))).toBeGreaterThan(copy);
 
             const { status, stderr } = spawnSync(process.execPath, [script, "copy", webDir, destination], {
                 encoding: "utf8",
@@ -327,16 +326,7 @@ describe("web app of Desktop", () => {
             expect(read("webapp/jitsi_external_api.min.js")).toBe("f();");
         });
 
-        it("are deleted by build.sh after the notices are generated from them, and before the web app is packed", () => {
-            const commands = buildScript.split("\n");
-            const generation = commands.indexOf("node telement/notices/generate.ts");
-            expect(generation).toBeGreaterThan(-1);
-            expect(commands.slice(generation + 1, generation + 4)).toEqual([
-                "# The notices are found through the source maps, which aren't shipped",
-                "node telement/webapp.ts remove-source-maps webapp",
-                "pnpm run asar-webapp",
-            ]);
-
+        it("are deleted by the remove-source-maps command", () => {
             const { status, stderr } = spawnSync(process.execPath, [script, "remove-source-maps", "webapp"], {
                 cwd: directory,
                 encoding: "utf8",

@@ -120,7 +120,6 @@ const SpaceLandingAddButton: React.FC<{ space: Room }> = ({ space }) => {
                 chevronFace={ChevronFace.None}
                 onFinished={closeMenu}
                 className="mx_RoomTile_contextMenu"
-                compact
             >
                 <IconizedContextMenuOptionList first>
                     {canCreateRoom && (

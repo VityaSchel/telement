@@ -42,6 +42,7 @@ import { Layout } from "../../settings/enums/Layout";
 import { IS_MAC } from "../../Keyboard";
 import ContentMessages from "../../ContentMessages.ts";
 import type { ComposerInsertFilesPayload } from "../../dispatcher/payloads/ComposerInsertFilePayload.ts";
+import { SWITCH_RECORD_MODE } from "../../telement/composer/switchRecordMode";
 
 describe("ThreadView", () => {
     const ROOM_ID = "!roomId:example.org";
@@ -296,7 +297,7 @@ describe("ThreadView", () => {
         });
 
         expect(dispatch).toHaveBeenCalledWith(
-            { action: "switch_record_mode", context: TimelineRenderingType.Thread },
+            { action: SWITCH_RECORD_MODE, context: TimelineRenderingType.Thread },
             true,
         );
     });

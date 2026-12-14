@@ -72,7 +72,7 @@ function renderComposerRow(richText: boolean, dir = "ltr", html = "Hello"): void
         >
             <div class="mx_MessageComposer_wrapper">
                 <div class="mx_MessageComposer_row">
-                    <div class="mx_TelementAttachButton" style="display: flex; --cpd-icon-button-size: 36px">${ICON}</div>
+                    <div class="mx_AttachButton" style="display: flex; --cpd-icon-button-size: 36px">${ICON}</div>
                     ${richText ? richTextField(html) : PLAIN_FIELD}
                     <div class="mx_MessageComposer_actions">
                         <div class="mx_AccessibleButton mx_MessageComposer_button" role="button">${ICON}</div>
@@ -105,12 +105,12 @@ function openAttachMenu(trigger: DOMRect): DOMRect {
     const wrapper = document.createElement("div");
     wrapper.style.cssText = "position: fixed; inset-inline-start: 0; inset-block-start: 0";
     wrapper.innerHTML = `
-        <div class="mx_TelementAttachMenu" role="menu" data-side="top" style="block-size: 136px; inline-size: 208px"></div>
+        <div class="mx_AttachMenu" role="menu" data-side="top" style="block-size: 136px; inline-size: 208px"></div>
     `;
     document.body.append(wrapper);
     const top = trigger.top - 8 - wrapper.getBoundingClientRect().height;
     wrapper.style.transform = `translate(${trigger.left}px, ${top}px)`;
-    return box(".mx_TelementAttachMenu");
+    return box(".mx_AttachMenu");
 }
 
 let stylesheet: HTMLStyleElement;
@@ -123,13 +123,13 @@ describe("Telegram composer buttons", () => {
             ${compoundSemantic}
             ${compoundLightTheme}
             ${telementTokens}
-            ${toBrowserCss(messageComposerStyles, fontSizes)}
+            ${toBrowserCss(messageComposerStyles, commonStyles, fontSizes)}
             ${toBrowserCss(sendMessageComposerStyles, fontSizes)}
             ${toBrowserCss(sendWysiwygComposerStyles, fontSizes)}
             ${toBrowserCss(editorStyles, commonStyles, fontSizes)}
-            ${toBrowserCss(telegramComposerStyles, fontSizes)}
+            ${toBrowserCss(telegramComposerStyles, commonStyles, fontSizes)}
             ${toBrowserCss(threadPanelStyles, fontSizes, lightTheme)}
-            ${replyPreviewStyles}
+            ${toBrowserCss(replyPreviewStyles, commonStyles)}
         `;
         document.head.append(stylesheet);
     });
@@ -145,7 +145,7 @@ describe("Telegram composer buttons", () => {
     it("puts the reply bar's quote line on the paperclip's drawn glyph, which starts inside its icon", () => {
         renderComposerRow(false);
         // The paperclip's own glyph, as UploadButton draws it, rather than an empty icon
-        document.querySelector(".mx_TelementAttachButton svg")!.outerHTML = renderToStaticMarkup(
+        document.querySelector(".mx_AttachButton svg")!.outerHTML = renderToStaticMarkup(
             createElement(AttachmentIcon, { width: 20, height: 20 }),
         );
         // ReplyPreview's bar, which MessageComposer puts above its row
@@ -162,9 +162,9 @@ describe("Telegram composer buttons", () => {
         );
         const section = document.querySelector(".mx_ReplyPreview_section")!;
         const line = getComputedStyle(section, "::before");
-        const glyph = box(".mx_TelementAttachButton svg path");
+        const glyph = box(".mx_AttachButton svg path");
 
-        expect(glyph.left - box(".mx_TelementAttachButton svg").left).toBe(5);
+        expect(glyph.left - box(".mx_AttachButton svg").left).toBe(5);
         expect(line.left).toBe("0px");
         expect(Math.abs(section.getBoundingClientRect().left - glyph.left)).toBeLessThanOrEqual(0.5);
     });
@@ -172,12 +172,12 @@ describe("Telegram composer buttons", () => {
     it("keeps the formatting button's 24px icon on a control-sized target, like the other composer buttons", () => {
         document.body.innerHTML = `
             <div class="mx_MessageComposer_row">
-                <div class="mx_AccessibleButton mx_MessageComposer_button mx_TelementFormattingButton" role="button">
+                <div class="mx_AccessibleButton mx_MessageComposer_button mx_FormattingButton" role="button">
                     <svg></svg>
                 </div>
             </div>
         `;
-        const button = document.querySelector<HTMLElement>(".mx_TelementFormattingButton")!;
+        const button = document.querySelector<HTMLElement>(".mx_FormattingButton")!;
         const style = getComputedStyle(button);
 
         expect([style.width, style.height]).toEqual(["24px", "24px"]);
@@ -194,7 +194,7 @@ describe("Telegram composer buttons", () => {
         const field = box(richText ? ".mx_WysiwygComposer_Editor" : ".mx_SendMessageComposer");
 
         expect({
-            attach: gapBetween(box(".mx_TelementAttachButton"), field),
+            attach: gapBetween(box(".mx_AttachButton"), field),
             actions: gapBetween(field, box(".mx_MessageComposer_actions")),
         }).toEqual({ attach: 8, actions: 8 });
     });
@@ -205,7 +205,7 @@ describe("Telegram composer buttons", () => {
         ["the rich-text field's border", true, ".mx_WysiwygComposer_Editor"],
     ])("sets the paperclip as far from %s as the composer's icons are from its sides", (_, richText, field) => {
         renderComposerRow(richText);
-        const icon = box(".mx_TelementAttachButton svg");
+        const icon = box(".mx_AttachButton svg");
         const actionIcon = box(".mx_MessageComposer_actions svg");
         const wrapper = box(".mx_MessageComposer_wrapper");
 
@@ -220,7 +220,7 @@ describe("Telegram composer buttons", () => {
         renderComposerRow(false);
         const composer = box(".mx_MessageComposer_wrapper");
 
-        const menu = openAttachMenu(box(".mx_TelementAttachButton"));
+        const menu = openAttachMenu(box(".mx_AttachButton"));
 
         expect(getComputedStyle(document.querySelector(".mx_MessageComposer_wrapper")!).borderTopWidth).toBe("1px");
         expect(composer.top - menu.bottom).toBe(8);
@@ -233,7 +233,7 @@ describe("Telegram composer buttons", () => {
                 <div class="${classes}">
                     <div class="mx_MessageComposer_wrapper">
                         <div class="mx_MessageComposer_row">
-                            <div class="mx_TelementAttachButton" style="display: flex; --cpd-icon-button-size: 36px">${ICON}</div>
+                            <div class="mx_AttachButton" style="display: flex; --cpd-icon-button-size: 36px">${ICON}</div>
                             ${PLAIN_FIELD}
                         </div>
                     </div>
@@ -253,7 +253,7 @@ describe("Telegram composer buttons", () => {
             const [roomWrapper, panelWrapper] = [...document.querySelectorAll(".mx_MessageComposer_wrapper")].map(
                 (wrapper) => wrapper.getBoundingClientRect(),
             );
-            const [roomClip, panelClip] = [...document.querySelectorAll(".mx_TelementAttachButton")].map((button) =>
+            const [roomClip, panelClip] = [...document.querySelectorAll(".mx_AttachButton")].map((button) =>
                 button.getBoundingClientRect(),
             );
             const panelComposer = getComputedStyle(document.querySelector("aside .mx_MessageComposer")!);
@@ -274,11 +274,10 @@ describe("Telegram composer buttons", () => {
         const row = box(".mx_MessageComposer_row");
         const field = box(".mx_WysiwygComposer_Editor");
         const lastLineCenter = box(".mx_WysiwygComposer_Editor_content").bottom - 22 / 2;
-        const center = (rect: DOMRect): number => (rect.top + rect.bottom) / 2;
 
         expect({
-            attach: center(box(".mx_TelementAttachButton")) - lastLineCenter,
-            action: center(box(".mx_MessageComposer_button")) - lastLineCenter,
+            attach: middle(box(".mx_AttachButton")) - lastLineCenter,
+            action: middle(box(".mx_MessageComposer_button")) - lastLineCenter,
             above: field.top - row.top,
             below: row.bottom - field.bottom,
         }).toEqual({ attach: 0, action: 0, above: 8, below: 8 });
@@ -294,7 +293,7 @@ function renderOpenButtons(paperclipOpen: boolean): { paperclip: HTMLElement; em
         createElement(
             IconButton,
             {
-                "className": "mx_TelementAttachButton",
+                "className": "mx_AttachButton",
                 "size": "36px",
                 "aria-label": "Attachment",
                 "aria-haspopup": "menu",
@@ -329,7 +328,7 @@ describe("Telegram composer buttons while their menus are open", () => {
             @layer app-web {
                 ${toBrowserCss(messageComposerStyles, commonStyles, lightTheme, fontSizes)}
                 ${toBrowserCss(emojiButtonStyles, commonStyles, lightTheme)}
-                ${toBrowserCss(telegramComposerStyles, fontSizes)}
+                ${toBrowserCss(telegramComposerStyles, commonStyles, fontSizes)}
             }
         `;
         document.head.append(stylesheet);
@@ -402,7 +401,7 @@ function renderVoiceComposer(richText: boolean, state?: VoiceState): HTMLElement
         <div class="cpd-theme-light mx_MessageComposer${richText ? " mx_MessageComposer_wysiwyg" : ""}" style="width: 640px">
             <div class="mx_MessageComposer_wrapper">
                 <div class="mx_MessageComposer_row">
-                    <div class="mx_TelementAttachButton" style="display: flex; --cpd-icon-button-size: 36px">${ICON}</div>
+                    <div class="mx_AttachButton" style="display: flex; --cpd-icon-button-size: 36px">${ICON}</div>
                     ${richText ? richTextField("") : PLAIN_FIELD.replace("Hello", "")}
                     <div class="mx_MessageComposer_actions">
                         ${state ? VOICE_STATES[state] : ""}
@@ -431,7 +430,7 @@ describe("Telegram composer with a voice message", () => {
                 ${toBrowserCss(sendMessageComposerStyles, fontSizes)}
                 ${toBrowserCss(sendWysiwygComposerStyles, fontSizes)}
                 ${toBrowserCss(editorStyles, commonStyles, fontSizes)}
-                ${toBrowserCss(telegramComposerStyles, fontSizes)}
+                ${toBrowserCss(telegramComposerStyles, commonStyles, fontSizes)}
                 ${toBrowserCss(voiceRecordComposerTileStyles, commonStyles, lightTheme, fontSizes)}
                 ${toBrowserCss(playbackContainerStyles, commonStyles, lightTheme, fontSizes)}
                 ${toBrowserCss(waveformStyles, commonStyles, lightTheme)}

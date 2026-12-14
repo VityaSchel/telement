@@ -9,14 +9,17 @@ Please see LICENSE files in the repository root for full details.
 
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Room } from "matrix-js-sdk/src/matrix";
+import { type IEventRelation, Room } from "matrix-js-sdk/src/matrix";
 import { getRoomContext, mkEvent, stubClient } from "test-utils";
 import { render, screen, waitFor, within } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 
 import { ChevronFace } from "../../components/structures/ContextMenu";
 import UIStore from "../../stores/UIStore";
-import { ComposerDrawerTab, ComposerDrawerViewModel } from "../../viewmodels/telement/composer/ComposerDrawerViewModel";
+import {
+    ComposerDrawerTabId,
+    ComposerDrawerViewModel,
+} from "../../viewmodels/telement/composer/ComposerDrawerViewModel";
 import { ComposerDrawerButton } from "./ComposerDrawerButton";
 import SdkConfig from "../../SdkConfig";
 import { ScopedRoomContextProvider } from "../../contexts/ScopedRoomContext";
@@ -73,8 +76,8 @@ describe("ComposerDrawerButton", () => {
         id: "$reply",
     });
 
-    const renderButton = () => {
-        const props = { addEmoji: vi.fn(() => true), room, replyToEvent };
+    const renderButton = (relation?: IEventRelation) => {
+        const props = { addEmoji: vi.fn(() => true), room, replyToEvent, relation };
         render(
             <ScopedRoomContextProvider {...getRoomContext(room, { timelineRenderingType: TimelineRenderingType.Room })}>
                 <ComposerDrawerButton {...props} />
@@ -85,7 +88,7 @@ describe("ComposerDrawerButton", () => {
 
     afterEach(() => {
         // The drawer reopens on the tab used last; every test starts on Emoji
-        new ComposerDrawerViewModel().onTabSelected(ComposerDrawerTab.Emoji);
+        new ComposerDrawerViewModel().onTabSelected(ComposerDrawerTabId.Emoji);
         SdkConfig.reset();
     });
 
@@ -95,7 +98,7 @@ describe("ComposerDrawerButton", () => {
         await userEvent.click(screen.getByRole("button", { name: "Emoji" }));
         expect(screen.getByRole("tab", { name: "Emoji" })).toHaveAttribute("aria-selected", "true");
         // The menu's corners are rounded to match the drawer's
-        expect(screen.getByRole("tablist").closest(".mx_ContextualMenu")).toHaveClass("mx_TelementComposerDrawer_menu");
+        expect(screen.getByRole("tablist").closest(".mx_ContextualMenu")).toHaveClass("mx_ComposerDrawer_menu");
         await userEvent.click(screen.getByRole("button", { name: "Choose 😀" }));
 
         expect(addEmoji).toHaveBeenCalledWith("😀");
@@ -288,13 +291,7 @@ describe("ComposerDrawerButton", () => {
 
         it("keeps a thread's drawer above its composer, without a dock button, as the thread fills the side pane", async () => {
             await SettingsStore.setValue("ComposerDrawer.docked", null, SettingLevel.DEVICE, true);
-            render(
-                <ComposerDrawerButton
-                    addEmoji={vi.fn(() => true)}
-                    room={room}
-                    relation={{ rel_type: "m.thread", event_id: "$thread" }}
-                />,
-            );
+            renderButton({ rel_type: "m.thread", event_id: "$thread" });
 
             await userEvent.click(screen.getByRole("button", { name: "Emoji" }));
 

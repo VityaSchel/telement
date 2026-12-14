@@ -29,14 +29,7 @@ export function ValueRowMenuItem({
     ...buttonProps
 }: Readonly<ValueRowMenuItemProps>): JSX.Element {
     return (
-        <MenuItem
-            {...buttonProps}
-            role="menuitemradio"
-            aria-checked={checked}
-            label={label}
-            onSelect={onSelect}
-            hideChevron
-        >
+        <MenuItem {...buttonProps} role="menuitemradio" aria-checked={checked} label={label} onSelect={onSelect}>
             {checked && <CheckIcon className={styles.check} aria-hidden />}
         </MenuItem>
     );

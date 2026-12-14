@@ -10,6 +10,7 @@ import { logger } from "matrix-js-sdk/src/logger";
 
 import MediaDeviceHandler from "../../MediaDeviceHandler";
 import { BlurhashEncoder } from "../../BlurhashEncoder";
+import { timeout } from "../../utils/promise";
 import { flattenMp4 } from "./flattenMp4";
 
 /**
@@ -23,9 +24,9 @@ export const VIDEO_NOTE_SIZE = 512;
 export const VIDEO_NOTE_MAX_SECONDS = 60;
 
 /**
- * Shortest video note, in seconds: anything shorter is thrown away, as Telegram does.
+ * Shortest voice or video message, in seconds: anything shorter is thrown away, as Telegram does.
  */
-export const VIDEO_NOTE_MIN_SECONDS = 0.5;
+export const MIN_RECORDING_SECONDS = 0.5;
 
 const FRAME_RATE = 30;
 const VIDEO_BITS_PER_SECOND = 1_000_000;
@@ -44,6 +45,7 @@ const STOP_TIMEOUT_MS = 5000;
  */
 const MIME_TYPES = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1.42E01E,opus"];
 
+/** Why a video note can't be recorded. */
 export type VideoNoteRecorderErrorReason = "unsupported" | "permission-denied" | "no-device" | "failed";
 
 /**
@@ -65,18 +67,15 @@ export class VideoNoteRecorderError extends Error {
 export interface VideoNoteRecording {
     /** A flat MP4 file. */
     video: Blob;
-    /** Plain mimetype without codec parameters, as Matrix clients expect. */
-    mimetype: string;
     /** The first recorded frame as a JPEG. */
     thumbnail: Blob;
     /** A blurhash of the thumbnail, if one could be made. */
     blurhash?: string;
     /** Length in milliseconds, from the file's samples. */
     durationMs: number;
-    /** Width and height in pixels. */
-    size: number;
 }
 
+/** What a {@link VideoNoteRecorder} reports. */
 export enum VideoNoteRecorderEvent {
     /** Fired once the camera has warmed up and recording has started: the timer starts here. */
     Started = "started",
@@ -293,13 +292,9 @@ class SquareCamera {
 }
 
 /**
- * Records a square video note from the camera and microphone chosen in Settings › Voice & video.
- *
- * The circle in the middle of each camera frame is scaled to 512 px (`SquareCamera`), from frames Chromium already
- * crops to a square where it can (`resizeMode: "crop-and-scale"`). The encoder, the preview and the thumbnail only get
- * that circle, on black. The recording starts once the camera has sent its first,
- * often dark, frames, stops by itself after {@link VIDEO_NOTE_MAX_SECONDS}, and Chromium's fragmented MP4 is
- * rewritten as a flat one, which other players can seek and read the length of.
+ * Records a square video note from the camera and microphone chosen in Settings › Voice & video. Recording starts once
+ * the camera has warmed up and stops by itself after {@link VIDEO_NOTE_MAX_SECONDS}. Chromium's fragmented MP4 is
+ * rewritten flat so that other players can seek it and read its length.
  */
 export class VideoNoteRecorder extends TypedEventEmitter<VideoNoteRecorderEvent, VideoNoteRecorderEventHandlerMap> {
     private cameraStream: MediaStream | null = null;
@@ -395,7 +390,7 @@ export class VideoNoteRecorder extends TypedEventEmitter<VideoNoteRecorderEvent,
             this.squareCamera = new SquareCamera(videoTrack);
             this.squareStream = new MediaStream([this.squareCamera.track]);
             this.listenToLevel(audioTrack);
-            await this.warmUp(this.squareCamera);
+            await timeout(this.squareCamera.waitForFrames(WARM_UP_FRAMES), undefined, WARM_UP_TIMEOUT_MS);
             if (this.released) return;
             this.captureThumbnail(this.squareCamera);
             this.startRecording(mimeType, audioTrack);
@@ -408,8 +403,10 @@ export class VideoNoteRecorder extends TypedEventEmitter<VideoNoteRecorderEvent,
     }
 
     /**
-     * Stops recording and returns the video note, or null if it was shorter than {@link VIDEO_NOTE_MIN_SECONDS}.
+     * Stops recording and returns the video note, or null if it was shorter than {@link MIN_RECORDING_SECONDS}.
      * The camera and microphone are released. Calling it again returns the same note.
+     * @throws {VideoNoteRecorderError} if the encoder stalls or leaves no video or thumbnail.
+     * @throws {Error} if the recorded MP4 can't be flattened.
      */
     public stop(): Promise<VideoNoteRecording | null> {
         this.finishing ??= this.finish();
@@ -435,37 +432,29 @@ export class VideoNoteRecorder extends TypedEventEmitter<VideoNoteRecorderEvent,
 
         this.stoppedAt ??= performance.now();
         if (recorder.state !== "inactive") {
-            let timeout: ReturnType<typeof setTimeout> | undefined;
-            const stopping = Promise.race([
-                new Promise<boolean>((resolve) =>
-                    recorder.addEventListener("stop", () => resolve(true), { once: true }),
-                ),
-                // Chromium's AAC encoder has been seen to stall and never stop
-                new Promise<boolean>((resolve) => (timeout = setTimeout(() => resolve(false), STOP_TIMEOUT_MS))),
-            ]);
+            const stopped = new Promise<true>((resolve) =>
+                recorder.addEventListener("stop", () => resolve(true), { once: true }),
+            );
             recorder.stop();
-            const stopped = await stopping;
-            clearTimeout(timeout);
-            if (!stopped) {
+            // Chromium's AAC encoder has been seen to stall and never stop
+            if (!(await timeout(stopped, false, STOP_TIMEOUT_MS))) {
                 this.release();
                 throw new VideoNoteRecorderError("failed");
             }
         }
         this.release();
 
-        if (this.elapsedSeconds < VIDEO_NOTE_MIN_SECONDS) return null;
+        if (this.elapsedSeconds < MIN_RECORDING_SECONDS) return null;
 
         const recorded = new Uint8Array(await new Blob(this.chunks).arrayBuffer());
         const flat = flattenMp4(recorded);
         const thumbnail = await this.thumbnail;
         if (!thumbnail || flat.data.byteLength === 0) throw new VideoNoteRecorderError("failed");
         return {
-            video: new Blob([flat.data as Uint8Array<ArrayBuffer>], { type: "video/mp4" }),
-            mimetype: "video/mp4",
+            video: new Blob([flat.data], { type: "video/mp4" }),
             thumbnail,
             blurhash: await this.blurhash,
             durationMs: flat.durationMs,
-            size: VIDEO_NOTE_SIZE,
         };
     }
 
@@ -480,15 +469,6 @@ export class VideoNoteRecorder extends TypedEventEmitter<VideoNoteRecorderEvent,
             // The level only animates the record button, so recording goes on without it.
             logger.warn("Unable to measure the microphone level for a video note", error);
         }
-    }
-
-    private async warmUp(camera: SquareCamera): Promise<void> {
-        let timeout: ReturnType<typeof setTimeout> | undefined;
-        await Promise.race([
-            camera.waitForFrames(WARM_UP_FRAMES),
-            new Promise<void>((resolve) => (timeout = setTimeout(resolve, WARM_UP_TIMEOUT_MS))),
-        ]);
-        clearTimeout(timeout);
     }
 
     private captureThumbnail(camera: SquareCamera): void {

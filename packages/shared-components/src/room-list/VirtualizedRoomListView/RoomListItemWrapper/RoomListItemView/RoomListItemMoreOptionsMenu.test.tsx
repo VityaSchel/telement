@@ -19,16 +19,7 @@ import { useMockedViewModel } from "../../../../core/viewmodel";
 import type { RoomListItemViewSnapshot } from "./RoomListItemView";
 import { defaultSnapshot } from "./default-snapshot";
 import { mockedActions as mockCallbacks } from "./mocked-actions";
-
-/** The colour a token resolves to in the current theme. */
-function colourOf(token: string): string {
-    const probe = document.createElement("div");
-    probe.style.color = `var(${token})`;
-    document.body.append(probe);
-    const colour = getComputedStyle(probe).color;
-    probe.remove();
-    return colour;
-}
+import { tokenColor } from "../../../../test/utils/styles";
 
 describe("<RoomListItemMoreOptionsMenu />", () => {
     const renderMenu = (overrides: Partial<RoomListItemViewSnapshot> = {}): ReturnType<typeof render> => {
@@ -284,13 +275,13 @@ describe("<RoomListItemMoreOptionsMenu />", () => {
         expect(separator.nextElementSibling!.getBoundingClientRect().top - separatorRect.bottom).toBe(2);
     });
 
-    it("should centre the icons, the Notifications chevron and the Low priority toggle on their labels", async () => {
+    it("should center the icons, the Notifications chevron and the Low priority toggle on their labels", async () => {
         const user = userEvent.setup();
         renderMenu({ canMarkAsRead: true, canMarkAsUnread: false, showNotificationMenu: true });
 
         await user.click(screen.getByRole("button", { name: "More Options" }));
         const menu = screen.getByRole("menu", { name: "More Options" });
-        const centreOf = (element: Element): number => {
+        const centerOf = (element: Element): number => {
             const rect = element.getBoundingClientRect();
             return rect.top + rect.height / 2;
         };
@@ -303,9 +294,9 @@ describe("<RoomListItemMoreOptionsMenu />", () => {
             );
             expect(others.length).toBeGreaterThanOrEqual(1);
             for (const other of others) {
-                expect(Math.abs(centreOf(other) - centreOf(label)), `${item.textContent}: ${other.tagName}`).toBe(0);
+                expect(Math.abs(centerOf(other) - centerOf(label)), `${item.textContent}: ${other.tagName}`).toBe(0);
             }
-            expect(centreOf(label)).toBe(centreOf(item));
+            expect(centerOf(label)).toBe(centerOf(item));
         }
     });
 
@@ -358,12 +349,14 @@ describe("<RoomListItemMoreOptionsMenu />", () => {
         await browserUserEvent.keyboard("{ArrowDown}");
         await waitFor(() => expect(markAsRead).toHaveFocus());
         expect(markAsRead.matches(":focus-visible")).toBe(true);
-        expect(getComputedStyle(markAsRead).backgroundColor).toBe(colourOf("--cpd-color-bg-action-secondary-hovered"));
+        expect(getComputedStyle(markAsRead).backgroundColor).toBe(
+            tokenColor("--cpd-color-bg-action-secondary-hovered"),
+        );
         expect(getComputedStyle(markAsRead).backgroundColor).not.toBe(restingBackground);
 
         await browserUserEvent.keyboard("{End}");
         await waitFor(() => expect(leaveRoom).toHaveFocus());
-        expect(getComputedStyle(leaveRoom).backgroundColor).toBe(colourOf("--cpd-color-bg-critical-subtle"));
+        expect(getComputedStyle(leaveRoom).backgroundColor).toBe(tokenColor("--cpd-color-bg-critical-subtle"));
     });
 
     it("should hide the favourite and low priority entries when the room cannot change section", () => {

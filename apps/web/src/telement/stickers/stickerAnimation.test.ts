@@ -7,38 +7,13 @@ Please see LICENSE files in the repository root for full details.
 
 // @vitest-environment happy-dom
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { EventType, MatrixEvent } from "matrix-js-sdk/src/matrix";
 
-import SettingsStore from "../../settings/SettingsStore";
-import {
-    isAnimatedSticker,
-    isVideoSticker,
-    isVideoStickerEvent,
-    stickerAnimation,
-    stickerImageUrl,
-} from "./stickerAnimation";
+import { isAnimatedSticker, isVideoSticker, isVideoStickerEvent, stickerImageUrl } from "./stickerAnimation";
 
 const event = (type: string, mimetype: string): MatrixEvent =>
     new MatrixEvent({ type, content: { url: "mxc://example.org/a", info: { mimetype } } });
-
-describe("stickerAnimation", () => {
-    afterEach(() => {
-        vi.restoreAllMocks();
-    });
-
-    it.each([
-        [false, true, "loop"],
-        [false, false, "hover"],
-        [true, true, "still"],
-        [true, false, "still"],
-    ])("with reduced motion %s and looping %s, animated and video stickers move as %s", (reduce, loop, animation) => {
-        vi.spyOn(window, "matchMedia").mockReturnValue({ matches: reduce } as MediaQueryList);
-        vi.spyOn(SettingsStore, "getValue").mockReturnValue(loop);
-
-        expect(stickerAnimation()).toBe(animation);
-    });
-});
 
 describe("video stickers", () => {
     it("are stickers whose file is a video, whatever their flags say", () => {
@@ -48,6 +23,8 @@ describe("video stickers", () => {
         expect(isVideoSticker({})).toBe(false);
         expect(isVideoSticker(undefined)).toBe(false);
         expect(isAnimatedSticker({ mimetype: "video/webm", is_animated: true })).toBe(true);
+        expect(isAnimatedSticker({ mimetype: "video/webm" })).toBe(true);
+        expect(isAnimatedSticker({ mimetype: "video/webm", is_animated: false })).toBe(true);
     });
 
     it("are told in the timeline by their event's type and file", () => {

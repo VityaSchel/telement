@@ -89,7 +89,6 @@ export const ReportRoomDialog: React.FC<IProps> = function ({ roomId, onFinished
                 {busy ? <InlineSpinner /> : null}
                 <SettingsToggleInput
                     name="leave-room"
-                    className="mx_ReportRoomDialog_leaveRoom"
                     label={_t("room_list|more_options|leave_room")}
                     checked={leaveRoom}
                     onChange={onLeaveRoomChanged}

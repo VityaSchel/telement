@@ -63,6 +63,7 @@ module.exports = {
                     { from: "res/css/views/rooms/_EventTile.pcss", type: "css" },
                     { from: "res/css/views/rooms/_IRCLayout.pcss", type: "css" },
                     { from: "res/css/views/rooms/_EventBubbleTile.pcss", type: "css" },
+                    { from: "res/css/views/rooms/_WhoIsTypingTile.pcss", type: "css" },
                     { from: "res/css/views/rooms/_ReadReceiptGroup.pcss", type: "css" },
                     { from: "res/css/views/rooms/_EditMessageComposer.pcss", type: "css" },
                     { from: "res/css/views/right_panel/_BaseCard.pcss", type: "css" },
@@ -72,7 +73,7 @@ module.exports = {
                     { from: "res/css/views/elements/_ToggleSwitch.pcss", type: "css" },
                     { from: "res/css/views/settings/tabs/_SettingsTab.pcss", type: "css" },
                     { from: "res/css/structures/_RoomView.pcss", type: "css" },
-                    // Telement radius and spacing tokens
+                    // Telement tokens
                     { from: "../../packages/shared-components/src/telement/tokens.css", type: "css" },
                     // Compound vars
                     "./node_modules/@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css",

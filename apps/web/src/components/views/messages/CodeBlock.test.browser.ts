@@ -33,8 +33,8 @@ import accessibleButtonStyles from "../../../../res/css/views/elements/_Accessib
 import eventTileStyles from "../../../../res/css/views/rooms/_EventTile.pcss?raw";
 import editorStyles from "../../../../res/css/views/rooms/wysiwyg_composer/components/_Editor.pcss?raw";
 import lightTheme from "../../../../res/themes/light/css/_light.pcss?raw";
-import { toBrowserCss } from "../../../test/telement/browserCss";
-import { tokenColor } from "../../../test/telement/computedStyle";
+import { moduleCss, toBrowserCss, unglobal } from "../../../test/telement/browserCss";
+import { contrastOver, tokenColor } from "../../../test/telement/computedStyle";
 import { loadFiraCode, loadInter } from "../../../test/telement/fonts";
 
 const CODE_LINES = ["pnpm i18n", "pnpm lint:fmt:fix"];
@@ -57,25 +57,18 @@ const COPY_BUTTON = headerButton("Copy", "mx_EventTile_button mx_EventTile_copyB
 
 /**
  * The block CodeBlock renders in place of a message's `pre`: its header line, with the language the fence names and
- * the expand and copy buttons, over the code with its line numbers.
+ * the expand and copy buttons, over the code with its line numbers. `preClasses` are added to the `pre`'s class.
  */
-function codeBlock(lines = CODE_LINES, language = "sh"): string {
+function codeBlock(lines = CODE_LINES, language = "sh", preClasses: string[] = []): string {
     const numbers = lines.map((_, i) => `<span>${i + 1}</span>`).join("");
+    const preClass = ["mx_EventTile_collapsedCodeBlock", ...preClasses].join(" ");
     return `
         <div class="mx_EventTile_pre_container">
             <div class="mx_EventTile_codeBlockHeader">${language ? `<span class="mx_EventTile_codeBlockLanguage">${language}</span>` : ""}${EXPAND_BUTTON}${COPY_BUTTON}</div>
-            <pre class="mx_EventTile_collapsedCodeBlock"><span class="mx_EventTile_lineNumbers" data-event-tile-line-numbers="true">${numbers}</span><div style="display: contents"><code class="language-${language}">${lines.join("\n")}
+            <pre class="${preClass}"><span class="mx_EventTile_lineNumbers" data-event-tile-line-numbers="true">${numbers}</span><div style="display: contents"><code class="language-${language}">${lines.join("\n")}
 </code></div></pre>
         </div>
     `;
-}
-
-/** A CSS module's stylesheet with its class names prefixed by the module's name, so that two modules' `.root`s differ. */
-function moduleStyles(css: string, name: string): string {
-    return css.replace(
-        /:global\(([^)]*)\)|\.(?=[a-z_])([\w-]+)/gi,
-        (_, global, local) => global ?? `.${name}_${local}`,
-    );
 }
 
 /** A formatted message as TextualBody renders it. */
@@ -89,6 +82,12 @@ const CHIPS = formatted(
     "<p>Run <code>pnpm i18n</code>, <code>pnpm lint:fmt:fix</code> and <code>pnpm lint:types</code>, then " +
         "<code>git tag -s v1.12.33-telement.1</code> and <code>git log --oneline</code>.</p>",
 );
+
+/** The themes, by name and by the class that applies them. */
+const THEMES = [
+    ["light", "cpd-theme-light"],
+    ["dark", "cpd-theme-dark"],
+] as const;
 
 /** The line heights formatted text inherits: from a bubble, an IRC line and a modern layout line. */
 const LAYOUT_LINE_HEIGHTS = [
@@ -105,32 +104,6 @@ const bubble = (message: string, own = false): string => `
         </div>
     </li>
 `;
-
-/** A computed `rgb()` or `rgba()` color's channels, from 0 to 255, and its alpha, from 0 to 1. */
-function channels(color: string): [number, number, number, number] {
-    const [red, green, blue, alpha = 1] = color.match(/[\d.]+/g)!.map(Number);
-    return [red, green, blue, alpha];
-}
-
-/** The color that `over` paints on the opaque color `under`. */
-function composite(over: string, under: string): number[] {
-    const [red, green, blue, alpha] = channels(over);
-    const base = channels(under);
-    return [red, green, blue].map((channel, i) => channel * alpha + base[i] * (1 - alpha));
-}
-
-/** WCAG's contrast ratio between two opaque colors. */
-function contrast(first: number[], second: number[]): number {
-    const luminance = (rgb: number[]): number => {
-        const [red, green, blue] = rgb.map((channel) => {
-            const value = channel / 255;
-            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    };
-    const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a);
-    return (lighter + 0.05) / (darker + 0.05);
-}
 
 function render(html: string, style = "", theme = "cpd-theme-light"): void {
     document.body.innerHTML = `
@@ -190,8 +163,8 @@ describe("Code in a message", () => {
             @layer compound-web { ${compoundStyles} }
             @layer shared-components {
                 ${telementTokens}
-                ${eventTileViewStyles.replace(/:global\(([^)]*)\)/g, "$1")}
-                ${moduleStyles(replyTileStyles, "ReplyTileView")}
+                ${unglobal(eventTileViewStyles)}
+                ${moduleCss(replyTileStyles, "ReplyTileView")}
             }
             @layer app-web {
                 ${githubMarkdown}
@@ -229,10 +202,7 @@ describe("Code in a message", () => {
         expect(radius(BLOCK)).toBe("3px");
     });
 
-    describe.each([
-        ["light", "cpd-theme-light"],
-        ["dark", "cpd-theme-dark"],
-    ])("in the %s theme", (_, theme) => {
+    describe.each(THEMES)("in the %s theme", (_, theme) => {
         it.each([
             ["other people's", false],
             ["your own", true],
@@ -241,10 +211,7 @@ describe("Code in a message", () => {
             const block = document.querySelector(BLOCK)!;
             const pre = document.querySelector("pre")!;
             const bubbleColor = getComputedStyle(document.querySelector(".line")!).backgroundColor;
-            const ratio = contrast(
-                composite(getComputedStyle(block).backgroundColor, bubbleColor),
-                channels(bubbleColor),
-            );
+            const ratio = contrastOver(getComputedStyle(block).backgroundColor, bubbleColor);
 
             expect(ratio).toBeGreaterThanOrEqual(1.1);
             expect(ratio).toBeLessThan(1.25);
@@ -418,26 +385,26 @@ describe("Code in a message", () => {
         }
     });
 
-    it.each([
-        ["light", "cpd-theme-light"],
-        ["dark", "cpd-theme-dark"],
-    ])("draws the expand and copy icons in the same gray in the %s theme, darker on hover", async (_, theme) => {
-        render(MESSAGE, "", theme);
-        const header = document.querySelector(".mx_EventTile_codeBlockHeader")!;
-        const buttons = [...header.querySelectorAll<HTMLElement>(".mx_EventTile_button")];
-        const iconColors = (): string[] =>
-            buttons.map((button) => getComputedStyle(button.querySelector("svg path")!).color);
+    it.each(THEMES)(
+        "draws the expand and copy icons in the same gray in the %s theme, darker on hover",
+        async (_, theme) => {
+            render(MESSAGE, "", theme);
+            const header = document.querySelector(".mx_EventTile_codeBlockHeader")!;
+            const buttons = [...header.querySelectorAll<HTMLElement>(".mx_EventTile_button")];
+            const iconColors = (): string[] =>
+                buttons.map((button) => getComputedStyle(button.querySelector("svg path")!).color);
 
-        expect(buttons).toHaveLength(2);
-        const secondary = tokenColor("--cpd-color-icon-secondary", header);
-        expect(iconColors()).toEqual([secondary, secondary]);
-        const primary = tokenColor("--cpd-color-icon-primary", header);
-        for (const button of buttons) {
-            await userEvent.hover(button);
-            expect(iconColors()).toEqual(buttons.map((hovered) => (hovered === button ? primary : secondary)));
-        }
-        await userEvent.unhover(header);
-    });
+            expect(buttons).toHaveLength(2);
+            const secondary = tokenColor("--cpd-color-icon-secondary", header);
+            expect(iconColors()).toEqual([secondary, secondary]);
+            const primary = tokenColor("--cpd-color-icon-primary", header);
+            for (const button of buttons) {
+                await userEvent.hover(button);
+                expect(iconColors()).toEqual(buttons.map((hovered) => (hovered === button ? primary : secondary)));
+            }
+            await userEvent.unhover(header);
+        },
+    );
 
     it("names the fence's language at the start of the header line, in 13px secondary text on the code's 12px edge", () => {
         render(MESSAGE);
@@ -496,9 +463,10 @@ describe("Code in a message", () => {
     describe("cut off at its edge", () => {
         /** A block whose code is scrolled out of view on the given sides, as useScrollEdges marks it. */
         function renderScrolled(sides: Array<"Start" | "End">, dir: "ltr" | "rtl" = "ltr"): HTMLElement {
-            const block = codeBlock().replace(
-                'class="mx_EventTile_collapsedCodeBlock"',
-                `class="mx_EventTile_collapsedCodeBlock ${sides.map((side) => `mx_EventTile_codeBlock_hiddenAt${side}`).join(" ")}"`,
+            const block = codeBlock(
+                CODE_LINES,
+                "sh",
+                sides.map((side) => `mx_EventTile_codeBlock_hiddenAt${side}`),
             );
             render(formatted(dir === "ltr" ? block : `<p>הריצו:</p>${block}`));
             return document.querySelector("pre")!;
@@ -541,10 +509,7 @@ describe("Code in a message", () => {
         });
 
         it("fades nothing in a reply's quote, which clips its code rather than scrolling it", () => {
-            const block = codeBlock().replace(
-                'class="mx_EventTile_collapsedCodeBlock"',
-                'class="mx_EventTile_collapsedCodeBlock mx_EventTile_codeBlock_hiddenAtEnd"',
-            );
+            const block = codeBlock(CODE_LINES, "sh", ["mx_EventTile_codeBlock_hiddenAtEnd"]);
             render(`<blockquote class="mx_ReplyChain">${formatted(block)}</blockquote>`);
 
             expect(getComputedStyle(document.querySelector("pre")!).maskImage).toBe("none");
@@ -573,6 +538,22 @@ describe("Code in a message", () => {
         );
     });
 
+    it.each([
+        ["a message's reply quote", "mx_ReplyChain"],
+        ["an expanded reply quote", "mx_ReplyChain mx_ReplyChain--expanded"],
+        ["the composer's reply preview", "mx_ReplyPreview"],
+    ])("in %s keeps the reply tile's 4px below it, not github-markdown-css's 16px", (_, quoteClass) => {
+        render(
+            `<blockquote class="${quoteClass}" style="margin: 0"><div class="ReplyTileView_body">${formatted(codeBlock())}</div></blockquote><p id="after" style="margin: 0">Run them in this order</p>`,
+        );
+        const pre = document.querySelector("pre")!;
+
+        expect(getComputedStyle(pre).marginBlockEnd).toBe("4px");
+        expect(document.getElementById("after")!.getBoundingClientRect().top - pre.getBoundingClientRect().bottom).toBe(
+            4,
+        );
+    });
+
     it("leaves the code in a reply's quote inline, for the quote to clamp it to its first lines", () => {
         render(`<blockquote class="mx_ReplyChain">${MESSAGE}</blockquote>`);
 
@@ -583,17 +564,11 @@ describe("Code in a message", () => {
         ["after text", MESSAGE],
         ["that starts the message", formatted(`${codeBlock()}<p>Then commit.</p>`)],
     ])("rounds a code block %s concentrically with its bubble, which gives the inline radius", (_, message) => {
-        render(`
-            <li class="root mx_EventTile layoutBubble">
-                <div class="line mx_EventTile_line">
-                    <div class="slotBody">${message}</div>
-                </div>
-            </li>
-        `);
-        const bubble = box(".line");
+        render(bubble(message));
+        const bubbleBox = box(".line");
         const block = box(BLOCK);
         const bubbleRadius = parseFloat(getComputedStyle(document.querySelector(".line")!).borderTopLeftRadius);
-        const inset = Math.min(block.top - bubble.top, block.left - bubble.left, bubble.right - block.right);
+        const inset = Math.min(block.top - bubbleBox.top, block.left - bubbleBox.left, bubbleBox.right - block.right);
 
         expect(bubbleRadius).toBe(12);
         expect(parseFloat(radius(BLOCK))).toBe(Math.max(bubbleRadius - inset, 4));

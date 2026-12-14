@@ -50,10 +50,8 @@ function createdAt(room: Room): number {
 }
 
 /**
- * The user's own pack rooms: the image pack rooms they created and are in, the oldest first, those made to share one
- * pack too. There is normally one;
- * two devices creating one at the same moment make two, and Telement then reads both and adds new packs to the
- * oldest.
+ * The image pack rooms the user created and is in, oldest first, shared packs' rooms included. Two devices creating
+ * the private room at once make two; new packs go to the oldest private one.
  */
 export function findOwnPackRooms(client: MatrixClient): Room[] {
     const me = client.getSafeUserId();

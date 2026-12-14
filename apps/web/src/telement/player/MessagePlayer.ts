@@ -13,10 +13,12 @@ import { PlaybackManager } from "../../audio/PlaybackManager";
 import { MatrixClientPeg } from "../../MatrixClientPeg";
 import { UPDATE_EVENT } from "../../stores/AsyncStore";
 import { isVoiceMessage } from "../../utils/EventUtils";
+import { getSenderName } from "../../utils/event/getSenderName";
 import { MediaEventHelper } from "../../utils/MediaEventHelper";
 import { getPlaybackSpeed, watchPlaybackSpeed } from "../media/playbackSpeed";
 import { isVideoNote } from "../video-notes/isVideoNote";
 import { playVideoNote } from "../video-notes/videoNotePlayback";
+import { createClipPlayback } from "./clipPlayback";
 import { playDetachedVideoNote } from "./playDetachedVideoNote";
 import { type PlayerTrack, type PlayerTrackListener } from "./PlayerTrack";
 import { VoiceTrack } from "./VoiceTrack";
@@ -94,19 +96,15 @@ export class MessagePlayer
 
     /** Whether there is a voice or video message before the track in its chat. */
     public get hasPrevious(): boolean {
-        return !!this.current && !!this.neighbour(this.current.event, -1);
+        return !!this.current && !!this.neighbor(this.current.event, -1);
     }
 
     /** Whether there is a voice or video message after the track in its chat. */
     public get hasNext(): boolean {
-        return !!this.current && !!this.neighbour(this.current.event, 1);
+        return !!this.current && !!this.neighbor(this.current.event, 1);
     }
 
-    /**
-     * Follows the playback of a voice message that a view shows, which becomes the player's track once it plays.
-     * @param event The voice message.
-     * @param playback Its playback.
-     */
+    /** Follows the playback of a voice message that a view shows, which becomes the player's track once it plays. */
     public followVoice(event: MatrixEvent, playback: Playback): void {
         if (this.followed.has(playback)) return;
         this.followed.add(playback);
@@ -114,6 +112,9 @@ export class MessagePlayer
             if (state !== PlaybackState.Playing) return;
             if (this.current instanceof VoiceTrack && this.current.plays(playback)) return;
             this.setTrack(new VoiceTrack(event, playback, this));
+        });
+        playback.clockInfo.liveData.onUpdate(() => {
+            if (this.current instanceof VoiceTrack && this.current.plays(playback)) this.changed();
         });
     }
 
@@ -152,13 +153,13 @@ export class MessagePlayer
 
     /** Plays the voice or video message before the track in its chat. */
     public previous = async (): Promise<void> => {
-        const previous = this.current && this.neighbour(this.current.event, -1);
+        const previous = this.current && this.neighbor(this.current.event, -1);
         if (previous) await this.playEvent(previous);
     };
 
     /** Plays the voice or video message after the track in its chat. */
     public next = async (): Promise<void> => {
-        const next = this.current && this.neighbour(this.current.event, 1);
+        const next = this.current && this.neighbor(this.current.event, 1);
         if (next) await this.playEvent(next);
     };
 
@@ -172,7 +173,7 @@ export class MessagePlayer
      * there is none.
      */
     public async playAfter(event: MatrixEvent): Promise<void> {
-        const next = this.neighbour(event, 1);
+        const next = this.neighbor(event, 1);
         if (next) await this.playEvent(next);
         else this.setTrack(null);
     }
@@ -211,11 +212,7 @@ export class MessagePlayer
         const helper = new MediaEventHelper(event);
         try {
             const buffer = await (await helper.sourceBlob.value).arrayBuffer();
-            const audio = event.getContent()["org.matrix.msc1767.audio"];
-            const waveform = audio?.waveform?.map((sample: number) => sample / 1024);
-            const playback = PlaybackManager.instance.createEventPlayback(eventId, buffer, waveform);
-            playback.clockInfo.populatePlaceholdersFrom(event);
-            return playback;
+            return createClipPlayback(event, buffer);
         } catch (e) {
             logger.warn("Couldn't load a voice message to play", e);
             return undefined;
@@ -225,7 +222,7 @@ export class MessagePlayer
     }
 
     /** The nearest voice or video message before (-1) or after (1) this one in its chat. */
-    private neighbour(event: MatrixEvent, step: 1 | -1): MatrixEvent | undefined {
+    private neighbor(event: MatrixEvent, step: 1 | -1): MatrixEvent | undefined {
         const events = timelineOf(this.getClient(), event);
         const index = events.findIndex((candidate) => candidate.getId() === event.getId());
         if (index < 0) return undefined;
@@ -285,7 +282,7 @@ export class MessagePlayer
             this.describedEvent = track.event;
             const room = this.getClient().getRoom(track.event.getRoomId());
             session.metadata = new MediaMetadata({
-                title: track.event.sender?.name ?? track.event.getSender() ?? "",
+                title: getSenderName(track.event),
                 artist: room?.name ?? "",
             });
         }

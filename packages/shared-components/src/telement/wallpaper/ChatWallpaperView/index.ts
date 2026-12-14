@@ -6,7 +6,6 @@ Please see LICENSE files in the repository root for full details.
 */
 
 export {
-    CHAT_WALLPAPER_PATTERN_SIZE,
     ChatWallpaperView,
     type ChatWallpaperViewModel,
     type ChatWallpaperViewProps,

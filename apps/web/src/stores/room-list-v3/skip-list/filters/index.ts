@@ -15,7 +15,7 @@ export const enum FilterEnum {
     InvitesFilter = "invites",
 }
 
-export type FilterKey = FilterEnum | string;
+export type FilterKey = FilterEnum;
 
 export interface Filter {
     /**

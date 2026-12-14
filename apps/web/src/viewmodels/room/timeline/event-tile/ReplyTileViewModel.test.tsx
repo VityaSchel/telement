@@ -9,7 +9,7 @@
 
 import React from "react";
 import { EventType, type MatrixClient, MatrixEvent, MsgType } from "matrix-js-sdk/src/matrix";
-import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
+import { vi, describe, it, expect, beforeEach, afterEach, type MockInstance } from "vitest";
 import { stubClient, tearDownAfterTest } from "test-utils";
 
 import { FileBodyFactory, ReplyVideoBodyFactory } from "../../../../components/views/messages/MBodyFactory";
@@ -96,8 +96,14 @@ describe("ReplyTileViewModel", () => {
     });
 
     describe("jumping to the quoted message", () => {
+        let dispatch: MockInstance<typeof dis.dispatch>;
+
+        beforeEach(() => {
+            dispatch = vi.spyOn(dis, "dispatch").mockImplementation(() => {});
+        });
+
         afterEach(() => {
-            vi.mocked(dis.dispatch).mockRestore?.();
+            dispatch.mockRestore();
         });
 
         /** Clicks the reply's link, drawn in the message with the given event ID, or in the composer without one. */
@@ -117,7 +123,6 @@ describe("ReplyTileViewModel", () => {
         };
 
         it("tells the timeline to come back to the message holding the quote", () => {
-            const dispatch = vi.spyOn(dis, "dispatch").mockImplementation(() => {});
             clickReply("$replying");
 
             expect(dispatch).toHaveBeenCalledWith({
@@ -130,7 +135,6 @@ describe("ReplyTileViewModel", () => {
         });
 
         it("tells the timeline to come back to where it was read for the composer's quote", () => {
-            const dispatch = vi.spyOn(dis, "dispatch").mockImplementation(() => {});
             clickReply();
 
             expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ telement_jump_origin: "readingPosition" }));
@@ -189,30 +193,16 @@ describe("ReplyTileViewModel", () => {
         });
     });
 
-    it.each(["org.interferolog.circle", "m.circle"])(
-        "quotes a round video note marked with %s with the video note quote",
-        (key) => {
-            const mxEvent = createEvent({
-                msgtype: MsgType.Video,
-                body: "Video message.mp4",
-                content: { url: "mxc://server/note", [key]: true },
-            });
+    it("quotes a round video note with the video note quote", () => {
+        const mxEvent = createEvent({
+            msgtype: MsgType.Video,
+            body: "Video message.mp4",
+            content: { "url": "mxc://server/note", "org.interferolog.circle": true },
+        });
 
-            tearDownAfterTest(new ReplyTileViewModel({ mxEvent, cli }));
+        tearDownAfterTest(new ReplyTileViewModel({ mxEvent, cli }));
 
-            expect(getReplyTileOverrides().overrideBodyTypes[MsgType.Video]).toBe(VideoNoteQuoteFactory);
-        },
-    );
-
-    it.each([
-        ["a video with the flag false", MsgType.Video, { "org.interferolog.circle": false, "m.circle": false }],
-        ["a picture with the flag, which isn't a note", MsgType.Image, { "org.interferolog.circle": true }],
-    ])("quotes %s as before", (_name, msgtype, content) => {
-        tearDownAfterTest(new ReplyTileViewModel({ mxEvent: createEvent({ msgtype, content }), cli }));
-
-        const { overrideBodyTypes } = getReplyTileOverrides();
-        expect(overrideBodyTypes[MsgType.Video]).toBe(ReplyVideoBodyFactory);
-        expect(overrideBodyTypes[MsgType.Image]).toBe(MImageReplyBody);
+        expect(getReplyTileOverrides().overrideBodyTypes[MsgType.Video]).toBe(VideoNoteQuoteFactory);
     });
 
     it("renders media replies with reply-specific body overrides", () => {

@@ -7,12 +7,11 @@ Please see LICENSE files in the repository root for full details.
 
 import React from "react";
 import userEvent from "@testing-library/user-event";
-import { act, render, screen, within } from "@test-utils";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@test-utils";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 // The layout assertions need the real spacing tokens, Compound's pill radius and Telement's radius tokens
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
-import compoundWebStyles from "@vector-im/compound-web/dist/style.css?inline";
 import "../../tokens.css";
 
 import {
@@ -22,19 +21,19 @@ import {
     type StickerPackEditorViewModel,
     type StickerPackEditorViewSnapshot,
 } from "./StickerPackEditorView";
-import { ballVideoSticker, emojiImage, emojiStickers } from "../stickers-mock";
+import { ballVideoSticker, emojiImage, emojiStickers, MOOD_STICKERS } from "../stickers-mock";
+import { TestViewModel } from "../../../test/utils/TestViewModel";
+import { drag } from "../../../test/utils/drag";
+import { installCompoundWebLayer } from "../../../test/utils/compoundWebLayer";
 
-const STICKERS: StickerPackEditorSticker[] = emojiStickers(["😀", "😂", "🤣", "😭", "😉", "🤔", "😴"]).map(
-    (sticker) => ({ ...sticker, emoji: [sticker.label], status: "ready" }),
-);
-const IDS = STICKERS.map((sticker) => sticker.id);
+const IDS = MOOD_STICKERS.map((sticker) => sticker.id);
 
 const SNAPSHOT: StickerPackEditorViewSnapshot = {
     name: "Work moods",
     iconSrc: emojiImage("😀"),
     hasOwnIcon: true,
     iconBusy: false,
-    stickers: STICKERS,
+    stickers: MOOD_STICKERS,
     maxEmoji: 20,
     recentEmoji: [],
     canAdd: true,
@@ -45,8 +44,7 @@ const SNAPSHOT: StickerPackEditorViewSnapshot = {
     animation: "loop",
 };
 
-class TestEditorViewModel implements StickerPackEditorViewModel {
-    private readonly listeners = new Set<() => void>();
+class TestEditorViewModel extends TestViewModel<StickerPackEditorViewSnapshot> implements StickerPackEditorViewModel {
     public readonly setName = vi.fn<StickerPackEditorViewActions["setName"]>();
     public readonly changeIcon = vi.fn<StickerPackEditorViewActions["changeIcon"]>();
     public readonly resetIcon = vi.fn();
@@ -58,20 +56,6 @@ class TestEditorViewModel implements StickerPackEditorViewModel {
     public readonly removeSticker = vi.fn<StickerPackEditorViewActions["removeSticker"]>();
     public readonly deletePack = vi.fn();
     public readonly save = vi.fn();
-
-    public constructor(private snapshot: StickerPackEditorViewSnapshot) {}
-
-    public getSnapshot = (): StickerPackEditorViewSnapshot => this.snapshot;
-
-    public subscribe = (listener: () => void): (() => void) => {
-        this.listeners.add(listener);
-        return () => this.listeners.delete(listener);
-    };
-
-    public update(changes: Partial<StickerPackEditorViewSnapshot>): void {
-        this.snapshot = { ...this.snapshot, ...changes };
-        act(() => this.listeners.forEach((listener) => listener()));
-    }
 }
 
 const renderEditor = (changes: Partial<StickerPackEditorViewSnapshot> = {}) => {
@@ -93,22 +77,12 @@ function dataTransfer(files: File[] = []): DataTransfer {
     return transfer;
 }
 
-/** Dispatches a drag event as the browser does, with a real DataTransfer that keeps what the drag set. */
-function drag(type: string, target: Element, transfer: DataTransfer, init: MouseEventInit = {}): void {
-    act(() => {
-        target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer, ...init }));
-    });
-}
-
 describe("StickerPackEditorView", () => {
-    const compoundWebLayer = document.createElement("style");
+    installCompoundWebLayer();
     beforeAll(async () => {
-        compoundWebLayer.textContent = `@layer compound-web { ${compoundWebStyles} }`;
-        document.head.append(compoundWebLayer);
         // A window as wide as the app's, which has room for the popover beside the dialog
         await page.viewport(1024, 768);
     });
-    afterAll(() => compoundWebLayer.remove());
 
     it("shows the 64px icon beside the name, then the Add tile and the stickers five a row", async () => {
         const { vm } = renderEditor();
@@ -123,20 +97,22 @@ describe("StickerPackEditorView", () => {
         expect(name).toHaveValue("Work moods");
 
         const add = screen.getByRole("button", { name: "Add" }).getBoundingClientRect();
-        const tiles = STICKERS.map((sticker) => tile(sticker.label).getBoundingClientRect());
+        const tiles = MOOD_STICKERS.map((sticker) => tile(sticker.label).getBoundingClientRect());
         // 592px across five columns 8px apart
         expect([add.width, add.height]).toEqual([112, 112]);
         expect(tiles[0].left - add.right).toBe(8);
         expect(tiles.slice(0, 4).every((rect) => rect.top === add.top)).toBe(true);
         expect([tiles[4].left, tiles[4].top]).toEqual([add.left, add.bottom + 8]);
         expect(add.top - icon.bottom).toBe(16);
+        // No note unless there is something to say
+        expect(screen.queryByRole("note")).toBeNull();
 
         await userEvent.type(name, "!");
         expect(vm.setName).toHaveBeenLastCalledWith("Work moods!");
     });
 
     it("puts each sticker's first emoji in its tile's corner", () => {
-        renderEditor({ stickers: [{ ...STICKERS[0], emoji: ["😀", "🙂"], label: "😀 🙂" }] });
+        renderEditor({ stickers: [{ ...MOOD_STICKERS[0], emoji: ["😀", "🙂"], label: "😀 🙂" }] });
 
         const button = tile("😀 🙂");
         const badge = within(button).getByText("😀");
@@ -156,7 +132,7 @@ describe("StickerPackEditorView", () => {
             status: "ready",
             needsEmoji: true,
         };
-        renderEditor({ stickers: [STICKERS[0], hedgehog] });
+        renderEditor({ stickers: [MOOD_STICKERS[0], hedgehog] });
 
         const marked = tile("Sticker");
         expect(marked).toHaveAccessibleDescription("Needs an emoji");
@@ -206,6 +182,7 @@ describe("StickerPackEditorView", () => {
     it("opens a menu under the icon, whose Change icon picks an image for it", async () => {
         const { vm, container } = renderEditor();
         const input = container.querySelector<HTMLInputElement>("input[type=file]:not([multiple])")!;
+        expect(input).toHaveAttribute("accept", "image/png,image/webp,image/gif");
         const pick = vi.spyOn(input, "click").mockImplementation(() => {});
 
         const icon = screen.getByRole("button", { name: "Change the pack's icon" });
@@ -235,7 +212,7 @@ describe("StickerPackEditorView", () => {
         await userEvent.click(screen.getByRole("menuitem", { name: "Use first sticker" }));
         expect(vm.resetIcon).toHaveBeenCalled();
 
-        vm.update({ hasOwnIcon: false, iconSrc: STICKERS[0].src });
+        vm.update({ hasOwnIcon: false, iconSrc: MOOD_STICKERS[0].src });
         await userEvent.click(screen.getByRole("button", { name: "Change the pack's icon" }));
         expect(screen.getByRole("menuitem", { name: "Use first sticker" })).toBeDisabled();
         expect(screen.getByRole("menuitem", { name: "Change icon" })).toBeEnabled();
@@ -283,7 +260,7 @@ describe("StickerPackEditorView", () => {
     });
 
     it("opens a sticker's emoji popover beside its tile, with its emoji as chips and the emoji picker", async () => {
-        const stickers = STICKERS.map((sticker) =>
+        const stickers = MOOD_STICKERS.map((sticker) =>
             sticker.label === "😂" ? { ...sticker, emoji: ["😂", "🤣"], label: "😂 🤣" } : sticker,
         );
         const { vm } = renderEditor({ stickers });
@@ -322,7 +299,7 @@ describe("StickerPackEditorView", () => {
         expect(vm.removeEmoji).toHaveBeenCalledWith(IDS[0], "😀");
     });
 
-    it("keeps more emoji from a sticker that has the most it may have", async () => {
+    it("disables other emoji once a sticker has the most it may have, keeping its own", async () => {
         renderEditor({ selectedId: IDS[0], maxEmoji: 1 });
         const popover = await screen.findByRole("dialog", { name: "The sticker's emoji" });
 
@@ -360,7 +337,7 @@ describe("StickerPackEditorView", () => {
     it("shows an upload's progress, and why an image couldn't be added with a button to drop it", async () => {
         const { vm } = renderEditor({
             stickers: [
-                { ...STICKERS[0], id: "new-0", emoji: [], label: "Sticker", status: "uploading", progress: 0.4 },
+                { ...MOOD_STICKERS[0], id: "new-0", emoji: [], label: "Sticker", status: "uploading", progress: 0.4 },
                 { id: "new-1", src: "", label: "Sticker", emoji: [], status: "failed", error: "Too large to upload" },
             ],
         });
@@ -409,15 +386,6 @@ describe("StickerPackEditorView", () => {
         expect(tile("⚽").querySelector("img")).toHaveAttribute("src", ball.stillSrc);
     });
 
-    it("takes only images as the pack's icon", () => {
-        const { container } = renderEditor();
-
-        expect(container.querySelector("input[type=file]:not([multiple])")).toHaveAttribute(
-            "accept",
-            "image/png,image/webp,image/gif",
-        );
-    });
-
     it("ends with Delete pack in red and Done, which is off while the pack can't be saved", async () => {
         const { vm } = renderEditor();
 
@@ -456,12 +424,6 @@ describe("StickerPackEditorView", () => {
         const range = document.createRange();
         range.selectNodeContents(note.lastChild!);
         expect(range.getBoundingClientRect().left - glyph.right).toBe(8);
-    });
-
-    it("has no note unless there is something to say", () => {
-        renderEditor();
-
-        expect(screen.queryByRole("note")).toBeNull();
     });
 
     it("has no Delete pack for a pack that doesn't exist yet", () => {

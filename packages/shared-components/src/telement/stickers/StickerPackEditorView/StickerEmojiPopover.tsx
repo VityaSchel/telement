@@ -11,7 +11,8 @@ import { CloseIcon, DeleteIcon } from "@vector-im/compound-design-tokens/assets/
 
 import { _t } from "../../../core/i18n/i18n";
 import { EmojiPicker } from "../../../core/EmojiPicker";
-import { type StickerAnimation, StickerImage } from "../StickerImage";
+import { StickerImage } from "../StickerImage";
+import type { MediaAnimation } from "../../core/MediaAnimation";
 import type { StickerPackEditorSticker } from "./StickerPackEditorView";
 import styles from "./StickerPackEditorView.module.css";
 
@@ -24,7 +25,7 @@ interface StickerEmojiPopoverProps {
     anchor: HTMLElement;
     maxEmoji: number;
     recentEmoji: string[];
-    animation: StickerAnimation;
+    animation: MediaAnimation;
     onAddEmoji: (emoji: string) => void;
     onRemoveEmoji: (emoji: string) => void;
     onDelete: () => void;

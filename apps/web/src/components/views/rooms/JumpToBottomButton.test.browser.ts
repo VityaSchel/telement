@@ -105,18 +105,17 @@ describe("JumpToBottomButton styles", () => {
         expect(rect("#timeline").bottom - button.bottom).toBe(24);
     });
 
-    it("centers the badge and the 24px chevron on the button", () => {
+    it("centers the 24px chevron on the button", () => {
         render();
 
         const button = rect(".mx_JumpToBottomButton_scrollDown");
-        expect(centerX(rect(".mx_JumpToBottomButton_badge"))).toBeCloseTo(centerX(button), 1);
-
         const icon = element(".mx_JumpToBottomButton_scrollDown svg");
         const iconStyle = getComputedStyle(icon);
         const iconBox = icon.getBoundingClientRect();
         expect(iconBox.width - parseFloat(iconStyle.paddingLeft) - parseFloat(iconStyle.paddingRight)).toBe(24);
         expect(iconBox.height - parseFloat(iconStyle.paddingTop) - parseFloat(iconStyle.paddingBottom)).toBe(24);
         expect(iconBox.left + parseFloat(iconStyle.paddingLeft) + 12).toBeCloseTo(centerX(button), 0);
+        expect(iconBox.top + parseFloat(iconStyle.paddingTop) + 12).toBeCloseTo(centerY(button), 1);
     });
 
     it.each<[number, (width: number) => void]>([
@@ -180,14 +179,5 @@ describe("JumpToBottomButton styles", () => {
 
         expect(badge.backgroundColor).toBe(tokenColor("--cpd-color-icon-secondary", timeline));
         expect(badge.color).toBe(tokenColor("--cpd-color-text-on-solid-primary", timeline));
-    });
-
-    it("centers the chevron vertically too, inside the button's border", () => {
-        render();
-
-        const button = rect(".mx_JumpToBottomButton_scrollDown");
-        const icon = element(".mx_JumpToBottomButton_scrollDown svg");
-        const iconBox = icon.getBoundingClientRect();
-        expect(iconBox.top + parseFloat(getComputedStyle(icon).paddingTop) + 12).toBeCloseTo(centerY(button), 1);
     });
 });

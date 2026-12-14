@@ -19,6 +19,8 @@ import eventTileBubbleStyles from "../../../../packages/shared-components/src/ro
 // eslint-disable-next-line no-restricted-imports
 import imageBodyStyles from "../../../../packages/shared-components/src/room/timeline/event-tile/body/MImageBodyView/ImageBodyView.module.css?raw";
 // eslint-disable-next-line no-restricted-imports
+import mediaBadgeStyles from "../../../../packages/shared-components/src/telement/media/MediaBadge.module.css?raw";
+// eslint-disable-next-line no-restricted-imports
 import mediaBodyStyles from "../../../../packages/shared-components/src/room/timeline/event-tile/body/MediaBody/MediaBody.module.css?raw";
 // eslint-disable-next-line no-restricted-imports
 import audioPlayerStyles from "../../../../packages/shared-components/src/room/timeline/event-tile/body/AudioPlayerView/AudioPlayerView.module.css?raw";
@@ -49,27 +51,17 @@ import locationBodyStyles from "../../res/css/views/messages/_MLocationBody.pcss
 import pollBodyStyles from "../../res/css/views/messages/_MPollBody.pcss?raw";
 import newRoomIntroStyles from "../../res/css/views/rooms/_NewRoomIntro.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
-import { toBrowserCss } from "../test/telement/browserCss";
+import { moduleCss, toBrowserCss, unglobal } from "../test/telement/browserCss";
 import { loadInter } from "../test/telement/fonts";
-
-/** A CSS module's stylesheet with its class names prefixed by the module's name, so that two modules' `.root`s differ. */
-function moduleStyles(css: string, name: string): string {
-    return css.replace(
-        /:global\(([^)]*)\)|\.(?=[a-z_])([\w-]+)/gi,
-        (_, global, local) => global ?? `.${name}_${local}`,
-    );
-}
-
-type Layout = "group" | "irc" | "bubble";
-
-const LAYOUT_CLASS: Record<Layout, string> = { group: "layoutGroup", irc: "layoutIrc", bubble: "layoutBubble" };
+import { LAYOUT_CLASS, type Layout, option } from "../test/telement/timeline";
 
 interface Card {
     /** The element whose corners are the card's. */
     selector: string;
     body: (layout: Layout) => string;
-    /** The line and root states EventTileViewModel gives the event. */
+    /** Classes EventTileViewModel gives the line. */
     line?: string;
+    /** States EventTileViewModel gives the root. */
     state?: string;
 }
 
@@ -130,27 +122,7 @@ const BEACON: Card = {
     `,
 };
 
-/** A poll's option, as PollOption renders a live option that hasn't been voted for. */
-const POLL_OPTION = `
-    <div class="mx_PollOption">
-        <label class="mx_StyledRadioButton mx_PollOption_live-option mx_StyledRadioButton_enabled">
-            <input type="radio" name="poll" value="ramen" aria-label="Ramen bar, 3 votes">
-            <div><div></div></div>
-            <div class="mx_StyledRadioButton_content">
-                <div aria-hidden="true">
-                    <div class="mx_PollOption_content">
-                        <div class="mx_PollOption_optionText">Ramen bar</div>
-                        <div class="mx_PollOption_optionVoteCount">3 votes</div>
-                    </div>
-                </div>
-            </div>
-            <div class="mx_StyledRadioButton_spacer"></div>
-        </label>
-        <div class="mx_PollOption_popularityBackground">
-            <div class="mx_PollOption_popularityAmount" style="width: 60%"></div>
-        </div>
-    </div>
-`;
+const POLL_OPTION = option("Ramen bar", "3 votes", 60);
 
 const POLL: Card = {
     selector: ".mx_PollOption",
@@ -294,17 +266,18 @@ describe("Timeline cards", () => {
             @layer compound-tokens { ${compoundBase} ${compoundSemantic} ${compoundLightTheme} }
             @layer shared-components {
                 ${telementTokens}
-                ${eventTileViewStyles.replace(/:global\(([^)]*)\)/g, "$1")}
-                ${moduleStyles(eventTileBubbleStyles, "EventTileBubble")}
-                ${moduleStyles(imageBodyStyles, "ImageBodyView")}
-                ${moduleStyles(mediaBodyStyles, "MediaBody")}
-                ${moduleStyles(audioPlayerStyles, "AudioPlayerView")}
-                ${moduleStyles(playPauseButtonStyles, "PlayPauseButton")}
-                ${moduleStyles(mediaPreviewGroupStyles, "MediaPreviewGroupView")}
-                ${moduleStyles(mediaPreviewTileStyles, "MediaPreviewTile")}
-                ${moduleStyles(tileContainerStyles, "TileContainer")}
-                ${moduleStyles(callIconStyles, "CallIcon")}
-                ${moduleStyles(tombstoneStyles, "TombstoneCommon")}
+                ${unglobal(eventTileViewStyles)}
+                ${moduleCss(eventTileBubbleStyles, "EventTileBubble")}
+                ${moduleCss(imageBodyStyles, "ImageBodyView")}
+                ${moduleCss(mediaBadgeStyles, "MediaBadge")}
+                ${moduleCss(mediaBodyStyles, "MediaBody")}
+                ${moduleCss(audioPlayerStyles, "AudioPlayerView")}
+                ${moduleCss(playPauseButtonStyles, "PlayPauseButton")}
+                ${moduleCss(mediaPreviewGroupStyles, "MediaPreviewGroupView")}
+                ${moduleCss(mediaPreviewTileStyles, "MediaPreviewTile")}
+                ${moduleCss(tileContainerStyles, "TileContainer")}
+                ${moduleCss(callIconStyles, "CallIcon")}
+                ${moduleCss(tombstoneStyles, "TombstoneCommon")}
             }
             @layer app-web {
                 ${toBrowserCss(commonStyles, commonStyles, fontSizes, lightTheme)}
@@ -439,11 +412,12 @@ describe("Timeline cards", () => {
     ])("centers an event card's icon on its title's line in the %s layout", (layout, lineHeight) => {
         render(layout, EVENT_CARD);
         const title = box(document.querySelector(".EventTileBubble_title")!);
-        const icon = box(document.querySelector(".EventTileBubble_container > svg")!);
+        const iconElement = document.querySelector(".EventTileBubble_container > svg")!;
+        const icon = box(iconElement);
 
         expect(title.height).toBe(lineHeight);
         expect(icon.top + icon.height / 2).toBe(title.top + title.height / 2);
-        expect(insets(card(EVENT_CARD), document.querySelector(".EventTileBubble_container > svg")!).start).toBe(12);
+        expect(insets(card(EVENT_CARD), iconElement).start).toBe(12);
     });
 
     describe("a poll option", () => {
@@ -469,10 +443,11 @@ describe("Timeline cards", () => {
             (layout) => {
                 render(layout, POLL);
                 const option = card(POLL);
-                const radio = box(option.querySelector("input + div")!);
+                const radioElement = option.querySelector("input + div")!;
+                const radio = box(radioElement);
                 const label = box(option.querySelector(".mx_PollOption_optionText")!);
 
-                expect(insets(option, option.querySelector("input + div")!).start).toBe(13);
+                expect(insets(option, radioElement).start).toBe(13);
                 expect(radio.top + radio.height / 2).toBe(label.top + label.height / 2);
             },
         );
@@ -491,10 +466,11 @@ describe("Timeline cards", () => {
 
             expect(bar.left - option.left).toBe(13);
             expect(option.right - bar.right).toBe(13);
-            // The vote count ends where the bar does, and the label's line starts as far from the top
+            // The vote count ends where the bar does
             expect(countEnd).toBe(dir === "ltr" ? bar.right : bar.left);
             // After the 20px radio and its 12px gap, as every radio's label
             expect(Math.abs(labelStart - (dir === "ltr" ? option.left : option.right))).toBe(45);
+            // The label's line 13px from the top, as the bar from the sides
             expect(label.top - option.top).toBe(13);
         });
     });
@@ -632,7 +608,7 @@ describe("Timeline cards", () => {
         it("is, over a GIF, the same 20px badge as the GIF's label, as far from its corner", () => {
             const gif = PICTURE_WITH_BADGE.replace(
                 'style="width: 240px; height: 160px">',
-                'style="width: 240px; height: 160px"><div class="ImageBodyView_mediaContent" style="height: 100%"><p class="ImageBodyView_gifLabel">GIF</p></div>',
+                'style="width: 240px; height: 160px"><div class="ImageBodyView_mediaContent" style="height: 100%"><p class="ImageBodyView_gifLabel MediaBadge_mediaBadge">GIF</p></div>',
             );
             document.body.innerHTML = `<ol class="cpd-theme-light" style="margin: 0; padding: 0; list-style: none; font-family: Inter">${gif}</ol>`;
             const badge = document.querySelector<HTMLElement>(".slotTimestamp")!;

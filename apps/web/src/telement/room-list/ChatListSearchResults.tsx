@@ -11,8 +11,10 @@ import { type ChatListSearchItem, ChatListSearchView } from "@element-hq/web-sha
 import RoomAvatar from "../../components/views/avatars/RoomAvatar";
 import BaseAvatar from "../../components/views/avatars/BaseAvatar";
 import { mediaFromMxc } from "../../customisations/Media";
-import { type ChatListSearchViewModel } from "../../viewmodels/room-list/ChatListSearchViewModel";
-import { CHAT_LIST_SEARCH_RESULTS_ID } from "../../viewmodels/room-list/RoomListSearchViewModel";
+import {
+    CHAT_LIST_SEARCH_RESULTS_ID,
+    type ChatListSearchViewModel,
+} from "../../viewmodels/telement/room-list/ChatListSearchViewModel";
 
 interface ChatListSearchResultsProps {
     vm: ChatListSearchViewModel;

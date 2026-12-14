@@ -35,8 +35,7 @@
     min-height: var(--image-body-min-height, 0px);
 }
 
-/* The picture's box while it loads, in the gray of a bubble and rounded as the picture will be, so that it shows where
-   the picture goes rather than a blank stretch of page around the spinner and the time */
+/* A bubble's gray, so the box shows where the picture goes while it loads */
 .placeholder {
     position: absolute;
     inset: var(--cpd-space-0x);
@@ -83,21 +82,10 @@
     height: 100%;
 }
 
-/* The same badge as a video's duration */
 .gifLabel {
-    position: absolute;
+    composes: mediaBadge from "../../../../../telement/media/MediaBadge.module.css";
     display: block;
-    inset-block-start: var(--cpd-space-2x);
-    inset-inline-start: var(--cpd-space-2x);
     margin: 0;
-    padding: var(--cpd-space-0-5x) var(--cpd-space-2x);
-    border-radius: var(--tl-radius-control);
-    background: rgb(0 0 0 / 55%);
-    color: rgba(255, 255, 255, 1);
-    font: var(--cpd-font-body-xs-medium);
-    /* A 16px line, so the badge is 20px tall, on the grid */
-    line-height: var(--cpd-space-4x);
-    pointer-events: none;
 }
 
 .hiddenButton {

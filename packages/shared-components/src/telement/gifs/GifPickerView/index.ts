@@ -7,8 +7,6 @@ Please see LICENSE files in the repository root for full details.
 
 export {
     GifPickerView,
-    GIFS_PER_ROW,
-    type GifAnimation,
     type GifPickerGif,
     type GifPickerStatus,
     type GifPickerTab,

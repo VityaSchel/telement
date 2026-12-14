@@ -66,6 +66,15 @@ export function getSearchSection(page: Page) {
 }
 
 /**
+ * Get the search field of the room list
+ * @param page
+ */
+export function getSearchField(page: Page): Locator {
+    // exact=false to ignore the shortcut which is related to the OS
+    return getSearchSection(page).getByRole("combobox", { name: "Search", exact: false });
+}
+
+/**
  * Create `count` filler rooms whose names sort alphabetically before any room named "zzz …",
  * so that under A-Z sorting they fill the top of the list and push the "zzz …" room below the fold.
  */

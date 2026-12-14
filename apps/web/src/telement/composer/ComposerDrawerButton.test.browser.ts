@@ -95,12 +95,12 @@ describe("ComposerDrawerButton styles", () => {
         // ContextMenu's fixed wrapper at the button's end, 8px from the window's, and 8px above the composer's top
         document.body.innerHTML = `
             <div class="mx_ContextualMenu_wrapper" style="right: 8px; bottom: 120px">
-                <div class="mx_ContextualMenu mx_ContextualMenu_right mx_ContextualMenu_bottom mx_TelementComposerDrawer_menu">
+                <div class="mx_ContextualMenu mx_ContextualMenu_right mx_ContextualMenu_bottom mx_ComposerDrawer_menu">
                     <div style="width: 340px; height: 200px"></div>
                 </div>
             </div>
         `;
-        const drawer = document.querySelector(".mx_TelementComposerDrawer_menu")!.getBoundingClientRect();
+        const drawer = document.querySelector(".mx_ComposerDrawer_menu")!.getBoundingClientRect();
         const viewport = document.documentElement;
 
         expect({ right: viewport.clientWidth - drawer.right, bottom: viewport.clientHeight - drawer.bottom }).toEqual({

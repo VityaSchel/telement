@@ -6,7 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { PushProcessor } from "matrix-js-sdk/src/pushprocessor";
-import type { IPushRules, MatrixClient, Room } from "matrix-js-sdk/src/matrix";
+import type { IPushRules, MatrixClient, MatrixEvent, Room } from "matrix-js-sdk/src/matrix";
 
 import shouldHideEvent from "../../shouldHideEvent";
 import { eventTriggersUnreadCount } from "../../Unread";
@@ -23,28 +23,37 @@ export interface UnreadMessages {
 }
 
 /**
- * Counts the messages in a room's main timeline that the user hasn't read: those after their read receipt and after
- * the last message they sent. A muted room's push rule gives it no notification count and no mentions, so the room
- * list counts its unread messages here, as Telegram shows them for a muted chat. A message is a mention when the
- * user's push rules, applied as if the room weren't muted, highlight it, so mentions follow the user's Element
- * notification settings. Only the loaded part of the timeline is counted.
+ * The messages in a room's main timeline that the user hasn't read, newest first: those after their read receipt and
+ * after the last message they sent. Only the loaded part of the timeline is searched.
  */
-export function countUnreadMessages(room: Room): UnreadMessages {
+export function getUnreadMessages(room: Room): MatrixEvent[] {
     const myUserId = room.client.getSafeUserId();
     const readUpToId = room.getEventReadUpTo(myUserId);
     const events = room.getLiveTimeline().getEvents();
-    const unmutedPushProcessor = createUnmutedPushProcessor(room);
 
-    const unread: UnreadMessages = { count: 0, mentionsMe: false };
+    const unread: MatrixEvent[] = [];
     for (let index = events.length - 1; index >= 0; index--) {
         const event = events[index];
         if (event.getId() === readUpToId || event.getSender() === myUserId) break;
         if (shouldHideEvent(event) || !eventTriggersUnreadCount(room.client, event)) continue;
-
-        unread.count++;
-        unread.mentionsMe ||= Boolean(unmutedPushProcessor.actionsForEvent(event).tweaks?.highlight);
+        unread.push(event);
     }
     return unread;
+}
+
+/**
+ * Counts the {@link getUnreadMessages unread messages} of a room. A muted room's push rule gives it no notification
+ * count and no mentions, so the room list counts its unread messages here, as Telegram shows them for a muted chat. A
+ * message is a mention when the user's push rules, applied as if the room weren't muted, highlight it, so mentions
+ * follow the user's Element notification settings.
+ */
+export function countUnreadMessages(room: Room): UnreadMessages {
+    const unread = getUnreadMessages(room);
+    const pushProcessor = createUnmutedPushProcessor(room);
+    return {
+        count: unread.length,
+        mentionsMe: unread.some((event) => Boolean(pushProcessor.actionsForEvent(event).tweaks?.highlight)),
+    };
 }
 
 /**

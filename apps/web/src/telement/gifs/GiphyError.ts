@@ -12,18 +12,18 @@ Please see LICENSE files in the repository root for full details.
  * - `unavailable`: GIPHY failed or didn't answer, or answered with its stand-in response for an outage.
  * - `badKey`: GIPHY rejected the key. No request is made again until the app reloads.
  */
-export type GiphyErrorKind = "rateLimited" | "offline" | "unavailable" | "badKey";
+export type GiphyErrorReason = "rateLimited" | "offline" | "unavailable" | "badKey";
 
 /** A GIPHY request that failed. An aborted request rejects with its abort reason instead. */
 export class GiphyError extends Error {
     public constructor(
-        public readonly kind: GiphyErrorKind,
+        public readonly reason: GiphyErrorReason,
         /** GIPHY's HTTP status, when it answered. */
         public readonly status?: number,
         options?: ErrorOptions,
     ) {
         super(
-            status === undefined ? `GIPHY request failed: ${kind}` : `GIPHY request failed: ${kind} (${status})`,
+            status === undefined ? `GIPHY request failed: ${reason}` : `GIPHY request failed: ${reason} (${status})`,
             options,
         );
         this.name = "GiphyError";

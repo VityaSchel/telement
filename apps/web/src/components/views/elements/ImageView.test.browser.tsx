@@ -17,9 +17,10 @@ import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/c
 import compoundDarkTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-base.css?raw";
 import compoundDarkSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-semantic.css?raw";
 import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
-import type { I18nApi as I18nApiType, I18nContext as I18nContextType } from "@element-hq/web-shared-components";
+import { I18nApi, I18nContext } from "@element-hq/web-shared-components";
 
-import type ImageViewType from "./ImageView";
+import ImageView from "./ImageView";
+import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import fontSizes from "../../../../res/css/_font-sizes.pcss?raw";
 import focusRing from "../../../../res/css/telement/FocusRing.pcss?raw";
 import imageViewStyles from "../../../../res/css/views/elements/_ImageView.pcss?raw";
@@ -30,9 +31,7 @@ import { toBrowserCss } from "../../../test/telement/browserCss";
 // tests can't import, so the load would fail with an unhandled error during a later test.
 vi.mock("../../../contexts/SDKContextClass", () => ({ SDKContextClass: { instance: {} } }));
 
-let ImageView: typeof ImageViewType;
-let I18nContext: typeof I18nContextType;
-let i18n: I18nApiType;
+let i18n: I18nApi;
 let stylesheet: HTMLStyleElement;
 let root: Root | undefined;
 
@@ -81,13 +80,7 @@ function senderName(viewer: HTMLElement): HTMLElement {
 
 describe("ImageView", () => {
     beforeAll(async () => {
-        // The shared components' emoji dependency reads Node's `process`, which only their own tests polyfill
-        Object.assign(globalThis, { process: { env: {} } });
-        const sharedComponents = await import("@element-hq/web-shared-components");
-        I18nContext = sharedComponents.I18nContext;
-        i18n = new sharedComponents.I18nApi();
-        ({ default: ImageView } = await import("./ImageView"));
-        const { MatrixClientPeg } = await import("../../../MatrixClientPeg");
+        i18n = new I18nApi();
         // A client that never connects, which only turns the picture's and the avatar's addresses into URLs
         const client = createClient({ baseUrl: "https://matrix.example.org", userId: "@me:example.org" });
         vi.spyOn(MatrixClientPeg, "get").mockReturnValue(client);

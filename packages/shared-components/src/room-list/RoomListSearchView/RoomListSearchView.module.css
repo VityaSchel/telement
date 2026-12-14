@@ -14,7 +14,7 @@
 }
 
 .search {
-    /* The search button should take all the remaining space */
+    /* The search field takes the remaining space */
     flex: 1;
     min-width: 0;
 }

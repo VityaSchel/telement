@@ -15,7 +15,6 @@ interface Props {
     description: string;
 }
 
-// Telement: the shared empty state, centered in the card, with the card's accent glow behind it
 const EmptyState: React.FC<Props> = ({ Icon, title, description }) => {
     return <EmptyStateView className="mx_EmptyState" Icon={Icon} title={title} description={description} />;
 };

@@ -6,7 +6,6 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { cdp } from "vitest/browser";
 import { createElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -26,6 +25,7 @@ import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css
 import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 
 import compoundOverrides from "../../res/css/telement/_CompoundOverrides.pcss?raw";
+import { screenPixels } from "../test/telement/paintedPixels";
 
 let stylesheet: HTMLStyleElement;
 let root: Root | undefined;
@@ -74,30 +74,10 @@ function gapOn(side: Side, trigger: DOMRect, box: DOMRect): number {
  * screen's own resolution. The test runs in an iframe of the page CDP captures, which may scale it.
  */
 async function greenDownTheMiddle(element: HTMLElement): Promise<number[]> {
-    const frame = window.frameElement!.getBoundingClientRect();
-    const scale = frame.width / document.documentElement.clientWidth;
-    const box = element.getBoundingClientRect();
-    const { data } = await cdp().send("Page.captureScreenshot", {
-        format: "png",
-        clip: {
-            x: frame.left + box.left * scale,
-            y: frame.top + box.top * scale,
-            width: box.width * scale,
-            height: box.height * scale,
-            scale: 1,
-        },
-    });
-    const image = new Image();
-    image.src = `data:image/png;base64,${data}`;
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const context = canvas.getContext("2d")!;
-    context.drawImage(image, 0, 0);
+    const { x, y, width, height } = element.getBoundingClientRect();
+    const image = await screenPixels({ x, y, width, height });
     const middle = Math.floor(image.width / 2);
-    const pixels = context.getImageData(middle, 0, 1, image.height).data;
-    return Array.from({ length: image.height }, (_, row) => pixels[row * 4 + 1]);
+    return Array.from({ length: image.height }, (_, row) => image.data[(row * image.width + middle) * 4 + 1]);
 }
 
 /** Compound's floating arrow: an SVG straight inside the floating box, whatever its hashed class is called. */
@@ -253,12 +233,15 @@ describe("Telement's overrides of Compound", () => {
         function renderAvatars(loading: boolean): { withPhoto: HTMLElement; letter: HTMLElement } {
             // Built apart from the calls, which check for data attributes that Compound's props don't list
             const bob = { id: "@bob:example.org", name: "Bob", size: "48px" };
-            const withPhoto = { ...bob, "key": "photo", "src": photo, "data-initial": loading ? "B" : undefined };
-            const letter = { ...bob, key: "letter" };
-            render([
-                createElement(Avatar, { ...withPhoto, "data-testid": "with-photo" } as typeof withPhoto),
-                createElement(Avatar, { ...letter, "data-testid": "letter" } as typeof letter),
-            ]);
+            const withPhoto = {
+                ...bob,
+                "key": "photo",
+                "src": photo,
+                "data-initial": loading ? "B" : undefined,
+                "data-testid": "with-photo",
+            };
+            const letter = { ...bob, "key": "letter", "data-testid": "letter" };
+            render([createElement(Avatar, withPhoto), createElement(Avatar, letter)]);
             return {
                 withPhoto: document.querySelector<HTMLElement>('[data-testid="with-photo"]')!,
                 letter: document.querySelector<HTMLElement>('[data-testid="letter"]')!,

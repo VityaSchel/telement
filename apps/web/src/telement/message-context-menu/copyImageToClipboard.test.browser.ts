@@ -6,6 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
+import { logger } from "matrix-js-sdk/src/logger";
 
 import { canCopyImageToClipboard, copyImageToClipboard } from "./copyImageToClipboard";
 
@@ -56,7 +57,7 @@ describe("copyImageToClipboard", () => {
         const write = mockClipboardWrite();
         const picture = await drawPicture("image/png");
 
-        await expect(copyImageToClipboard(Promise.resolve(picture))).resolves.toBe(true);
+        await copyImageToClipboard(Promise.resolve(picture));
 
         expect(await copiedPicture(write)).toBe(picture);
     });
@@ -65,7 +66,7 @@ describe("copyImageToClipboard", () => {
         const write = mockClipboardWrite();
         const picture = await drawPicture("image/jpeg");
 
-        await expect(copyImageToClipboard(Promise.resolve(picture))).resolves.toBe(true);
+        await copyImageToClipboard(Promise.resolve(picture));
 
         const png = await copiedPicture(write);
         expect(png.type).toBe("image/png");
@@ -74,8 +75,11 @@ describe("copyImageToClipboard", () => {
     });
 
     it("reports a failed copy", async () => {
-        vi.spyOn(navigator.clipboard, "write").mockRejectedValue(new Error("Not allowed"));
+        const error = new Error("Not allowed");
+        vi.spyOn(navigator.clipboard, "write").mockRejectedValue(error);
+        const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
 
-        await expect(copyImageToClipboard(drawPicture("image/png"))).resolves.toBe(false);
+        await expect(copyImageToClipboard(drawPicture("image/png"))).resolves.toBeUndefined();
+        expect(warn).toHaveBeenCalledWith("Could not copy the picture to the clipboard", error);
     });
 });

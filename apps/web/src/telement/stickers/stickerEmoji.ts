@@ -9,6 +9,7 @@ import { omit } from "lodash";
 import type { ImageInfo } from "matrix-js-sdk/src/types";
 
 import { getEmojiRegex } from "../../HtmlUtils";
+import { isRecord } from "../json";
 import { BRIDGED_STICKER_FIELD, STICKER_EMOJI_FIELD, TELEGRAM_STICKER_FIELD } from "./imagePackEvents";
 
 /**
@@ -27,10 +28,6 @@ interface StickerLike {
     [key: string]: unknown;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function emojiPattern(): RegExp {
     const emoji = getEmojiRegex();
     return new RegExp(emoji.source, `${emoji.flags}g`);
@@ -40,16 +37,17 @@ function emojiPattern(): RegExp {
  * Pictographs that default to text presentation, written without U+FE0F, as Telegram sends some sticker emoji (✌ for
  * ✌️, 👁 for 👁️). Not before a skin tone, whose sequence takes no selector.
  */
-const UNQUALIFIED_PICTOGRAPH = /(?=\P{Emoji_Presentation})(\p{Extended_Pictographic})(?![︎️])(?![\u{1F3FB}-\u{1F3FF}])/gu;
+const UNQUALIFIED_PICTOGRAPH =
+    /(?=\P{Emoji_Presentation})(\p{Extended_Pictographic})(?![\uFE0E\uFE0F])(?![\u{1F3FB}-\u{1F3FF}])/gu;
 
 /** A keycap's base without U+FE0F: 1⃣ for 1️⃣. */
-const UNQUALIFIED_KEYCAP = /([0-9#*])(?=⃣)/gu;
+const UNQUALIFIED_KEYCAP = /([0-9#*])(?=\u20E3)/gu;
 
 /**
  * A text with its emoji in their fully qualified form, the one the emoji pattern matches.
  */
 function qualifyEmoji(text: string): string {
-    return text.replace(UNQUALIFIED_PICTOGRAPH, "$1️").replace(UNQUALIFIED_KEYCAP, "$1️");
+    return text.replace(UNQUALIFIED_PICTOGRAPH, "$1\uFE0F").replace(UNQUALIFIED_KEYCAP, "$1\uFE0F");
 }
 
 /**

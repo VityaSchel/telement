@@ -20,6 +20,7 @@ import { isVideoNote } from "./isVideoNote";
 import { type UploadedFile, type VideoNoteContent, withUploadedFiles } from "./createVideoNoteContent";
 import { type VideoNoteRecording } from "./VideoNoteRecorder";
 
+/** What a {@link VideoNoteUpload} reports. */
 export enum VideoNoteUploadEvent {
     /** Fired when the progress or the state changes. */
     Update = "update",
@@ -101,6 +102,7 @@ export class VideoNoteUpload extends TypedEventEmitter<VideoNoteUploadEvent, Vid
         uploads.set(event, this);
     }
 
+    /** Where the upload is. */
     public get state(): VideoNoteUploadState {
         return this.currentState;
     }

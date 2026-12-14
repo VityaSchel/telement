@@ -33,8 +33,6 @@ interface RoomListToastProps {
 export function RoomListToast({ onClick }: Readonly<RoomListToastProps>): JSX.Element {
     const { translate: _t } = useI18n();
 
-    // The unread-activity toast is clickable as a whole (it scrolls to the unread room) rather
-    // than closeable, so it uses the clickable Toast variant with a leading arrow-down icon.
     return (
         <Toast className={styles.toast} Icon={ArrowDownIcon} onClick={onClick}>
             {_t("room_list|unread_messages")}

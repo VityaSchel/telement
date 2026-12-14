@@ -9,7 +9,7 @@ import type { MatrixClient, MatrixEvent } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
 
 import { _t } from "../../languageHandler";
-import { showStickerToast } from "../stickers/stickerToast";
+import { showShortToast } from "../toast/showShortToast";
 import { findSavedGifOfMessage, saveGifFromMessage } from "./gifLibrary";
 import { type GifMedia, removeSavedGif } from "./savedGifs";
 
@@ -20,10 +20,10 @@ import { type GifMedia, removeSavedGif } from "./savedGifs";
 export async function unsaveGif(client: MatrixClient, gif: GifMedia): Promise<void> {
     try {
         await removeSavedGif(client, gif);
-        showStickerToast(_t("telement|gifs|gif_removed"));
+        showShortToast(_t("telement|gifs|gif_removed"));
     } catch (e) {
         logger.error("Failed to remove a GIF from the user's GIFs", e);
-        showStickerToast(_t("telement|gifs|remove_failed"));
+        showShortToast(_t("telement|gifs|remove_failed"));
     }
 }
 
@@ -39,9 +39,9 @@ export async function toggleSavedGif(client: MatrixClient, event: MatrixEvent): 
     }
     try {
         const replaced = await saveGifFromMessage(client, event);
-        showStickerToast(replaced ? _t("telement|gifs|gif_saved_replacing") : _t("telement|gifs|gif_saved"));
+        showShortToast(replaced ? _t("telement|gifs|gif_saved_replacing") : _t("telement|gifs|gif_saved"));
     } catch (e) {
         logger.error("Failed to save a GIF to the user's GIFs", e);
-        showStickerToast(_t("telement|gifs|save_failed"));
+        showShortToast(_t("telement|gifs|save_failed"));
     }
 }

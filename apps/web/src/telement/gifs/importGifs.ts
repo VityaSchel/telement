@@ -11,10 +11,9 @@ import { logger } from "matrix-js-sdk/src/logger";
 import PlatformPeg from "../../PlatformPeg";
 import type { CompressedMedia } from "../../BasePlatform";
 import { decodeMp4Frames } from "./decodeMp4Frames";
+import { GIF_BODY } from "./downloadGifFile";
 import { addSavedGifs, type SavedGif, savedGifSources } from "./savedGifs";
-
-/** The body of an imported GIF, as of one sent from the GIFs tab. */
-const GIF_BODY = "GIF";
+import { telegramImportKey } from "../telegram-import/TelegramImportState";
 
 /** A saved GIF of the user's Telegram account, as the desktop app's Telegram session lists it. */
 export interface TelegramGif {
@@ -32,11 +31,6 @@ export interface GifImportResult {
     failed: number;
     /** GIFs imported before, left out. */
     repeated: number;
-}
-
-/** What tells a GIF imported from Telegram on a later import: `telegram:` and the document's ID. */
-export function telegramGifSource(id: string): string {
-    return `telegram:${id}`;
 }
 
 /**
@@ -70,7 +64,7 @@ async function importGif(client: MatrixClient, file: Blob, gif: TelegramGif): Pr
         url,
         body: GIF_BODY,
         info: { mimetype: "image/gif", w: made.width, h: made.height, size: made.blob.size },
-        source: telegramGifSource(gif.id),
+        source: telegramImportKey(gif.id),
     };
 }
 
@@ -95,7 +89,7 @@ export async function importTelegramGifs(
     const result: GifImportResult = { added: 0, failed: 0, repeated: 0 };
     for (const [index, gif] of gifs.entries()) {
         try {
-            const source = telegramGifSource(gif.id);
+            const source = telegramImportKey(gif.id);
             if (known.has(source)) {
                 result.repeated++;
                 continue;

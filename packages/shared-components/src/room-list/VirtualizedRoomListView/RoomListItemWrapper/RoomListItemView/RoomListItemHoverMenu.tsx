@@ -27,7 +27,7 @@ export interface RoomListItemHoverMenuProps {
  */
 export const RoomListItemHoverMenu: React.FC<RoomListItemHoverMenuProps> = ({ vm, onMenuOpenChange }): JSX.Element => {
     return (
-        <Flex className={styles.hoverMenu} align="center" gap="var(--cpd-space-1x)">
+        <Flex className={styles.hoverMenu} align="center">
             <RoomListItemMoreOptionsMenu vm={vm} onOpenChange={onMenuOpenChange} />
         </Flex>
     );

@@ -44,8 +44,8 @@ function snapshotOf(size: number, appliedSize: number, browserSize: number): Fon
 }
 
 /**
- * View model of the font size slider. A size is only applied once the slider is let go, as applying it moves everything in
- * the window, the slider too; until then its name and the preview's scale show it.
+ * View model of the font size slider. A size is only applied once the slider is let go, as applying it moves everything
+ * in the window, the slider too; until then the row's value and the preview's scale show it.
  */
 export class FontSizeViewModel
     extends BaseViewModel<FontSizeViewModelSnapshot, object>

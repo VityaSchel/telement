@@ -7,12 +7,13 @@ Please see LICENSE files in the repository root for full details.
 
 import React from "react";
 import ErrorIcon from "@vector-im/compound-design-tokens/assets/web/icons/error";
-import { DialogFooterButton, DialogFooterView } from "@element-hq/web-shared-components";
+import { DialogFooterButton } from "@element-hq/web-shared-components";
 import { PopOutIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import { _t } from "../../../languageHandler";
 import defaultDispatcher from "../../../dispatcher/dispatcher";
 import { EncryptionCard } from "../settings/encryption/EncryptionCard";
+import { EncryptionCardButtons } from "../settings/encryption/EncryptionCardButtons";
 import { type OpenToTabPayload } from "../../../dispatcher/payloads/OpenToTabPayload";
 import { Action } from "../../../dispatcher/actions";
 import { UserTab } from "./UserTab";
@@ -55,6 +56,8 @@ export default class ConfirmKeyStorageOffDialog extends React.Component<Props> {
                 Icon={ErrorIcon}
                 destructive={true}
                 title={_t("settings|encryption|confirm_key_storage_off")}
+                // Telement: the dialog's body rather than a card in it, its text and footer on the dialog's edges
+                className="mx_EncryptionCard_noBorder"
             >
                 {_t("settings|encryption|confirm_key_storage_off_description", undefined, {
                     a: (sub) => (
@@ -66,13 +69,13 @@ export default class ConfirmKeyStorageOffDialog extends React.Component<Props> {
                         </>
                     ),
                 })}
-                {/* Telement: the shared dialog footer, dismissing before going to the settings */}
-                <DialogFooterView className="mx_Dialog_buttons">
+                {/* Telement: the shared dialog footer's buttons, dismissing before going to the settings */}
+                <EncryptionCardButtons>
                     <DialogFooterButton onClick={this.onDismissClick}>{_t("action|yes_dismiss")}</DialogFooterButton>
                     <DialogFooterButton onClick={this.onGoToSettingsClick} autoFocus>
                         {_t("common|go_to_settings")}
                     </DialogFooterButton>
-                </DialogFooterView>
+                </EncryptionCardButtons>
             </EncryptionCard>
         );
     }

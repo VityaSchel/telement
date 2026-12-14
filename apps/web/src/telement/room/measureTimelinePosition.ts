@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import { type FloatingDateScrollPosition } from "./FloatingDateScrollPosition";
 
-/** How far under the top of the timeline the floating date pill is, and how tall: the timeline's date pill. */
+// The pill's offset and height, as FloatingDateView.module.css and the date separator draw it
 const PILL_TOP = 8;
 const PILL_HEIGHT = 24;
 

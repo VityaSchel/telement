@@ -6,8 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { _t } from "../../languageHandler";
-import Modal from "../../Modal";
-import QuestionDialog from "../../components/views/dialogs/QuestionDialog";
+import { askQuestion } from "../dialogs/askQuestion";
 
 /**
  * Asks before a pack is shared, as sharing makes the pack and the user's Matrix ID public: the pack moves into a public
@@ -17,14 +16,10 @@ import QuestionDialog from "../../components/views/dialogs/QuestionDialog";
  * @param userId - The user's Matrix ID, which becomes public.
  * @returns whether the user confirmed.
  */
-export async function confirmPackSharing(name: string, userId: string): Promise<boolean> {
-    const title = _t("telement|stickers|share_pack_title", { name });
-    const { finished } = Modal.createDialog(QuestionDialog, {
-        title,
-        ariaLabel: title,
+export function confirmPackSharing(name: string, userId: string): Promise<boolean> {
+    return askQuestion({
+        title: _t("telement|stickers|share_pack_title", { name }),
         description: _t("telement|stickers|share_pack_description", { userId }),
         button: _t("telement|stickers|share_pack_confirm"),
     });
-    const [confirmed] = await finished;
-    return !!confirmed;
 }

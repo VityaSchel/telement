@@ -45,8 +45,9 @@ export const DecoratedRoomAvatarView = memo(function DecoratedRoomAvatarView({
     // a touch long press through a handler on its own anchor, so gating would leave the label
     // unreachable.
     const canHover = useMemo(() => window.matchMedia("(hover: hover)").matches, []);
+
     // No decoration, we just show the avatar
-    // Telement: someone offline is wrapped anyway, as their image would load anew if only coming online wrapped it
+    // Telement: an offline DM is wrapped too, so coming online doesn't reload the image
     if (!badgeDecoration && !presence) return <RoomAvatar size="48px" room={room} />;
 
     const icon = badgeDecoration && getAvatarDecoration(badgeDecoration, presence);

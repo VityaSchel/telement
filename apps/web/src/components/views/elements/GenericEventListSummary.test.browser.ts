@@ -19,16 +19,8 @@ import accessibleButtonStyles from "../../../../res/css/views/elements/_Accessib
 import summaryStyles from "../../../../res/css/views/elements/_GenericEventListSummary.pcss?raw";
 import ircLayoutStyles from "../../../../res/css/views/rooms/_IRCLayout.pcss?raw";
 import eventBubbleTileStyles from "../../../../res/css/views/rooms/_EventBubbleTile.pcss?raw";
+import { toBrowserCss } from "../../../test/telement/browserCss";
 import { tokenColor } from "../../../test/telement/computedStyle";
-
-const fontSizeVariables = new Map(
-    [...fontSizes.matchAll(/^\$(font-[\w-]+):\s*([^;]+);/gm)].map(([, name, value]) => [name, value]),
-);
-
-/** Substitutes the font size variables, the only ones these stylesheets need to lay out; the browser does the nesting. */
-function toBrowserCss(pcss: string): string {
-    return pcss.replace(/\$(font-[\w-]+)/g, (variable, name: string) => fontSizeVariables.get(name) ?? variable);
-}
 
 const PICTURE =
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Crect width='14' height='14'/%3E%3C/svg%3E";
@@ -56,53 +48,65 @@ const LONG_SUMMARY =
 const UNBREAKABLE_SUMMARY = "@whatsapp_491512345678901234:matrix.bridged-network.example.org and 2 others joined";
 
 /**
- * The DOM GenericEventListSummary renders, collapsed or expanded. A collapsed summary in bubbles ends its text with its
- * toggle, a span there, which {@link toggleAfterText} moves into place once the layout is known.
+ * The DOM GenericEventListSummary renders, collapsed or expanded. Where the toggle ends the text, as in bubbles, a
+ * collapsed summary's toggle is a span at the end of its text; otherwise it is a div before the body.
  */
-function summary(layout: string, expanded: boolean, text: string): string {
+function summary(dataLayout: string, expanded: boolean, text: string, toggleEndsText: boolean): string {
+    const toggleFollowsSummary = toggleEndsText && !expanded;
+    const element = toggleFollowsSummary ? "span" : "div";
     const toggle =
-        `<div aria-expanded="${expanded}" role="button" tabindex="0" class="mx_AccessibleButton ` +
+        `<${element} aria-expanded="${expanded}" role="button" tabindex="0" class="mx_AccessibleButton ` +
         `mx_GenericEventListSummary_toggle mx_AccessibleButton_hasKind mx_AccessibleButton_kind_link">` +
-        `${expanded ? "Collapse" : "Expand"}</div>`;
+        `${expanded ? "Collapse" : "Expand"}</${element}>`;
     const body = expanded
         ? `<div class="mx_GenericEventListSummary_spacer">&nbsp;</div><ol class="mx_GenericEventListSummary_unstyledList"></ol>`
         : `<div class="mx_EventTile_line"><div class="mx_EventTile_info">` +
           `<span class="mx_GenericEventListSummary_avatars">${avatars}</span>` +
-          `<span class="mx_TextualEvent mx_GenericEventListSummary_summary"><span>${text}</span><!--toggle--></span>` +
-          `</div></div>`;
-    return `<li class="mx_GenericEventListSummary" data-expanded="${expanded}" data-layout="${layout}"><!--start-->${toggle}<!--/start-->${body}</li>`;
-}
-
-/** Moves the toggle of each collapsed summary to the end of its text, as a span, as the bubble layout renders it. */
-function toggleAfterText(list: string): string {
-    return list.replace(/<!--start-->(.*?)<!--\/start-->(.*?)<!--toggle-->/gs, (_, toggle: string, between: string) =>
-        between.concat(toggle.replace(/^<div/, "<span").replace(/<\/div>$/, "</span>")),
+          `<span class="mx_TextualEvent mx_GenericEventListSummary_summary"><span>${text}</span>` +
+          `${toggleFollowsSummary ? toggle : ""}</span></div></div>`;
+    return (
+        `<li class="mx_GenericEventListSummary" data-expanded="${expanded}" data-layout="${dataLayout}">` +
+        `${toggleFollowsSummary ? "" : toggle}${body}</li>`
     );
 }
 
+interface LayoutCase {
+    /** Puts the list in the layout's timeline container */
+    wrap: (list: string) => string;
+    /** The summary's data-layout */
+    dataLayout: string;
+    lineHeight: number;
+    /** Whether a collapsed summary ends its text with its toggle */
+    toggleEndsText: boolean;
+}
+
 /**
- * The timeline list, without markers as in the app, in each layout's container, and the height of a line of a
- * collapsed summary there: as when the summary was inline text, the timeline's own line if it is taller than the
- * summary text's 19.5px line, as the 22.5px body text line is in the modern and bubble layouts.
+ * Each layout's timeline, and the height of a line of a collapsed summary there: as when the summary was inline text,
+ * the timeline's own line if it is taller than the summary text's 19.5px line, as the 22.5px body text line is in the
+ * modern and bubble layouts.
  */
-const layouts: Record<string, { wrap: (list: string) => string; lineHeight: number; toggleEndsText: boolean }> = {
+const layouts: Record<string, LayoutCase> = {
     modern: {
-        wrap: (list) => timeline("", list.replaceAll("LAYOUT", "group")),
+        wrap: (list) => timeline("", list),
+        dataLayout: "group",
         lineHeight: 22.5,
         toggleEndsText: false,
     },
     compact: {
-        wrap: (list) => timeline("mx_MatrixChat_useCompactLayout", list.replaceAll("LAYOUT", "group")),
+        wrap: (list) => timeline("mx_MatrixChat_useCompactLayout", list),
+        dataLayout: "group",
         lineHeight: 19.5,
         toggleEndsText: false,
     },
     bubble: {
-        wrap: (list) => timeline("", toggleAfterText(list.replaceAll("LAYOUT", "bubble")), "bubble"),
+        wrap: (list) => timeline("", list, "bubble"),
+        dataLayout: "bubble",
         lineHeight: 22.5,
         toggleEndsText: true,
     },
     IRC: {
-        wrap: (list) => timeline("mx_IRCLayout", list.replaceAll("LAYOUT", "irc")),
+        wrap: (list) => timeline("mx_IRCLayout", list),
+        dataLayout: "irc",
         lineHeight: 19.5,
         toggleEndsText: false,
     },
@@ -150,10 +154,10 @@ describe("GenericEventListSummary styles", () => {
                 /* What _common.pcss and _RoomView.pcss set around the timeline */
                 body { font: var(--cpd-font-body-md-regular); }
                 .mx_RoomView { word-wrap: break-word; }
-                ${toBrowserCss(accessibleButtonStyles)}
-                ${toBrowserCss(ircLayoutStyles)}
-                ${toBrowserCss(summaryStyles)}
-                ${toBrowserCss(eventBubbleTileStyles)}
+                ${toBrowserCss(accessibleButtonStyles, fontSizes)}
+                ${toBrowserCss(ircLayoutStyles, fontSizes)}
+                ${toBrowserCss(summaryStyles, fontSizes)}
+                ${toBrowserCss(eventBubbleTileStyles, fontSizes)}
             }
         `;
         document.head.append(stylesheet);
@@ -167,14 +171,15 @@ describe("GenericEventListSummary styles", () => {
         document.body.innerHTML = "";
     });
 
-    describe.each(Object.entries(layouts))("in the %s layout", (_, { wrap, lineHeight, toggleEndsText }) => {
+    describe.each(Object.entries(layouts))("in the %s layout", (_, layout) => {
+        const { wrap, dataLayout, lineHeight, toggleEndsText } = layout;
         it.each([
             ["one line", SHORT_SUMMARY, false],
             ["several lines", LONG_SUMMARY, true],
         ])(
             "centres the avatars on the first line of a summary on %s, and the toggle on its line",
             async (_, text, wraps) => {
-                document.body.innerHTML = `<div style="width: 600px">${wrap(summary("LAYOUT", false, text))}</div>`;
+                document.body.innerHTML = `<div style="width: 600px">${wrap(summary(dataLayout, false, text, toggleEndsText))}</div>`;
                 await Promise.all([...document.images].map((image) => image.decode()));
 
                 const summaryText = document.querySelector(".mx_GenericEventListSummary_summary")!;
@@ -195,7 +200,7 @@ describe("GenericEventListSummary styles", () => {
         );
 
         it("keeps the height of the line the summary had as inline text", () => {
-            document.body.innerHTML = wrap(summary("LAYOUT", false, SHORT_SUMMARY));
+            document.body.innerHTML = wrap(summary(dataLayout, false, SHORT_SUMMARY, toggleEndsText));
             const summaryText = document.querySelector(".mx_GenericEventListSummary_summary")!;
             const toggle = document.querySelector(".mx_GenericEventListSummary_toggle")!;
 
@@ -208,7 +213,7 @@ describe("GenericEventListSummary styles", () => {
         });
 
         it("wraps a long name without spaces inside the timeline", () => {
-            document.body.innerHTML = `<div style="width: 320px">${wrap(summary("LAYOUT", false, UNBREAKABLE_SUMMARY))}</div>`;
+            document.body.innerHTML = `<div style="width: 320px">${wrap(summary(dataLayout, false, UNBREAKABLE_SUMMARY, toggleEndsText))}</div>`;
             const timelineEdge = document.body.firstElementChild!.getBoundingClientRect().right;
             const summaryText = document.querySelector(".mx_GenericEventListSummary_summary")!;
             const info = document.querySelector(".mx_EventTile_info")!;
@@ -218,14 +223,20 @@ describe("GenericEventListSummary styles", () => {
         });
 
         it("keeps the toggle's size when the summary is expanded", () => {
-            document.body.innerHTML = wrap(summary("LAYOUT", false, SHORT_SUMMARY) + summary("LAYOUT", true, ""));
+            document.body.innerHTML = wrap(
+                summary(dataLayout, false, SHORT_SUMMARY, toggleEndsText) +
+                    summary(dataLayout, true, "", toggleEndsText),
+            );
             const [expand, collapse] = document.querySelectorAll(".mx_GenericEventListSummary_toggle");
 
             expect(getComputedStyle(collapse).font).toBe(getComputedStyle(expand).font);
         });
 
         it("labels the toggle in sentence case, as a text button without an underline", () => {
-            document.body.innerHTML = wrap(summary("LAYOUT", false, SHORT_SUMMARY) + summary("LAYOUT", true, ""));
+            document.body.innerHTML = wrap(
+                summary(dataLayout, false, SHORT_SUMMARY, toggleEndsText) +
+                    summary(dataLayout, true, "", toggleEndsText),
+            );
 
             for (const toggle of document.querySelectorAll(".mx_GenericEventListSummary_toggle")) {
                 const style = getComputedStyle(toggle);
@@ -236,7 +247,7 @@ describe("GenericEventListSummary styles", () => {
     });
 
     describe("in bubbles", () => {
-        const { wrap } = layouts.bubble;
+        const { wrap, dataLayout, toggleEndsText } = layouts.bubble;
 
         it.each([
             { lines: "one line", text: SHORT_SUMMARY, dir: "ltr" },
@@ -245,7 +256,7 @@ describe("GenericEventListSummary styles", () => {
         ])(
             "follows a summary on $lines with Expand 8px after its text, where an informational row has its time ($dir)",
             ({ text, dir }) => {
-                document.body.innerHTML = `<div dir="${dir}" style="width: 600px">${wrap(summary("LAYOUT", false, text))}</div>`;
+                document.body.innerHTML = `<div dir="${dir}" style="width: 600px">${wrap(summary(dataLayout, false, text, toggleEndsText))}</div>`;
                 const summaryText = document.querySelector(".mx_GenericEventListSummary_summary")!;
                 const words = lastGlyph(summaryText);
                 const toggle = document.querySelector(".mx_GenericEventListSummary_toggle")!.getBoundingClientRect();
@@ -255,7 +266,10 @@ describe("GenericEventListSummary styles", () => {
         );
 
         it("draws Expand and Collapse in 13px accent", () => {
-            document.body.innerHTML = wrap(summary("LAYOUT", false, SHORT_SUMMARY) + summary("LAYOUT", true, ""));
+            document.body.innerHTML = wrap(
+                summary(dataLayout, false, SHORT_SUMMARY, toggleEndsText) +
+                    summary(dataLayout, true, "", toggleEndsText),
+            );
 
             for (const toggle of document.querySelectorAll(".mx_GenericEventListSummary_toggle")) {
                 const style = getComputedStyle(toggle);
@@ -265,7 +279,7 @@ describe("GenericEventListSummary styles", () => {
         });
 
         it("starts Collapse on the bubble column, where the expanded rows' avatars start", () => {
-            document.body.innerHTML = wrap(summary("LAYOUT", true, ""));
+            document.body.innerHTML = wrap(summary(dataLayout, true, "", toggleEndsText));
             const list = document.querySelector(".mx_RoomView_MessageList")!;
             const contentStart = list.getBoundingClientRect().left + parseFloat(getComputedStyle(list).paddingLeft);
             const toggle = document.querySelector(".mx_GenericEventListSummary_toggle")!.getBoundingClientRect();

@@ -98,11 +98,8 @@
 }
 
 /*
- * A message the timeline jumped to (from a reply's quote, a pin, a search result or a link) lights up with the selected
- * band, and your own bubble with its highlighted fill, then both fade back to rest over 1.5s, as in Telegram. Without
- * motion they hold for 2s and then drop. One registered percentage drives both, so they fade together, as does the
- * deeper gray of the secondary text drawn on the band, and the band is drawn over the row's own fills, so that a hover
- * or a selection under it shows once it has faded.
+ * A jumped-to message flashes the selected band (and your own bubble's highlighted fill), fading over 1.5s; one
+ * registered percentage drives every part so they fade together.
  */
 @property --event-tile-jump-flash {
     syntax: "<percentage>";
@@ -121,6 +118,12 @@
 }
 
 .root.stateJumpedTo {
+    --event-tile-jump-band: color-mix(
+        in srgb,
+        var(--event-tile-state-selected-background) var(--event-tile-jump-flash),
+        transparent
+    );
+
     animation: jumpFlash 1.5s ease-in;
 }
 
@@ -278,19 +281,14 @@
     overflow: visible;
     padding: var(--cpd-space-0-5x) var(--cpd-space-2x);
     border-radius: var(--tl-radius-control);
-    background-color: rgb(0 0 0 / 55%);
-}
+    background-color: var(--tl-color-bg-media-overlay);
 
-.root .line.lineTimestampOverMedia .slotBody > .slotTimestamp > *,
-.root.layoutBubble .line:has(> .slotBody :global(.mx_MLocationBody_map)) > .slotTimestamp > *,
-.root.layoutBubble:not(.stateHasReply)
-    .line:not(.lineEmote, .lineMedia):has(> .slotBody > :global(.mx_EventTile_content) :global(.mx_EventTile_bigEmoji))
-    > .slotTimestamp
     > * {
-    color: #fff;
-    font: var(--cpd-font-body-xs-medium);
-    /* A 16px line, so the badge is 20px tall, on the grid, like a GIF's label and a video's length */
-    line-height: var(--cpd-space-4x);
+        color: #fff;
+        font: var(--cpd-font-body-xs-medium);
+        /* A 16px line, so the badge is 20px tall, on the grid, like a GIF's label and a video's length */
+        line-height: var(--cpd-space-4x);
+    }
 }
 
 /* A map sits in the body's padding, so its badge is as far from the map's corner as a picture's from the picture's. */
@@ -303,6 +301,14 @@
     padding-top: 0;
     font-size: var(--cpd-font-size-body-sm);
     color: var(--cpd-color-text-secondary);
+}
+
+/* An informational row's time digits are centered on the text at every font size: trimmed to them, the time has padding
+   in place of what was trimmed around them. They are drawn on whole pixels, with half a pixel rounded down, so the
+   padding lifts them by less than that. */
+.root:is(.layoutGroup, .layoutBubble).stateInfo .line > .slotTimestamp > * {
+    padding-block: 0.25em calc(0.25em + 0.4px);
+    text-box: trim-both cap alphabetic;
 }
 
 .root.stateContextual {
@@ -467,12 +473,6 @@
 
     /* A message jumped to takes the selected band and marker, fading (.stateJumpedTo) */
     &.stateJumpedTo .line {
-        --event-tile-jump-band: color-mix(
-            in srgb,
-            var(--event-tile-state-selected-background) var(--event-tile-jump-flash),
-            transparent
-        );
-
         background-image: linear-gradient(var(--event-tile-jump-band), var(--event-tile-jump-band));
     }
 
@@ -530,18 +530,11 @@
             line-height: normal;
         }
 
-        /* The timestamp's box is the text's last line, which the time's digits are centered on at every font size,
-           trimmed to them, with padding in place of what was trimmed around them. The digits are drawn on whole pixels,
-           with half a pixel rounded down, so the padding lifts them by less than that. */
+        /* The timestamp's box is the text's last line, which the time's digits are centered on at every font size */
         .slotTimestamp {
             inset-block: auto 2px;
             height: 1lh;
             line-height: normal;
-        }
-
-        .line > .slotTimestamp > * {
-            padding-block: 0.25em calc(0.25em + 0.4px);
-            text-box: trim-both cap alphabetic;
         }
 
         .slotPadlock {
@@ -850,12 +843,6 @@
 
     /* A message jumped to takes the selected band and marker, fading (.stateJumpedTo) */
     &.stateJumpedTo .line {
-        --event-tile-jump-band: color-mix(
-            in srgb,
-            var(--event-tile-state-selected-background) var(--event-tile-jump-flash),
-            transparent
-        );
-
         background-image: linear-gradient(var(--event-tile-jump-band), var(--event-tile-jump-band));
     }
 
@@ -1156,8 +1143,8 @@
 
     /* A captioned picture or video is one bubble, as in Telegram: the media spans the bubble's top, clipped to its
        corners, and the caption below it has a text bubble's padding and timestamp. The caption wraps within the
-       media's width rather than widening the bubble past it. Media narrower than a portrait thumbnail (182px wide
-       at 9:16) is centred in a wider bubble, so its caption doesn't wrap one word per line. */
+       media's width rather than widening the bubble past it. Media narrower than 160px is centred in a wider bubble,
+       so its caption doesn't wrap one word per line. */
     .lineMedia:has(
         > .slotBody
             > :global(.mx_EventTile_content)
@@ -1244,50 +1231,38 @@
         &:has(> .slotPadlock) > .slotFooter {
             padding-inline-start: calc(14px + var(--event-tile-bubble-gap));
         }
-    }
 
-    &.stateOwnEvent
-        .lineMedia:has(
-            > .slotBody
-                > :global(.mx_EventTile_content)
-                > :is(:global(.mx_ImageBody), :global(.mx_MVideoBody))
-                + :global(.mx_EventTile_caption)
-        ) {
-        background: var(--event-tile-bubble-self-background);
-    }
-
-    /* Under a reply quote the media is inset like the quote, and the quote wraps within the media's width too. */
-    &.stateHasReply
-        .lineMedia:has(
-            > .slotBody
-                > :global(.mx_EventTile_content)
-                > :is(:global(.mx_ImageBody), :global(.mx_MVideoBody))
-                + :global(.mx_EventTile_caption)
-        ) {
-        padding: var(--event-tile-bubble-padding-block) var(--event-tile-bubble-padding-inline);
-
-        > .slotReplyChain > * {
-            contain: inline-size;
+        .stateOwnEvent & {
+            background: var(--event-tile-bubble-self-background);
         }
 
-        > .slotBody {
-            border-radius: 0;
-        }
+        /* Under a reply quote the media is inset like the quote, and the quote wraps within the media's width too. */
+        .stateHasReply & {
+            padding: var(--event-tile-bubble-padding-block) var(--event-tile-bubble-padding-inline);
 
-        > .slotBody > :global(.mx_EventTile_content) > :is(:global(.mx_ImageBody), :global(.mx_MVideoBody)) {
-            --MBody-border-radius: max(
-                var(--event-tile-bubble-corner-radius) - var(--event-tile-bubble-padding-inline),
-                var(--tl-radius-inline)
-            );
-            padding: 0;
-        }
+            > .slotReplyChain > * {
+                contain: inline-size;
+            }
 
-        > .slotBody > :global(.mx_EventTile_content) > :global(.mx_EventTile_caption) {
-            margin: var(--event-tile-bubble-padding-block) 0 0;
-        }
+            > .slotBody {
+                border-radius: 0;
+            }
 
-        > .slotFooter {
-            margin: calc(var(--cpd-space-2x) - var(--event-tile-bubble-gap)) 0 0;
+            > .slotBody > :global(.mx_EventTile_content) > :is(:global(.mx_ImageBody), :global(.mx_MVideoBody)) {
+                --MBody-border-radius: max(
+                    var(--event-tile-bubble-corner-radius) - var(--event-tile-bubble-padding-inline),
+                    var(--tl-radius-inline)
+                );
+                padding: 0;
+            }
+
+            > .slotBody > :global(.mx_EventTile_content) > :global(.mx_EventTile_caption) {
+                margin: var(--event-tile-bubble-padding-block) 0 0;
+            }
+
+            > .slotFooter {
+                margin: calc(var(--cpd-space-2x) - var(--event-tile-bubble-gap)) 0 0;
+            }
         }
     }
 
@@ -1354,6 +1329,10 @@
         > .slotReplyChain > *,
         > .slotFooter {
             margin-inline-start: calc(var(--event-tile-bubble-padding-inline) - var(--event-tile-bubble-padding-block));
+        }
+
+        .stateOwnEvent & {
+            background: var(--event-tile-bubble-self-background);
         }
     }
 
@@ -1498,22 +1477,6 @@
         }
     }
 
-    &.stateOwnEvent
-        .lineMedia:has(
-            > .slotBody > :is(:global(.mx_MAudioBody), :global(.mx_MVoiceMessageBody), :global(.mx_MFileBody)),
-            > .slotBody
-                > :global(.mx_EventTile_content)
-                > :is(
-                    :global(.mx_MAudioBody),
-                    :global(.mx_MVoiceMessageBody),
-                    :global(.mx_MFileBody),
-                    :global(.mx_EventTile_content),
-                    :only-child
-                )
-        ) {
-        background: var(--event-tile-bubble-self-background);
-    }
-
     /* Text-bubble body spacing belongs to the line. Media lines, structured
        fieldset bodies and left-aligned call tiles provide their own
        dimensions, so the shell must not pad their body root. */
@@ -1600,7 +1563,7 @@
         margin-inline-end: var(--cpd-space-1x);
     }
 
-    /* Below the badges' white, which their rules give what the slot holds */
+    /* Secondary color here; the media badge rules turn it white */
     .line .slotTimestamp > :where(.slotStatus, .slotPin) {
         color: var(--cpd-color-text-secondary);
     }
@@ -2035,12 +1998,6 @@
     }
 
     &.stateJumpedTo::before {
-        --event-tile-jump-band: color-mix(
-            in srgb,
-            var(--event-tile-state-selected-background) var(--event-tile-jump-flash),
-            transparent
-        );
-
         background-image: linear-gradient(var(--event-tile-jump-band), var(--event-tile-jump-band));
     }
 
@@ -2375,14 +2332,6 @@
             margin-inline-start: var(--cpd-space-2x);
         }
 
-        /* The digits are centered on the text at every font size: trimmed to them, the time has padding in place of
-           what was trimmed around them. They are drawn on whole pixels, with half a pixel rounded down, so the padding
-           lifts them by less than that. */
-        .line > .slotTimestamp > * {
-            padding-block: 0.25em calc(0.25em + 0.4px);
-            text-box: trim-both cap alphabetic;
-        }
-
         .line > .slotPadlock {
             margin-inline-end: var(--event-tile-bubble-gap);
         }
@@ -2454,17 +2403,14 @@
 }
 
 /*
- * Telement: over a colored chat wallpaper (ChatWallpaperView), an informational row is a frosted pill (tokens.css), as
- * tall as a date pill, at the start of the bubble column: its 16px line 4px from the pill's top and bottom, as a date
- * pill's text is. Its 14px avatar is as far from the pill's start as from its top and bottom, and its text ends 8px
- * before the pill's end, as a date pill's does. Its text is the primary color, a link in it underlined in that color as
- * the accent doesn't keep 4.5:1 on a pill, and its time is the pill's secondary color. Pills that follow each other are
- * 4px apart, 2px each, as the timeline's rows are flex items whose margins add up. The band of a row being acted on still reaches the timeline's content edge (100cqi, the message list's
- * width).
+ * Telement: over a colored wallpaper an info row is a frosted pill (tokens.css) with a date pill's height and insets.
+ * Links are underlined in the text's color, as the accent falls under 4.5:1 on the pill. Rows are 4px apart, and the
+ * band of a row being acted on still reaches the timeline's content edge (100cqi).
  */
 @media (forced-colors: none) {
-    :global(.cpd-theme-light) :has(> [data-tl-wallpaper="gradient"]) .root.layoutBubble.stateInfo,
-    :global(.cpd-theme-dark) :has(> [data-tl-wallpaper="gradient"]) .root.layoutBubble.stateInfo {
+    :is(:global(.cpd-theme-light), :global(.cpd-theme-dark))
+        :has(> [data-tl-wallpaper="gradient"])
+        .root.layoutBubble.stateInfo {
         --event-tile-info-pill-height: var(--cpd-space-6x);
 
         inline-size: fit-content;
@@ -2527,13 +2473,7 @@
     }
 }
 
-/*
- * The message the keyboard is on, when focus is inside it from the keyboard or the composer's keys chose it to reply to
- * (.stateKeyboardTarget), takes the selected band, a tint of the accent, as Telegram marks the message being acted on,
- * while the focused link, chip or button keeps its ring. The tint stands apart from the page, from other people's gray
- * bubbles and from the gray hover band in every theme. A message being edited keeps its own look, and the side panels'
- * lists have no band for the keyboard.
- */
+/* The row the keyboard is on (focus within it, or chosen as the reply target) takes the selected band */
 .root:not(.stateEditing, .shapeCard, .shapeThreadsList, .shapeNotification, .shapeFile):is(
         .stateKeyboardTarget,
         :focus-visible,

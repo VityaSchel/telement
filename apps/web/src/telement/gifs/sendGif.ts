@@ -19,33 +19,24 @@ import type { ImageInfo, MediaEventContent } from "matrix-js-sdk/src/types";
 import ContentMessages from "../../ContentMessages";
 import dis from "../../dispatcher/dispatcher";
 import { _t } from "../../languageHandler";
-import SettingsStore from "../../settings/SettingsStore";
-import { TimelineRenderingType } from "../../contexts/RoomContext";
 import { type RoomUpload } from "../../models/RoomUpload";
 import { mediaFromMxc } from "../../customisations/Media";
 import { doMaybeLocalRoomAction } from "../../utils/local-room";
 import { attachMentions, attachRelation } from "../../utils/messages";
 import { addReplyToMessageContent } from "../../utils/Reply";
+import { animatedFlags } from "../media/animatedFlags";
 import { compressForSending } from "../media/compressForSending";
+import { clearReplyAndScroll, type ComposerSendOptions } from "../composer/clearReplyAndScroll";
 import { downloadGifFile, GIF_BODY } from "./downloadGifFile";
 import { keepSentGif } from "./gifLibrary";
 import type { GiphyGif } from "./parseGiphyResponse";
 import { addSavedGif, type SavedGif } from "./savedGifs";
 
-/** GIPHY's GIFs are animated. Element reads only MSC4230's flag, and mautrix, gomuks and ruma only the stable one. */
-const GIF_INFO: Partial<ImageInfo> = { "is_animated": true, "org.matrix.msc4230.is_animated": true };
+/** GIPHY's GIFs are animated. */
+const GIF_INFO: Partial<ImageInfo> = animatedFlags(true);
 
-export interface SendGifOptions {
-    /** The thread to send the GIF in, if any. */
-    threadId?: string | null;
-    /** The message the GIF replies to, if any. */
-    replyTo?: MatrixEvent;
-    /**
-     * Where the GIF was picked, whose reply preview goes once it is sent: by default the thread when there is one, else
-     * the room.
-     */
-    context?: TimelineRenderingType;
-}
+/** Where and how a GIF is sent. */
+export type SendGifOptions = ComposerSendOptions;
 
 /** A GIF's file, made while the upload bar said so, and that upload, which the file's upload takes over. */
 interface PreparedGif {
@@ -77,11 +68,7 @@ function startSending(client: MatrixClient, options: SendGifOptions): boolean {
         dis.dispatch({ action: "require_registration" });
         return false;
     }
-    const context = options.context ?? (options.threadId ? TimelineRenderingType.Thread : TimelineRenderingType.Room);
-    if (options.replyTo) dis.dispatch({ action: "reply_to_event", event: null, context });
-    if (SettingsStore.getValue("scrollToBottomOnMessageSent")) {
-        dis.dispatch({ action: "scroll_to_bottom", timelineRenderingType: context });
-    }
+    clearReplyAndScroll(options);
     return true;
 }
 
@@ -132,14 +119,8 @@ function uploadGif(
 }
 
 /**
- * Sends a GIF from GIPHY to a room, or to a thread of it, as a reply if asked, as a copy uploaded to the homeserver:
- * an `m.image` that every Matrix client shows, encrypted in an encrypted room, with the body "GIF". A local room (a chat
- * not yet created) gets it once it exists. As the composer does with a message, it clears the reply being written and
- * scrolls to the bottom at once, as the GIF takes a moment to download. On Desktop it is re-encoded before it is sent,
- * unless that wouldn't make it smaller. The GIF then goes first among the user's GIFs, as the copy that was sent.
- *
- * Unlike Element's uploads it asks for no confirmation. The room's upload bar says "Preparing GIF…" while the GIF
- * downloads, and its cancel button stops the download, then shows the upload; Element's dialog says when it fails.
+ * Downloads a GIF from GIPHY and sends it to a room or thread as an uploaded `m.image`, without Element's upload
+ * confirmation, then puts it first among the user's GIFs. The upload bar says "Preparing GIF…" while it downloads.
  *
  * @returns the content sent, or undefined when the upload failed or was cancelled, or a guest has to register first
  * @throws GifDownloadError when the GIF couldn't be downloaded from GIPHY, or is too large to send

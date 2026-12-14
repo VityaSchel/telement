@@ -14,8 +14,11 @@ import { type ViewModel, useViewModel } from "../../../../core/viewmodel";
 import { _t } from "../../../../core/i18n/i18n";
 import styles from "./ComposerDrawerView.module.css";
 
+/** A tab of the drawer. */
 export interface ComposerDrawerTab {
+    /** Id passed to onTabSelected. */
     id: string;
+    /** Visible name of the tab. */
     label: string;
 }
 
@@ -38,11 +41,11 @@ export interface ComposerDrawerViewActions {
     /**
      * Invoked when the user picks a tab.
      */
-    onTabSelected?: (id: string) => void;
+    onTabSelected: (id: string) => void;
     /**
      * Docks the drawer in the side pane, where it stays open.
      */
-    dock?: () => void;
+    dock: () => void;
 }
 
 export type ComposerDrawerViewModel = ViewModel<ComposerDrawerViewSnapshot, ComposerDrawerViewActions>;
@@ -67,12 +70,10 @@ interface ComposerDrawerViewProps {
 }
 
 /**
- * The composer's emoji, stickers and GIF drawer: the active tab's content above a row of tabs, as in Telegram for
- * macOS, and where it can be docked, a button after the tabs that docks it in the side pane. Docked, it fills the pane
- * without rounded corners. Arrow keys move between tabs, following the WAI-ARIA tabs pattern.
- *
- * The panel lets the content fill it. Content that has a search, such as the emoji picker, starts its own scroll
- * container with a `SearchFieldView`, so the search scrolls away with the results.
+ * The composer's emoji, stickers and GIFs drawer, as in Telegram for macOS: the active tab's content above a row of
+ * tabs, and, where it can be docked, a button that docks it in the side pane. Arrow keys move between tabs. Content
+ * with a search, such as the emoji picker, puts its `SearchFieldView` in its own scroll container so that the search
+ * scrolls away with the results.
  */
 export function ComposerDrawerView({
     vm,
@@ -89,11 +90,11 @@ export function ComposerDrawerView({
     const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
         const offsets: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 };
         const offset = offsets[event.key];
-        if (offset === undefined || tabs.length === 0) return;
+        if (offset === undefined) return;
         event.preventDefault();
         const index = tabs.findIndex((tab) => tab.id === activeTab);
         const next = tabs[(index + offset + tabs.length) % tabs.length];
-        vm.onTabSelected?.(next.id);
+        vm.onTabSelected(next.id);
         tabRefs.current.get(next.id)?.focus();
     };
 
@@ -123,7 +124,7 @@ export function ComposerDrawerView({
                                 // mark its own, such as the emoji picker's selected category.
                                 data-autofocus={selected || undefined}
                                 className={classNames(styles.tab, { [styles.selected]: selected })}
-                                onClick={() => vm.onTabSelected?.(tab.id)}
+                                onClick={() => vm.onTabSelected(tab.id)}
                                 onKeyDown={onKeyDown}
                             >
                                 {tab.label}
@@ -133,12 +134,7 @@ export function ComposerDrawerView({
                 </div>
                 {canDock && (
                     <Tooltip label={_t("telement|composer|dock")}>
-                        <button
-                            type="button"
-                            className={styles.dock}
-                            aria-label={_t("telement|composer|dock")}
-                            onClick={vm.dock}
-                        >
+                        <button type="button" className={styles.dock} onClick={vm.dock}>
                             <SidebarIcon aria-hidden />
                         </button>
                     </Tooltip>

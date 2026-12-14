@@ -21,6 +21,7 @@ import {
     type SettingsSearchViewSnapshot,
 } from "./SettingsSearchView";
 import { MockViewModel } from "../../../core/viewmodel/MockViewModel";
+import { tokenColor } from "../../../test/utils/styles";
 
 const RESULTS = [
     { id: "previews", path: ["Preferences", "Room list", "Show message previews"] },
@@ -54,16 +55,6 @@ function renderSearch(vm: SettingsSearchViewActions & MockViewModel<SettingsSear
         </div>,
     );
     return screen.getByRole("combobox", { name: "Search settings" });
-}
-
-/** What a color token resolves to in the document. */
-function tokenColor(token: string, property: "color" | "backgroundColor" = "color"): string {
-    const probe = document.createElement("div");
-    probe.style[property] = `var(${token})`;
-    document.body.append(probe);
-    const color = getComputedStyle(probe)[property];
-    probe.remove();
-    return color;
 }
 
 describe("SettingsSearchView", () => {
@@ -212,7 +203,7 @@ describe("SettingsSearchView", () => {
         expect(getComputedStyle(first).borderTopLeftRadius).toBe("8px");
         expect(parseFloat(getComputedStyle(first).paddingInlineStart) + 4).toBe(16);
         expect(getComputedStyle(first).backgroundColor).toBe(
-            tokenColor("--tl-color-bg-floating-hovered", "backgroundColor"),
+            tokenColor("--tl-color-bg-floating-hovered", document.body, "backgroundColor"),
         );
         expect(getComputedStyle(second).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     });
@@ -245,7 +236,7 @@ describe("SettingsSearchView", () => {
             expect([box.width, box.height]).toEqual([36, 36]);
             expect(parseFloat(getComputedStyle(button()).borderTopLeftRadius)).toBeGreaterThanOrEqual(18);
             expect(getComputedStyle(button()).backgroundColor).toBe(
-                tokenColor("--cpd-color-bg-subtle-secondary", "backgroundColor"),
+                tokenColor("--cpd-color-bg-subtle-secondary", document.body, "backgroundColor"),
             );
             expect([icon.width, icon.left - box.left, icon.top - box.top]).toEqual([20, 8, 8]);
 
@@ -269,7 +260,9 @@ describe("SettingsSearchView", () => {
             expect([tab.getBoundingClientRect().left, tab.getBoundingClientRect().top]).toEqual([left, top]);
             // Over what is beside it, as a menu is
             const surface = getComputedStyle(field().parentElement!.parentElement!);
-            expect(surface.backgroundColor).toBe(tokenColor("--tl-color-bg-floating", "backgroundColor"));
+            expect(surface.backgroundColor).toBe(
+                tokenColor("--tl-color-bg-floating", document.body, "backgroundColor"),
+            );
             expect(surface.boxShadow).not.toBe("none");
             expect(surface.zIndex).toBe("1");
 

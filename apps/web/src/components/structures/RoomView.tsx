@@ -146,6 +146,7 @@ import {
     WALK_REPLY_TARGET,
     type WalkReplyTargetPayload,
 } from "../../telement/room/replyWalk";
+import { SWITCH_RECORD_MODE, type SwitchRecordModePayload } from "../../telement/composer/switchRecordMode";
 import { searchHighlights, searchHitEvents, searchHitIndex, type SearchStep } from "../../telement/room/searchHits";
 
 const DEBUG = false;
@@ -820,7 +821,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
         const isRoomEncrypted = await this.getIsRoomEncrypted(newState.roomId);
         this.setState({
             isRoomEncrypted,
-            // Telement: undefined until it is known, as a warning meanwhile turned into "Encrypted" in room info later
+            // Telement: undefined until known, so room info shows no badge rather than a passing warning
             ...(isRoomEncrypted && newState.roomId && { e2eStatus: RoomView.e2eStatusCache.get(newState.roomId) }),
         });
     };
@@ -1224,7 +1225,10 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
             }
             // Telement: the composer's record button switches between voice and video
             case KeyBindingAction.SwitchRecordMode:
-                defaultDispatcher.dispatch({ action: "switch_record_mode", context: TimelineRenderingType.Room }, true);
+                defaultDispatcher.dispatch<SwitchRecordModePayload>(
+                    { action: SWITCH_RECORD_MODE, context: TimelineRenderingType.Room },
+                    true,
+                );
                 handled = true;
                 break;
         }
@@ -2086,7 +2090,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
         });
     };
 
-    // Telement: closes the search bar with the search. What was typed last would open it again.
+    // Telement: closes the search bar and drops a pending debounced search, which would reopen it
     private closeSearch = (): Promise<void> => {
         this.onSearchChange.cancel();
         this.setState({ searchOpen: false });
@@ -2728,6 +2732,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
 
         let messagePanel: JSX.Element | undefined;
         let floatingDate: JSX.Element | undefined;
+        let timelineShown = false;
         if (!isRoomEncryptionLoading && SettingsStore.getValue("feature_new_timeline")) {
             // New MVVM timeline behind the Labs flag. It manages its own scrolling, read
             // receipts and read marker, so none of TimelinePanel's plumbing is mounted.
@@ -2788,15 +2793,16 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
                     />
                 </EventPresentationContextProvider>
             );
+            timelineShown = !hideMessagePanel;
             // Telement: the date of the first message in view, held at the top while the timeline scrolls
-            if (!hideMessagePanel) {
+            if (timelineShown) {
                 floatingDate = <TimelineFloatingDate key={`date ${this.state.room.roomId}`} room={this.state.room} />;
             }
         }
 
         let jumpToBottom;
         // Do not show JumpToBottomButton if we have search results showing, it makes no sense
-        if (this.state.atEndOfLiveTimeline === false && (!this.state.search || this.state.search.hit !== undefined)) {
+        if (this.state.atEndOfLiveTimeline === false && !hideMessagePanel) {
             jumpToBottom = (
                 <JumpToBottomButton
                     room={this.state.room}
@@ -2810,7 +2816,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
         // Telement: Telegram's unread mentions button, above the jump to bottom button while that shows. It takes the
         // place of Element's jump to first unread message, which Shift+Page Up still does.
         let unreadMentions: JSX.Element | undefined;
-        if (floatingDate) {
+        if (timelineShown) {
             unreadMentions = (
                 <UnreadMentionsButton
                     key={`mentions ${this.state.room.roomId}`}

@@ -9,7 +9,7 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import React from "react";
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from "vitest";
 import { act, render, type RenderResult, screen, waitFor, within } from "test-utils-rtl";
 import {
     flushPromises,
@@ -24,7 +24,7 @@ import PreferencesUserSettingsTab from "./PreferencesUserSettingsTab";
 import SettingsStore from "../../../../../settings/SettingsStore";
 import MatrixClientBackedController from "../../../../../settings/controllers/MatrixClientBackedController";
 import PlatformPeg from "../../../../../PlatformPeg";
-import { getAllLanguagesWithLabels } from "../../../../../i18n/utils";
+import { getSortedLanguagesWithLabels } from "../../../../../i18n/utils";
 
 vi.mock("../../../../../i18n/utils", { spy: true });
 
@@ -66,7 +66,7 @@ describe("PreferencesUserSettingsTab", () => {
         const codes = "ar bg cs cy da de el en eo es et fi fr ga gl he hu id it ja ko lt".split(" ");
         const name = (code: string, inLanguage: string): string =>
             new Intl.DisplayNames([inLanguage], { type: "language", style: "short" }).of(code)!;
-        vi.mocked(getAllLanguagesWithLabels).mockResolvedValueOnce(
+        vi.mocked(getSortedLanguagesWithLabels).mockResolvedValueOnce(
             codes.map((value) => ({ value, label: name(value, "en"), labelInTargetLanguage: name(value, value) })),
         );
         renderTab();
@@ -200,7 +200,7 @@ describe("PreferencesUserSettingsTab", () => {
     });
 
     it("should show the language from the first render, before the list of languages is loaded", () => {
-        vi.mocked(getAllLanguagesWithLabels).mockReturnValueOnce(new Promise(() => {}));
+        vi.mocked(getSortedLanguagesWithLabels).mockReturnValueOnce(new Promise(() => {}));
         renderTab();
 
         const row = screen.getByRole("button", { name: /^Application language/ });
@@ -229,15 +229,17 @@ describe("PreferencesUserSettingsTab", () => {
 
         it("puts the desktop app's toggles under Start-up and window behaviour, shown when any of them can be set", () => {
             const original = SettingsStore.canSetValue;
-            vi.spyOn(SettingsStore, "canSetValue").mockImplementation((setting, roomId, level) =>
-                setting === "Electron.warnBeforeExit" ? true : original(setting, roomId, level),
-            );
+            const canSetValue = vi
+                .spyOn(SettingsStore, "canSetValue")
+                .mockImplementation((setting, roomId, level) =>
+                    setting === "Electron.warnBeforeExit" ? true : original(setting, roomId, level),
+                );
+            onTestFinished(() => canSetValue.mockRestore());
             renderTab();
 
             expect(
                 within(group("Start-up and window behaviour")).getByRole("switch", { name: "Warn before quitting" }),
             ).toBeInTheDocument();
-            vi.mocked(SettingsStore.canSetValue).mockRestore();
         });
 
         it("puts sending with Ctrl + Enter under Keyboard shortcuts rather than Composer", () => {
@@ -265,7 +267,7 @@ describe("PreferencesUserSettingsTab", () => {
     });
 
     it("says under Autoplay GIFs, Autoplay video messages and Show chat effects why they are off while the system reduces motion", () => {
-        vi.spyOn(window, "matchMedia").mockImplementation(
+        const matchMedia = vi.spyOn(window, "matchMedia").mockImplementation(
             (query) =>
                 ({
                     matches: query.includes("reduce"),
@@ -275,6 +277,7 @@ describe("PreferencesUserSettingsTab", () => {
                     removeListener: vi.fn(),
                 }) as unknown as MediaQueryList,
         );
+        onTestFinished(() => matchMedia.mockRestore());
         renderTab();
 
         for (const name of [
@@ -291,7 +294,6 @@ describe("PreferencesUserSettingsTab", () => {
                 `${name}Off while your system is set to reduce motion.`,
             );
         }
-        vi.mocked(window.matchMedia).mockRestore();
     });
 
     describe("bundled url previews only", () => {

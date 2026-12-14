@@ -1,0 +1,17 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* A picker in the composer's drawer, the emoji picker's size, so that switching the drawer's tabs doesn't resize it */
+.picker {
+    display: flex;
+    flex-direction: column;
+    block-size: min(450px, 80vh);
+}
+
+.search {
+    margin: var(--cpd-space-2x) var(--cpd-space-2x) 0;
+}

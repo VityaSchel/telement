@@ -118,28 +118,6 @@ export class MainProcessLog {
     }
 
     /**
-     * Read the log files, oldest line first.
-     *
-     * Never rejects: a file which can't be read is left out, so a bug report can still be sent.
-     *
-     * @returns the contents of the log files, or an empty string if there are none.
-     */
-    public async read(): Promise<string> {
-        if (!this.dir) return "";
-        let lines = "";
-        for (const name of [ROTATED_LOG_FILE_NAME, LOG_FILE_NAME]) {
-            try {
-                lines += await fs.promises.readFile(path.join(this.dir, name), "utf8");
-            } catch (e) {
-                if ((e as NodeJS.ErrnoException).code !== "ENOENT") {
-                    console.error(`Failed to read the main process log file ${name}`, e);
-                }
-            }
-        }
-        return lines;
-    }
-
-    /**
      * Delete everything logged so far, as the renderer's logs are when its storage is cleared.
      */
     public clear(): void {

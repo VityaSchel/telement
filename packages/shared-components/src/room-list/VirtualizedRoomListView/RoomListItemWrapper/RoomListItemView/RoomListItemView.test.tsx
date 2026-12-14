@@ -521,7 +521,8 @@ describe("<RoomListItemView />", () => {
         await waitFor(() => expect(trigger("More Options")).toBeNull());
     });
 
-    it.each(["More Options"])("should keep the hover menu mounted while the %s menu is open", async (name) => {
+    it("should keep the hover menu mounted while the More Options menu is open", async () => {
+        const name = "More Options";
         render(<WithHoverMenu />);
         const option = screen.getByRole("option");
 

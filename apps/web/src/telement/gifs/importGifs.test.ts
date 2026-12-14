@@ -8,13 +8,15 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type MatrixClient, MatrixEvent } from "matrix-js-sdk/src/matrix";
+import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 import { mockPlatformPeg, unmockPlatformPeg } from "test-utils";
 
 import type { GifFrame } from "../../BasePlatform";
+import { accountDataClient } from "../../test/telement/accountDataClient";
 import { decodeMp4Frames } from "./decodeMp4Frames";
-import { importTelegramGifs, telegramGifSource, type TelegramGif } from "./importGifs";
+import { importTelegramGifs, type TelegramGif } from "./importGifs";
 import { getSavedGifs, SAVED_GIFS_EVENT_TYPE } from "./savedGifs";
+import { telegramImportKey } from "../telegram-import/TelegramImportState";
 
 vi.mock("./decodeMp4Frames", () => ({ decodeMp4Frames: vi.fn() }));
 
@@ -26,28 +28,18 @@ async function* oneFrame(): AsyncGenerator<GifFrame> {
 }
 
 describe("importTelegramGifs", () => {
-    let accountData: Map<string, MatrixEvent>;
     let client: MatrixClient;
+    let setContent: (type: string, content: object) => void;
     const makeGifFromFrames = vi.fn();
     const compressMedia = vi.fn();
 
-    const setList = (content: object): void => {
-        accountData.set(SAVED_GIFS_EVENT_TYPE, new MatrixEvent({ type: SAVED_GIFS_EVENT_TYPE, content }));
-    };
     const files: Record<string, Blob> = { "1": MP4, "2": SMALL_GIF, "3": MP4 };
     const take = vi.fn(async (id: string) => files[id] ?? null);
 
     beforeEach(() => {
-        accountData = new Map();
         let uploads = 0;
-        client = {
-            getAccountData: (type: string) => accountData.get(type),
-            setAccountData: vi.fn(async (_type: string, content: object) => {
-                setList(content);
-                return {};
-            }),
-            uploadContent: vi.fn(async () => ({ content_uri: `mxc://example.org/up${++uploads}` })),
-        } as unknown as MatrixClient;
+        ({ client, setContent } = accountDataClient());
+        client.uploadContent = vi.fn(async () => ({ content_uri: `mxc://example.org/up${++uploads}` }));
         vi.mocked(decodeMp4Frames).mockImplementation(async () => ({ width: 48, height: 27, frames: oneFrame() }));
         makeGifFromFrames.mockResolvedValue({
             data: new Uint8Array(100),
@@ -67,7 +59,9 @@ describe("importTelegramGifs", () => {
     const mp4 = (id: string): TelegramGif => ({ id, mimetype: "video/mp4", width: 480, height: 270 });
 
     it("makes GIFs of the MP4s, keeps a GIF that doesn't get smaller, and adds them first in one write", async () => {
-        setList({ gifs: [{ url: "mxc://example.org/old", body: "GIF", info: { mimetype: "image/gif", size: 9 } }] });
+        setContent(SAVED_GIFS_EVENT_TYPE, {
+            gifs: [{ url: "mxc://example.org/old", body: "GIF", info: { mimetype: "image/gif", size: 9 } }],
+        });
         const progress = vi.fn();
 
         const result = await importTelegramGifs(
@@ -93,8 +87,33 @@ describe("importTelegramGifs", () => {
         ]);
     });
 
+    it("keeps the GIF the media helper re-encodes when it is smaller, at the helper's size", async () => {
+        compressMedia.mockResolvedValueOnce({ data: new Uint8Array(4), mimetype: "image/gif", width: 32, height: 18 });
+
+        const result = await importTelegramGifs(
+            client,
+            [{ id: "2", mimetype: "image/gif", width: 480, height: 270 }],
+            take,
+        );
+
+        expect(result).toEqual({ added: 1, failed: 0, repeated: 0 });
+        const [blob, options] = vi.mocked(client.uploadContent).mock.calls[0];
+        expect((blob as Blob).size).toBe(4);
+        expect(options).toEqual({ type: "image/gif", includeFilename: false });
+        expect(getSavedGifs(client)[0].info).toEqual({ mimetype: "image/gif", w: 32, h: 18, size: 4 });
+    });
+
+    it("counts a GIF the media helper can't shrink, whose size Telegram doesn't give, as failed", async () => {
+        const result = await importTelegramGifs(client, [{ id: "2", mimetype: "image/gif" }], take);
+
+        expect(result).toEqual({ added: 0, failed: 1, repeated: 0 });
+        expect(client.uploadContent).not.toHaveBeenCalled();
+    });
+
     it("skips GIFs imported before without taking their files, and counts the ones that fail", async () => {
-        setList({ gifs: [{ url: "mxc://example.org/a", body: "GIF", info: {}, source: telegramGifSource("1") }] });
+        setContent(SAVED_GIFS_EVENT_TYPE, {
+            gifs: [{ url: "mxc://example.org/a", body: "GIF", info: {}, source: telegramImportKey("1") }],
+        });
         makeGifFromFrames.mockResolvedValueOnce(null);
 
         const result = await importTelegramGifs(client, [mp4("1"), mp4("3"), mp4("missing")], take);

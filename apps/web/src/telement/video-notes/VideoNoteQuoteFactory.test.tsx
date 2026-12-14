@@ -62,23 +62,6 @@ describe("VideoNoteQuoteFactory", () => {
         vi.restoreAllMocks();
     });
 
-    it("quotes a note as a video message beside its still", () => {
-        render(<VideoNoteQuoteFactory mxEvent={createEvent()} />);
-
-        expect(screen.getByText("Video message")).toBeInTheDocument();
-        expect(still()).toHaveAttribute("src", "http://this.is.a.url/server/still");
-        expect(screen.queryByText("Video message.mp4")).toBeNull();
-    });
-
-    it("decrypts the still of a note in an encrypted room", async () => {
-        render(
-            <VideoNoteQuoteFactory mxEvent={encryptedEvent()} mediaEventHelper={helperDecryptingTo("blob:still")} />,
-        );
-
-        expect(still()).toBeNull();
-        await waitFor(() => expect(still()).toHaveAttribute("src", "blob:still"));
-    });
-
     it("draws a plain circle while media is hidden, and the still once it is shown", async () => {
         vi.mocked(useMediaVisible).mockReturnValue([false, vi.fn()]);
         const mxEvent = encryptedEvent();

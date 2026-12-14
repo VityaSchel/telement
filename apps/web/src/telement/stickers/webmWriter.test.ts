@@ -8,29 +8,7 @@ Please see LICENSE files in the repository root for full details.
 import { describe, expect, it } from "vitest";
 
 import { ebmlSize, type WebmFrame, writeWebm } from "./webmWriter";
-import { findElement, findElements, readEbml, readFloat, readText, readUint } from "./__mocks__/readWebm";
-
-const ID = {
-    DocType: 0x4282,
-    DocTypeVersion: 0x4287,
-    Segment: 0x18538067,
-    Duration: 0x4489,
-    TimestampScale: 0x2ad7b1,
-    CodecID: 0x86,
-    DefaultDuration: 0x23e383,
-    PixelWidth: 0xb0,
-    PixelHeight: 0xba,
-    AlphaMode: 0x53c0,
-    MaxBlockAdditionID: 0x55ee,
-    Cluster: 0x1f43b675,
-    Timestamp: 0xe7,
-    SimpleBlock: 0xa3,
-    BlockGroup: 0xa0,
-    Block: 0xa1,
-    ReferenceBlock: 0xfb,
-    BlockAddID: 0xee,
-    BlockAdditional: 0xa5,
-};
+import { findElement, findElements, ID, readEbml, readFloat, readText, readUint } from "./__mocks__/readWebm";
 
 /** Frames of 33 ms whose data is their index, and their alpha its negative, a key frame at the start. */
 function frames(count: number, alpha: boolean, keyFrames = [0]): WebmFrame[] {
@@ -73,7 +51,7 @@ describe("writeWebm", () => {
             writeWebm({ codec: "V_VP9", width: 512, height: 300, frameDuration: 33_333, frames: frames(90, true) }),
         );
 
-        expect(file.map((element) => element.id)).toEqual([0x1a45dfa3, ID.Segment]);
+        expect(file.map((element) => element.id)).toEqual([ID.EBML, ID.Segment]);
         expect(readText(findElement(file, ID.DocType)!)).toBe("webm");
         expect(readUint(findElement(file, ID.DocTypeVersion)!)).toBe(4);
         expect(readUint(findElement(file, ID.TimestampScale)!)).toBe(1_000_000);

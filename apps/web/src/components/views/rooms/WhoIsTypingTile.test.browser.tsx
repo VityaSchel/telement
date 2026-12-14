@@ -16,7 +16,8 @@ import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css
 import compoundLightSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-semantic.css?raw";
 import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 
-import type WhoIsTypingTileType from "./WhoIsTypingTile";
+import WhoIsTypingTile from "./WhoIsTypingTile";
+import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import fontSizes from "../../../../res/css/_font-sizes.pcss?raw";
 import whoIsTypingTileStyles from "../../../../res/css/views/rooms/_WhoIsTypingTile.pcss?raw";
 import lightTheme from "../../../../res/themes/light/css/_light.pcss?raw";
@@ -33,7 +34,6 @@ vi.mock("../../../customisations/Media", () => ({
 const ROOM_ID = "!room:example.org";
 const MY_USER_ID = "@me:example.org";
 
-let WhoIsTypingTile: typeof WhoIsTypingTileType;
 let client: MatrixClient;
 let stylesheet: HTMLStyleElement;
 let root: Root | undefined;
@@ -89,10 +89,6 @@ function verticalCenter(element: Element): number {
 
 describe("WhoIsTypingTile", () => {
     beforeAll(async () => {
-        // The emoji data the app imports reads Node's `process`
-        Object.assign(globalThis, { process: { env: {} } });
-        ({ default: WhoIsTypingTile } = await import("./WhoIsTypingTile"));
-        const { MatrixClientPeg } = await import("../../../MatrixClientPeg");
         client = createClient({ baseUrl: "https://matrix.example.org", userId: MY_USER_ID });
         vi.spyOn(MatrixClientPeg, "get").mockReturnValue(client);
         vi.spyOn(MatrixClientPeg, "safeGet").mockReturnValue(client);

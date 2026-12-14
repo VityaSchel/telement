@@ -25,6 +25,27 @@ interface HandmadeLottieOptions {
     seconds?: number;
 }
 
+/** Where {@link handmadeLottie} draws its ball, and how far it bounces. */
+export interface BallGeometry {
+    centerX: number;
+    /** Where the ball lands, and its shadow's center. */
+    floor: number;
+    /** The ball's diameter. */
+    size: number;
+    /** The ball's center while it rests on the floor, at the animation's start and end. */
+    restY: number;
+    /** How far the ball rises, to its highest halfway through. */
+    bounce: number;
+}
+
+/** The ball's place in an animation of this size, as {@link handmadeLottie} draws it. */
+export function ballGeometry({ width = 512, height = 512 }: HandmadeLottieOptions = {}): BallGeometry {
+    const side = Math.min(width, height);
+    const floor = height / 2 + side * 0.3;
+    const size = side * 0.3;
+    return { centerX: width / 2, floor, size, restY: floor - size / 2, bounce: side * 0.35 };
+}
+
 const still = (value: unknown): { a: 0; k: unknown } => ({ a: 0, k: value });
 
 /** A layer's transform, not moving unless given keyframes. */
@@ -74,9 +95,7 @@ export function handmadeLottie({
 }: HandmadeLottieOptions = {}): Record<string, unknown> {
     const frames = Math.round(frameRate * seconds);
     const side = Math.min(width, height);
-    const centerX = width / 2;
-    const floor = height / 2 + side * 0.3;
-    const ball = side * 0.3;
+    const { centerX, floor, size: ball, restY, bounce } = ballGeometry({ width, height });
 
     const shadow = shapeLayer(
         3,
@@ -110,9 +129,9 @@ export function handmadeLottie({
         transform(
             keyframes(
                 [
-                    [centerX, floor - ball / 2, 0],
-                    [centerX, floor - ball / 2 - side * 0.35, 0],
-                    [centerX, floor - ball / 2, 0],
+                    [centerX, restY, 0],
+                    [centerX, restY - bounce, 0],
+                    [centerX, restY, 0],
                 ],
                 frames,
             ),

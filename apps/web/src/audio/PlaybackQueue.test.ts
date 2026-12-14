@@ -120,10 +120,7 @@ describe("PlaybackQueue", () => {
         const playback = new MockedPlayback(PlaybackState.Stopped, 30, 0);
         playbackQueue.unsortedEnqueue(mockEvent, playback as unknown as Playback);
         playbackQueue.unsortedEnqueue(mockEvent, playback as unknown as Playback);
-        const onState = vi.spyOn(playbackQueue as any, "onPlaybackStateChange");
 
-        playback.setState(PlaybackState.Paused);
-
-        expect(onState).toHaveBeenCalledTimes(1);
+        expect(playback.listenerCount(UPDATE_EVENT)).toBe(1);
     });
 });

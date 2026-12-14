@@ -173,7 +173,7 @@ const EncryptionPanel: React.FC<IProps> = (props: IProps) => {
         );
     }
 
-    // Telement: the right panel's panes have no close button, with which a verification was canceled there
+    // Telement: replaces the removed close button, which canceled a pending verification
     if (layout === "dialog" || !request?.pending) return content;
     return (
         <>

@@ -5,7 +5,6 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-import { type MouseEvent } from "react";
 import {
     BaseViewModel,
     type RoomListSearchViewSnapshot,
@@ -20,7 +19,10 @@ import { UIComponent } from "../../settings/UIFeature";
 import { MetaSpace } from "../../stores/spaces";
 import { Action } from "../../dispatcher/actions";
 import defaultDispatcher from "../../dispatcher/dispatcher";
-import { type ChatListSearchViewModel } from "./ChatListSearchViewModel";
+import {
+    CHAT_LIST_SEARCH_RESULTS_ID,
+    type ChatListSearchViewModel,
+} from "../telement/room-list/ChatListSearchViewModel";
 import type LegacyCallHandler from "../../LegacyCallHandler";
 import { LegacyCallHandlerEvent } from "../../LegacyCallHandler";
 
@@ -42,11 +44,10 @@ export interface Props {
     search: ChatListSearchViewModel;
 }
 
-/** Telement: the id of the search results' list, which the field controls. */
-export const CHAT_LIST_SEARCH_RESULTS_ID = "chat-list-search-results";
-
 /** Telement: what the field shows of the search. */
-function searchFields(search: ChatListSearchViewModel): Partial<RoomListSearchViewSnapshot> {
+function searchFields(
+    search: ChatListSearchViewModel,
+): Pick<RoomListSearchViewSnapshot, "query" | "searchOpen" | "resultsId" | "activeResultId" | "focusRequest"> {
     const { text, open, activeId, focusRequest } = search.getSnapshot();
     return {
         query: text,
@@ -85,10 +86,6 @@ export class RoomListSearchViewModel
             displayExploreButton,
             displayDialButton: supportsPstn,
             searchShortcut,
-            query: "",
-            searchOpen: false,
-            resultsId: CHAT_LIST_SEARCH_RESULTS_ID,
-            focusRequest: 0,
             ...searchFields(search),
         };
     };
@@ -151,7 +148,7 @@ export class RoomListSearchViewModel
      * Handles the explore button click event.
      * Opens the room directory.
      */
-    public onExploreClick = (ev: MouseEvent<HTMLButtonElement>): void => {
+    public onExploreClick = (): void => {
         defaultDispatcher.fire(Action.ViewRoomDirectory);
     };
 

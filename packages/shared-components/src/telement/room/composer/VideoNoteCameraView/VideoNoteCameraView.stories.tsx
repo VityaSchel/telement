@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type ReactNode, useEffect, useState } from "react";
+import React, { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { VideoNoteCameraView, type VideoNoteCameraViewSnapshot } from "./VideoNoteCameraView";
@@ -32,9 +32,10 @@ function drawScene(canvas: HTMLCanvasElement): void {
 }
 
 /** A camera stream showing the scene, redrawn every frame so the video always has one. */
-function useSceneStream(): MediaStream | undefined {
+function useSceneStream(live?: boolean): MediaStream | undefined {
     const [stream, setStream] = useState<MediaStream>();
     useEffect(() => {
+        if (!live) return;
         const canvas = document.createElement("canvas");
         canvas.width = 512;
         canvas.height = 512;
@@ -50,8 +51,8 @@ function useSceneStream(): MediaStream | undefined {
             cancelAnimationFrame(frame);
             captured.getTracks().forEach((track) => track.stop());
         };
-    }, []);
-    return stream;
+    }, [live]);
+    return live ? stream : undefined;
 }
 
 function scenePoster(): string {
@@ -65,15 +66,9 @@ function scenePoster(): string {
 type StoryProps = VideoNoteCameraViewSnapshot & { live?: boolean; poster?: boolean };
 
 const VideoNoteCameraViewWrapperImpl = ({ live, poster, ...snapshot }: StoryProps): ReactNode => {
-    const stream = useSceneStream();
-    const vm = useMockedViewModel(
-        {
-            ...snapshot,
-            cameraStream: live ? stream : undefined,
-            cameraPoster: poster ? scenePoster() : undefined,
-        },
-        {},
-    );
+    const stream = useSceneStream(live);
+    const posterUrl = useMemo(() => (poster ? scenePoster() : undefined), [poster]);
+    const vm = useMockedViewModel({ ...snapshot, cameraStream: stream, cameraPoster: posterUrl }, {});
     return (
         <div style={{ padding: 40 }}>
             <VideoNoteCameraView vm={vm} />
@@ -99,7 +94,7 @@ type Story = StoryObj<typeof meta>;
 /** Before the camera's first frame. */
 export const Starting: Story = {};
 
-/** 5 seconds in, mirrored like a mirror. */
+/** 5 seconds in, mirrored. */
 export const Recording: Story = {
     args: { live: true, cameraProgress: 5 / 60 },
 };

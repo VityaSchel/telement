@@ -291,9 +291,8 @@ export function useVirtualizedList<Item, Context>(
     );
 
     /**
-     * Telement: pressing the list's scrollbar, which browsers report as pressing the list itself, leaves the focus where
-     * it is. The focus went to the list otherwise, which scrolls to the item that is its Tab stop: once that had scrolled
-     * out of sight, usually as the first one, dragging the scrollbar threw the list back to it.
+     * Telement: pressing the scrollbar (reported as pressing the list) keeps the focus, since focusing the list would
+     * scroll back to its Tab stop item.
      */
     const mouseDownCallback = useCallback(
         (e: React.MouseEvent<HTMLDivElement>): void => {
@@ -404,9 +403,8 @@ export function useVirtualizedList<Item, Context>(
         computeItemKey,
         ref: setRef,
         scrollerRef,
-        // The list itself is a Tab stop, so that Tab reaches an item that has scrolled out of the rendered range: its
-        // onFocus scrolls to it, and the item focuses itself. While the focus is on an item the list is no Tab stop,
-        // or Shift+Tab from the item would stop on the list, which shows nothing, rather than leave it.
+        // Telement: a Tab stop only while the focus is outside the list, so Tab reaches an item scrolled out of range
+        // and Shift+Tab from an item leaves the list.
         tabIndex: isFocused ? -1 : 0,
         onKeyDown: keyDownCallback,
         onMouseDown: mouseDownCallback,

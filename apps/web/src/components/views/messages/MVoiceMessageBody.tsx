@@ -15,15 +15,11 @@ import MediaProcessingError from "./shared/MediaProcessingError";
 import { isVoiceMessage } from "../../../utils/EventUtils";
 import { PlaybackQueue } from "../../../audio/PlaybackQueue";
 import { type Playback } from "../../../audio/Playback";
-import RoomContext from "../../../contexts/RoomContext";
 import { VoiceMessagePlaceholder } from "../../../telement/media/VoiceMessagePlaceholder";
 import { getPlaybackSpeed, watchPlaybackSpeed } from "../../../telement/media/playbackSpeed";
 import { MessagePlayer } from "../../../telement/player/MessagePlayer";
 
 export default class MVoiceMessageBody extends MAudioBody {
-    public static contextType = RoomContext;
-    declare public context: React.ContextType<typeof RoomContext>;
-
     private stopWatchingSpeed?: () => void;
 
     public componentDidMount(): Promise<void> {

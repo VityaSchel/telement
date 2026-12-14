@@ -994,18 +994,14 @@ describe("EventListSummary", function () {
 
         const summaryFor = (event: MatrixEvent): string => {
             const { container } = renderComponent({
+                layout: Layout.Group,
                 events: [event],
                 children: generateTiles([event]),
                 summaryLength: 1,
                 avatarsMaxLength: 5,
                 threshold: 1,
             });
-            const summary = container.querySelector(".mx_GenericEventListSummary_summary")!;
-            // Without the toggle that ends the summary's text in bubbles
-            return [...summary.childNodes]
-                .filter((node) => !(node instanceof Element && node.matches(".mx_GenericEventListSummary_toggle")))
-                .map((node) => node.textContent)
-                .join("");
+            return container.querySelector(".mx_GenericEventListSummary_summary")!.textContent!;
         };
 
         it("treats an explicit null avatar_url the same as an absent one", () => {

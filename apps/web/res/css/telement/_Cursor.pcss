@@ -6,17 +6,9 @@ Please see LICENSE files in the repository root for full details.
 */
 
 /*
-Telement's cursors, set once for the whole app instead of in hundreds of component rules: the arrow on every control,
-the I-beam where text can be typed or selected, the pointing hand only on links inside messages, and not-allowed on
-disabled controls.
-
-This stylesheet sits in the app-web layer, so its important declarations override the normal cursor rules of Element,
-Compound and the shared components whatever their specificity. The selectors are wrapped in :where() so that, among
-these rules, the later one wins. Elements that are not controls keep their own cursor (resize handles, draggable
-areas, maps).
-
-The left panel's separator shows its own resize cursor (SeparatorView), so these rules need no exception for it: a
-condition on the whole page here would restyle every control each time the separator is hovered or dragged.
+The app's cursors (TELEMENT.md, "Cursors"): the arrow on controls, the I-beam on text, the hand only on links in
+messages, not-allowed on disabled controls. !important beats every normal cursor rule; :where() keeps these rules
+equal, so the later one wins. Other elements keep their own cursor.
 */
 /* Controls, what they contain, and the tooltips that hover over them. */
 :where(

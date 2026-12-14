@@ -10,37 +10,12 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import os from "node:os";
 import path from "node:path";
 
-import {
-    TelegramBridge,
-    telegramCredentials,
-    TelegramSession,
-    toCommand,
-    type TelegramEvent,
-} from "./telegramSession.js";
+import { TelegramBridge, TelegramSession, toCommand, type TelegramEvent } from "./telegramSession.js";
 
 const describeOnPosix = process.platform === "win32" ? describe.skip : describe;
 const HASH = "0123456789abcdef0123456789abcdef";
 /** Starting Node for the fake helper can take a few seconds on a busy machine. */
 const WAIT = { timeout: 10_000 };
-
-describe("telegramCredentials", () => {
-    it("reads the API ID and hash from the config", () => {
-        expect(telegramCredentials({ telegram_api_id: 12345, telegram_api_hash: HASH })).toEqual({
-            apiId: 12345,
-            apiHash: HASH,
-        });
-        expect(telegramCredentials({ telegram_api_id: "12345", telegram_api_hash: HASH })?.apiId).toBe(12345);
-    });
-
-    it("has none without both or with malformed ones", () => {
-        expect(telegramCredentials({})).toBeNull();
-        expect(telegramCredentials(undefined)).toBeNull();
-        expect(telegramCredentials({ telegram_api_id: 12345 })).toBeNull();
-        expect(telegramCredentials({ telegram_api_id: 0, telegram_api_hash: HASH })).toBeNull();
-        expect(telegramCredentials({ telegram_api_id: "12x", telegram_api_hash: HASH })).toBeNull();
-        expect(telegramCredentials({ telegram_api_id: 12345, telegram_api_hash: "short" })).toBeNull();
-    });
-});
 
 describe("toCommand", () => {
     it("passes the commands the web app may send, with their fields only", () => {
@@ -172,6 +147,14 @@ describeOnPosix("TelegramSession", () => {
         expect(session.send({ cmd: "qr" })).toBe(false);
     });
 
+    it("deletes its folder at once when the app quits, and the helper still logs out", async () => {
+        const { session } = await started();
+        const dir = commands()[0].dir as string;
+        await session.end({ quitting: true });
+        expect(existsSync(dir)).toBe(false);
+        await vi.waitFor(() => expect(commands().at(-1)).toEqual({ cmd: "logout" }), WAIT);
+    });
+
     it("tells the web app when the helper stops by itself", async () => {
         const { session, events } = await started();
         session.send({ cmd: "crash" });
@@ -191,6 +174,15 @@ describeOnPosix("TelegramSession", () => {
         await vi.waitFor(() => expect(events).toContainEqual({ event: "ready" }), WAIT);
         expect(bridge.send({ cmd: "logout" })).toBe(false);
         expect(bridge.send({ cmd: "qr" })).toBe(true);
+        const firstDir = commands()[0].dir as string;
+
+        expect(await bridge.start("1", "en", (event) => events.push(event))).toBe("available");
+        expect(commands().slice(0, 3)).toEqual([
+            expect.objectContaining({ cmd: "start" }),
+            { cmd: "qr" },
+            { cmd: "logout" },
+        ]);
+        expect(existsSync(firstDir)).toBe(false);
         await bridge.end();
         expect(bridge.send({ cmd: "qr" })).toBe(false);
         expect(await bridge.take("file", "1")).toBeNull();

@@ -23,8 +23,10 @@ import { createVideoNoteContent, withUploadedFiles } from "./createVideoNoteCont
 import { addVideoNoteEcho, VideoNoteUpload } from "./VideoNoteUpload";
 import { type VideoNoteRecording } from "./VideoNoteRecorder";
 
+/** What {@link sendVideoNote} sends, and where. */
 export interface SendVideoNoteOptions {
     client: MatrixClient;
+    /** The room to send to, a direct message not created yet included. */
     room: Room;
     recording: VideoNoteRecording;
     /**

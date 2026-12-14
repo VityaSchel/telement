@@ -16,7 +16,7 @@ import { RoomListSearch } from "./RoomListSearch";
 import { MetaSpace } from "../../../../stores/spaces";
 import { shouldShowComponent } from "../../../../customisations/helpers/UIComponents";
 import { SDKContextClass } from "../../../../contexts/SDKContextClass.ts";
-import { ChatListSearchViewModel } from "../../../../viewmodels/room-list/ChatListSearchViewModel";
+import { ChatListSearchViewModel } from "../../../../viewmodels/telement/room-list/ChatListSearchViewModel";
 
 vi.mock("../../../../customisations/helpers/UIComponents", () => ({
     shouldShowComponent: vi.fn(),

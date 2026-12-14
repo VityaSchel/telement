@@ -494,8 +494,6 @@ export const KEYBOARD_SHORTCUTS: IKeyboardShortcuts = {
         },
         displayName: _td("keyboard|upload_file"),
     },
-    // Telement: Ctrl+Alt+V, or Cmd+Option+V on macOS, which types nothing there while Option+V types "√"; Alt+V alone
-    // opens the desktop app's View menu on Windows and Linux, and Ctrl/Cmd+Shift+V pastes as plain text
     // Telement: as in Telegram for macOS, ⌘F always searches the chat, which Element did only with a setting on
     [KeyBindingAction.SearchInRoom]: {
         default: {
@@ -512,6 +510,8 @@ export const KEYBOARD_SHORTCUTS: IKeyboardShortcuts = {
         },
         displayName: _td("telement|keyboard|search_all_chats"),
     },
+    // Telement: Ctrl+Alt+V, or Cmd+Option+V on macOS, as Option+V types "√", Alt+V opens Desktop's View menu on
+    // Windows and Linux, and Ctrl/Cmd+Shift+V pastes as plain text
     [KeyBindingAction.SwitchRecordMode]: {
         default: {
             ctrlOrCmdKey: true,

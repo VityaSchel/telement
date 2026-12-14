@@ -13,6 +13,7 @@ import { describe, it, vi, expect } from "vitest";
 
 import * as stories from "./PillInput.stories";
 import { PillInput } from "./PillInput";
+import { tokenColor } from "../../../test/utils/styles";
 
 const { Default, NoChild } = composeStories(stories);
 
@@ -25,10 +26,7 @@ describe("PillInput", () => {
     it("turns its border Compound's focus blue while focused, as every text field does", async () => {
         const { container } = render(<NoChild />);
         const field = container.firstElementChild as HTMLElement;
-        const probe = document.createElement("span");
-        probe.style.color = "var(--cpd-color-border-focused)";
-        container.append(probe);
-        const focusBlue = getComputedStyle(probe).color;
+        const focusBlue = tokenColor("--cpd-color-border-focused", container);
 
         await userEvent.click(screen.getByRole("textbox"));
 

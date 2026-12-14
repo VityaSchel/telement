@@ -13,36 +13,15 @@
 .mx_ThreadsActivityCentreButton {
     margin: 18px auto auto auto;
 
+    @mixin spacePanelActionButton;
+
     &.expanded {
         /**
          * override compound default background color when hovered
          * should disappear when the space panel will be migrated to compound
          */
         background-color: transparent !important;
-
-        /* A row like the space buttons' highlight: 40px tall, in the panel's gutter and 4px from its end, with the icon
-           centered on the space avatars, 8px from the row's start as from its top and bottom. The focus ring is inside
-           the row, so inside the panel. */
-        margin-left: var(--gutterSize);
-        margin-right: var(--cpd-space-1x);
         width: 100%;
-        block-size: var(--cpd-space-10x);
-        padding: var(--cpd-space-2x);
-        border-radius: var(--tl-radius-row);
-
-        &:focus-visible {
-            outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
-            outline-offset: calc(-1 * var(--cpd-border-width-2));
-        }
-
-        /* Telement: the row is filled as the space rows are when hovered, and with the pressed fill when pressed */
-        &:hover {
-            background-color: var(--cpd-color-bg-action-tertiary-hovered) !important;
-        }
-
-        &:active {
-            background-color: var(--cpd-color-bg-action-secondary-pressed) !important;
-        }
 
         /**
          * modify internal css of the compound component
@@ -74,21 +53,6 @@
     }
 
     &:not(.expanded) {
-        /* The 40px of the space buttons' selection ring: padding grows the circle around the 24px icon and its dot */
-        inline-size: var(--cpd-space-10x);
-        block-size: var(--cpd-space-10x);
-        padding: var(--cpd-space-2x);
-
-        /* The space buttons' hover gray, and the pressed fill when pressed */
-        &:hover {
-            /* !important override compound */
-            background-color: var(--cpd-color-bg-action-tertiary-hovered) !important;
-        }
-
-        &:active {
-            background-color: var(--cpd-color-bg-action-secondary-pressed) !important;
-        }
-
         &:hover,
         &:hover .mx_ThreadsActivityCentreButton_Icon {
             fill: $primary-content;
@@ -143,34 +107,8 @@
                 outline-offset: var(--cpd-border-width-1);
             }
 
-            @media (hover) {
-                &:hover {
-                    border-color: var(--cpd-color-border-interactive-primary);
-                    background-color: var(--cpd-color-bg-subtle-primary);
-                }
-            }
-
-            &:active {
-                background-color: var(--tl-color-bg-subtle-pressed);
-            }
-
-            /* The selected chip takes the primary button's fills, hovered and pressed too */
             &[aria-selected="true"] {
-                border-color: var(--cpd-color-bg-action-primary-rest);
-                background-color: var(--cpd-color-bg-action-primary-rest);
-                color: var(--cpd-color-text-on-solid-primary);
-
-                @media (hover) {
-                    &:hover {
-                        border-color: var(--cpd-color-bg-action-primary-hovered);
-                        background-color: var(--cpd-color-bg-action-primary-hovered);
-                    }
-                }
-
-                &:active {
-                    border-color: var(--cpd-color-bg-action-primary-pressed);
-                    background-color: var(--cpd-color-bg-action-primary-pressed);
-                }
+                @mixin filterChipSelected;
             }
         }
     }
@@ -195,10 +133,8 @@
             display: flex;
             align-items: center;
             gap: var(--cpd-space-3x);
-            /* Inset rows, as in the other menus: the highlight 4px from the menu's edge, rounded concentrically with its
-               corners, and the avatar 12px inside it, on the tabs' 16px content edge. A row focused with the keyboard
-               is highlighted as on hover, with the focus ring inside the highlight. A button doesn't stretch to its
-               container's width by itself. */
+            /* Inset menu rows: the highlight 4px from the menu's edge, the avatar on the tabs' 16px edge. A button
+               doesn't stretch to its container by itself. */
             inline-size: calc(100% - 2 * var(--tl-inset-menu));
             margin-inline: var(--tl-inset-menu);
             padding: var(--cpd-space-3x);

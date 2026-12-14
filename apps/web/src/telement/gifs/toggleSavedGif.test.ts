@@ -8,11 +8,12 @@ Please see LICENSE files in the repository root for full details.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EventType, type MatrixClient, MatrixEvent } from "matrix-js-sdk/src/matrix";
 
-import { showStickerToast } from "../stickers/stickerToast";
-import { MAX_SAVED_GIFS, SAVED_GIFS_EVENT_TYPE, type SavedGif } from "./savedGifs";
+import { showShortToast } from "../toast/showShortToast";
+import { accountDataClient } from "../../test/telement/accountDataClient";
+import { MAX_SAVED_GIFS, SAVED_GIFS_EVENT_TYPE } from "./savedGifs";
 import { toggleSavedGif } from "./toggleSavedGif";
 
-vi.mock("../stickers/stickerToast", () => ({ showStickerToast: vi.fn() }));
+vi.mock("../toast/showShortToast", () => ({ showShortToast: vi.fn() }));
 
 const INFO = { mimetype: "image/gif", size: 900, w: 480, h: 270 };
 const gifMessage = new MatrixEvent({
@@ -23,21 +24,11 @@ const gifMessage = new MatrixEvent({
 describe("toggleSavedGif", () => {
     let accountData: Map<string, MatrixEvent>;
     let client: MatrixClient;
-
-    const setList = (gifs: SavedGif[]): void => {
-        accountData.set(SAVED_GIFS_EVENT_TYPE, new MatrixEvent({ type: SAVED_GIFS_EVENT_TYPE, content: { gifs } }));
-    };
+    let setContent: (type: string, content: object) => void;
 
     beforeEach(() => {
-        vi.mocked(showStickerToast).mockClear();
-        accountData = new Map();
-        client = {
-            getAccountData: (type: string) => accountData.get(type),
-            setAccountData: vi.fn(async (_type: string, content: { gifs: SavedGif[] }) => {
-                setList(content.gifs);
-                return {};
-            }),
-        } as unknown as MatrixClient;
+        vi.mocked(showShortToast).mockClear();
+        ({ client, accountData, setContent } = accountDataClient());
     });
 
     it("saves a GIF from a chat, then removes it, saying so each time", async () => {
@@ -45,25 +36,25 @@ describe("toggleSavedGif", () => {
         expect(accountData.get(SAVED_GIFS_EVENT_TYPE)?.getContent().gifs).toEqual([
             { url: "mxc://example.org/gif", body: "GIF", info: INFO },
         ]);
-        expect(showStickerToast).toHaveBeenLastCalledWith("GIF saved");
+        expect(showShortToast).toHaveBeenLastCalledWith("GIF saved");
 
         await toggleSavedGif(client, gifMessage);
         expect(accountData.get(SAVED_GIFS_EVENT_TYPE)?.getContent().gifs).toEqual([]);
-        expect(showStickerToast).toHaveBeenLastCalledWith("GIF removed");
+        expect(showShortToast).toHaveBeenLastCalledWith("GIF removed");
     });
 
     it("says when the oldest GIF made room", async () => {
-        setList(
-            Array.from({ length: MAX_SAVED_GIFS }, (_, index) => ({
+        setContent(SAVED_GIFS_EVENT_TYPE, {
+            gifs: Array.from({ length: MAX_SAVED_GIFS }, (_, index) => ({
                 url: `mxc://example.org/${index}`,
                 body: "GIF",
                 info: { ...INFO, size: index },
             })),
-        );
+        });
 
         await toggleSavedGif(client, gifMessage);
 
-        expect(showStickerToast).toHaveBeenLastCalledWith("GIF saved in place of the oldest one");
+        expect(showShortToast).toHaveBeenLastCalledWith("GIF saved in place of the oldest one");
     });
 
     it("says when the GIF couldn't be saved", async () => {
@@ -71,6 +62,6 @@ describe("toggleSavedGif", () => {
 
         await toggleSavedGif(client, gifMessage);
 
-        expect(showStickerToast).toHaveBeenLastCalledWith("Couldn't save the GIF");
+        expect(showShortToast).toHaveBeenLastCalledWith("Couldn't save the GIF");
     });
 });

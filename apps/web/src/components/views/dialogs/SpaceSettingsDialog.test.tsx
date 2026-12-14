@@ -10,8 +10,9 @@ Please see LICENSE files in the repository root for full details.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { fireEvent, render, screen } from "test-utils-rtl";
-import { type MatrixClient, type Room } from "matrix-js-sdk/src/matrix";
+import { fireEvent, render, screen, waitFor } from "test-utils-rtl";
+import userEvent from "@testing-library/user-event";
+import { EventType, type MatrixClient, type Room } from "matrix-js-sdk/src/matrix";
 import { LockIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 import { createTestClient, mkStubRoom } from "test-utils";
 
@@ -112,6 +113,42 @@ describe("<SpaceSettingsDialog />", () => {
                     .getByRole("textbox", { name: "Name" })
                     .closest(".mx_RoomProfileSettings_profile > .mx_RoomProfileSettings_profile_controls:last-child"),
             ).not.toBeNull();
+        });
+
+        it("saves a new name when Enter is pressed in the Name field", async () => {
+            const user = userEvent.setup();
+            renderDialog();
+            const nameField = screen.getByRole("textbox", { name: "Name" });
+
+            await user.clear(nameField);
+            await user.type(nameField, "Studio 2{Enter}");
+
+            expect(client.setRoomName).toHaveBeenCalledWith(space.roomId, "Studio 2");
+        });
+
+        it("saves nothing when Enter is pressed in the Name field with nothing changed", async () => {
+            const user = userEvent.setup();
+            renderDialog();
+
+            await user.type(screen.getByRole("textbox", { name: "Name" }), "{Enter}");
+
+            expect(client.setRoomName).not.toHaveBeenCalled();
+            expect(client.setRoomTopic).not.toHaveBeenCalled();
+            expect(client.sendStateEvent).not.toHaveBeenCalled();
+        });
+
+        it("removes the avatar on Save once it is removed through the avatar menu", async () => {
+            const user = userEvent.setup();
+            space.getMxcAvatarUrl = () => "mxc://server/avatar";
+            renderDialog();
+
+            await user.click(screen.getByRole("button", { name: "Open avatar menu" }));
+            await user.click(screen.getByRole("menuitem", { name: "Remove" }));
+            await user.click(screen.getByRole("button", { name: /Save changes/i }));
+
+            await waitFor(() =>
+                expect(client.sendStateEvent).toHaveBeenCalledWith(space.roomId, EventType.RoomAvatar, {}, ""),
+            );
         });
     });
 });

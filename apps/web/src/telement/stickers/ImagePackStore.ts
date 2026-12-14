@@ -19,6 +19,8 @@ import {
 } from "matrix-js-sdk/src/matrix";
 
 import SettingsStore from "../../settings/SettingsStore";
+import { calculateRoomVia } from "../../utils/permalinks/Permalinks";
+import { isRecord, mxcUrl, stringList } from "../json";
 import {
     BRIDGED_STICKER_FIELD,
     type ImagePackContent,
@@ -27,11 +29,11 @@ import {
     ImageSourcePacksField,
     LEGACY_USER_PACK_EVENT_TYPE,
     PACK_SNAPSHOT_FIELD,
+    type PackSnapshotReference,
 } from "./imagePackEvents";
 import { type EnabledPackRef, enabledPackRefs, readEnabledRooms } from "./enabledPacks";
 import { findOwnPackRooms, isReferenceablePackRoom } from "./imagePackRoom";
 import { buildPackLink } from "./packLink";
-import { packRoomVia } from "./packRoomVia";
 import type { PackSnapshot } from "./packSnapshot";
 import {
     FAVORITE_STICKERS_EVENT_TYPE,
@@ -45,7 +47,7 @@ import {
     type PackImage,
     type ParsedImagePack,
     parseImagePackEvent,
-    pickPackCopy,
+    currentPackEvent,
 } from "./parseImagePack";
 import { stickerImageUrl } from "./stickerAnimation";
 
@@ -104,7 +106,7 @@ export interface ImagePack {
     /** For the user's copy of a pack from elsewhere, the pack it was copied from. */
     copiedFrom?: ParsedImagePack["copiedFrom"];
     /** For a shared pack, its latest snapshot and the servers to join its room through. */
-    snapshot?: { url: string; via: string[] };
+    snapshot?: PackSnapshotReference;
     /** Its images offered as stickers, in order. */
     stickers: PackImage[];
     /** The content read, which an edit starts from so that other clients' keys stay. */
@@ -146,6 +148,7 @@ export type StickerPackLookup =
     | { kind: "link"; url: string }
     | { kind: "none" };
 
+/** What the store tells its listeners. */
 export enum ImagePackStoreEvent {
     Update = "update",
 }
@@ -176,10 +179,6 @@ export function imagePackKey(roomId: string, stateKey: string): string {
     return JSON.stringify([roomId, stateKey]);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function compareText(a: string, b: string): number {
     if (a === b) return 0;
     return a < b ? -1 : 1;
@@ -208,12 +207,13 @@ function readPackReference(content: IContent, url: string): StickerPackReference
         if (!isRecord(reference)) continue;
         const { room_id: roomId, state_key: stateKey, shortcode, via, [PACK_SNAPSHOT_FIELD]: snapshot } = reference;
         if (typeof roomId !== "string" || typeof stateKey !== "string") continue;
+        const snapshotUrl = mxcUrl(snapshot);
         return {
             roomId,
             stateKey,
             shortcode: typeof shortcode === "string" ? shortcode : undefined,
-            via: Array.isArray(via) ? via.filter((server): server is string => typeof server === "string") : [],
-            ...(typeof snapshot === "string" && snapshot.startsWith("mxc://") && { snapshot }),
+            via: stringList(via),
+            ...(snapshotUrl && { snapshot: snapshotUrl }),
         };
     }
     return null;
@@ -245,7 +245,6 @@ interface CachedPack {
 export class ImagePackStore extends TypedEventEmitter<ImagePackStoreEvent, ImagePackStoreEventHandlerMap> {
     private static readonly stores = new WeakMap<MatrixClient, ImagePackStore>();
 
-    private updates = 0;
     private ownRooms?: Room[];
     private readonly builtPacks = new Map<string, CachedPack>();
     private legacy?: { event: MatrixEvent; pack?: ImagePack };
@@ -285,14 +284,7 @@ export class ImagePackStore extends TypedEventEmitter<ImagePackStoreEvent, Image
     }
 
     /**
-     * Grows with every update the store tells of, so view models can tell whether anything changed.
-     */
-    public get version(): number {
-        return this.updates;
-    }
-
-    /**
-     * The user's own pack rooms, the oldest first. New packs go to the first.
+     * The user's own pack rooms, oldest first, shared packs' rooms included.
      */
     public getOwnPackRooms(): Room[] {
         this.ownRooms ??= findOwnPackRooms(this.client);
@@ -504,7 +496,7 @@ export class ImagePackStore extends TypedEventEmitter<ImagePackStoreEvent, Image
     public getPackLink(pack: ImagePack): string | undefined {
         if (!pack.roomId || !pack.snapshot || !this.isPackShared(pack)) return undefined;
         const room = this.readableRoom(pack.roomId);
-        const via = room ? packRoomVia(room) : pack.snapshot.via;
+        const via = room ? calculateRoomVia(room) : pack.snapshot.via;
         return buildPackLink({ roomId: pack.roomId, via, snapshot: pack.snapshot.url });
     }
 
@@ -537,10 +529,7 @@ export class ImagePackStore extends TypedEventEmitter<ImagePackStoreEvent, Image
     }
 
     private roomPack(room: Room, stateKey: string, source: ImagePackSource): ImagePack | undefined {
-        const event = pickPackCopy(
-            room.currentState.getStateEvents(ImagePackEventType.Stable, stateKey),
-            room.currentState.getStateEvents(ImagePackEventType.Unstable, stateKey),
-        );
+        const event = currentPackEvent(room, stateKey);
         const parsed = event && parseImagePackEvent(event);
         if (!event || !parsed) return undefined;
 
@@ -640,7 +629,6 @@ export class ImagePackStore extends TypedEventEmitter<ImagePackStoreEvent, Image
     }
 
     private emitUpdate(): void {
-        this.updates++;
         this.emit(ImagePackStoreEvent.Update);
     }
 
@@ -653,10 +641,7 @@ export class ImagePackStore extends TypedEventEmitter<ImagePackStoreEvent, Image
         if (type === EventType.RoomCreate) this.ownRooms = undefined;
         if (PACK_EVENT_TYPES.has(type) || type === EventType.SpaceParent || type === EventType.RoomCreate) {
             this.emitUpdate();
-        } else if (
-            (type === EventType.RoomName || type === EventType.RoomAvatar) &&
-            this.holdsPacks(event.getRoomId())
-        ) {
+        } else if (type === EventType.RoomAvatar && this.holdsPacks(event.getRoomId())) {
             this.emitUpdate();
         }
     };

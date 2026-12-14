@@ -96,10 +96,9 @@ const SpaceSettingsVisibilityTab: React.FC<IProps> = ({ matrixClient: cli, space
 
     let advancedSection;
     if (joinRule === JoinRule.Public) {
-        // Telement: straight in the card's form, so that the card hugs the row as its last row
+        // Telement: an accent text row as in Telegram, in a fragment so that the card hugs it as its last row
         advancedSection = (
             <>
-                {/* Telement: an accent text row, as Telegram's one-off actions */}
                 <ActionRowView
                     kind="accent"
                     data-testid="toggle-guest-access-btn"
@@ -144,9 +143,7 @@ const SpaceSettingsVisibilityTab: React.FC<IProps> = ({ matrixClient: cli, space
         evt.stopPropagation();
     };
 
-    // The dialog's title names the tab, so the section has no heading of its own. Previewing the space is about its
-    // history rather than who can join, so it is a group of its own under the join rules rather than a row after
-    // "Anyone", and the recommendation is part of its help.
+    // No heading: the dialog's title names the tab. Preview is about history, not who can join, so its own group.
     return (
         <SettingsTab>
             <SettingsSection>

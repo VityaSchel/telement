@@ -51,10 +51,9 @@ function Chevron({ expanded }: { expanded: ActionRowViewProps["aria-expanded"] }
 }
 
 /**
- * A settings row that does something, as Telegram for macOS draws Log Out, Delete Account or Clear Cache: a 44px row
- * of semibold text on the card's content edge rather than a button, red when it destroys something and in the accent
- * otherwise, with the row hover fill (the menus' red hover for a red row). A row in the text color, regular, with a
- * chevron opens a list or shows more under it.
+ * A settings row that does something, as Telegram for macOS draws Log Out or Clear Cache: a 44px row of text on the
+ * card's content edge rather than a drawn button, semibold unless it opens a list, with the row hover fill (the menus'
+ * red one for a red row).
  *
  * @example
  * ```tsx

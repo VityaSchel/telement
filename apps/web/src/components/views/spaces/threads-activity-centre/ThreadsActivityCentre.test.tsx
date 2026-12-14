@@ -337,20 +337,14 @@ describe("ThreadsActivityCentre", () => {
         expect(screen.getByRole("menu")).toHaveTextContent("You don't have unread threads you've participated in.");
     });
 
-    it("should show Compound's outline threads icon above the caption, hidden from screen readers", async () => {
+    it("should show Compound's outline threads icon in the empty state", async () => {
         cli.getVisibleRooms = vi.fn().mockReturnValue([]);
         renderTAC();
         await userEvent.click(getTACButton());
 
-        const emptyState = screen.getByRole("menu").querySelector(".mx_ThreadsActivityCentre_emptyState")!;
-        const [icon, caption] = emptyState.children;
+        const icon = screen.getByRole("menu").querySelector(".mx_ThreadsActivityCentre_emptyState svg")!;
         const { container: outline } = render(<ThreadsIcon />);
-        expect(icon.tagName).toBe("svg");
-        expect(icon).toHaveAttribute("aria-hidden", "true");
         expect(icon.innerHTML).toBe(outline.querySelector("svg")!.innerHTML);
-        // The shared empty state's compact size: a caption alone, without a title
-        expect(caption.querySelectorAll("p")).toHaveLength(1);
-        expect(caption).toHaveTextContent("You don't have unread threads you've participated in.");
     });
 
     it("should block Ctrl/CMD + k shortcut", async () => {

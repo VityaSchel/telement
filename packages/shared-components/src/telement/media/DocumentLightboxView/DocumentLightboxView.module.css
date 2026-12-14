@@ -65,51 +65,6 @@ Please see LICENSE files in the repository root for full details.
     padding-inline-start: var(--cpd-space-4x);
 }
 
-.avatar {
-    flex-shrink: 0;
-}
-
-.avatarButton {
-    display: flex;
-    flex-shrink: 0;
-    padding: 0;
-    border: none;
-    border-radius: 50%;
-    background: none;
-}
-
-.avatarButton:focus-visible {
-    outline: 2px solid var(--cpd-color-border-focused);
-    outline-offset: 2px;
-}
-
-.senderText {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-}
-
-.senderName {
-    overflow: hidden;
-    font: var(--cpd-font-body-md-semibold);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.date {
-    overflow: hidden;
-    color: var(--cpd-color-text-secondary);
-    font: var(--cpd-font-body-sm-regular);
-    text-decoration: none;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.date:hover,
-.date:focus-visible {
-    text-decoration: underline;
-}
-
 /* A long name takes two lines at most, which the bar has room for */
 .title {
     display: -webkit-box;

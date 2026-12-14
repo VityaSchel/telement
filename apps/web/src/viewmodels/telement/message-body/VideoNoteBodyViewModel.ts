@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import { logger } from "matrix-js-sdk/src/logger";
 import { type MatrixEvent } from "matrix-js-sdk/src/matrix";
-import { type MediaEventContent, type VideoInfo } from "matrix-js-sdk/src/types";
+import { type MediaEventContent } from "matrix-js-sdk/src/types";
 import {
     BaseViewModel,
     formatSeconds,
@@ -30,23 +30,24 @@ import {
 } from "../../../telement/video-notes/VideoNoteUpload";
 import {
     isPlayingVideoNote,
-    pauseVideoNotes,
     registerVideoNote,
     setPlayingVideoNote,
     type VideoNotePlayer,
 } from "../../../telement/video-notes/videoNotePlayback";
+import { getInfoDurationSeconds } from "../../../telement/media/getInfoDurationSeconds";
 import { MessagePlayer } from "../../../telement/player/MessagePlayer";
 import { type PlayableVideoNote } from "../../../telement/player/VideoNoteTrack";
 import { getPlaybackSpeed, watchPlaybackSpeed } from "../../../telement/media/playbackSpeed";
 
-/** Telegram's note in the chat, whatever the size of pictures. */
-export const VIDEO_NOTE_DIAMETER = 280;
+/** Diameter of a note in the chat, in pixels, whatever the size of pictures. */
+const VIDEO_NOTE_DIAMETER = 280;
 /** A note grows to this while it plays with sound, as in Telegram for iOS. */
-export const VIDEO_NOTE_PLAYING_DIAMETER = 360;
+const VIDEO_NOTE_PLAYING_DIAMETER = 360;
 
 /** The corner the last note floated in, which the next one floats in too. */
 let floatingCorner: VideoNoteCorner = VideoNoteCorner.TOP_RIGHT;
 
+/** Props for {@link VideoNoteBodyViewModel}. */
 export interface VideoNoteBodyViewModelProps {
     /**
      * Video note event being rendered.
@@ -57,8 +58,7 @@ export interface VideoNoteBodyViewModelProps {
      */
     mediaEventHelper?: MediaEventHelper;
     /**
-     * Telement: whether the view model destroys the helper as it goes, as one the player makes for a message no tile
-     * shows does.
+     * Whether disposing the view model destroys the helper, as one the player made for a message no tile shows.
      */
     ownsMediaEventHelper?: boolean;
     /**
@@ -123,13 +123,8 @@ interface InternalState {
 }
 
 /**
- * View model for a round video note (MSC4546) in the timeline.
- *
- * The note loops silently while it is on screen, when video messages may autoplay, or while it is hovered otherwise.
- * Clicking it plays it with sound from the start, growing it, at the speed voice messages play at, which the player's
- * speed menu sets, and only one note plays with sound at a time, pausing any other media; at its end, the
- * next voice or video message plays. Scrolled away while it plays, it floats in a corner of the chat. A note this
- * device is sending plays from memory, with its upload's progress.
+ * View model for a round video note (MSC4546) in the timeline: it loops silently on screen, plays with sound on click,
+ * and floats in a corner while it plays scrolled away.
  */
 export class VideoNoteBodyViewModel
     extends BaseViewModel<VideoNoteBodyViewSnapshot, VideoNoteBodyViewModelProps>
@@ -195,13 +190,6 @@ export class VideoNoteBodyViewModel
         return VideoNoteBodyViewModel.getDurationSeconds(this.props, this.state) ?? 0;
     }
 
-    /**
-     * Pauses the note that is playing with sound, so that other media, such as the video viewer, plays alone.
-     */
-    public static pausePlayingWithSound(): void {
-        pauseVideoNotes();
-    }
-
     private static canPlay(props: VideoNoteBodyViewModelProps): boolean {
         return !props.inhibitInteraction && !props.forExport;
     }
@@ -212,11 +200,7 @@ export class VideoNoteBodyViewModel
     }
 
     private static getDurationSeconds(props: VideoNoteBodyViewModelProps, state: InternalState): number | null {
-        const durationMs = props.mxEvent.getContent<MediaEventContent & { info?: VideoInfo }>().info?.duration;
-        if (typeof durationMs === "number" && durationMs > 0) {
-            return durationMs / 1000;
-        }
-        return state.loadedDurationSeconds;
+        return getInfoDurationSeconds(props.mxEvent) || state.loadedDurationSeconds;
     }
 
     private static computeSnapshot(
@@ -224,9 +208,9 @@ export class VideoNoteBodyViewModel
         state: InternalState,
         upload: VideoNoteUpload | null,
     ): VideoNoteBodyViewSnapshot {
-        const playing = state.playbackState !== VideoNotePlaybackState.PREVIEW;
+        const withSound = state.playbackState !== VideoNotePlaybackState.PREVIEW;
         const diameter = Math.min(
-            playing ? VIDEO_NOTE_PLAYING_DIAMETER : VIDEO_NOTE_DIAMETER,
+            withSound ? VIDEO_NOTE_PLAYING_DIAMETER : VIDEO_NOTE_DIAMETER,
             props.maxDiameter ?? Infinity,
         );
         const content = props.mxEvent.getContent<MediaEventContent>();
@@ -267,12 +251,12 @@ export class VideoNoteBodyViewModel
                 poster = state.decryptedThumbnailUrl ?? undefined;
             } else {
                 src = media.srcHttp ?? undefined;
-                poster = (media.hasThumbnail && media.thumbnailHttp) || undefined;
+                poster = media.thumbnailHttp || undefined;
             }
         }
 
         const durationSeconds = VideoNoteBodyViewModel.getDurationSeconds(props, state);
-        const shownSeconds = playing ? state.currentTimeSeconds : durationSeconds;
+        const shownSeconds = withSound ? state.currentTimeSeconds : durationSeconds;
 
         return {
             state: VideoNoteBodyViewState.READY,
@@ -283,7 +267,7 @@ export class VideoNoteBodyViewModel
             playbackState: state.playbackState,
             progress: durationSeconds ? Math.min(state.currentTimeSeconds / durationSeconds, 1) : 0,
             durationLabel: shownSeconds === null ? undefined : formatSeconds(shownSeconds, { minutesMinLength: 1 }),
-            playbackSpeed: playing ? state.playbackSpeed : undefined,
+            playbackSpeed: withSound ? state.playbackSpeed : undefined,
             toggleLabel:
                 state.playbackState === VideoNotePlaybackState.PLAYING
                     ? _t("telement|video_note|pause")
@@ -293,10 +277,10 @@ export class VideoNoteBodyViewModel
                     ? { progress: upload.progress, cancelLabel: _t("telement|video_note|cancel_upload") }
                     : undefined,
             floating:
-                playing && !state.inTimeline
+                withSound && !state.inTimeline
                     ? { corner: floatingCorner, stopLabel: _t("telement|video_note|stop") }
                     : undefined,
-            seek: playing ? (state.seek ?? undefined) : undefined,
+            seek: withSound ? (state.seek ?? undefined) : undefined,
         };
     }
 
@@ -327,7 +311,7 @@ export class VideoNoteBodyViewModel
     }
 
     private onUploadUpdate = (): void => {
-        if (this.upload?.state === "cancelled") this.stopPlaying();
+        if (this.upload?.state === "cancelled") this.stop();
         this.refresh();
     };
 
@@ -354,8 +338,7 @@ export class VideoNoteBodyViewModel
             const decryptedThumbnailUrl = await helper.thumbnailUrl.value;
             const decryptedUrl = needsVideo ? await helper.sourceUrl.value : this.state.decryptedUrl;
             if (!this.isCurrent(event, helper)) return;
-            this.state = { ...this.state, decryptedThumbnailUrl, decryptedUrl };
-            this.refresh();
+            this.updateState({ decryptedThumbnailUrl, decryptedUrl });
         } catch (error) {
             if (!this.isCurrent(event, helper)) return;
             logger.warn("Unable to decrypt video note: ", error);
@@ -383,7 +366,7 @@ export class VideoNoteBodyViewModel
     }
 
     private startPlaying(fromStart: boolean): void {
-        // Pauses everything else, the note playing with sound included, before this one claims the sound
+        // Pause other media, including another note playing with sound
         PlaybackManager.instance.pauseAllExcept();
         setPlayingVideoNote(this);
         this.updateState({
@@ -415,8 +398,7 @@ export class VideoNoteBodyViewModel
 
     public setEvent(mxEvent: MatrixEvent, mediaEventHelper?: MediaEventHelper): void {
         if (this.props.mxEvent === mxEvent && this.props.mediaEventHelper === mediaEventHelper) return;
-        // Telement: a tile showing the note the player plays again brings a helper of its own for the same message,
-        // which mustn't stop it
+        // A tile showing the player's note again brings its own helper for the same message; keep playing
         if (this.props.mxEvent === mxEvent && this.state.playbackState !== VideoNotePlaybackState.PREVIEW) return;
         const eventChanged = this.props.mxEvent !== mxEvent;
         this.props = { ...this.props, mxEvent, mediaEventHelper };
@@ -470,7 +452,7 @@ export class VideoNoteBodyViewModel
                 this.pause();
                 return;
             case VideoNotePlaybackState.PAUSED:
-                if (VideoNoteBodyViewModel.canPlay(this.props)) this.startPlaying(false);
+                this.resume();
                 return;
             case VideoNotePlaybackState.PREVIEW:
                 await this.playFromPreview();
@@ -528,7 +510,7 @@ export class VideoNoteBodyViewModel
 
     /** Plays the note with sound from the start, as the message before it ended. */
     public playFromStart(): Promise<void> {
-        if (this.state.playbackState !== VideoNotePlaybackState.PREVIEW) this.stopPlaying();
+        this.stop();
         return this.playFromPreview();
     }
 

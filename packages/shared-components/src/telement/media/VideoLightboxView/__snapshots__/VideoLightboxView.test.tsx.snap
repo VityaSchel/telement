@@ -20,12 +20,12 @@ exports[`VideoLightboxView > matches snapshot for buffering story 1`] = `
         >
           <button
             aria-label="View profile"
-            class="VideoLightboxView-module_avatarButton"
+            class="ViewerSender-module_avatarButton"
             type="button"
           >
             <span
               aria-label="@alice:example.org"
-              class="_avatar_va14e_8 VideoLightboxView-module_avatar"
+              class="_avatar_va14e_8 ViewerSender-module_avatar"
               data-color="3"
               data-type="round"
               role="img"
@@ -44,15 +44,15 @@ exports[`VideoLightboxView > matches snapshot for buffering story 1`] = `
             </span>
           </button>
           <div
-            class="VideoLightboxView-module_senderText"
+            class="ViewerSender-module_senderText"
           >
             <span
-              class="VideoLightboxView-module_senderName"
+              class="ViewerSender-module_senderName"
             >
               Alice
             </span>
             <a
-              class="VideoLightboxView-module_date"
+              class="ViewerSender-module_date"
               data-kind="primary"
               href="https://matrix.to/#/!room:example.org/$event"
             >
@@ -367,12 +367,12 @@ exports[`VideoLightboxView > matches snapshot for controls hidden story 1`] = `
         >
           <button
             aria-label="View profile"
-            class="VideoLightboxView-module_avatarButton"
+            class="ViewerSender-module_avatarButton"
             type="button"
           >
             <span
               aria-label="@alice:example.org"
-              class="_avatar_va14e_8 VideoLightboxView-module_avatar"
+              class="_avatar_va14e_8 ViewerSender-module_avatar"
               data-color="3"
               data-type="round"
               role="img"
@@ -391,15 +391,15 @@ exports[`VideoLightboxView > matches snapshot for controls hidden story 1`] = `
             </span>
           </button>
           <div
-            class="VideoLightboxView-module_senderText"
+            class="ViewerSender-module_senderText"
           >
             <span
-              class="VideoLightboxView-module_senderName"
+              class="ViewerSender-module_senderName"
             >
               Alice
             </span>
             <a
-              class="VideoLightboxView-module_date"
+              class="ViewerSender-module_date"
               data-kind="primary"
               href="https://matrix.to/#/!room:example.org/$event"
             >
@@ -689,12 +689,12 @@ exports[`VideoLightboxView > matches snapshot for error story 1`] = `
         >
           <button
             aria-label="View profile"
-            class="VideoLightboxView-module_avatarButton"
+            class="ViewerSender-module_avatarButton"
             type="button"
           >
             <span
               aria-label="@alice:example.org"
-              class="_avatar_va14e_8 VideoLightboxView-module_avatar"
+              class="_avatar_va14e_8 ViewerSender-module_avatar"
               data-color="3"
               data-type="round"
               role="img"
@@ -713,15 +713,15 @@ exports[`VideoLightboxView > matches snapshot for error story 1`] = `
             </span>
           </button>
           <div
-            class="VideoLightboxView-module_senderText"
+            class="ViewerSender-module_senderText"
           >
             <span
-              class="VideoLightboxView-module_senderName"
+              class="ViewerSender-module_senderName"
             >
               Alice
             </span>
             <a
-              class="VideoLightboxView-module_date"
+              class="ViewerSender-module_date"
               data-kind="primary"
               href="https://matrix.to/#/!room:example.org/$event"
             >
@@ -876,12 +876,12 @@ exports[`VideoLightboxView > matches snapshot for loading story 1`] = `
         >
           <button
             aria-label="View profile"
-            class="VideoLightboxView-module_avatarButton"
+            class="ViewerSender-module_avatarButton"
             type="button"
           >
             <span
               aria-label="@alice:example.org"
-              class="_avatar_va14e_8 VideoLightboxView-module_avatar"
+              class="_avatar_va14e_8 ViewerSender-module_avatar"
               data-color="3"
               data-type="round"
               role="img"
@@ -900,15 +900,15 @@ exports[`VideoLightboxView > matches snapshot for loading story 1`] = `
             </span>
           </button>
           <div
-            class="VideoLightboxView-module_senderText"
+            class="ViewerSender-module_senderText"
           >
             <span
-              class="VideoLightboxView-module_senderName"
+              class="ViewerSender-module_senderName"
             >
               Alice
             </span>
             <a
-              class="VideoLightboxView-module_date"
+              class="ViewerSender-module_date"
               data-kind="primary"
               href="https://matrix.to/#/!room:example.org/$event"
             >
@@ -1227,12 +1227,12 @@ exports[`VideoLightboxView > matches snapshot for narrow story 1`] = `
           >
             <button
               aria-label="View profile"
-              class="VideoLightboxView-module_avatarButton"
+              class="ViewerSender-module_avatarButton"
               type="button"
             >
               <span
                 aria-label="@alice:example.org"
-                class="_avatar_va14e_8 VideoLightboxView-module_avatar"
+                class="_avatar_va14e_8 ViewerSender-module_avatar"
                 data-color="3"
                 data-type="round"
                 role="img"
@@ -1251,15 +1251,15 @@ exports[`VideoLightboxView > matches snapshot for narrow story 1`] = `
               </span>
             </button>
             <div
-              class="VideoLightboxView-module_senderText"
+              class="ViewerSender-module_senderText"
             >
               <span
-                class="VideoLightboxView-module_senderName"
+                class="ViewerSender-module_senderName"
               >
                 Alice Wonderland-Liddell of Oxford
               </span>
               <a
-                class="VideoLightboxView-module_date"
+                class="ViewerSender-module_date"
                 data-kind="primary"
                 href="https://matrix.to/#/!room:example.org/$event"
               >
@@ -1550,12 +1550,12 @@ exports[`VideoLightboxView > matches snapshot for paused story 1`] = `
         >
           <button
             aria-label="View profile"
-            class="VideoLightboxView-module_avatarButton"
+            class="ViewerSender-module_avatarButton"
             type="button"
           >
             <span
               aria-label="@alice:example.org"
-              class="_avatar_va14e_8 VideoLightboxView-module_avatar"
+              class="_avatar_va14e_8 ViewerSender-module_avatar"
               data-color="3"
               data-type="round"
               role="img"
@@ -1574,15 +1574,15 @@ exports[`VideoLightboxView > matches snapshot for paused story 1`] = `
             </span>
           </button>
           <div
-            class="VideoLightboxView-module_senderText"
+            class="ViewerSender-module_senderText"
           >
             <span
-              class="VideoLightboxView-module_senderName"
+              class="ViewerSender-module_senderName"
             >
               Alice
             </span>
             <a
-              class="VideoLightboxView-module_date"
+              class="ViewerSender-module_date"
               data-kind="primary"
               href="https://matrix.to/#/!room:example.org/$event"
             >
@@ -1872,12 +1872,12 @@ exports[`VideoLightboxView > matches snapshot for playing story 1`] = `
         >
           <button
             aria-label="View profile"
-            class="VideoLightboxView-module_avatarButton"
+            class="ViewerSender-module_avatarButton"
             type="button"
           >
             <span
               aria-label="@alice:example.org"
-              class="_avatar_va14e_8 VideoLightboxView-module_avatar"
+              class="_avatar_va14e_8 ViewerSender-module_avatar"
               data-color="3"
               data-type="round"
               role="img"
@@ -1896,15 +1896,15 @@ exports[`VideoLightboxView > matches snapshot for playing story 1`] = `
             </span>
           </button>
           <div
-            class="VideoLightboxView-module_senderText"
+            class="ViewerSender-module_senderText"
           >
             <span
-              class="VideoLightboxView-module_senderName"
+              class="ViewerSender-module_senderName"
             >
               Alice
             </span>
             <a
-              class="VideoLightboxView-module_date"
+              class="ViewerSender-module_date"
               data-kind="primary"
               href="https://matrix.to/#/!room:example.org/$event"
             >
@@ -2194,12 +2194,12 @@ exports[`VideoLightboxView > matches snapshot for speed menu open story 1`] = `
         >
           <button
             aria-label="View profile"
-            class="VideoLightboxView-module_avatarButton"
+            class="ViewerSender-module_avatarButton"
             type="button"
           >
             <span
               aria-label="@alice:example.org"
-              class="_avatar_va14e_8 VideoLightboxView-module_avatar"
+              class="_avatar_va14e_8 ViewerSender-module_avatar"
               data-color="3"
               data-type="round"
               role="img"
@@ -2218,15 +2218,15 @@ exports[`VideoLightboxView > matches snapshot for speed menu open story 1`] = `
             </span>
           </button>
           <div
-            class="VideoLightboxView-module_senderText"
+            class="ViewerSender-module_senderText"
           >
             <span
-              class="VideoLightboxView-module_senderName"
+              class="ViewerSender-module_senderName"
             >
               Alice
             </span>
             <a
-              class="VideoLightboxView-module_date"
+              class="ViewerSender-module_date"
               data-kind="primary"
               href="https://matrix.to/#/!room:example.org/$event"
             >

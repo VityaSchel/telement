@@ -11,11 +11,12 @@ import React, { type JSX, type ReactElement } from "react";
 
 import SdkConfig from "../../../SdkConfig";
 import { _t } from "../../../languageHandler";
+import { TELEMENT_SOURCE_URL } from "../../../telement/sourceUrl";
 
 const AuthFooter = (): ReactElement => {
     const brandingConfig = SdkConfig.getObject("branding");
     const links = brandingConfig?.get("auth_footer_links") ?? [
-        { text: _t("telement|auth_footer|source_code"), url: "https://git.hloth.dev/valegram/telement" },
+        { text: _t("telement|auth_footer|source_code"), url: TELEMENT_SOURCE_URL },
     ];
 
     const authFooterLinks: JSX.Element[] = [];

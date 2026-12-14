@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import { describe, expect, it } from "vitest";
 
-import { fitWithin, stickerDisplaySize, stickerFileSize, stickerTimelineSize } from "./stickerSize";
+import { stickerDisplaySize, stickerFileSize, stickerTimelineSize } from "./stickerSize";
 
 describe("stickerDisplaySize", () => {
     it.each([
@@ -32,13 +32,6 @@ describe("stickerFileSize", () => {
         [5000, 1, { width: 512, height: 1 }],
     ])("scales a still %d×%d image to 512 on its longest side", (width, height, size) => {
         expect(stickerFileSize(width, height)).toEqual(size);
-    });
-});
-
-describe("fitWithin", () => {
-    it("shrinks an image to fit, and never enlarges one", () => {
-        expect(fitWithin(512, 256, 256)).toEqual({ width: 256, height: 128 });
-        expect(fitWithin(100, 50, 256)).toEqual({ width: 100, height: 50 });
     });
 });
 

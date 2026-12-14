@@ -98,13 +98,7 @@ Please see LICENSE files in the repository root for full details.
         align-items: center;
         margin-top: var(--cpd-space-4x);
 
-        /* For enhanced visibility under contrast control. Only there, where a transparent outline is drawn: elsewhere
-           it would take the place of the focus ring. */
-        @media (forced-colors: active) {
-            &:not(:focus-visible) {
-                outline: 1px solid transparent;
-            }
-        }
+        @mixin forcedColorsOutline;
 
         :first-child {
             flex-shrink: 0;

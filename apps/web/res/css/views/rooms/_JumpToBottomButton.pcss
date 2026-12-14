@@ -18,13 +18,9 @@ Please see LICENSE files in the repository root for full details.
     text-align: center;
 }
 
-/*
- * Like the room list's unread counter: 20px tall at the default font size, with the digits trimmed to their cap height
- * and padded by a whole number of pixels on every side, so that they sit in its middle, one digit makes a circle and
- * more make a pill. Its middle is on the middle of the button's bottom edge.
- */
+/* The room list's unread counter, centered on the button's bottom edge */
 .mx_JumpToBottomButton_badge {
-    --badge-inset: round(calc((1.25rem - 1cap) / 2), 1px);
+    --badge-inset: var(--tl-counter-inset);
 
     position: absolute;
     inset-block-start: var(--tl-control-size);
@@ -52,6 +48,7 @@ Please see LICENSE files in the repository root for full details.
     background-color: var(--cpd-color-icon-secondary);
 }
 
+/* Telement: UnreadMentionsButtonView.module.css (.button) copies this button, so change them together */
 .mx_JumpToBottomButton_scrollDown {
     position: relative;
     /* Centers the chevron inside the border, which a padded icon as large as the button can't */

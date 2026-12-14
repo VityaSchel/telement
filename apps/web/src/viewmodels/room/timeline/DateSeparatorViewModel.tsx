@@ -118,7 +118,7 @@ export class DateSeparatorViewModel
 
     /**
      * The label of a separator before the day of `props.ts`: "Today", "Yesterday", a weekday within the week, or the
-     * date. Also used by the timeline's floating date pill.
+     * date.
      */
     public static computeLabel(
         props: Pick<DateSeparatorViewModelProps, "ts" | "forExport">,

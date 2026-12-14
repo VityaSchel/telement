@@ -41,8 +41,8 @@ export interface NotificationDecorationData {
     /** Notification count */
     count: number;
     /**
-     * Whether notifications are muted, which makes the unread counter grey, like Telegram's. The activity dot is grey
-     * already, so a bell follows it instead.
+     * Whether notifications are muted, which makes the unread counter gray. The activity dot is gray already, so a bell
+     * follows it instead.
      */
     muted: boolean;
     /** Optional call type indicator */
@@ -92,7 +92,6 @@ export const NotificationDecoration: React.FC<NotificationDecorationProps> = ({
                 <VoiceCallSolidIcon width="20px" height="20px" fill="var(--cpd-color-icon-accent-primary)" />
             )}
             {invited && <EmailSolidIcon width="20px" height="20px" fill="var(--cpd-color-icon-accent-primary)" />}
-            {/* Like Telegram's, the @ is a badge of the counter's shape and color */}
             {isMention && (
                 <span className={styles.mention} data-badge={true}>
                     <MentionIcon width="14px" height="14px" />

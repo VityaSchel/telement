@@ -19,7 +19,6 @@ export function ChatWallpaperPanel(): JSX.Element {
         <SettingsSubsection
             heading={_t("telement|settings|chat_wallpaper")}
             description={_t("telement|settings|chat_wallpaper_description")}
-            data-testid="chatWallpaperPanel"
         >
             <ChatWallpaperPickerView vm={vm} />
         </SettingsSubsection>

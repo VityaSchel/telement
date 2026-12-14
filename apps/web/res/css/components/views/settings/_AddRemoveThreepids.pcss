@@ -13,24 +13,17 @@ Please see LICENSE files in the repository root for full details.
  * tab sensibly and before I can refactor these components.
  */
 
-/* Telement: the addresses and what adds one are a list of settings rows, one after another (ValueRowList), with no gaps
+/* Telement: the addresses and what adds one are a list of settings rows, one after another (SettingsRowList), with no gaps
    nor lines between them, the forms between rows 16px apart from what is around them */
+/* 44px, and 52px with a second line, as the settings' other rows (SettingsRow.module.css) */
 .mx_AddRemoveThreepids_row {
-    display: flex;
-    align-items: center;
-    gap: var(--cpd-space-3x);
-    box-sizing: border-box;
-    /* 44px, and 52px with a second line, as the settings' other rows (SettingsRow.module.css) */
-    min-block-size: calc(var(--tl-control-size) + var(--cpd-space-2x));
-    padding-block: var(--cpd-space-1x);
+    @mixin settingsRow;
 }
 
 .mx_AddRemoveThreepids_row_text {
+    @mixin settingsRowText;
     display: flex;
-    flex: 1;
     flex-direction: column;
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
 }
 
 .mx_AddRemoveThreepids_row:has(.mx_AddRemoveThreepids_row_description) {

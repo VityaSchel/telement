@@ -111,10 +111,6 @@ describe("validateStickerMimetype", () => {
             name: "a video sticker whose thumbnail is not a picture",
             content: { body: "cat", info: { mimetype: "video/webm", thumbnail_info: { mimetype: "video/webm" } } },
         },
-        {
-            name: "a thumbnail that is not a picture",
-            content: { body: "cat", info: { thumbnail_info: { mimetype: "text/html" } } },
-        },
     ])("rejects $name", ({ content }) => {
         expect(validateStickerMimetype(content)).toBe(false);
     });

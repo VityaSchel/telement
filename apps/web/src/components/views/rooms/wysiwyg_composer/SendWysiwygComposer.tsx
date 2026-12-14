@@ -13,7 +13,6 @@ import { useWysiwygSendActionHandler } from "./hooks/useWysiwygSendActionHandler
 import { WysiwygComposer } from "./components/WysiwygComposer";
 import { PlainTextComposer } from "./components/PlainTextComposer";
 import { type ComposerFunctions } from "./types";
-import { type MenuProps } from "../../../structures/ContextMenu";
 import { ComposerContext, getDefaultContextValue } from "./ComposerContext";
 
 interface ContentProps {
@@ -34,16 +33,11 @@ export interface SendWysiwygComposerProps {
     disabled?: boolean;
     onChange: (content: string) => void;
     onSend: () => void;
-    menuPosition: MenuProps;
     eventRelation?: IEventRelation;
 }
 
 // Default needed for React.lazy
-export default function SendWysiwygComposer({
-    isRichTextEnabled,
-    menuPosition,
-    ...props
-}: SendWysiwygComposerProps): JSX.Element {
+export default function SendWysiwygComposer({ isRichTextEnabled, ...props }: SendWysiwygComposerProps): JSX.Element {
     const Composer = isRichTextEnabled ? WysiwygComposer : PlainTextComposer;
     const defaultContextValue = useMemo(
         () => getDefaultContextValue({ eventRelation: props.eventRelation }),

@@ -33,6 +33,7 @@ import Modal from "../../../../../Modal";
 import { OwnAccount } from "../../../../../telement/settings/OwnAccount";
 import { OwnProfileStore } from "../../../../../stores/OwnProfileStore";
 import { UPDATE_EVENT } from "../../../../../stores/AsyncStore";
+import { hasModuleClass } from "../../../../../test/telement/moduleClass";
 
 let changePasswordOnError: (e: Error) => void;
 let changePasswordOnFinished: () => void;
@@ -231,7 +232,7 @@ describe("<AccountUserSettingsTab />", () => {
             render(getComponent());
 
             const row = screen.getByRole("button", { name: "Deactivate Account" });
-            expect(row.className).toMatch(/(^|\s)_critical_/);
+            expect(hasModuleClass(row, "critical")).toBe(true);
             expect(row.parentElement).toHaveClass("mx_SettingsSubsection_content");
             expect(row.parentElement!.children).toHaveLength(1);
             expect(screen.getAllByText("Deactivate Account")).toHaveLength(1);

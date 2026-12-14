@@ -27,7 +27,8 @@ interface ProfileHeaderViewModelProps {
 
 /**
  * View model of the header of the account's settings: the user's name, which a pencil turns into a field that saves it,
- * and their Matrix ID. The name follows the profile as it changes on this device or another, except while it is edited.
+ * and their Matrix ID. The name follows the profile as it changes on this device or another; a name being typed is
+ * kept.
  */
 export class ProfileHeaderViewModel
     extends BaseViewModel<ProfileHeaderViewSnapshot, ProfileHeaderViewModelProps>

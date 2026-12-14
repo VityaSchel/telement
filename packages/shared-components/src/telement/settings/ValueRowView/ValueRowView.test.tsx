@@ -17,15 +17,11 @@ import "@vector-im/compound-web/dist/style.css";
 import "../../tokens.css";
 
 import * as stories from "./ValueRowView.stories";
-import {
-    ValueRowList,
-    type ValueRowOption,
-    ValueRowView,
-    type ValueRowViewActions,
-    type ValueRowViewSnapshot,
-} from "./ValueRowView";
+import { type ValueRowOption, ValueRowView, type ValueRowViewActions, type ValueRowViewSnapshot } from "./ValueRowView";
+import { SettingsRowList } from "../SettingsRowList";
 import { MockViewModel } from "../../../core/viewmodel/MockViewModel";
 import { SettingsStoryCard as Card } from "../SettingsStoryCard";
+import { textBox, tokenColor } from "../../../test/utils/styles";
 
 const { Default, Disabled, CustomValue, EditingCustomValue, Person, LongValue, List, ManyOptions } =
     composeStories(stories);
@@ -52,23 +48,6 @@ function rowViewModel(
         commitCustom: vi.fn(),
         cancelCustom: vi.fn(),
     });
-}
-
-/** What a color token resolves to in the document. */
-function tokenColor(token: string, property: "color" | "backgroundColor" = "color"): string {
-    const probe = document.createElement("div");
-    probe.style[property] = `var(${token})`;
-    document.body.append(probe);
-    const color = getComputedStyle(probe)[property];
-    probe.remove();
-    return color;
-}
-
-/** Where the text of an element is drawn. */
-function textBox(element: Element): DOMRect {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    return range.getBoundingClientRect();
 }
 
 /** The check of the chosen item. Compound ends every item with a chevron, hidden unless it opens a submenu. */
@@ -211,12 +190,12 @@ describe("ValueRowView", () => {
         expect(getComputedStyle(row).backgroundColor).toBe("rgba(0, 0, 0, 0)");
         await pointer.hover(row);
         expect(getComputedStyle(row).backgroundColor).toBe(
-            tokenColor("--cpd-color-bg-action-secondary-hovered", "backgroundColor"),
+            tokenColor("--cpd-color-bg-action-secondary-hovered", document.body, "backgroundColor"),
         );
         await userEvent.click(row);
         await pointer.hover(screen.getByRole("menuitemradio", { name: "Admin" }));
         expect(getComputedStyle(row).backgroundColor).toBe(
-            tokenColor("--cpd-color-bg-action-secondary-pressed", "backgroundColor"),
+            tokenColor("--cpd-color-bg-action-secondary-pressed", document.body, "backgroundColor"),
         );
     });
 
@@ -270,10 +249,10 @@ describe("ValueRowView", () => {
         render(
             <Card>
                 <div data-testid="field" style={{ height: 36 }} />
-                <ValueRowList>
+                <SettingsRowList>
                     <ValueRowView vm={rowViewModel()} />
                     <ValueRowView vm={rowViewModel({ label: "Invite users" })} />
-                </ValueRowList>
+                </SettingsRowList>
             </Card>,
         );
         const field = screen.getByTestId("field").getBoundingClientRect();
@@ -311,7 +290,7 @@ describe("ValueRowView", () => {
     });
 
     describe("a menu of more than 20 options", () => {
-        const LANGUAGES: ValueRowOption[] = [
+        const OPTIONS: ValueRowOption[] = [
             { key: "cs", label: "čeština", searchTerms: ["Czech"] },
             { key: "de", label: "Deutsch", searchTerms: ["German"] },
             { key: "en", label: "English", searchTerms: ["English"] },
@@ -336,7 +315,7 @@ describe("ValueRowView", () => {
         async function openMenu(
             snapshot: Partial<ValueRowViewSnapshot> = {},
         ): Promise<MockViewModel<ValueRowViewSnapshot> & ValueRowViewActions> {
-            const vm = rowViewModel({ options: LANGUAGES, selectedKey: "en", value: "English", ...snapshot });
+            const vm = rowViewModel({ options: OPTIONS, selectedKey: "en", value: "English", ...snapshot });
             render(<ValueRowView vm={vm} />);
             await pointer.click(screen.getByRole("button", { name: /^Send messages/ }));
             await vi.waitFor(() => expect(pill()).toHaveFocus());
@@ -344,13 +323,13 @@ describe("ValueRowView", () => {
         }
 
         it("starts with a search pill, which a menu of 20 options doesn't", async () => {
-            const { unmount } = render(<ValueRowView vm={rowViewModel({ options: LANGUAGES.slice(0, 20) })} />);
+            const { unmount } = render(<ValueRowView vm={rowViewModel({ options: OPTIONS.slice(0, 20) })} />);
             await userEvent.click(screen.getByRole("button"));
             expect(labels()).toHaveLength(20);
             expect(screen.queryByRole("textbox")).toBeNull();
             unmount();
 
-            await openMenu({ options: LANGUAGES.slice(0, 21) });
+            await openMenu({ options: OPTIONS.slice(0, 21) });
             expect(labels()).toHaveLength(21);
             expect(pill()).toHaveAttribute("placeholder", "Search");
         });
@@ -387,7 +366,7 @@ describe("ValueRowView", () => {
             await pointer.click(screen.getByRole("button", { name: "Clear search" }));
 
             expect(pill()).toHaveValue("");
-            expect(labels()).toHaveLength(LANGUAGES.length);
+            expect(labels()).toHaveLength(OPTIONS.length);
             expect(pill()).toHaveFocus();
         });
 
@@ -478,7 +457,7 @@ describe("ValueRowView", () => {
             const onKeyDown = vi.fn();
             render(
                 <div onKeyDown={(event) => onKeyDown(event.key)}>
-                    <ValueRowView vm={rowViewModel({ options: LANGUAGES, selectedKey: "en" })} />
+                    <ValueRowView vm={rowViewModel({ options: OPTIONS, selectedKey: "en" })} />
                 </div>,
             );
             const row = screen.getByRole("button");
@@ -489,7 +468,7 @@ describe("ValueRowView", () => {
 
             await pointer.keyboard("{Escape}");
             expect(pill()).toHaveValue("");
-            expect(labels()).toHaveLength(30);
+            expect(labels()).toHaveLength(OPTIONS.length);
             expect(pill()).toHaveFocus();
 
             await pointer.keyboard("{Escape}");

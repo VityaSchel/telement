@@ -14,6 +14,7 @@ import { composeStories } from "@storybook/react-vite";
 import { describe, it, expect } from "vitest";
 
 import * as stories from "./NotificationDecoration.stories";
+import { tokenColor } from "../../../../test/utils/styles";
 
 const {
     NoNotification,
@@ -81,34 +82,24 @@ describe("<NotificationDecoration />", () => {
         });
     });
 
-    /** The colour a token resolves to in the current theme. */
-    function colourOf(token: string): string {
-        const probe = document.createElement("div");
-        probe.style.color = `var(${token})`;
-        document.body.append(probe);
-        const colour = getComputedStyle(probe).color;
-        probe.remove();
-        return colour;
-    }
-
-    it("should show the unread counter of a muted room in grey, like Telegram", () => {
+    it("should show the unread counter of a muted room in gray, like Telegram", () => {
         render(<Muted />);
         const counter = screen.getByText("3");
-        expect(getComputedStyle(counter).backgroundColor).toBe(colourOf("--cpd-color-icon-secondary"));
+        expect(getComputedStyle(counter).backgroundColor).toBe(tokenColor("--cpd-color-icon-secondary"));
     });
 
-    it("should show the unread counter of a room that isn't muted in the accent colour", () => {
+    it("should show the unread counter of a room that isn't muted in the accent color", () => {
         render(<NotificationWithCount />);
         const counter = screen.getByText("3");
-        expect(getComputedStyle(counter).backgroundColor).toBe(colourOf("--cpd-color-icon-accent-primary"));
+        expect(getComputedStyle(counter).backgroundColor).toBe(tokenColor("--cpd-color-bg-accent-rest"));
     });
 
     it("should keep the @ in the accent color and the counter gray in a muted room", () => {
         render(<Muted isMention={true} isNotification={false} />);
         const counter = screen.getByText("3");
         const mention = counter.previousElementSibling!;
-        expect(getComputedStyle(mention).backgroundColor).toBe(colourOf("--cpd-color-icon-accent-primary"));
-        expect(getComputedStyle(counter).backgroundColor).toBe(colourOf("--cpd-color-icon-secondary"));
+        expect(getComputedStyle(mention).backgroundColor).toBe(tokenColor("--cpd-color-bg-accent-rest"));
+        expect(getComputedStyle(counter).backgroundColor).toBe(tokenColor("--cpd-color-icon-secondary"));
     });
 
     it("should show the @ as a badge of the counter's size and shape, like Telegram", () => {
@@ -122,7 +113,7 @@ describe("<NotificationDecoration />", () => {
         expect(mention.getBoundingClientRect().width).toBeCloseTo(20, 0);
         expect(getComputedStyle(mention).borderRadius).toBe("9999px");
         expect(icon.getBoundingClientRect().width).toBeCloseTo(14, 0);
-        expect(getComputedStyle(icon).fill).toBe(colourOf("--cpd-color-icon-on-solid-primary"));
+        expect(getComputedStyle(icon).fill).toBe(tokenColor("--tl-color-on-accent"));
         expect(icon.getBoundingClientRect().left - mention.getBoundingClientRect().left).toBe(3);
         expect(icon.getBoundingClientRect().top - mention.getBoundingClientRect().top).toBe(3);
     });
@@ -140,7 +131,7 @@ describe("<NotificationDecoration />", () => {
         expect(screen.queryByTestId("notification-decoration")).toBeNull();
     });
 
-    it("should show a bell after the grey activity dot of a muted room, as in a muted thread's row", () => {
+    it("should show a bell after the gray activity dot of a muted room, as in a muted thread's row", () => {
         render(<Muted isNotification={false} isActivityNotification={true} hasUnreadCount={false} count={0} />);
         const bell = screen.getByTestId("muted-activity-icon");
         expect(bell).toBeVisible();

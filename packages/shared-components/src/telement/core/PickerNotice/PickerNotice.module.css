@@ -1,0 +1,64 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* On the search field's 8px inset */
+.notice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--cpd-space-2x);
+    margin: var(--cpd-space-2x) var(--cpd-space-2x) 0;
+    padding: var(--cpd-space-2x) var(--cpd-space-1x) var(--cpd-space-2x) var(--cpd-space-3x);
+    border-radius: var(--tl-radius-bubble);
+    background-color: var(--cpd-color-bg-subtle-secondary);
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-regular);
+    letter-spacing: var(--cpd-font-letter-spacing-body-sm);
+}
+
+/* Centered on the text's first line */
+.icon {
+    flex: none;
+    inline-size: var(--cpd-space-4x);
+    block-size: var(--cpd-space-4x);
+    margin-block-start: var(--cpd-space-0-5x);
+    color: var(--cpd-color-icon-secondary);
+}
+
+.text {
+    flex: 1;
+}
+
+/* A gray 16px glyph in a 24px box */
+.dismiss {
+    flex: none;
+    display: grid;
+    place-items: center;
+    inline-size: var(--cpd-space-6x);
+    block-size: var(--cpd-space-6x);
+    margin-block-start: calc(-1 * var(--cpd-space-0-5x));
+    padding: 0;
+    border: none;
+    border-radius: var(--tl-radius-control);
+    background: none;
+    color: var(--cpd-color-icon-secondary);
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-primary);
+        color: var(--cpd-color-icon-primary);
+    }
+
+    &:focus-visible {
+        outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
+        outline-offset: calc(-1 * var(--cpd-border-width-2));
+    }
+
+    svg {
+        inline-size: var(--cpd-space-4x);
+        block-size: var(--cpd-space-4x);
+    }
+}

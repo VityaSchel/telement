@@ -14,11 +14,12 @@ import React from "react";
 import { describe, it, expect, vi } from "vitest";
 
 import * as stories from "./ReactionsRowButton.stories";
+import styles from "./ReactionsRowButton.module.css";
 
 const { Default, Selected, WithReactors, WithReactorsSelected } = composeStories(stories);
 
 const avatarsOf = (button: HTMLElement): HTMLElement[] => [
-    ...button.querySelectorAll<HTMLElement>("[class*='reactionsRowButtonReactor']:not([class*='Reactors'])"),
+    ...button.querySelectorAll<HTMLElement>(`.${styles.reactionsRowButtonReactor}`),
 ];
 
 describe("ReactionsRowButton", () => {
@@ -38,8 +39,8 @@ describe("ReactionsRowButton", () => {
             const button = screen.getByRole("button", { name: "Alice, Bob and Charlie reacted with 👍" });
 
             expect(avatarsOf(button)).toHaveLength(3);
-            expect(button.querySelector("[class*='reactionsRowButtonCount']")).toBeNull();
-            expect(button.querySelector("[class*='reactionsRowButtonReactors']")).toHaveAttribute(
+            expect(button.querySelector(`.${styles.reactionsRowButtonCount}`)).toBeNull();
+            expect(button.querySelector(`.${styles.reactionsRowButtonReactors}`)).toHaveAttribute(
                 "aria-hidden",
                 "true",
             );
@@ -50,7 +51,7 @@ describe("ReactionsRowButton", () => {
             const button = screen.getByRole("button");
 
             expect(avatarsOf(button)).toHaveLength(0);
-            expect(button.querySelector("[class*='reactionsRowButtonCount']")).toHaveTextContent("3");
+            expect(button.querySelector(`.${styles.reactionsRowButtonCount}`)).toHaveTextContent("3");
         });
 
         it.each([
@@ -74,7 +75,7 @@ describe("ReactionsRowButton", () => {
                 expect(avatars[2].left - avatars[1].left).toBe(12);
                 expect(chip.right - avatars[2].right).toBe(4);
                 // 4px after the emoji
-                const emoji = button.querySelector("[class*='reactionsRowButtonContent']")!;
+                const emoji = button.querySelector(`.${styles.reactionsRowButtonContent}`)!;
                 expect(avatars[0].left - emoji.getBoundingClientRect().right).toBeCloseTo(0, 0);
                 expect(parseFloat(getComputedStyle(emoji).paddingInlineEnd)).toBe(4);
             },

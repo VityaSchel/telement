@@ -11,16 +11,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CheckboxInput, Glass, MenuTitle, RadioInput, ToggleInput } from "@vector-im/compound-web";
 import { OverflowHorizontalIcon, ReactionIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
-import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
-import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
-import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
-import compoundLightSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-semantic.css?raw";
-import compoundDarkTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-base.css?raw";
-import compoundDarkSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-semantic.css?raw";
-import compoundLightHcTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-hc-base.css?raw";
-import compoundLightHcSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-hc-semantic.css?raw";
-import compoundDarkHcTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-base.css?raw";
-import compoundDarkHcSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-semantic.css?raw";
 import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 
 // The package doesn't export its token stylesheet on its own
@@ -42,22 +32,9 @@ import baseCardStyles from "../../res/css/views/right_panel/_BaseCard.pcss?raw";
 import autocompleteStyles from "../../res/css/views/rooms/_Autocomplete.pcss?raw";
 import presenceLabelStyles from "../../res/css/views/rooms/_PresenceLabel.pcss?raw";
 import joinRuleSettingsStyles from "../../res/css/views/settings/_JoinRuleSettings.pcss?raw";
-import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
-import darkTheme from "../../res/themes/dark/css/_dark.pcss?raw";
-import lightHighContrastTheme from "../../res/themes/light-high-contrast/css/_light-high-contrast.pcss?raw";
 import { toBrowserCss } from "../test/telement/browserCss";
-import { tokenColor } from "../test/telement/computedStyle";
-
-/**
- * Each theme's class with the theme stylesheets it is built from, in the order its entry point imports them. Dark high
- * contrast is the dark theme on a system that asks for more contrast.
- */
-const THEMES: [string, string[]][] = [
-    ["cpd-theme-light", [lightTheme]],
-    ["cpd-theme-dark", [lightTheme, darkTheme]],
-    ["cpd-theme-light-hc", [lightTheme, lightHighContrastTheme]],
-    ["cpd-theme-dark-hc", [lightTheme, darkTheme]],
-];
+import { compositeColor, contrast, luminance, tokenColor } from "../test/telement/computedStyle";
+import { COMPOUND_TOKENS, THEMES } from "../test/telement/themes";
 
 const isDark = (theme: string): boolean => theme.startsWith("cpd-theme-dark");
 
@@ -116,35 +93,6 @@ const FLOATING_SURFACES = `
 const icon = (Icon: typeof ReactionIcon, className?: string): string =>
     renderToStaticMarkup(createElement(Icon, { className }));
 
-/** The relative luminance of an `rgb()` color, as WCAG defines it. */
-function luminance(color: string): number {
-    const [r, g, b] = color
-        .match(/\d+(\.\d+)?/g)!
-        .slice(0, 3)
-        .map((channel) => {
-            const value = Number(channel) / 255;
-            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-        });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-/** WCAG's contrast ratio between two `rgb()` colors. */
-function contrast(a: string, b: string): number {
-    const [lighter, darker] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-    return (lighter + 0.05) / (darker + 0.05);
-}
-
-/** The `rgb()` color the screen shows for `rgb()` or `rgba()` colors painted over each other, the bottom one first. */
-function composite(bottom: string, ...layers: string[]): string {
-    const channels = (color: string): number[] => color.match(/\d+(\.\d+)?/g)!.map(Number);
-    const result = channels(bottom).slice(0, 3);
-    for (const layer of layers) {
-        const [r, g, b, alpha = 1] = channels(layer);
-        [r, g, b].forEach((channel, i) => (result[i] = alpha * channel + (1 - alpha) * result[i]));
-    }
-    return `rgb(${result.join(", ")})`;
-}
-
 /** Compound's own menu class, so that a menu drawn with it has Compound's shadow for Telement's to replace. */
 const COMPOUND_MENU_CLASS = compoundStyles.match(/\.(_menu_[\da-z]+_\d+)\s*\{/)![1];
 
@@ -152,6 +100,23 @@ const COMPOUND_MENU_CLASS = compoundStyles.match(/\.(_menu_[\da-z]+_\d+)\s*\{/)!
 const FLOATING_SHADOW = {
     light: "rgba(0, 0, 0, 0.1) 0px 4px 24px 0px",
     dark: "rgba(0, 0, 0, 0.5) 0px 4px 16px 0px",
+};
+
+/**
+ * The fills a surface holds, each with the token it takes in dark themes: a gray step further than on the page, so that
+ * it shows on the raised surface.
+ */
+const DARK_FILLS = {
+    "--cpd-color-bg-action-secondary-rest": "--cpd-color-bg-canvas-default-level-1",
+    "--cpd-color-bg-action-secondary-hovered": "--cpd-color-gray-400",
+    "--cpd-color-bg-action-secondary-pressed": "--cpd-color-gray-500",
+    "--cpd-color-bg-action-tertiary-rest": "--cpd-color-bg-canvas-default-level-1",
+    "--cpd-color-bg-action-tertiary-hovered": "--cpd-color-gray-400",
+    "--cpd-color-bg-action-tertiary-selected": "--cpd-color-gray-500",
+    "--cpd-color-bg-subtle-secondary": "--cpd-color-gray-400",
+    "--cpd-color-bg-subtle-primary": "--cpd-color-gray-500",
+    "--cpd-color-bg-canvas-disabled": "--cpd-color-gray-400",
+    "--cpd-color-separator-primary": "--cpd-color-gray-500",
 };
 
 let stylesheet: HTMLStyleElement;
@@ -168,9 +133,7 @@ describe("Telement's chrome colors", () => {
         stylesheet.textContent = `
             @layer compound-tokens, compound-web, shared-components, app-web;
             @layer compound-tokens {
-                ${compoundBase} ${compoundSemantic}
-                ${compoundLightTheme} ${compoundLightSemantic} ${compoundDarkTheme} ${compoundDarkSemantic}
-                ${compoundLightHcTheme} ${compoundLightHcSemantic} ${compoundDarkHcTheme} ${compoundDarkHcSemantic}
+                ${COMPOUND_TOKENS}
             }
             @layer compound-web { ${compoundStyles} }
             @layer shared-components { ${telementTokens} }
@@ -305,34 +268,9 @@ describe("Telement's chrome colors", () => {
             const color = (token: string, scope: Element = container): string => tokenColor(token, scope);
             const page = color("--cpd-color-bg-canvas-default");
             const raised = color("--cpd-color-bg-canvas-default-level-1");
-            // In dark themes, each fill inside a surface is a gray step further than on the page, so that it shows
-            const fills = isDark(theme)
-                ? {
-                      "--cpd-color-bg-action-secondary-rest": raised,
-                      "--cpd-color-bg-action-secondary-hovered": color("--cpd-color-gray-400"),
-                      "--cpd-color-bg-action-secondary-pressed": color("--cpd-color-gray-500"),
-                      "--cpd-color-bg-action-tertiary-rest": raised,
-                      "--cpd-color-bg-action-tertiary-hovered": color("--cpd-color-gray-400"),
-                      "--cpd-color-bg-action-tertiary-selected": color("--cpd-color-gray-500"),
-                      "--cpd-color-bg-subtle-secondary": color("--cpd-color-gray-400"),
-                      "--cpd-color-bg-subtle-primary": color("--cpd-color-gray-500"),
-                      "--cpd-color-bg-canvas-disabled": color("--cpd-color-gray-400"),
-                      "--cpd-color-separator-primary": color("--cpd-color-gray-500"),
-                  }
-                : Object.fromEntries(
-                      [
-                          "--cpd-color-bg-action-secondary-rest",
-                          "--cpd-color-bg-action-secondary-hovered",
-                          "--cpd-color-bg-action-secondary-pressed",
-                          "--cpd-color-bg-action-tertiary-rest",
-                          "--cpd-color-bg-action-tertiary-hovered",
-                          "--cpd-color-bg-action-tertiary-selected",
-                          "--cpd-color-bg-subtle-secondary",
-                          "--cpd-color-bg-subtle-primary",
-                          "--cpd-color-bg-canvas-disabled",
-                          "--cpd-color-separator-primary",
-                      ].map((token) => [token, color(token)]),
-                  );
+            const fills = Object.fromEntries(
+                Object.entries(DARK_FILLS).map(([token, dark]) => [token, color(isDark(theme) ? dark : token)]),
+            );
 
             const surfaces = [...container.querySelectorAll<HTMLElement>("[data-surface]")];
             // What a surface holds in the page's color, such as a field's floated label, takes the surface's color
@@ -405,30 +343,7 @@ describe("Telement's chrome colors", () => {
                 tokenColor(isDark(theme) ? "--cpd-color-alpha-gray-600" : "--cpd-color-alpha-gray-400", container),
             );
             // The frame shows over the dimmed page at least as far from the body as before dark dialogs were raised
-            expect(contrast(composite(page, backdrop, frame), body)).toBeGreaterThanOrEqual(1.2);
-        });
-
-        it("keeps a disabled switch's track on the same side of a dialog's gray as of the page's", () => {
-            const toggles =
-                renderToStaticMarkup(createElement(ToggleInput, { disabled: true })) +
-                `<div class="mx_ToggleSwitch"><div class="mx_ToggleSwitch_ball"></div></div>`;
-            const container = render(theme, `<div>${toggles}</div><div class="mx_Dialog">${toggles}</div>`);
-            const [page, dialog] = [...container.children] as HTMLElement[];
-            const tracks = (scope: HTMLElement): string[] =>
-                [scope.querySelector("input + div")!, scope.querySelector(".mx_ToggleSwitch")!].map(
-                    (track) => getComputedStyle(track).backgroundColor,
-                );
-            const side = (track: string, surface: string): number => Math.sign(luminance(track) - luminance(surface));
-            const pageGray = tokenColor("--cpd-color-bg-canvas-default", container);
-            const dialogGray = getComputedStyle(dialog).backgroundColor;
-
-            // The separator a disabled track is filled with is a step lighter than a dark page, so a dark dialog raises it
-            expect(tracks(dialog)).toEqual(
-                tracks(page).map((track) => (isDark(theme) ? tokenColor("--cpd-color-gray-500", container) : track)),
-            );
-            expect(tracks(dialog).map((track) => side(track, dialogGray))).toEqual(
-                tracks(page).map((track) => side(track, pageGray)),
-            );
+            expect(contrast(compositeColor(page, backdrop, frame), body)).toBeGreaterThanOrEqual(1.2);
         });
 
         /** Compound's switch and the legacy one, off and on, enabled and disabled, on the page and in a dialog. */
@@ -529,6 +444,21 @@ describe("Telement's chrome colors", () => {
             }
         });
 
+        it("keeps a disabled switch's track on the same side of a dialog's gray as of the page's", () => {
+            const { page, dialog } = renderSwitches();
+            const tracks = (scope: HTMLElement): string[] => {
+                const [, , compoundOff, , , , legacyOff] = switchParts(scope);
+                return [compoundOff, legacyOff].map(({ track }) => getComputedStyle(track).backgroundColor);
+            };
+            const side = (track: string, surface: string): number => Math.sign(luminance(track) - luminance(surface));
+            const pageGray = tokenColor("--cpd-color-bg-canvas-default", page);
+            const dialogGray = getComputedStyle(dialog).backgroundColor;
+
+            expect(tracks(dialog).map((track) => side(track, dialogGray))).toEqual(
+                tracks(page).map((track) => side(track, pageGray)),
+            );
+        });
+
         it("draws the settings' join rule dividers in a dialog as its other separators", () => {
             const settings = `
                 <label class="mx_StyledRadioButton mx_JoinRuleSettings_radioButton"></label>
@@ -537,17 +467,11 @@ describe("Telement's chrome colors", () => {
             `;
             const container = render(theme, `<div>${settings}</div><div class="mx_Dialog">${settings}</div>`);
             const [page, dialog] = [...container.children] as HTMLElement[];
-            const dividers = (scope: HTMLElement): Record<string, string> =>
-                Object.fromEntries(
-                    [...scope.querySelectorAll<HTMLElement>("[data-divider]")].map((divider) => [
-                        divider.dataset.divider,
-                        getComputedStyle(divider).borderTopColor,
-                    ]),
-                );
-            const all = (color: string): Record<string, string> => ({ "join rule": color });
+            const divider = (scope: HTMLElement): string =>
+                getComputedStyle(scope.querySelector("[data-divider]")!).borderTopColor;
 
-            expect(dividers(page)).toEqual(all(tokenColor("--cpd-color-separator-primary", container)));
-            expect(dividers(dialog)).toEqual(all(tokenColor("--cpd-color-separator-primary", dialog)));
+            expect(divider(page)).toBe(tokenColor("--cpd-color-separator-primary", container));
+            expect(divider(dialog)).toBe(tokenColor("--cpd-color-separator-primary", dialog));
             expect(tokenColor("--cpd-color-separator-primary", dialog)).toBe(
                 tokenColor(isDark(theme) ? "--cpd-color-gray-500" : "--cpd-color-separator-primary", container),
             );

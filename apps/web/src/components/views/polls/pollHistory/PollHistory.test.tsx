@@ -388,18 +388,18 @@ describe("<PollHistory />", () => {
             expect(getByText("Active polls")).toMatchSnapshot();
             fireEvent.click(getByText("Active polls"));
 
-            // main list header displayed again
-            expect(getByText("Polls")).toBeInTheDocument();
+            // the list has no heading of its own
+            expect(queryByText("Polls")).not.toBeInTheDocument();
             // active filter still active
             expect(getByTestId("filter-tab-PollHistory_filter-ACTIVE").firstElementChild).toBeChecked();
             // list displayed
             expect(container.getElementsByClassName("mx_PollHistoryList_list").length).toBeTruthy();
         });
 
-        it("leaves the list without a heading when asked to, and keeps the way back from a poll", async () => {
+        it("leaves the list without a heading, and keeps the way back from a poll", async () => {
             await setupRoomWithPollEvents([pollStart1, pollStart2, pollStart3], [], [pollEnd3], mockClient, room);
 
-            const { getByText, queryByRole, getByRole } = getComponent({ showListHeading: false });
+            const { getByText, queryByRole, getByRole } = getComponent();
             await flushPromises();
 
             expect(queryByRole("heading")).not.toBeInTheDocument();

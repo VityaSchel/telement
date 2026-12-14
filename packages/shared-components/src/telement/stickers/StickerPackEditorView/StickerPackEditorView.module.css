@@ -42,8 +42,8 @@ Please see LICENSE files in the repository root for full details.
     }
 
     &:focus-visible {
-        outline: 2px solid var(--cpd-color-border-focused);
-        outline-offset: 2px;
+        outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
+        outline-offset: var(--cpd-border-width-2);
     }
 
     &[aria-busy="true"] .iconImage {
@@ -215,8 +215,8 @@ Please see LICENSE files in the repository root for full details.
     }
 
     &:focus-visible {
-        outline: 2px solid var(--cpd-color-border-focused);
-        outline-offset: 2px;
+        outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
+        outline-offset: var(--cpd-border-width-2);
     }
 
     &[data-dragging] {
@@ -359,7 +359,7 @@ Please see LICENSE files in the repository root for full details.
     }
 
     &:focus-visible {
-        outline: 2px solid var(--cpd-color-border-focused);
+        outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
     }
 
     svg {
@@ -406,10 +406,6 @@ Please see LICENSE files in the repository root for full details.
     color: var(--cpd-color-text-secondary);
     font: var(--cpd-font-body-md-regular);
     letter-spacing: var(--cpd-font-letter-spacing-body-md);
-}
-
-.default {
-    color: var(--cpd-color-text-secondary);
 }
 
 .critical {
@@ -509,8 +505,8 @@ Please see LICENSE files in the repository root for full details.
     }
 
     &:focus-visible {
-        outline: 2px solid var(--cpd-color-border-focused);
-        outline-offset: -2px;
+        outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
+        outline-offset: calc(-1 * var(--cpd-border-width-2));
     }
 
     svg {
@@ -546,12 +542,12 @@ Please see LICENSE files in the repository root for full details.
     }
 
     &:focus-visible {
-        outline: 2px solid var(--cpd-color-border-focused);
-        outline-offset: -2px;
+        outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
+        outline-offset: calc(-1 * var(--cpd-border-width-2));
     }
 
     svg {
-        inline-size: 20px;
-        block-size: 20px;
+        inline-size: var(--cpd-space-5x);
+        block-size: var(--cpd-space-5x);
     }
 }

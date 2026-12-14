@@ -14,6 +14,7 @@ import "@vector-im/compound-web/dist/style.css";
 import "../../tokens.css";
 
 import { ExternalLink } from "./ExternalLink";
+import { tokenColor } from "../../../test/utils/styles";
 
 /** A sentence with a link that leaves the app, in a box `width` pixels wide, in the given weight. */
 function renderSentence(
@@ -54,18 +55,17 @@ describe("ExternalLink", () => {
             const { link, unmount } = renderSentence(400, weight);
             const style = getComputedStyle(link);
             const sentence = getComputedStyle(link.parentElement!);
-            const accent = document.createElement("span");
-            accent.style.color = "var(--cpd-color-text-action-accent)";
-            document.body.append(accent);
 
             expect([style.fontWeight, style.fontSize]).toEqual([expected, sentence.fontSize]);
-            expect([style.color, style.textDecorationLine]).toEqual([getComputedStyle(accent).color, "underline"]);
+            expect([style.color, style.textDecorationLine]).toEqual([
+                tokenColor("--cpd-color-text-action-accent"),
+                "underline",
+            ]);
             expect([style.display, style.paddingInlineStart, style.backgroundColor]).toEqual([
                 "inline",
                 "0px",
                 "rgba(0, 0, 0, 0)",
             ]);
-            accent.remove();
             unmount();
         }
     });

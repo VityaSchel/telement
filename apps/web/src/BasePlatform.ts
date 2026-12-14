@@ -92,7 +92,10 @@ export interface GifFrame {
     duration: number;
 }
 
-/** Whether the desktop app can import from the user's own Telegram account: it needs its helper and the app's credentials. */
+/**
+ * Whether the desktop app can import from the user's own Telegram account: it needs its helper and the app's
+ * credentials.
+ */
 export type TelegramImportAvailability = "available" | "noHelper" | "notConfigured";
 
 /** What the desktop app's Telegram session tells the web app, by its `event` (see the helper's `protocol.rs`). */
@@ -387,7 +390,7 @@ export default abstract class BasePlatform {
      */
     public async openMediaPrivacySettings(kind: MediaAccessKind): Promise<void> {}
 
-    // Telement: compressing pictures and GIFs before they are sent, which the desktop app does natively
+    // Telement: the desktop app's native media helper and Telegram import
 
     /**
      * Whether this platform has the desktop app's media helper, which compresses pictures and GIFs. A browser has none.
@@ -404,14 +407,6 @@ export default abstract class BasePlatform {
      */
     public async compressMedia(kind: CompressibleMediaKind, file: Blob): Promise<CompressedMedia | null> {
         return null;
-    }
-
-    /**
-     * Whether the desktop app's media helper can make GIFs, such as of the videos Telegram keeps GIFs as. A browser
-     * has no helper.
-     */
-    public async canMakeGifs(): Promise<boolean> {
-        return false;
     }
 
     /**

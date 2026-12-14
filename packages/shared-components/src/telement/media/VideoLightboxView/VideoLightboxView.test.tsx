@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React from "react";
 import { composeStories } from "@storybook/react-vite";
-import { act, fireEvent, render, screen } from "@test-utils";
+import { fireEvent, render, screen } from "@test-utils";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 // The layout assertions need the real spacing tokens, Compound's pill radius and Telement's radius tokens.
@@ -15,7 +15,6 @@ import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.
 import "@vector-im/compound-web/dist/style.css";
 import "../../tokens.css";
 
-import { BaseViewModel } from "../../../core/viewmodel/BaseViewModel";
 import { MockViewModel } from "../../../core/viewmodel/MockViewModel";
 import * as stories from "./VideoLightboxView.stories";
 import { loadAvatarPhotos } from "../../core/Avatar/loadAvatarPhotos";
@@ -26,6 +25,8 @@ import {
     type VideoLightboxViewActions,
     type VideoLightboxViewSnapshot,
 } from "./VideoLightboxView";
+import styles from "./VideoLightboxView.module.css";
+import { TestViewModel } from "../../../test/utils/TestViewModel";
 
 const { Paused, Playing, ControlsHidden, Buffering, SpeedMenuOpen, Loading, ErrorState, Narrow } =
     composeStories(stories);
@@ -85,42 +86,48 @@ function createActions() {
     } satisfies VideoLightboxViewActions;
 }
 
-function renderView(overrides: Partial<VideoLightboxViewSnapshot> = {}): ReturnType<typeof createActions> {
+function createViewModel(overrides: Partial<VideoLightboxViewSnapshot> = {}) {
     const actions = createActions();
     const vm = Object.assign(new MockViewModel<VideoLightboxViewSnapshot>({ ...snapshot, ...overrides }), actions);
+    return { vm, actions };
+}
+
+function renderView(overrides: Partial<VideoLightboxViewSnapshot> = {}): ReturnType<typeof createActions> {
+    const { vm, actions } = createViewModel(overrides);
     render(<VideoLightboxView vm={vm} />);
     return actions;
 }
 
 /** A view model whose snapshot the test changes, like the app's does. */
-class LiveViewModel extends BaseViewModel<VideoLightboxViewSnapshot, undefined> {
-    public constructor(initialSnapshot: VideoLightboxViewSnapshot) {
-        super(undefined, initialSnapshot);
-    }
-
-    public update(changes: Partial<VideoLightboxViewSnapshot>): void {
-        this.snapshot.merge(changes);
-    }
-}
-
 function renderInWindow(
     width: number,
     height: number,
     overrides: Partial<VideoLightboxViewSnapshot> = {},
+    dir?: "rtl",
 ): ReturnType<typeof createActions> {
-    const actions = createActions();
-    const vm = Object.assign(new MockViewModel<VideoLightboxViewSnapshot>({ ...snapshot, ...overrides }), actions);
+    const { vm, actions } = createViewModel(overrides);
     render(
-        <div style={{ width: `${width}px`, height: `${height}px` }}>
+        <div dir={dir} style={{ width: `${width}px`, height: `${height}px` }}>
             <VideoLightboxView vm={vm} />
         </div>,
     );
     return actions;
 }
 
+/** The viewer's element with the module's class. */
+function part(className: string): HTMLElement {
+    return screen.getByRole("dialog").querySelector<HTMLElement>(`.${className}`)!;
+}
+
+/** Tabs to the control, as a keyboard user reaches it. */
+async function tabTo(control: HTMLElement): Promise<void> {
+    for (let i = 0; i < 20 && document.activeElement !== control; i++) await userEvent.keyboard("{Tab}");
+    expect(control).toHaveFocus();
+}
+
 /** The bottom of the space the video gets: the stage without its bottom padding. */
 function videoSpaceBottom(): number {
-    const stage = screen.getByRole("dialog").querySelector("video")!.parentElement!;
+    const stage = part(styles.stage);
     return stage.getBoundingClientRect().bottom - Number.parseFloat(getComputedStyle(stage).paddingBottom);
 }
 
@@ -223,7 +230,7 @@ describe("VideoLightboxView", () => {
 
             const dialog = screen.getByRole("dialog").getBoundingClientRect();
             const close = screen.getByRole("button", { name: "Close" });
-            const topBar = close.parentElement!.parentElement!.getBoundingClientRect();
+            const topBar = part(styles.topBar).getBoundingClientRect();
             const avatar = screen.getByRole("button", { name: "View profile" }).getBoundingClientRect();
             expect(topBar.height).toBe(68);
             expect(avatar.left - dialog.left).toBe(16);
@@ -240,12 +247,7 @@ describe("VideoLightboxView", () => {
     );
 
     it("mirrors the top bar's insets in a right-to-left layout", () => {
-        const vm = Object.assign(new MockViewModel<VideoLightboxViewSnapshot>(snapshot), createActions());
-        render(
-            <div dir="rtl" style={{ width: "960px", height: "560px" }}>
-                <VideoLightboxView vm={vm} />
-            </div>,
-        );
+        renderInWindow(960, 560, {}, "rtl");
 
         const dialog = screen.getByRole("dialog").getBoundingClientRect();
         expect(screen.getByRole("button", { name: "Close" }).getBoundingClientRect().left - dialog.left).toBe(16);
@@ -313,14 +315,33 @@ describe("VideoLightboxView", () => {
         expect(actions.setPlaybackRate).toHaveBeenCalledWith(2);
     });
 
-    it("closes the speed menu when focus leaves it", () => {
+    it("closes the speed menu when focus leaves it, not when focus moves into it", () => {
         const actions = renderView({ speedMenuOpen: true });
+
+        fireEvent.blur(screen.getByRole("button", { name: "Playback speed: 1×" }), {
+            relatedTarget: screen.getByRole("menuitemradio", { name: "2×" }),
+        });
+        expect(actions.closeSpeedMenu).not.toHaveBeenCalled();
 
         fireEvent.blur(screen.getByRole("menuitemradio", { name: "1×" }), {
             relatedTarget: screen.getByRole("button", { name: "Close" }),
         });
 
         expect(actions.closeSpeedMenu).toHaveBeenCalledTimes(1);
+    });
+
+    it("moves focus back to the speed button when a speed is picked", async () => {
+        const actions = createActions();
+        const vm = Object.assign(
+            new TestViewModel<VideoLightboxViewSnapshot>({ ...snapshot, speedMenuOpen: true }),
+            actions,
+        );
+        actions.setPlaybackRate.mockImplementation(() => vm.update({ speedMenuOpen: false, playbackRate: 2 }));
+        render(<VideoLightboxView vm={vm} />);
+
+        await userEvent.click(screen.getByRole("menuitemradio", { name: "2×" }));
+
+        expect(screen.getByRole("button", { name: "Playback speed: 2×" })).toHaveFocus();
     });
 
     it.each([
@@ -367,9 +388,7 @@ describe("VideoLightboxView", () => {
 
     it("leaves Space to a control reached with the keyboard", async () => {
         const actions = renderView();
-        const mute = screen.getByRole("button", { name: "Mute" });
-        for (let i = 0; i < 20 && document.activeElement !== mute; i++) await userEvent.keyboard("{Tab}");
-        expect(mute).toHaveFocus();
+        await tabTo(screen.getByRole("button", { name: "Mute" }));
 
         await userEvent.keyboard(" ");
 
@@ -419,13 +438,7 @@ describe("VideoLightboxView", () => {
     });
 
     it("gives the seek bar a row of its own on a narrow screen", () => {
-        render(
-            <div style={{ width: "348px", height: "560px" }}>
-                <VideoLightboxView
-                    vm={Object.assign(new MockViewModel<VideoLightboxViewSnapshot>(snapshot), createActions())}
-                />
-            </div>,
-        );
+        renderInWindow(348, 560);
 
         const dialog = screen.getByRole("dialog");
         const seekBar = screen.getByRole("slider", { name: "Playback position" }).getBoundingClientRect();
@@ -438,13 +451,7 @@ describe("VideoLightboxView", () => {
     });
 
     it("keeps the controls on one row on a wide screen", () => {
-        render(
-            <div style={{ width: "800px", height: "560px" }}>
-                <VideoLightboxView
-                    vm={Object.assign(new MockViewModel<VideoLightboxViewSnapshot>(snapshot), createActions())}
-                />
-            </div>,
-        );
+        renderInWindow(800, 560);
 
         const seekBar = screen.getByRole("slider", { name: "Playback position" }).getBoundingClientRect();
         const play = screen.getByRole("button", { name: "Play" }).getBoundingClientRect();
@@ -457,7 +464,7 @@ describe("VideoLightboxView", () => {
         renderInWindow(1400, 700);
 
         const dialog = screen.getByRole("dialog").getBoundingClientRect();
-        const bar = screen.getByRole("button", { name: "Play" }).parentElement!;
+        const bar = part(styles.controls);
         const barRect = bar.getBoundingClientRect();
         expect(barRect.width).toBe(640);
         expect(barRect.left + barRect.width / 2).toBeCloseTo(dialog.left + dialog.width / 2, 0);
@@ -469,12 +476,10 @@ describe("VideoLightboxView", () => {
         expect(getComputedStyle(bar).padding).toBe("4px");
     });
 
-    it("draws the bar in a translucent dark grey that shows on the black backdrop", () => {
+    it("draws the bar in a translucent dark gray that shows on the black backdrop", () => {
         renderView();
 
-        const background = getComputedStyle(
-            screen.getByRole("button", { name: "Play" }).parentElement!,
-        ).backgroundColor;
+        const background = getComputedStyle(part(styles.controls)).backgroundColor;
         // The dark theme's subtle background, #26282d, at 90%.
         const channels = background.match(/[\d.]+/g)!.map(Number);
         expect(background).toMatch(/^color\(srgb /);
@@ -488,8 +493,8 @@ describe("VideoLightboxView", () => {
         renderView({ playing: true, controlsVisible: false });
 
         const pause = screen.getByRole("button", { name: "Pause" });
-        const bar = pause.parentElement!;
-        const topBar = screen.getByRole("button", { name: "Close" }).parentElement!.parentElement!;
+        const bar = part(styles.controls);
+        const topBar = part(styles.topBar);
         expect(getComputedStyle(bar).opacity).toBe("0");
         expect(getComputedStyle(topBar).opacity).toBe("0");
         expect(getComputedStyle(pause).pointerEvents).toBe("none");
@@ -513,15 +518,13 @@ describe("VideoLightboxView", () => {
         expect(matchMedia("(prefers-reduced-motion: reduce)").matches).toBe(true);
         renderView({ playing: true });
 
-        expect(getComputedStyle(screen.getByRole("button", { name: "Pause" }).parentElement!).transitionProperty).toBe(
-            "none",
-        );
+        expect(getComputedStyle(part(styles.controls)).transitionProperty).toBe("none");
     });
 
     it("shows the bars and the pointer while the controls are visible", () => {
         renderView({ playing: true });
 
-        expect(getComputedStyle(screen.getByRole("button", { name: "Pause" }).parentElement!).opacity).toBe("1");
+        expect(getComputedStyle(part(styles.controls)).opacity).toBe("1");
         expect(getComputedStyle(screen.getByRole("dialog").querySelector("video")!).cursor).not.toBe("none");
     });
 
@@ -561,7 +564,7 @@ describe("VideoLightboxView", () => {
 
     it("does not count the empty space of the top bar or a touch as hovering", () => {
         const actions = renderView({ playing: true });
-        const topBar = screen.getByRole("button", { name: "Close" }).parentElement!.parentElement!;
+        const topBar = part(styles.topBar);
 
         fireEvent.pointerEnter(topBar, { pointerType: "mouse" });
         fireEvent.pointerEnter(screen.getByRole("button", { name: "Pause" }), { pointerType: "touch" });
@@ -587,10 +590,7 @@ describe("VideoLightboxView", () => {
 
     it("reports keyboard focus in the bars, but not focus from a click", async () => {
         const actions = renderView({ playing: true });
-        const mute = screen.getByRole("button", { name: "Mute" });
-
-        for (let i = 0; i < 20 && document.activeElement !== mute; i++) await userEvent.keyboard("{Tab}");
-        expect(mute).toHaveFocus();
+        await tabTo(screen.getByRole("button", { name: "Mute" }));
         expect(actions.setControlsFocused).toHaveBeenLastCalledWith(true);
 
         await userEvent.click(screen.getByRole("button", { name: "Pause" }));
@@ -623,7 +623,10 @@ describe("VideoLightboxView", () => {
 
     it("lets a tap on a hidden control only bring the bars back, also when the touch enters the bar first", () => {
         const actions = createActions();
-        const vm = Object.assign(new LiveViewModel({ ...snapshot, playing: true, controlsVisible: false }), actions);
+        const vm = Object.assign(
+            new TestViewModel<VideoLightboxViewSnapshot>({ ...snapshot, playing: true, controlsVisible: false }),
+            actions,
+        );
         const show = (): void => vm.update({ controlsVisible: true });
         actions.onUserActivity.mockImplementation(show);
         actions.setControlsHovered.mockImplementation(show);
@@ -631,7 +634,7 @@ describe("VideoLightboxView", () => {
         const touch = { pointerType: "touch" };
 
         for (const name of ["Close", "Pause"]) {
-            act(() => vm.update({ controlsVisible: false }));
+            vm.update({ controlsVisible: false });
             const control = screen.getByRole("button", { name });
             fireEvent.pointerOver(control, touch);
             fireEvent.pointerEnter(control, touch);
@@ -663,7 +666,7 @@ describe("VideoLightboxView", () => {
         expect(actions.togglePlay).toHaveBeenCalledTimes(1);
         expect(actions.onClose).not.toHaveBeenCalled();
 
-        fireEvent.click(video.parentElement!);
+        fireEvent.click(part(styles.stage));
         expect(actions.onClose).toHaveBeenCalledTimes(1);
 
         fireEvent.doubleClick(video);
@@ -685,22 +688,23 @@ describe("VideoLightboxView", () => {
         expect(actions.onMediaError).toHaveBeenCalledTimes(1);
     });
 
-    it("shows a spinner while loading, centred on the video", () => {
+    it("shows a spinner while loading, centered on the video", () => {
         renderInWindow(1400, 700, { state: VideoLightboxViewState.LOADING, src: undefined });
 
-        const spinner = screen.getByRole("progressbar").parentElement!.getBoundingClientRect();
+        const spinner = part(styles.spinner);
+        expect(spinner).toContainElement(screen.getByRole("progressbar"));
+        const spinnerRect = spinner.getBoundingClientRect();
         const video = screen.getByRole("dialog").querySelector("video")!.getBoundingClientRect();
-        expect(spinner.top + spinner.height / 2).toBeCloseTo(video.top + video.height / 2, 0);
-        expect(getComputedStyle(screen.getByRole("progressbar").parentElement!.parentElement!).animationName).toBe(
-            "none",
-        );
+        expect(spinnerRect.top + spinnerRect.height / 2).toBeCloseTo(video.top + video.height / 2, 0);
+        expect(getComputedStyle(part(styles.status)).animationName).toBe("none");
     });
 
     it("shows a spinner when the playing video waits for more of it, after a moment", () => {
         renderView({ playing: true, buffering: true });
 
+        const status = part(styles.status);
         // Until it shows, it is hidden from screen readers too.
-        const status = screen.getByRole("progressbar", { hidden: true }).parentElement!.parentElement!;
+        expect(status).toContainElement(screen.getByRole("progressbar", { hidden: true }));
         expect(screen.getByRole("dialog").querySelector("video")).toBeInTheDocument();
         expect(getComputedStyle(status).animationName).not.toBe("none");
         expect(getComputedStyle(status).animationDelay).toBe("0.5s");
@@ -718,7 +722,7 @@ describe("VideoLightboxView", () => {
     ])("opens the speed menu just above the bar in a %s window, lined up with its button", (_name, width) => {
         renderInWindow(width, 560, { speedMenuOpen: true });
 
-        const bar = screen.getByRole("button", { name: "Play" }).parentElement!.getBoundingClientRect();
+        const bar = part(styles.controls).getBoundingClientRect();
         const menu = screen.getByRole("menu", { name: "Playback speed" }).getBoundingClientRect();
         const button = screen.getByRole("button", { name: "Playback speed: 1×" }).getBoundingClientRect();
         expect(menu.bottom).toBeCloseTo(bar.top - 8, 0);
@@ -752,8 +756,7 @@ describe("VideoLightboxView", () => {
             screen.getByRole("button", { name: "Playback speed: 1×" }),
             screen.getByRole("button", { name: "Full screen" }),
         ]) {
-            for (let i = 0; i < 20 && document.activeElement !== control; i++) await userEvent.keyboard("{Tab}");
-            expect(control).toHaveFocus();
+            await tabTo(control);
             const style = getComputedStyle(control);
             expect([style.outlineStyle, style.outlineWidth, style.outlineOffset]).toEqual(["solid", "2px", "0px"]);
             // Compound gives its icon buttons a percentage of their box

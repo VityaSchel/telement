@@ -42,6 +42,7 @@ describe("<RecordingPlayback />", () => {
 
     const mockAudioContext = {
         decodeAudioData: vi.fn(),
+        close: vi.fn().mockResolvedValue(undefined),
         suspend: vi.fn(),
         resume: vi.fn(),
         currentTime: 0,

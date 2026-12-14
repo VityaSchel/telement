@@ -7,9 +7,8 @@ Please see LICENSE files in the repository root for full details.
 */
 
 .mx_PinnedMessagesCard {
-    /* Telement: as tall as the composer beside it at its smallest, one line of text (--MessageComposer-oneLineHeight in
-       _MessageComposer.pcss) under a 1px line */
-    --unpin-height: calc(var(--cpd-border-width-1) + 2 * var(--cpd-space-4x) + $font-18px);
+    /* Telement: as tall as the composer beside it at its smallest, one line of text under a 1px line */
+    --unpin-height: calc(var(--cpd-border-width-1) + $MessageComposer-oneLineHeight-plain);
 
     position: relative;
 

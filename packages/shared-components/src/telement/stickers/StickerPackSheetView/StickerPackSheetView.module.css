@@ -6,9 +6,8 @@ Please see LICENSE files in the repository root for full details.
 */
 
 /*
- * Telegram's sheet, as wide as the picker's five columns need with a 16px edge. Its corners are concentric with the
- * 36px buttons inset 8px at the top and the 36px pill inset 16px at the bottom. The dialog it opens in draws its
- * surface and shadow with the same corners.
+ * Telegram's sheet, as wide as the picker's five columns need with a 16px edge, with the sheet's corners
+ * (--tl-radius-sheet). The dialog it opens in draws its surface and shadow with the same corners.
  */
 .sheet {
     display: flex;
@@ -16,9 +15,7 @@ Please see LICENSE files in the repository root for full details.
     inline-size: 352px;
     max-inline-size: 100%;
     max-block-size: min(600px, 85vh);
-    border-radius: calc(var(--tl-control-size) / 2 + var(--cpd-space-2x))
-        calc(var(--tl-control-size) / 2 + var(--cpd-space-2x)) calc(var(--tl-control-size) / 2 + var(--cpd-space-4x))
-        calc(var(--tl-control-size) / 2 + var(--cpd-space-4x));
+    border-radius: var(--tl-radius-sheet);
     overflow: clip;
     background-color: var(--cpd-color-bg-canvas-default);
     color: var(--cpd-color-text-primary);
@@ -54,13 +51,13 @@ Please see LICENSE files in the repository root for full details.
     }
 
     &:focus-visible {
-        outline: 2px solid var(--cpd-color-border-focused);
-        outline-offset: -2px;
+        outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
+        outline-offset: calc(-1 * var(--cpd-border-width-2));
     }
 
     svg {
-        inline-size: 20px;
-        block-size: 20px;
+        inline-size: var(--cpd-space-5x);
+        block-size: var(--cpd-space-5x);
     }
 }
 
@@ -74,14 +71,14 @@ Please see LICENSE files in the repository root for full details.
     overflow-wrap: anywhere;
     text-align: center;
     font: var(--cpd-font-heading-sm-semibold);
-    font-size: 17px;
-    line-height: 22px;
+    font-size: var(--cpd-font-size-body-lg);
+    line-height: 1.375rem;
 }
 
 /* The picker's five columns of 60px stickers in 64px cells, on the sheet's 16px edge, scrolling when many */
 .grid {
     display: grid;
-    grid-template-columns: repeat(5, 64px);
+    grid-template-columns: repeat(5, var(--cpd-space-16x));
     justify-content: space-between;
     padding: var(--cpd-space-2x) var(--cpd-space-4x) var(--cpd-space-3x);
     min-block-size: 0;
@@ -92,8 +89,8 @@ Please see LICENSE files in the repository root for full details.
     display: grid;
     place-items: center;
     box-sizing: border-box;
-    inline-size: 64px;
-    block-size: 64px;
+    inline-size: var(--cpd-space-16x);
+    block-size: var(--cpd-space-16x);
     padding: 0;
     border: none;
     border-radius: var(--tl-radius-row);
@@ -108,14 +105,14 @@ Please see LICENSE files in the repository root for full details.
     }
 
     &:focus-visible {
-        outline: 2px solid var(--cpd-color-border-focused);
-        outline-offset: -2px;
+        outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
+        outline-offset: calc(-1 * var(--cpd-border-width-2));
     }
 }
 
 .image {
-    inline-size: 60px;
-    block-size: 60px;
+    inline-size: var(--cpd-space-15x);
+    block-size: var(--cpd-space-15x);
 }
 
 .sendable:active .image {
@@ -154,12 +151,12 @@ Please see LICENSE files in the repository root for full details.
 
 .singleSticker .sticker,
 .singleSticker .image {
-    inline-size: 160px;
-    block-size: 160px;
+    inline-size: var(--cpd-space-40x);
+    block-size: var(--cpd-space-40x);
 }
 
 .singleEmoji {
-    font-size: 28px;
+    font-size: var(--cpd-font-size-heading-lg);
     line-height: 1;
 }
 
@@ -220,8 +217,8 @@ Please see LICENSE files in the repository root for full details.
     cursor: pointer;
 
     &:focus-visible {
-        outline: 2px solid var(--cpd-color-border-focused);
-        outline-offset: 2px;
+        outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
+        outline-offset: var(--cpd-border-width-2);
     }
 
     &:disabled {

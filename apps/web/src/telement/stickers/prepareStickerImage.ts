@@ -6,24 +6,16 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { blobIsAnimated } from "../../utils/Image";
-import {
-    isWebm,
-    LARGE_VIDEO_BYTES,
-    loadStickerVideo,
-    MAX_VIDEO_BYTES,
-    StickerVideoError,
-    StickerVideoProblem,
-} from "./loadStickerVideo";
-import { fitWithin, STICKER_FILE_SIDE, stickerFileSize } from "./stickerSize";
+import { isWebm, loadStickerVideo, MAX_VIDEO_BYTES } from "./loadStickerVideo";
+import { StickerImageErrorReason, StickerImageError } from "./stickerImageError";
+import { stickerFileSize } from "./stickerSize";
+import { fitWithin } from "../media/fitWithin";
 
 /** The longest side an animated sticker may have, as browsers can't re-encode one to shrink it. */
 export const MAX_ANIMATED_SIDE = 1024;
 
 /** The most an animated sticker's file may take. */
 export const MAX_ANIMATED_BYTES = 1024 * 1024;
-
-/** Above this an animated sticker is worth a warning: Telegram's video stickers take 256 KB at most. */
-export const LARGE_ANIMATED_BYTES = 512 * 1024;
 
 /** The longest side of the still image kept of an animated sticker. */
 export const STILL_SIDE = 256;
@@ -36,42 +28,6 @@ export const WEBM = "video/webm";
 
 /** Telegram's animated stickers: gzipped Lottie JSON, which Telement converts to WebM. */
 export const TGS = "application/x-tgsticker";
-
-/**
- * Why an image, a video or an animation can't become a sticker.
- */
-export enum StickerImageError {
-    /** Not a PNG, WebP or GIF image, a WebM video or a TGS animation. */
-    UnsupportedType = "unsupported_type",
-    /** The browser couldn't read it. */
-    Undecodable = "undecodable",
-    /** An animated image above {@link MAX_ANIMATED_BYTES}, or a file above the server's upload limit. */
-    TooLarge = "too_large",
-    /** An animated image above {@link MAX_ANIMATED_SIDE} on its longest side. */
-    TooBig = "too_big",
-    /** A video the browser couldn't play. */
-    VideoUnreadable = "video_unreadable",
-    /** A video above {@link MAX_VIDEO_BYTES}. */
-    VideoTooLarge = "video_too_large",
-    /** A video or animation above 512px on its longest side. */
-    VideoTooBig = "video_too_big",
-    /** A video or animation longer than 3 seconds. */
-    VideoTooLong = "video_too_long",
-    /** An animation that couldn't be converted: damaged, beyond what Telegram allows, or too slow to convert. */
-    Unconvertible = "unconvertible",
-    /** An animation in a browser that can't encode the video it would become. */
-    NoEncoder = "no_encoder",
-}
-
-/**
- * An image that can't become a sticker, and why.
- */
-export class StickerImageProblem extends Error {
-    public constructor(public readonly reason: StickerImageError) {
-        super(`The image can't become a sticker: ${reason}`);
-        this.name = "StickerImageProblem";
-    }
-}
 
 /**
  * An image made ready to upload as a sticker.
@@ -90,11 +46,6 @@ export interface PreparedStickerImage {
      * clients that don't animate.
      */
     still?: { file: Blob; width: number; height: number };
-    /**
-     * Whether an animated sticker is above {@link LARGE_ANIMATED_BYTES}, or a video one above Telegram's 256 KB: fine
-     * to send, slow to load for others.
-     */
-    large: boolean;
 }
 
 /**
@@ -133,7 +84,7 @@ async function isAnimated(file: Blob): Promise<boolean> {
     try {
         return (await blobIsAnimated(file)) === true;
     } catch {
-        throw new StickerImageProblem(StickerImageError.Undecodable);
+        throw new StickerImageError(StickerImageErrorReason.Undecodable);
     }
 }
 
@@ -141,7 +92,7 @@ async function decode(file: Blob): Promise<ImageBitmap> {
     try {
         return await createImageBitmap(file);
     } catch {
-        throw new StickerImageProblem(StickerImageError.Undecodable);
+        throw new StickerImageError(StickerImageErrorReason.Undecodable);
     }
 }
 
@@ -155,7 +106,7 @@ async function encode(image: CanvasImageSource, width: number, height: number): 
             ? Object.assign(document.createElement("canvas"), { width, height })
             : new OffscreenCanvas(width, height);
     const context = canvas.getContext("2d");
-    if (!context) throw new StickerImageProblem(StickerImageError.Undecodable);
+    if (!context) throw new StickerImageError(StickerImageErrorReason.Undecodable);
     context.imageSmoothingQuality = "high";
     context.drawImage(image, 0, 0, width, height);
 
@@ -163,7 +114,7 @@ async function encode(image: CanvasImageSource, width: number, height: number): 
         "convertToBlob" in canvas
             ? await canvas.convertToBlob({ type: WEBP, quality: WEBP_QUALITY })
             : await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, WEBP, WEBP_QUALITY));
-    if (!blob) throw new StickerImageProblem(StickerImageError.Undecodable);
+    if (!blob) throw new StickerImageError(StickerImageErrorReason.Undecodable);
     return blob;
 }
 
@@ -182,33 +133,15 @@ export interface PrepareStickerImageOptions {
     signal?: AbortSignal;
 }
 
-/** What a video that can't become a sticker is, as a sticker that can't be made. */
-function videoProblem(error: unknown): unknown {
-    if (!(error instanceof StickerVideoProblem)) return error;
-    switch (error.reason) {
-        case StickerVideoError.TooBig:
-            return new StickerImageProblem(StickerImageError.VideoTooBig);
-        case StickerVideoError.TooLong:
-            return new StickerImageProblem(StickerImageError.VideoTooLong);
-        case StickerVideoError.Unreadable:
-            return new StickerImageProblem(StickerImageError.VideoUnreadable);
-    }
-}
-
 /**
  * Makes a WebM video ready to become a sticker, as it is, since it would only lose by being encoded again: it must be
  * a WebM within {@link MAX_VIDEO_BYTES}, play in the browser, and fit Telegram's rules, 512px on its longest side and
  * 3 seconds at most. Its first frame is kept as a still.
  */
 async function prepareVideo(file: Blob): Promise<PreparedStickerImage> {
-    if (file.size > MAX_VIDEO_BYTES) throw new StickerImageProblem(StickerImageError.VideoTooLarge);
-    if (!(await isWebm(file))) throw new StickerImageProblem(StickerImageError.UnsupportedType);
-    let video: Awaited<ReturnType<typeof loadStickerVideo>>;
-    try {
-        video = await loadStickerVideo(file, STILL_SIDE);
-    } catch (e) {
-        throw videoProblem(e);
-    }
+    if (file.size > MAX_VIDEO_BYTES) throw new StickerImageError(StickerImageErrorReason.VideoTooLarge);
+    if (!(await isWebm(file))) throw new StickerImageError(StickerImageErrorReason.UnsupportedType);
+    const video = await loadStickerVideo(file, STILL_SIDE);
     const { still } = video;
     return {
         file,
@@ -216,8 +149,18 @@ async function prepareVideo(file: Blob): Promise<PreparedStickerImage> {
         height: video.height,
         animated: true,
         still: { file: await encode(still, still.width, still.height), width: still.width, height: still.height },
-        large: file.size > LARGE_VIDEO_BYTES,
     };
+}
+
+/**
+ * The file's type from its first bytes (see {@link sniffStickerType}), and the file with that type.
+ *
+ * @throws StickerImageError when the type isn't one a sticker may have
+ */
+async function typedFile(input: Blob): Promise<{ type: string; file: Blob }> {
+    const type = await sniffStickerType(input);
+    if (!type) throw new StickerImageError(StickerImageErrorReason.UnsupportedType);
+    return { type, file: input.type === type ? input : new Blob([input], { type }) };
 }
 
 /**
@@ -237,24 +180,23 @@ async function convertAnimation(file: Blob, upscale: boolean, signal?: AbortSign
  * rules for video stickers, and a Telegram animation (TGS) is converted to one first, 512px on its longest side or,
  * without upscaling, at its own size when smaller; both keep their first frame as a still.
  *
- * @throws StickerImageProblem when the file can't become a sticker
+ * @throws StickerImageError when the file can't become a sticker
  */
 export async function prepareStickerImage(
     input: Blob,
     { upscale = true, signal }: PrepareStickerImageOptions = {},
 ): Promise<PreparedStickerImage> {
-    const type = await sniffStickerType(input);
-    if (!type) throw new StickerImageProblem(StickerImageError.UnsupportedType);
-    const file = input.type === type ? input : new Blob([input], { type });
+    const { type, file } = await typedFile(input);
     if (type === WEBM) return prepareVideo(file);
     if (type === TGS) return prepareVideo(await convertAnimation(file, upscale, signal));
 
     if (await isAnimated(file)) {
-        if (file.size > MAX_ANIMATED_BYTES) throw new StickerImageProblem(StickerImageError.TooLarge);
+        if (file.size > MAX_ANIMATED_BYTES) throw new StickerImageError(StickerImageErrorReason.TooLarge);
         const frame = await decode(file);
         try {
             const { width, height } = frame;
-            if (Math.max(width, height) > MAX_ANIMATED_SIDE) throw new StickerImageProblem(StickerImageError.TooBig);
+            if (Math.max(width, height) > MAX_ANIMATED_SIDE)
+                throw new StickerImageError(StickerImageErrorReason.TooBig);
             const still = fitWithin(width, height, STILL_SIDE);
             return {
                 file,
@@ -262,7 +204,6 @@ export async function prepareStickerImage(
                 height,
                 animated: true,
                 still: { file: await encode(frame, still.width, still.height), ...still },
-                large: file.size > LARGE_ANIMATED_BYTES,
             };
         } finally {
             frame.close();
@@ -271,33 +212,30 @@ export async function prepareStickerImage(
 
     const image = await decode(file);
     try {
-        const { width, height } = upscale
-            ? stickerFileSize(image.width, image.height)
-            : fitWithin(image.width, image.height, STICKER_FILE_SIDE);
+        const { width, height } = stickerFileSize(image.width, image.height, upscale);
         if (type === WEBP && width === image.width && height === image.height) {
-            return { file, width, height, animated: false, large: false };
+            return { file, width, height, animated: false };
         }
-        return { file: await encode(image, width, height), width, height, animated: false, large: false };
+        return { file: await encode(image, width, height), width, height, animated: false };
     } finally {
         image.close();
     }
 }
 
 /** The longest side of a pack's icon: the Stickers tab shows icons at 26 to 36px, and the editor at 64. */
-export const PACK_ICON_SIDE = 128;
+const PACK_ICON_SIDE = 128;
 
 /**
  * A pack's icon from a PNG, WebP or GIF image, a WebM video or a TGS animation (such as a Telegram set's): its first
  * frame, made no larger than {@link PACK_ICON_SIDE} on its longest side and re-encoded as WebP where the browser can
  * (else PNG), so that the icon stays small and still.
  *
- * @throws StickerImageProblem if the file isn't such an image or can't be read
+ * @throws StickerImageError if the file isn't such an image or can't be read
  */
 export async function preparePackIcon(input: Blob): Promise<Blob> {
-    const type = await sniffStickerType(input);
-    if (!type) throw new StickerImageProblem(StickerImageError.UnsupportedType);
-    let file = input.type === type ? input : new Blob([input], { type });
-    if (type === WEBM || type === TGS) {
+    const typed = await typedFile(input);
+    let file = typed.file;
+    if (typed.type === WEBM || typed.type === TGS) {
         const { still } = await prepareStickerImage(file, { upscale: false });
         file = still!.file;
     }

@@ -8,7 +8,6 @@
 // @vitest-environment happy-dom
 
 import { EventEmitter } from "node:events";
-import { type MouseEvent } from "react";
 import {
     EventType,
     M_POLL_START,
@@ -404,9 +403,8 @@ describe("ThreadSummaryViewModel", () => {
 
     it("dispatches ShowThread on click", () => {
         const { vm, rootEvent } = makeSummaryVm({ isCard: true });
-        const event = { type: "click" } as MouseEvent<HTMLButtonElement>;
 
-        vm.onClick(event);
+        vm.onClick();
 
         expect(defaultDispatcher.dispatch).toHaveBeenCalledWith({
             action: "show_thread",
@@ -418,11 +416,10 @@ describe("ThreadSummaryViewModel", () => {
     it("uses the latest root event and card mode from setters when opening the thread", () => {
         const { vm } = makeSummaryVm();
         const nextRootEvent = makeEvent("Next root");
-        const event = { type: "click" } as MouseEvent<HTMLButtonElement>;
 
         vm.setRootEvent(nextRootEvent);
         vm.setIsCard(true);
-        vm.onClick(event);
+        vm.onClick();
 
         expect(defaultDispatcher.dispatch).toHaveBeenCalledWith({
             action: "show_thread",

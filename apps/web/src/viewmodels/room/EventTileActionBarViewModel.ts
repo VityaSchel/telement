@@ -437,8 +437,7 @@ export class EventTileActionBarViewModel
     };
 
     /**
-     * Telement: asks where to save the media of the current event, as the message menu's "Save as…" does, and saves
-     * it there. The event's file, once loaded, is reused for the next save.
+     * Telement: saves the event's media with Save as…, as the message menu does, reusing the file once loaded.
      */
     public onDownloadClick = async (_anchor: HTMLElement | null): Promise<void> => {
         if (this.isDownloadLoading || !this.canDownload) return;

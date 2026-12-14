@@ -30,7 +30,7 @@ import { assertNativeLibraries } from "./scripts/native-libraries.ts";
 import { toSquirrelVersion } from "./scripts/squirrel-version.ts";
 import { assertAsarIntegrity, getPackagedAppPath } from "./scripts/check-asar-integrity.ts";
 import { notariseDmg } from "./scripts/notarise-dmg.ts";
-import { configureTelementPackaging } from "./telement/packaging.js";
+import { configureTelementPackaging } from "./telement/packaging.ts";
 
 /**
  * This script has different outputs depending on your os platform.

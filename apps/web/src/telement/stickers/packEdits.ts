@@ -29,7 +29,10 @@ export interface EditedSticker {
  * that another device's change made meanwhile is kept where the editor didn't touch the same thing.
  */
 export interface PackEdits {
-    /** The pack's name and icon as the editor opened. */
+    /**
+     * The pack as the editor opened it: its name, its icon, and each sticker's emoji by shortcode, which tells what the
+     * editor removed or changed.
+     */
     before: { name: string; avatarUrl?: string; emoji: Record<string, string[]> };
     name: string;
     avatarUrl?: string;

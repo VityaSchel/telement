@@ -61,7 +61,7 @@ export function ComposerDrawerCard({ room }: Readonly<{ room: Room }>): JSX.Elem
     );
 
     return (
-        <BaseCard header={header} className="mx_TelementComposerDrawerCard" withoutScrollContainer>
+        <BaseCard header={header} className="mx_ComposerDrawerCard" withoutScrollContainer>
             <ComposerDrawer vm={vm} room={room} addEmoji={insertIntoRoomComposer} onFinished={stayOpen} docked />
         </BaseCard>
     );

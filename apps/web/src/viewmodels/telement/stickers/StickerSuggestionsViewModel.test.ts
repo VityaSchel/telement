@@ -14,7 +14,8 @@ import { mkEvent } from "test-utils";
 import SettingsStore from "../../../settings/SettingsStore";
 import { SettingLevel } from "../../../settings/SettingLevel";
 import { TimelineRenderingType } from "../../../contexts/RoomContext";
-import { type ComposerMessage, ImagePackStore } from "../../../telement/stickers";
+import { type ComposerMessage } from "../../../telement/stickers/messageEmoji";
+import { ImagePackStore } from "../../../telement/stickers/ImagePackStore";
 import { ImagePackRoomType } from "../../../telement/stickers/imagePackRoom";
 import { ImagePackRoomsEventType } from "../../../telement/stickers/imagePackEvents";
 import {
@@ -110,6 +111,7 @@ describe("StickerSuggestionsViewModel", () => {
         vm?.dispose();
         ImagePackStore.of(test.client).destroy();
         setComposerReply(CHAT, null);
+        setComposerReply(CHAT, "$root");
         vi.mocked(sendSticker).mockClear();
         onSent.mockReset();
         await SettingsStore.setValue("Stickers.suggestByEmoji", null, SettingLevel.DEVICE, null);
@@ -274,7 +276,6 @@ describe("StickerSuggestionsViewModel", () => {
             replyTo: reply,
             context: TimelineRenderingType.Thread,
         });
-        setComposerReply(CHAT, "$root");
     });
 
     it("sends nothing for a sticker it doesn't suggest", () => {

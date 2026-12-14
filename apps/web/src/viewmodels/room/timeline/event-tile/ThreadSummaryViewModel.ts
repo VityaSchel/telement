@@ -7,7 +7,6 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-import { type MouseEvent } from "react";
 import {
     type MatrixClient,
     type MatrixEvent,
@@ -502,7 +501,7 @@ export class ThreadSummaryViewModel
         this.props = { ...this.props, isCard };
     }
 
-    public onClick = (event: MouseEvent<HTMLButtonElement>): void => {
+    public onClick = (): void => {
         defaultDispatcher.dispatch<ShowThreadPayload>({
             action: Action.ShowThread,
             rootEvent: this.props.mxEvent,

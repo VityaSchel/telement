@@ -15,13 +15,14 @@ import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import { useUserInfoPowerlevelViewModel } from "./UserInfoPowerlevelViewModel";
 import { type IRoomPermissions } from "../../views/right_panel/UserInfo";
 import Modal from "../../../Modal";
-import { warnSelfDemote } from "../../views/right_panel/UserInfo";
+import { warnPromoteToOwnLevel, warnSelfDemote } from "../../views/right_panel/UserInfo";
 
 vi.mock("../../../Modal", () => ({
     default: { createDialog: vi.fn() },
 }));
 
 vi.mock("../../views/right_panel/UserInfo", () => ({
+    warnPromoteToOwnLevel: vi.fn(),
     warnSelfDemote: vi.fn(),
 }));
 
@@ -101,6 +102,7 @@ describe("UserInfoAdminPowerlevelViewModel", () => {
         (Modal.createDialog as Mock).mockImplementation(() => ({
             finished: Promise.resolve([true]),
         }));
+        (warnPromoteToOwnLevel as Mock).mockResolvedValue(true);
         (warnSelfDemote as Mock).mockResolvedValue(true);
     });
 
@@ -174,7 +176,7 @@ describe("UserInfoAdminPowerlevelViewModel", () => {
 
         await result.current.onPowerChange(changedPowerLevel);
 
-        expect(Modal.createDialog).toHaveBeenCalled();
+        expect(warnPromoteToOwnLevel).toHaveBeenCalled();
         expect(mockClient.setPowerLevel).toHaveBeenCalled();
     });
 
@@ -197,9 +199,7 @@ describe("UserInfoAdminPowerlevelViewModel", () => {
     });
 
     it("cancels power level change when user declines warning", async () => {
-        (Modal.createDialog as Mock).mockImplementation(() => ({
-            finished: Promise.resolve([false]),
-        }));
+        (warnPromoteToOwnLevel as Mock).mockResolvedValue(false);
 
         const content = {
             users: {
@@ -217,7 +217,7 @@ describe("UserInfoAdminPowerlevelViewModel", () => {
 
         await result.current.onPowerChange(changedPowerLevel);
 
-        expect(Modal.createDialog).toHaveBeenCalled();
+        expect(warnPromoteToOwnLevel).toHaveBeenCalled();
         expect(mockClient.setPowerLevel).not.toHaveBeenCalled();
     });
 
@@ -233,7 +233,7 @@ describe("UserInfoAdminPowerlevelViewModel", () => {
 
         await result.current.onPowerChange(startPowerLevel);
 
-        expect(Modal.createDialog).toHaveBeenCalled();
+        expect(warnPromoteToOwnLevel).toHaveBeenCalled();
         expect(mockClient.setPowerLevel).toHaveBeenCalled();
     });
 
@@ -253,7 +253,7 @@ describe("UserInfoAdminPowerlevelViewModel", () => {
 
         await result.current.onPowerChange(changedPowerLevel);
 
-        expect(Modal.createDialog).not.toHaveBeenCalled();
+        expect(warnPromoteToOwnLevel).not.toHaveBeenCalled();
         expect(mockClient.setPowerLevel).toHaveBeenCalled();
     });
 

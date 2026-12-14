@@ -10,6 +10,7 @@ import classNames from "classnames";
 import { CloseIcon, DownloadIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import { _t } from "../../../core/i18n/i18n";
+import { clamp } from "../../../core/utils/numbers";
 import { type ViewModel } from "../../../core/viewmodel/ViewModel";
 import { useViewModel } from "../../../core/viewmodel/useViewModel";
 import styles from "./MediaDownloadProgressView.module.css";
@@ -68,7 +69,7 @@ export function MediaDownloadProgressView({
     const box = BOX[size];
     const circumference = 2 * Math.PI * radius;
     // An unknown size spins a quarter of the ring
-    const filled = progress === undefined ? 0.25 : Math.min(Math.max(progress, 0), 1);
+    const filled = progress === undefined ? 0.25 : clamp(progress, 0, 1);
 
     // The ring sits in a picture's link or a player's region: its click is its own
     const onClick = (ev: MouseEvent): void => {

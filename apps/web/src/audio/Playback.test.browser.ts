@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
-import type { Playback as PlaybackClass, PlaybackState as PlaybackStates } from "./Playback";
+import { Playback, PlaybackState } from "./Playback";
 
 // Element's waveform worker and Ogg decoder aren't bundled for these tests; the clips here are WAV files, whose
 // waveform doesn't matter
@@ -22,10 +22,6 @@ vi.mock("./compat", () => ({
 
 const SAMPLE_RATE = 48000;
 const TONE_HZ = 440;
-
-let Playback: typeof PlaybackClass;
-let PlaybackState: typeof PlaybackStates;
-type Playback = PlaybackClass;
 
 /** A 16-bit mono WAV file of a steady tone, which a voice message could be. */
 function toneWav(seconds: number): ArrayBuffer {
@@ -102,9 +98,6 @@ describe("Playback in a browser", () => {
     const playbacks: Playback[] = [];
 
     beforeAll(async () => {
-        // The shared components' emoji dependency reads Node's `process`, which only the package's own tests polyfill
-        Object.assign(globalThis, { process: { env: {} } });
-        ({ Playback, PlaybackState } = await import("./Playback"));
         // A click lets the page play sound without one for each clip, as the user's click on play does in the app
         await userEvent.click(document.body);
     });

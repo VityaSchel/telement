@@ -6,7 +6,6 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { cdp, userEvent } from "vitest/browser";
 import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
 import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
 import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
@@ -33,7 +32,8 @@ import memberTileViewStyles from "../../res/css/views/rooms/_MemberTileView.pcss
 import roomHeaderStyles from "../../res/css/views/rooms/_RoomHeader.pcss?raw";
 import avatarSettingStyles from "../../res/css/views/settings/_AvatarSetting.pcss?raw";
 import { toBrowserCss } from "../test/telement/browserCss";
-import { tokenColor } from "../test/telement/computedStyle";
+import { keyboardFocus, sendCdp, tokenColor } from "../test/telement/computedStyle";
+import { get } from "../test/telement/dom";
 
 /** In the order _components.pcss imports them, after _common.pcss, and then the theme's markdown stylesheet. */
 const APP_STYLES = [
@@ -47,20 +47,8 @@ const APP_STYLES = [
     avatarSettingStyles,
 ];
 
-/** Focuses the element as the keyboard does, so that it matches :focus-visible. */
-async function keyboardFocus(element: HTMLElement): Promise<CSSStyleDeclaration> {
-    await userEvent.keyboard("{Shift}");
-    element.focus();
-    expect(element.matches(":focus-visible")).toBe(true);
-    return getComputedStyle(element);
-}
-
 function ring(style: CSSStyleDeclaration): string {
     return `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor} ${style.outlineOffset}`;
-}
-
-function get(selector: string): HTMLElement {
-    return document.querySelector<HTMLElement>(selector)!;
 }
 
 function themed(theme: string, html: string): void {
@@ -102,9 +90,8 @@ describe("Focus rings", () => {
         stylesheet.remove();
     });
 
-    afterEach(async () => {
+    afterEach(() => {
         document.body.innerHTML = "";
-        await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
     });
 
     it("rings what has no ring of its own in Compound's ring, 2px in the focus color and 1px outside", async () => {
@@ -197,13 +184,13 @@ describe("Focus rings", () => {
 
         describe("in forced colors", () => {
             beforeAll(async () => {
-                await cdp().send("Emulation.setEmulatedMedia", {
+                await sendCdp("Emulation.setEmulatedMedia", {
                     features: [{ name: "forced-colors", value: "active" }],
                 });
             });
 
             afterAll(async () => {
-                await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+                await sendCdp("Emulation.setEmulatedMedia", { features: [] });
             });
 
             it("keeps the outline at rest, and the focus ring when focused", async () => {

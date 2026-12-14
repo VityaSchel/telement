@@ -18,6 +18,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
+import { telegramCredentials } from "../src/telement/telegramCredentials.ts";
+
 /** Where the web app's build has the Element Call widget, which its webpack configuration copies from a package. */
 const ELEMENT_CALL = path.join("widgets", "element-call");
 
@@ -62,13 +64,6 @@ function giphyApiKey(config: JsonObject): string | undefined {
     return typeof key === "string" && key.trim() ? key : undefined;
 }
 
-/** Whether a config has the Telegram API ID and hash that importing from a Telegram account needs. */
-function hasTelegramCredentials(config: JsonObject): boolean {
-    const apiId = Number(config.telegram_api_id);
-    const apiHash = config.telegram_api_hash;
-    return Number.isSafeInteger(apiId) && apiId > 0 && typeof apiHash === "string" && /^[0-9a-f]{32}$/i.test(apiHash);
-}
-
 /**
  * The config that Desktop packs: Telement's config.json in `releaseDir`, with the untracked config.local.json there
  * merged over it, and the GIPHY key and the Telegram API ID and hash from the environment over both. Git has only the
@@ -104,7 +99,7 @@ export function writeConfig(releaseDir: string, destination: string, env: NodeJS
         console.log(`GIF search is on in this build, with the GIPHY key from ${source}.`);
     }
 
-    if (!hasTelegramCredentials(config)) {
+    if (telegramCredentials(config) === null) {
         console.warn(
             `Warning: importing from a Telegram account is off in this build, as it has no Telegram API ID and hash. ` +
                 `Put them in ${path.join(releaseDir, LOCAL_CONFIG)} or ${TELEGRAM_ID_VARIABLE} and ${TELEGRAM_HASH_VARIABLE}.`,

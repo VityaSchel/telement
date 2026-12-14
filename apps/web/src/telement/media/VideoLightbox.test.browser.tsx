@@ -18,11 +18,12 @@ import compoundDarkTheme from "@vector-im/compound-design-tokens/assets/web/css/
 import compoundDarkSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-semantic.css?raw";
 import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 import sharedComponentsStyles from "@element-hq/web-shared-components/dist/element-web-shared-components.css?raw";
-import type {
-    MockViewModel as MockViewModelType,
-    VideoLightboxView as VideoLightboxViewType,
-    VideoLightboxViewActions,
-    VideoLightboxViewSnapshot,
+import {
+    MockViewModel,
+    registerTranslations,
+    VideoLightboxView,
+    type VideoLightboxViewActions,
+    type VideoLightboxViewSnapshot,
 } from "@element-hq/web-shared-components";
 
 // The package doesn't export its token stylesheet or its strings on their own
@@ -39,8 +40,6 @@ const noop = (): void => {};
 
 let stylesheet: HTMLStyleElement;
 let root: Root | undefined;
-let VideoLightboxView: typeof VideoLightboxViewType;
-let MockViewModel: typeof MockViewModelType;
 
 const snapshot: VideoLightboxViewSnapshot = {
     state: "READY",
@@ -123,11 +122,7 @@ function textElement(viewer: HTMLElement, text: string): HTMLElement {
 
 describe("video viewer", () => {
     beforeAll(async () => {
-        // The package's emoji dependency reads Node's `process`, which only the package's own tests polyfill
-        Object.assign(globalThis, { process: { env: {} } });
-        const sharedComponents = await import("@element-hq/web-shared-components");
-        ({ VideoLightboxView, MockViewModel } = sharedComponents);
-        sharedComponents.registerTranslations("en", sharedStrings);
+        registerTranslations("en", sharedStrings);
         stylesheet = document.createElement("style");
         stylesheet.textContent = `
             @layer compound-tokens, compound-web, shared-components, app-web;

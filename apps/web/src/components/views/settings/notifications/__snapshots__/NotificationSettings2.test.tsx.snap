@@ -979,7 +979,7 @@ exports[`<Notifications /> > correctly handles the loading/disabled state 1`] = 
           </div>
         </div>
         <div
-          class="mx_SettingsSubsection mx_NotificationPusherSettings mx_SettingsSubsection_newUi"
+          class="mx_SettingsSubsection mx_NotificationPusherSettings"
         >
           <div
             class="mx_SettingsSubsectionHeading"
@@ -2246,7 +2246,7 @@ exports[`<Notifications /> > matches the snapshot 1`] = `
           </div>
         </div>
         <div
-          class="mx_SettingsSubsection mx_NotificationPusherSettings mx_SettingsSubsection_newUi"
+          class="mx_SettingsSubsection mx_NotificationPusherSettings"
         >
           <div
             class="mx_SettingsSubsectionHeading"
@@ -2346,7 +2346,7 @@ exports[`<Notifications /> > matches the snapshot 1`] = `
           </div>
         </div>
         <div
-          class="mx_SettingsSubsection mx_SettingsSubsection_newUi"
+          class="mx_SettingsSubsection"
         >
           <div
             class="mx_SettingsSubsectionHeading"

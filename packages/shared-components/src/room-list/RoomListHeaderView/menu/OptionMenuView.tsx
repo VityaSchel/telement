@@ -14,6 +14,7 @@ import { type RoomListHeaderViewModel, type SortOption } from "../RoomListHeader
 import { useViewModel } from "../../../core/viewmodel";
 import { useI18n } from "../../../core/i18n/i18nContext";
 import styles from "./OptionMenuView.module.css";
+import { controlIconButtonProps } from "../../../telement/core/controlIconButtonProps";
 
 interface OptionMenuViewProps {
     /**
@@ -55,9 +56,7 @@ export function OptionMenuView({ vm }: OptionMenuViewProps): JSX.Element {
                 <IconButton
                     tooltip={_t("room_list|room_options")}
                     aria-label={_t("room_list|room_options")}
-                    // A 36px control with a 24px icon, like the room header's
-                    size="var(--tl-control-size)"
-                    style={{ padding: "var(--cpd-space-1-5x)" }}
+                    {...controlIconButtonProps}
                 >
                     <OverflowHorizontalIcon />
                 </IconButton>

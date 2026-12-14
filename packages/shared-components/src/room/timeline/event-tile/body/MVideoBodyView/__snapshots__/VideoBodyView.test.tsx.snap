@@ -34,11 +34,11 @@ exports[`VideoBodyView > matches snapshot for hidden story 1`] = `
       style="width: 320px; max-width: 100%; max-height: 180px; aspect-ratio: 16 / 9;"
     >
       <button
-        class="VideoBodyView-module_hiddenButton"
+        class="VideoBodyView-module_hiddenButton ImageBodyView-module_hiddenButton"
         type="button"
       >
         <div
-          class="VideoBodyView-module_hiddenButtonContent"
+          class="VideoBodyView-module_hiddenButtonContent ImageBodyView-module_hiddenButtonContent"
         >
           <svg
             fill="currentColor"
@@ -79,6 +79,7 @@ exports[`VideoBodyView > matches snapshot for ready story 1`] = `
       />
       <span
         class="VideoBodyView-module_playButton"
+        data-part="play"
       >
         <svg
           aria-hidden="true"
@@ -94,7 +95,8 @@ exports[`VideoBodyView > matches snapshot for ready story 1`] = `
         </svg>
       </span>
       <span
-        class="VideoBodyView-module_duration"
+        class="VideoBodyView-module_duration MediaBadge-module_mediaBadge"
+        data-part="duration"
       >
         1:05
       </span>
@@ -119,6 +121,7 @@ exports[`VideoBodyView > matches snapshot for without poster story 1`] = `
     >
       <span
         class="VideoBodyView-module_playButton"
+        data-part="play"
       >
         <svg
           aria-hidden="true"
@@ -134,7 +137,8 @@ exports[`VideoBodyView > matches snapshot for without poster story 1`] = `
         </svg>
       </span>
       <span
-        class="VideoBodyView-module_duration"
+        class="VideoBodyView-module_duration MediaBadge-module_mediaBadge"
+        data-part="duration"
       >
         1:05
       </span>

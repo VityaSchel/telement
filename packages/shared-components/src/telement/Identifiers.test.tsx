@@ -39,10 +39,8 @@ describe("Identifiers in shared components", () => {
     });
 
     it("draws the Matrix ID that tells two people of the same name apart as typed", () => {
-        const { container } = render(<WithMxid />);
+        render(<WithMxid />);
 
-        expect(getComputedStyle(container.querySelector(".mx_DisambiguatedProfile_mxid")!).fontFeatureSettings).toBe(
-            AS_TYPED,
-        );
+        expect(getComputedStyle(screen.getByText("@alice:example.org")).fontFeatureSettings).toBe(AS_TYPED);
     });
 });

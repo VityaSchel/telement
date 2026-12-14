@@ -57,10 +57,9 @@ function startIndex(choices: ValueRowChoice[], query: string): number {
 }
 
 /**
- * The content of a value row's menu with many choices: the shared search pill, which has the focus, over the list of
- * the choices it filters. The arrow keys and the pointer move one highlight, and Enter chooses what it is on. Escape
- * empties the pill, then closes the menu. What is typed lives as long as the menu is open, and like whether it is open
- * it is no part of the row's snapshot.
+ * A value row's menu of many choices: a search pill that keeps the focus, over the list it filters. The arrow keys and
+ * the pointer move one highlight and Enter chooses it; Escape empties the pill, then closes the menu. The query is view
+ * state, like the menu's open state.
  */
 export function FilterableChoices({ choices, onClose }: Readonly<FilterableChoicesProps>): JSX.Element {
     const [query, setQuery] = useState("");
@@ -93,8 +92,8 @@ export function FilterableChoices({ choices, onClose }: Readonly<FilterableChoic
         list.scrollTop = current ? current.offsetTop - (list.clientHeight - current.offsetHeight) / 2 : 0;
     }, [query]);
 
-    // Radix closes a menu on Escape from the document, before the pill hears of the key, which then goes on to the
-    // dialog around the row where the menu fades out, with reduced motion. So the menu takes it first, from the window.
+    // Radix closes the menu on Escape at the document before the pill sees the key, and the key then reaches the
+    // dialog around the row. Catch it first, at the window.
     useEffect(() => {
         const onEscape = (event: globalThis.KeyboardEvent): void => {
             if (event.key !== "Escape") return;
@@ -201,8 +200,8 @@ const FilterableChoice = memo(function FilterableChoice({
             label={choice.label}
             checked={choice.checked}
             onSelect={choice.onSelect}
-            // The pointer moves the one highlight the arrow keys move. With it Radix would move the focus, out of the
-            // pill, unless the event's default is prevented
+            // Moves the arrow keys' highlight. Preventing the default stops Radix from focusing the item,
+            // out of the pill.
             onPointerMove={(event) => {
                 event.preventDefault();
                 onActivate(index);

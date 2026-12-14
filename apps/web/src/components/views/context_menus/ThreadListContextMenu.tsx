@@ -95,7 +95,6 @@ const ThreadListContextMenu: React.FC<ThreadListContextMenuProps> = ({
                 <IconizedContextMenu
                     onFinished={closeThreadOptions}
                     className="mx_RoomTile_contextMenu"
-                    compact
                     rightAligned
                     {...contextMenuBelow(button.current!.getBoundingClientRect())}
                 >

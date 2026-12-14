@@ -14,7 +14,6 @@ import React, {
     useCallback,
     useEffect,
     useId,
-    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -41,6 +40,7 @@ import { QuickReactions } from "./QuickReactions";
 import { Emoji } from "./Emoji";
 import { type ButtonEvent } from "./RovingButton";
 import styles from "./EmojiPicker.module.css";
+import { isSearchKey, useReleaseSearchFocus } from "../../telement/core/pickerSearch";
 
 const ZERO_WIDTH_JOINER = "\u200D";
 
@@ -148,16 +148,6 @@ export interface EmojiPickerProps {
      * focus lock focuses the selected category already.
      */
     autoFocus?: boolean;
-}
-
-/**
- * Whether a key pressed outside the search field belongs in it: a character typed without Ctrl, Alt or Meta, or
- * Backspace while there is a query to shorten. Space is left to the focused tab or emoji, which it activates.
- */
-function isSearchKey(ev: React.KeyboardEvent, query: string): boolean {
-    if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.nativeEvent.isComposing) return false;
-    if (ev.key === "Backspace") return query !== "";
-    return [...ev.key].length === 1 && ev.key.trim() !== "";
 }
 
 /** Convert recent emoji characters to emoji data, removing unknowns and duplicates */
@@ -293,7 +283,6 @@ export function EmojiPicker({
             return;
         }
         if (!scrollElement) return;
-        // Every entry names its category, so a category stays selected while its header has scrolled out of view
         const visibleTop = scrollElement.getBoundingClientRect().top;
         const firstVisible = Array.from(scrollElement.querySelectorAll<HTMLElement>("[data-category]")).find(
             (node) => node.getBoundingClientRect().bottom > visibleTop,
@@ -367,16 +356,19 @@ export function EmojiPicker({
                 return;
             }
 
-            // Up from the category bar goes to the search field below it, as Tab can't reach it in a menu
+            // From a category tab, Up goes to the search field (Tab can't reach it in a menu) and Down into that tab's
+            // category
             const categoryTab =
                 ev.target instanceof HTMLElement ? ev.target.closest<HTMLElement>("[data-category-tab]") : null;
             if (categoryTab && (ev.key === "ArrowDown" || ev.key === "ArrowUp")) {
                 if (ev.key === "ArrowUp") {
-                    searchRef.current?.focus();
+                    search?.focus();
                 } else {
                     const entry = getCategoryEntry(state, categoryTab.dataset.categoryTab);
-                    if (entry) setShowHighlight(true);
-                    entry?.focus();
+                    if (entry) {
+                        setShowHighlight(true);
+                        entry.focus();
+                    }
                 }
                 ev.preventDefault();
                 ev.stopPropagation();
@@ -447,22 +439,13 @@ export function EmojiPicker({
         [scrollElement],
     );
 
-    // Cleared with the pointer, the search gives the focus back to the categories, which still hear the keys the picker
-    // acts on. The query's end enables the first one again, so that waits for it.
-    const leavingSearch = useRef(false);
+    // Cleared with the pointer, the search hands the focus to the first category the query no longer disables
     const focusCategories = useCallback((): void => {
         pickerRef.current
             ?.querySelector<HTMLElement>("[data-category-tab]:enabled")
             ?.focus({ preventScroll: true, focusVisible: false });
     }, []);
-    const releaseSearchFocus = useCallback((): void => {
-        if (filter === "") focusCategories();
-        else leavingSearch.current = true;
-    }, [filter, focusCategories]);
-    useLayoutEffect(() => {
-        if (leavingSearch.current) focusCategories();
-        leavingSearch.current = false;
-    }, [filter, focusCategories]);
+    const releaseSearchFocus = useReleaseSearchFocus(filter, focusCategories);
 
     const onEnterFilter = useCallback((): void => {
         // Only select emoji if highlight is shown

@@ -11,15 +11,13 @@ mod session;
 mod stripped;
 
 use std::io::{BufRead, Write};
-use std::ops::ControlFlow;
 use std::path::PathBuf;
 use std::rc::Rc;
 
 use tokio::sync::mpsc;
 
-pub use api::{ApiError, Document, Favorites, Preview, SetDetail, SetSummary, TelegramApi};
-pub use protocol::{Command, Event};
-pub use session::{Events, Session};
+use protocol::{Command, Event};
+use session::{Events, Session};
 
 struct Stdout;
 
@@ -46,22 +44,21 @@ pub fn run() -> std::process::ExitCode {
                 continue;
             }
             let command = serde_json::from_str::<Command>(&line).map_err(|_| ());
-            if sender.send(Some(command)).is_err() {
+            if sender.send(command).is_err() {
                 return;
             }
         }
-        let _ = sender.send(None);
     });
     tokio::task::LocalSet::new().block_on(&runtime, serve(receiver));
     std::process::ExitCode::SUCCESS
 }
 
-async fn serve(mut commands: mpsc::UnboundedReceiver<Option<Result<Command, ()>>>) {
+async fn serve(mut commands: mpsc::UnboundedReceiver<Result<Command, ()>>) {
     let events = Rc::new(Stdout);
     let mut session = None;
     loop {
         let next = tokio::select! {
-            next = commands.recv() => next.flatten(),
+            next = commands.recv() => next,
             () = stop_signal() => None,
         };
         let Some(command) = next else { break };
@@ -70,6 +67,7 @@ async fn serve(mut commands: mpsc::UnboundedReceiver<Option<Result<Command, ()>>
             continue;
         };
         match (&mut session, command) {
+            (_, Command::Logout) => break,
             (None, Command::Start { api_id, api_hash, dir, app_version, lang_code }) => {
                 let dir = PathBuf::from(dir);
                 if api_id <= 0 || api_hash.is_empty() || !dir.is_dir() {
@@ -80,16 +78,8 @@ async fn serve(mut commands: mpsc::UnboundedReceiver<Option<Result<Command, ()>>
                 session = Some(Session::new(api, Rc::clone(&events), dir));
                 events.emit(Event::Ready);
             }
-            (None, Command::Logout) => {
-                events.emit(Event::LoggedOut);
-                return;
-            }
             (None, _) => events.emit(Event::failure("notStarted")),
-            (Some(session), command) => {
-                if session.handle(command).await == ControlFlow::Break(()) {
-                    return;
-                }
-            }
+            (Some(session), command) => session.handle(command).await,
         }
     }
     match &mut session {
@@ -98,7 +88,7 @@ async fn serve(mut commands: mpsc::UnboundedReceiver<Option<Result<Command, ()>>
     }
 }
 
-/// Desktop stops the helper with a signal when it can't ask it to log out first, as when it quits.
+/// SIGTERM, SIGHUP or Ctrl-C, as the system or a terminal sends them; Desktop sends `logout` and closes stdin instead.
 async fn stop_signal() {
     #[cfg(unix)]
     {

@@ -5,7 +5,7 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-import React from "react";
+import React, { type JSX } from "react";
 import userEvent from "@testing-library/user-event";
 import { render, screen } from "@test-utils";
 import { describe, expect, it, vi } from "vitest";
@@ -13,6 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 import { type MemberAvatarViewSnapshot } from "../../../../../core/MemberAvatar/MemberAvatarView";
 import { MockViewModel } from "../../../../../core/viewmodel";
 import { type DisambiguatedProfileViewSnapshot } from "../DisambiguatedProfile";
+import { VideoBodyView, VideoBodyViewState, type VideoBodyViewSnapshot } from "../../body/MVideoBodyView";
 import {
     ReplyTileView,
     type ReplyTileViewActions,
@@ -43,6 +44,28 @@ const profileViewModel = new MockViewModel<DisambiguatedProfileViewSnapshot>({
     displayName: "Alice",
     emphasizeDisplayName: true,
 });
+
+/** A poster that loads nowhere: only its image element matters here. */
+const POSTER = "poster.png";
+
+/** A 320 × 180 video's body, with the classes the app gives it, as the reply's body. */
+function videoBody(snapshot: Partial<VideoBodyViewSnapshot> = {}): JSX.Element {
+    const vm = new MockViewModel<VideoBodyViewSnapshot>({
+        state: VideoBodyViewState.READY,
+        playLabel: "Play video",
+        maxWidth: 320,
+        maxHeight: 180,
+        aspectRatio: "16/9",
+        durationLabel: "0:42",
+        playable: true,
+        ...snapshot,
+    });
+    return <VideoBodyView vm={vm} className="mx_MVideoBody" containerClassName="mx_MVideoBody_container" />;
+}
+
+function videoFrame(): HTMLElement {
+    return document.querySelector<HTMLElement>(".mx_MVideoBody_container")!;
+}
 
 function renderReplyTile(
     snapshot: Partial<ReplyTileViewSnapshot> = {},
@@ -143,61 +166,26 @@ describe("ReplyTileView", () => {
     });
 
     it("shows a video in an excerpt as a thumbnail as high as a picture's", () => {
-        const vm = new TestReplyTileViewModel({
-            href: "#",
-            body: (
-                <span className="mx_MVideoBody">
-                    <div
-                        className="mx_MVideoBody_container"
-                        data-testid="video-frame"
-                        style={{ width: "320px", maxWidth: "100%", maxHeight: 180, aspectRatio: "16/9" }}
-                    >
-                        <img alt="" />
-                        <span>Play</span>
-                        <span>0:42</span>
-                    </div>
-                </span>
-            ),
-        }) as ReplyTileViewModel;
+        const vm = new TestReplyTileViewModel({ href: "#", body: videoBody({ poster: POSTER }) }) as ReplyTileViewModel;
         render(
             <div style={{ width: 600 }}>
                 <ReplyTileView vm={vm} excerpt />
             </div>,
         );
 
-        const frame = screen.getByTestId("video-frame").getBoundingClientRect();
+        const frame = videoFrame().getBoundingClientRect();
         expect(frame.height).toBe(44);
         expect(frame.width).toBeCloseTo((44 * 16) / 9, 0);
-        expect(getComputedStyle(screen.getByText("Play")).display).toBe("none");
+        expect(getComputedStyle(videoFrame().querySelector('[data-part="play"]')!).display).toBe("none");
         expect(getComputedStyle(screen.getByText("0:42")).display).toBe("none");
     });
 
     it("keeps a half-size play button on an excerpt video without a picture", () => {
-        const vm = new TestReplyTileViewModel({
-            href: "#",
-            body: (
-                <span className="mx_MVideoBody">
-                    <div
-                        className="mx_MVideoBody_container"
-                        data-testid="video-frame"
-                        style={{
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            width: "320px",
-                            aspectRatio: "16/9",
-                        }}
-                    >
-                        <span data-testid="play-button" style={{ display: "flex", width: 48, height: 48 }} />
-                        <span>0:42</span>
-                    </div>
-                </span>
-            ),
-        }) as ReplyTileViewModel;
+        const vm = new TestReplyTileViewModel({ href: "#", body: videoBody() }) as ReplyTileViewModel;
         render(<ReplyTileView vm={vm} excerpt />);
 
-        const frame = screen.getByTestId("video-frame").getBoundingClientRect();
-        const playButton = screen.getByTestId("play-button").getBoundingClientRect();
+        const frame = videoFrame().getBoundingClientRect();
+        const playButton = videoFrame().querySelector('[data-part="play"]')!.getBoundingClientRect();
         expect(frame.height).toBe(44);
         expect(playButton.width).toBe(24);
         expect(playButton.height).toBe(24);
@@ -206,19 +194,9 @@ describe("ReplyTileView", () => {
     });
 
     it("leaves videos at their size outside an excerpt", () => {
-        renderReplyTile({
-            body: (
-                <span className="mx_MVideoBody">
-                    <div
-                        className="mx_MVideoBody_container"
-                        data-testid="video-frame"
-                        style={{ width: "320px", maxWidth: "100%", maxHeight: 180, aspectRatio: "16/9" }}
-                    />
-                </span>
-            ),
-        });
+        renderReplyTile({ body: videoBody() });
 
-        expect(screen.getByTestId("video-frame").getBoundingClientRect().width).toBe(320);
+        expect(videoFrame().getBoundingClientRect().width).toBe(320);
     });
 
     it("hides edited markers inside the local body preview", () => {

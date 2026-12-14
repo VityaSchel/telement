@@ -21,18 +21,9 @@ import {
     type RoomListSearchViewSnapshot,
 } from "./RoomListSearchView";
 import { MockViewModel } from "../../core/viewmodel/MockViewModel";
+import { tokenColor } from "../../test/utils/styles";
 
 const { Default, WithDialPad, WithoutExplore, AllButtons } = composeStories(stories);
-
-/** The color a token resolves to. */
-function colorOf(token: string): string {
-    const probe = document.createElement("div");
-    probe.style.color = `var(${token})`;
-    document.body.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
-}
 
 describe("RoomListSearchView", () => {
     afterEach(() => {
@@ -147,15 +138,7 @@ describe("RoomListSearchView", () => {
 
         it("should call onDialPadClick when dial pad button is clicked", async () => {
             const user = userEvent.setup();
-            const vm = new TestViewModel({
-                displayExploreButton: false,
-                displayDialButton: true,
-                searchShortcut: "⇧⌘F",
-                query: "",
-                searchOpen: false,
-                resultsId: "results",
-                focusRequest: 0,
-            });
+            const vm = new TestViewModel(snapshot({ displayDialButton: true }));
 
             render(<RoomListSearchView vm={vm} />);
 
@@ -165,15 +148,7 @@ describe("RoomListSearchView", () => {
 
         it("should call onExploreClick when explore button is clicked", async () => {
             const user = userEvent.setup();
-            const vm = new TestViewModel({
-                displayExploreButton: true,
-                displayDialButton: false,
-                searchShortcut: "⇧⌘F",
-                query: "",
-                searchOpen: false,
-                resultsId: "results",
-                focusRequest: 0,
-            });
+            const vm = new TestViewModel(snapshot({ displayExploreButton: true }));
 
             render(<RoomListSearchView vm={vm} />);
 
@@ -198,7 +173,7 @@ describe("RoomListSearchView", () => {
             await browserUserEvent.hover(button);
             await expect
                 .poll(() => getComputedStyle(button).backgroundColor)
-                .toBe(colorOf("--cpd-color-bg-subtle-primary"));
+                .toBe(tokenColor("--cpd-color-bg-subtle-primary"));
         },
     );
 
@@ -208,9 +183,9 @@ describe("RoomListSearchView", () => {
             render(<AllButtons />);
             const icon = screen.getByRole("button", { name }).querySelector("svg")!;
 
-            expect(getComputedStyle(icon).fill).toBe(colorOf("--cpd-color-icon-secondary"));
+            expect(getComputedStyle(icon).fill).toBe(tokenColor("--cpd-color-icon-secondary"));
             await browserUserEvent.hover(screen.getByRole("button", { name }));
-            await expect.poll(() => getComputedStyle(icon).fill).toBe(colorOf("--cpd-color-icon-primary"));
+            await expect.poll(() => getComputedStyle(icon).fill).toBe(tokenColor("--cpd-color-icon-primary"));
         },
     );
 });

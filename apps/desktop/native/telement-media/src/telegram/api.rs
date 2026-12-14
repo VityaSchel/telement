@@ -1,7 +1,6 @@
 // Copyright 2026 Viktor Shchelochkov
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::future::Future;
 use std::time::Duration;
 
 /// A file in the user's Telegram account: a saved GIF or a sticker, with what is needed to download it.
@@ -22,8 +21,8 @@ pub struct Document {
     pub preview: Option<Preview>,
 }
 
-/// A document without a preview of its own is downloaded whole as its preview only when it is this small, as a GIF's
-/// MP4 can be, whose first frame Telement then shows.
+/// The largest document downloaded whole as its own preview, when it has none or its preview fails, as a GIF's MP4
+/// can be.
 pub const MAX_WHOLE_PREVIEW_BYTES: u64 = 1024 * 1024;
 
 impl Document {
@@ -182,8 +181,13 @@ impl ApiError {
     }
 }
 
+impl From<std::io::Error> for ApiError {
+    fn from(error: std::io::Error) -> Self {
+        Self::Other(error.kind().to_string())
+    }
+}
+
 /// The calls the import makes to Telegram, behind a trait so that the session can be tested without a network.
-#[allow(async_fn_in_trait)]
 pub trait TelegramApi {
     async fn send_code(&self, phone: &str) -> Result<SentCode, ApiError>;
     async fn sign_in(&self, code: &str) -> Result<SignedIn, ApiError>;
@@ -191,7 +195,7 @@ pub trait TelegramApi {
     async fn check_password(&self, password: &str) -> Result<Option<String>, ApiError>;
     async fn qr_step(&self) -> Result<QrStep, ApiError>;
     /// Waits until Telegram says the QR code was scanned, or until `timeout` passes.
-    fn qr_scanned(&self, timeout: Duration) -> impl Future<Output = ()>;
+    async fn qr_scanned(&self, timeout: Duration);
     async fn saved_gifs(&self) -> Result<Vec<Document>, ApiError>;
     async fn favorite_stickers(&self) -> Result<Favorites, ApiError>;
     /// The installed sticker sets, or the installed custom emoji sets.

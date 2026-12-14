@@ -5,12 +5,13 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX, useEffect, useLayoutEffect, useRef } from "react";
+import React, { type JSX, useLayoutEffect, useRef } from "react";
 import classNames from "classnames";
 
 import { useViewModel } from "../../../../core/viewmodel";
 import { type VideoNoteBodyViewModel } from "./VideoNoteBodyView";
 import styles from "./VideoNoteBodyView.module.css";
+import { useNoteVisibility } from "./useNoteVisibility";
 
 /** Props for {@link VideoNoteSlotView}. */
 export interface VideoNoteSlotViewProps {
@@ -36,39 +37,18 @@ export function VideoNoteSlotView({ vm, onAnchor, className }: Readonly<VideoNot
         return () => onAnchor(null);
     }, [onAnchor]);
 
-    useEffect(() => {
-        const target = rootRef.current;
-        if (!target || typeof IntersectionObserver === "undefined") return;
-        let intersecting = false;
-        const report = (): void => vm.onVisibilityChange?.(intersecting, document.visibilityState !== "hidden");
-        const observer = new IntersectionObserver(([entry]) => {
-            intersecting = entry.isIntersecting;
-            report();
-        });
-        observer.observe(target);
-        document.addEventListener("visibilitychange", report);
-        return () => {
-            observer.disconnect();
-            document.removeEventListener("visibilitychange", report);
-            // Gone from the timeline, as when another chat opens: the note floats
-            vm.onVisibilityChange?.(false, document.visibilityState !== "hidden");
-        };
-    }, [vm]);
+    useNoteVisibility(rootRef, vm, { reportGoneOnCleanup: true });
 
     return (
         <div
             ref={rootRef}
             className={classNames(className, styles.root)}
             style={{ width: diameter }}
-            onPointerEnter={() => vm.onHoverChange?.(true)}
-            onPointerLeave={() => vm.onHoverChange?.(false)}
+            onPointerEnter={() => vm.onHoverChange(true)}
+            onPointerLeave={() => vm.onHoverChange(false)}
         >
             {/* Over the player's circle, outside its round clip, as the note's own view draws it */}
-            {durationLabel && !floating && (
-                <div className={styles.badges}>
-                    <span className={styles.duration}>{durationLabel}</span>
-                </div>
-            )}
+            {durationLabel && !floating && <span className={styles.duration}>{durationLabel}</span>}
         </div>
     );
 }

@@ -9,18 +9,18 @@ import { EventType, type MatrixClient, type MatrixEvent, MsgType } from "matrix-
 import type { ImageInfo, MediaEventContent } from "matrix-js-sdk/src/types";
 
 import { MediaEventHelper } from "../../utils/MediaEventHelper";
+import { readAnimatedFlag } from "../media/animatedFlags";
 import { addSavedGif, findSavedGif, type SavedGif } from "./savedGifs";
 
 /**
- * Whether a message is a GIF the user can save: a picture that moves, as its flags say (Element reads only MSC4230's,
- * other clients the stable one), else a GIF file.
+ * Whether a message is a GIF the user can save: a picture that moves, as its flags say, else a GIF file.
  */
 export function isGifMessage(event: MatrixEvent): boolean {
     if (event.getType() !== EventType.RoomMessage || event.isRedacted()) return false;
     const content = event.getContent<MediaEventContent>();
     if (content.msgtype !== MsgType.Image || (!content.url && !content.file)) return false;
     const info: ImageInfo = content.info ?? {};
-    return info.is_animated ?? info["org.matrix.msc4230.is_animated"] ?? info.mimetype === "image/gif";
+    return readAnimatedFlag(info) ?? info.mimetype === "image/gif";
 }
 
 /**

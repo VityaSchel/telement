@@ -6,9 +6,9 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { type Page } from "@playwright/test";
-import { populateLocalStorageWithCredentials, routeConfigJson } from "@element-hq/element-web-playwright-common";
+import { createNewInstance } from "@element-hq/element-web-playwright-common";
 
-import { test, expect } from "../../element-web-test";
+import { test, expect, hideReleaseAnnouncements } from "../../element-web-test";
 import { readSampleFileSync } from "../../sample-files";
 import { getRoomList } from "../left-panel/room-list-panel/utils";
 import { type ElementAppPage } from "../../pages/ElementAppPage";
@@ -127,7 +127,7 @@ test.describe("GIFs", () => {
             expect(requests[0].searchParams.get("api_key")).toBe(GIPHY_KEY);
             expect(requests[0].searchParams.get("rating")).toBe("r");
             await page.mouse.move(0, 0);
-            await expect(page.locator(".mx_TelementComposerDrawer")).toMatchScreenshot("drawer.png");
+            await expect(page.locator(".mx_ComposerDrawer")).toMatchScreenshot("drawer.png");
 
             // The search goes to GIPHY once, after a pause in typing
             const searched = page.waitForRequest((request) => request.url().includes("/v1/gifs/search"));
@@ -155,17 +155,14 @@ test.describe("GIFs", () => {
             expect(content.url).toMatch(/^mxc:\/\//);
             expect(content.file).toBeUndefined();
 
-            const bobContext = await browser.newContext({ baseURL: new URL(page.url()).origin });
-            const bobPage = await bobContext.newPage();
-            await routeConfigJson(bobContext, homeserver.baseUrl, config);
-            await populateLocalStorageWithCredentials(bobPage, bob);
+            const bobPage = await createNewInstance(browser, bob, hideReleaseAnnouncements(config));
             await bobPage.goto(`/#/room/${roomId}`);
             // A fresh session takes a while to sync
             await expect(bobPage.locator(".mx_RoomView_MessageList").getByRole("img", { name: "GIF" })).toBeVisible({
                 timeout: 30_000,
             });
             await expect(getRoomList(bobPage).getByText("Alice: GIF")).toBeVisible();
-            await bobContext.close();
+            await bobPage.context().close();
 
             // The drawer reopens on the GIFs tab, on the user's GIFs, which hold the GIF sent
             await app.getComposer().getByRole("button", { name: "Emoji" }).click();
@@ -227,16 +224,14 @@ test.describe("GIFs", () => {
         const content = await lastMessageContent(app, roomId);
         expect(content.file).toMatchObject({ url: expect.stringMatching(/^mxc:\/\//), key: expect.anything() });
         expect(content.url).toBeUndefined();
+        const savedGifs = () =>
+            app.client.evaluate(
+                (client) => client.getAccountData("dev.hloth.telement.saved_gifs" as never)?.getContent().gifs,
+            );
         await expect
-            .poll(() =>
-                app.client.evaluate(
-                    (client) => client.getAccountData("dev.hloth.telement.saved_gifs" as never)?.getContent().gifs,
-                ),
-            )
+            .poll(savedGifs)
             .toEqual([expect.objectContaining({ url: expect.stringMatching(/^mxc:\/\//), body: "GIF" })]);
-        const [saved] = await app.client.evaluate(
-            (client) => client.getAccountData("dev.hloth.telement.saved_gifs" as never)!.getContent().gifs,
-        );
+        const [saved] = await savedGifs();
         expect(saved.url).not.toBe(content.file?.url);
     });
 

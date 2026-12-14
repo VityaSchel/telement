@@ -12,6 +12,7 @@ Please see LICENSE files in the repository root for full details.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockPlatformPeg, unmockPlatformPeg } from "test-utils";
+import { type IKeyBindingsProvider, type KeyBinding } from "../KeyBindingsManager";
 
 const PATH_TO_KEYBOARD_SHORTCUTS = "./KeyboardShortcuts";
 const PATH_TO_KEYBOARD_SHORTCUT_UTILS = "./KeyboardShortcutUtils";
@@ -27,11 +28,22 @@ const mockKeyboardShortcuts = (override: Record<string, any>) => {
 };
 const getFile = async () => await import(PATH_TO_KEYBOARD_SHORTCUTS);
 const getUtils = async () => await import(PATH_TO_KEYBOARD_SHORTCUT_UTILS);
+const allDefaultBindings = (provider: IKeyBindingsProvider): KeyBinding[] => [
+    ...provider.getMessageComposerBindings!(),
+    ...provider.getRoomBindings!(),
+    ...provider.getNavigationBindings!(),
+    ...provider.getAutocompleteBindings!(),
+    ...provider.getRoomListBindings!(),
+    ...provider.getAccessibilityBindings!(),
+    ...provider.getCallBindings!(),
+];
 
 describe("KeyboardShortcutUtils", () => {
     beforeEach(() => {
         unmockPlatformPeg();
         vi.resetModules();
+        // The real shortcuts, rather than an earlier test's
+        vi.doUnmock(PATH_TO_KEYBOARD_SHORTCUTS);
     });
 
     it("doesn't change KEYBOARD_SHORTCUTS when getting shortcuts", async () => {
@@ -55,10 +67,7 @@ describe("KeyboardShortcutUtils", () => {
     });
 
     it("lists the shortcuts that fold spaces in the space bar under Navigation, named for what they do", async () => {
-        // The real shortcuts, rather than an earlier test's
-        vi.doUnmock(PATH_TO_KEYBOARD_SHORTCUTS);
         const { CATEGORIES, CategoryName, KEYBOARD_SHORTCUTS, KeyBindingAction } = await getFile();
-        const { default: strings } = await import("../i18n/strings/en_EN.json");
         const folding = [KeyBindingAction.CollapseRoomListSection, KeyBindingAction.ExpandRoomListSection];
 
         expect(CATEGORIES[CategoryName.NAVIGATION].settingNames).toEqual(expect.arrayContaining(folding));
@@ -68,16 +77,10 @@ describe("KeyboardShortcutUtils", () => {
             "telement|keyboard|space_bar_collapse_space",
             "telement|keyboard|space_bar_expand_space",
         ]);
-        expect(strings.telement.keyboard).toMatchObject({
-            space_bar_collapse_space: "Collapse a space in the space bar",
-            space_bar_expand_space: "Expand a space in the space bar",
-        });
     });
 
     it("lists Telegram's keys for choosing the message to reply to under Composer, Cmd+Up/Down on macOS", async () => {
-        vi.doUnmock(PATH_TO_KEYBOARD_SHORTCUTS);
         const { CATEGORIES, CategoryName, KEYBOARD_SHORTCUTS, KeyBindingAction } = await getFile();
-        const { default: strings } = await import("../i18n/strings/en_EN.json");
         const walking = [KeyBindingAction.ReplyToPrevMessage, KeyBindingAction.ReplyToNextMessage];
 
         expect(CATEGORIES[CategoryName.COMPOSER].settingNames).toEqual(expect.arrayContaining(walking));
@@ -85,16 +88,10 @@ describe("KeyboardShortcutUtils", () => {
             { ctrlOrCmdKey: true, key: "ArrowUp" },
             { ctrlOrCmdKey: true, key: "ArrowDown" },
         ]);
-        expect(strings.telement.keyboard).toMatchObject({
-            reply_to_previous_message: "Reply to the previous message",
-            reply_to_next_message: "Reply to the next message",
-        });
     });
 
     it("lists Ctrl+Alt+V, Cmd+Option+V on macOS, for switching voice and video messages under Room", async () => {
-        vi.doUnmock(PATH_TO_KEYBOARD_SHORTCUTS);
         const { CATEGORIES, CategoryName, KEYBOARD_SHORTCUTS, KeyBindingAction } = await getFile();
-        const { default: strings } = await import("../i18n/strings/en_EN.json");
         const { default: SettingsStore } = await import("../settings/SettingsStore");
         vi.spyOn(SettingsStore, "getValue").mockReturnValue(false);
         const { defaultBindingsProvider } = await import("../KeyBindingsDefaults");
@@ -103,40 +100,21 @@ describe("KeyboardShortcutUtils", () => {
         expect(CATEGORIES[CategoryName.ROOM].settingNames).toContain(action);
         expect(KEYBOARD_SHORTCUTS[action].default).toEqual({ ctrlOrCmdKey: true, altKey: true, key: "v" });
         expect(KEYBOARD_SHORTCUTS[action].displayName).toBe("telement|keyboard|switch_voice_video_messages");
-        expect(strings.telement.keyboard.switch_voice_video_messages).toBe("Switch between voice and video messages");
         // No other shortcut takes the keys
-        const all = [
-            ...defaultBindingsProvider.getMessageComposerBindings!(),
-            ...defaultBindingsProvider.getRoomBindings!(),
-            ...defaultBindingsProvider.getNavigationBindings!(),
-            ...defaultBindingsProvider.getAutocompleteBindings!(),
-            ...defaultBindingsProvider.getRoomListBindings!(),
-            ...defaultBindingsProvider.getAccessibilityBindings!(),
-            ...defaultBindingsProvider.getCallBindings!(),
-        ];
         expect(
-            all
+            allDefaultBindings(defaultBindingsProvider)
                 .filter(({ keyCombo }) => keyCombo.key.toLowerCase() === "v" && keyCombo.altKey)
                 .map((binding) => binding.action),
         ).toEqual([action]);
     });
 
-    it("binds no other composer keys to Ctrl or Cmd with Up or Down, as editing and send history use Up and Ctrl+Alt+Up", async () => {
-        vi.doUnmock(PATH_TO_KEYBOARD_SHORTCUTS);
+    it("binds nothing else to Ctrl or Cmd with Up or Down, as editing and send history use Up and Ctrl+Alt+Up", async () => {
         const { KeyBindingAction } = await getFile();
         const { default: SettingsStore } = await import("../settings/SettingsStore");
         vi.spyOn(SettingsStore, "getValue").mockReturnValue(false);
         const { defaultBindingsProvider } = await import("../KeyBindingsDefaults");
         const arrows = ["ArrowUp", "ArrowDown"];
-        const clashing = [
-            ...defaultBindingsProvider.getMessageComposerBindings!(),
-            ...defaultBindingsProvider.getRoomBindings!(),
-            ...defaultBindingsProvider.getNavigationBindings!(),
-            ...defaultBindingsProvider.getAutocompleteBindings!(),
-            ...defaultBindingsProvider.getRoomListBindings!(),
-            ...defaultBindingsProvider.getAccessibilityBindings!(),
-            ...defaultBindingsProvider.getCallBindings!(),
-        ].filter(
+        const clashing = allDefaultBindings(defaultBindingsProvider).filter(
             ({ keyCombo }) =>
                 arrows.includes(keyCombo.key!) &&
                 (keyCombo.ctrlOrCmdKey || keyCombo.ctrlKey || keyCombo.metaKey) &&

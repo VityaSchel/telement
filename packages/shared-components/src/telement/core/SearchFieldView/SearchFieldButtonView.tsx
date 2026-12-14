@@ -5,18 +5,13 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type ButtonHTMLAttributes, type JSX, type PropsWithChildren, type Ref } from "react";
+import React, { type ButtonHTMLAttributes, type JSX, type Ref } from "react";
 import classNames from "classnames";
 import { SearchIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import styles from "./SearchFieldView.module.css";
 
-export interface SearchFieldButtonViewProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type"> {
-    /**
-     * The label shown next to the magnifier, such as "Search (Ctrl+K)". Without one the button is a circle as tall as
-     * the field with only the magnifier, which takes its name from a tooltip.
-     */
-    children?: PropsWithChildren["children"];
+export interface SearchFieldButtonViewProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "children"> {
     /**
      * Ref to the button.
      */
@@ -24,28 +19,24 @@ export interface SearchFieldButtonViewProps extends Omit<ButtonHTMLAttributes<HT
 }
 
 /**
- * A button that looks like a resting {@link SearchFieldView}, for searches that open somewhere else, such as the room
- * list's search, which opens the search dialog.
+ * A button that looks like a resting {@link SearchFieldView}, drawn as a 36px circle around the magnifier, for
+ * Settings' search, which expands into the field. It has no text, so name it with a tooltip or aria-label.
  *
  * @example
  * ```tsx
- * <SearchFieldButtonView onClick={openSearchDialog}>Search (Ctrl+K)</SearchFieldButtonView>
+ * <Tooltip label="Search settings">
+ *     <SearchFieldButtonView aria-expanded={false} onClick={expand} />
+ * </Tooltip>
  * ```
  */
 export function SearchFieldButtonView({
-    children,
     className,
     ...buttonProps
 }: Readonly<SearchFieldButtonViewProps>): JSX.Element {
     return (
-        <button
-            type="button"
-            className={classNames(styles.field, styles.button, { [styles.iconOnly]: !children }, className)}
-            {...buttonProps}
-        >
+        <button type="button" className={classNames(styles.field, styles.button, className)} {...buttonProps}>
             <span className={styles.decoration}>
                 <SearchIcon className={styles.icon} aria-hidden />
-                {children && <span className={styles.placeholder}>{children}</span>}
             </span>
         </button>
     );

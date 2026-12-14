@@ -17,6 +17,7 @@ import { type Client } from "../../pages/client";
 import { type ElementAppPage } from "../../pages/ElementAppPage";
 import { Bot } from "../../pages/bot";
 import { getSampleFilePath, readSampleFileSync } from "../../sample-files";
+import { pressRecordButton } from "../video-notes/utils";
 
 // The avatar size used in the timeline
 const AVATAR_SIZE = 30;
@@ -1127,9 +1128,7 @@ test.describe("Timeline", () => {
             const composer = app.getComposer();
 
             // Telement: holding the record button records, and letting go sends
-            const button = await composer.getByRole("button", { name: "Voice message" }).boundingBox();
-            await page.mouse.move(button!.x + button!.width / 2, button!.y + button!.height / 2);
-            await page.mouse.down();
+            await pressRecordButton(page, composer.getByRole("button", { name: "Voice message" }));
             // Record an empty message
             await expect(composer.getByText(/^0:0[2-9],\d\d$/)).toBeVisible();
             await page.mouse.up();
@@ -1143,9 +1142,7 @@ test.describe("Timeline", () => {
             const composer = app.getComposer();
 
             // Telement: holding the record button records, and letting go sends
-            const button = await composer.getByRole("button", { name: "Voice message" }).boundingBox();
-            await page.mouse.move(button!.x + button!.width / 2, button!.y + button!.height / 2);
-            await page.mouse.down();
+            await pressRecordButton(page, composer.getByRole("button", { name: "Voice message" }));
             // Record an empty message
             await expect(composer.getByText(/^0:0[3-9],\d\d$/)).toBeVisible();
             await page.mouse.up();

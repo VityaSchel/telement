@@ -19,6 +19,8 @@ import { userEvent } from "vitest/browser";
 import * as headerStories from "./RoomListHeaderView/RoomListHeaderView.stories";
 import * as searchStories from "./RoomListSearchView/RoomListSearchView.stories";
 import * as filterStories from "./RoomListPrimaryFilters/RoomListPrimaryFilters.stories";
+import { baselineOf, capHeightOf, rect } from "./test-utils";
+import { tokenColor } from "../test/utils/styles";
 
 const { Default: Header, NoComposeMenu, Updating } = composeStories(headerStories);
 const { Default: Search } = composeStories(searchStories);
@@ -35,10 +37,6 @@ function renderInPanel(element: React.ReactElement): DOMRect {
         </div>,
     );
     return screen.getByTestId("panel").getBoundingClientRect();
-}
-
-function rect(element: Element): DOMRect {
-    return element.getBoundingClientRect();
 }
 
 describe("Room list panel content edge", () => {
@@ -90,9 +88,6 @@ describe("Room list panel content edge", () => {
         const status = screen.getByRole("status");
         const spinner = status.querySelector("svg")!;
         const label = status.querySelector("span")!;
-        const secondary = document.createElement("span");
-        secondary.style.color = "var(--cpd-color-text-secondary)";
-        document.body.append(secondary);
 
         expect(rect(screen.getByTestId("room-list-header"))).toEqual(header);
         expect([...screen.getByTestId("room-list-header").querySelectorAll("button")].map(rect)).toEqual(buttons);
@@ -102,8 +97,7 @@ describe("Room list panel content edge", () => {
         expect(rect(label).left - rect(spinner).right).toBe(8);
         expect(getComputedStyle(label).fontSize).toBe("15px");
         expect(getComputedStyle(label).fontWeight).toBe("400");
-        expect(getComputedStyle(label).color).toBe(getComputedStyle(secondary).color);
-        secondary.remove();
+        expect(getComputedStyle(label).color).toBe(tokenColor("--cpd-color-text-secondary"));
         // On the line of the header's buttons
         const middle = (box: DOMRect): number => box.top + box.height / 2;
         expect(middle(rect(spinner))).toBeCloseTo(middle(buttons[0]), 0);
@@ -156,15 +150,11 @@ describe("Room list panel content edge", () => {
             const style = getComputedStyle(element);
             return `${style.borderTopWidth} ${style.borderTopStyle} ${style.borderTopColor} ${style.backgroundColor}`;
         };
-        const iconColor = document.createElement("span");
-        iconColor.style.color = "var(--cpd-color-icon-secondary)";
-        document.body.append(iconColor);
 
         expect(chip.getAttribute("aria-selected")).toBe("false");
         expect(outline(chevron)).toBe(outline(chip));
         expect(getComputedStyle(chevron).backgroundColor).toBe("rgba(0, 0, 0, 0)");
-        expect(getComputedStyle(glyph).color).toBe(getComputedStyle(iconColor).color);
-        iconColor.remove();
+        expect(getComputedStyle(glyph).color).toBe(tokenColor("--cpd-color-icon-secondary"));
         // The 20px glyph stays 4px from every edge of the 28px circle, its outline included
         expect([rect(glyph).left - rect(chevron).left, rect(glyph).top - rect(chevron).top]).toEqual([4, 4]);
         expect(rect(chevron).width).toBe(28);
@@ -180,15 +170,8 @@ describe("Room list panel content edge", () => {
         renderInPanel(<Filters />);
 
         for (const filter of screen.getAllByRole("option").filter((option) => option.checkVisibility())) {
-            const probe = document.createElement("span");
-            probe.style.display = "inline-block";
-            filter.append(probe);
-            const baseline = rect(probe).bottom;
-            probe.style.cssText = "position: absolute; display: block; block-size: 1cap;";
-            const capHeight = rect(probe).height;
-            probe.remove();
-
-            expect(baseline - capHeight - rect(filter).top).toBeCloseTo(rect(filter).bottom - baseline, 1);
+            const baseline = baselineOf(filter);
+            expect(baseline - capHeightOf(filter) - rect(filter).top).toBeCloseTo(rect(filter).bottom - baseline, 1);
         }
     });
 });

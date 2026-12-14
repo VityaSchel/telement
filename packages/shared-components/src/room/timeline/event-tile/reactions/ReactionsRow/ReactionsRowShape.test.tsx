@@ -13,10 +13,11 @@ import { composeStories } from "@storybook/react-vite";
 import { render, screen } from "@test-utils";
 import { describe, it, expect, onTestFinished } from "vitest";
 import { userEvent } from "vitest/browser";
-import interRegularUrl from "@fontsource/inter/files/inter-latin-400-normal.woff2?url";
 
 import * as stories from "./ReactionsRow.stories.tsx";
 import * as buttonStories from "../ReactionsRowButton/ReactionsRowButton.stories.tsx";
+import { textBox, tokenColor } from "../../../../../test/utils/styles";
+import { loadInter } from "../../../../../test/utils/fonts";
 
 const { Default } = composeStories(stories);
 const { Default: Reaction } = composeStories(buttonStories);
@@ -29,38 +30,12 @@ const TIMELINE_FONT = { font: "var(--cpd-font-body-md-regular)" };
 
 const middle = (box: DOMRect): number => box.top + box.height / 2;
 
-// The text's line is placed to the half pixel, so with the app's font rather than whatever the system falls back to
-async function loadInter(): Promise<void> {
-    const inter = await new FontFace("Inter", `url(${interRegularUrl})`, { weight: "400" }).load();
-    document.fonts.add(inter);
-    onTestFinished(() => {
-        document.fonts.delete(inter);
-    });
-}
-
 function chips(): HTMLElement[] {
     return screen.getAllByRole("button", { name: /reactions for/ });
 }
 
 function addReactionButton(): HTMLElement {
     return screen.getByRole("button", { name: "Add reaction" });
-}
-
-/** What a color token resolves to, as a computed color. */
-function tokenColor(token: string): string {
-    const probe = document.createElement("div");
-    probe.style.color = `var(${token})`;
-    document.body.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
-}
-
-/** The box of the element's text, without its padding. */
-function textBox(element: Element): DOMRect {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    return range.getBoundingClientRect();
 }
 
 /** Moves the focus with Tab until it reaches `target`, so that it shows as focused from the keyboard. */

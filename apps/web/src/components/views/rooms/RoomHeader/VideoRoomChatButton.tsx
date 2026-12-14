@@ -15,6 +15,7 @@ import { _t } from "../../../../languageHandler";
 import { useEventEmitterState } from "../../../../hooks/useEventEmitter";
 import { NotificationStateEvents } from "../../../../stores/notifications/NotificationState";
 import { NotificationLevel } from "../../../../stores/notifications/NotificationLevel";
+import { RightPanelPhases } from "../../../../stores/right-panel/RightPanelStorePhases";
 import { SDKContext } from "../../../../contexts/SDKContext";
 import { type ButtonEvent } from "../../elements/AccessibleButton";
 import { ToggleableIcon } from "./toggle/ToggleableIcon";
@@ -48,7 +49,7 @@ export const VideoRoomChatButton: React.FC<{ room: Room }> = ({ room }) => {
         // stop event propagating up and triggering RoomHeader bar click
         // which will open RoomSummary
         event.stopPropagation();
-        sdkContext.rightPanelStore.showOrHidePhase(CHAT_PANE[0]);
+        sdkContext.rightPanelStore.showOrHidePhase(RightPanelPhases.Timeline);
     };
 
     return (
@@ -60,7 +61,7 @@ export const VideoRoomChatButton: React.FC<{ room: Room }> = ({ room }) => {
                 onClick={onClick}
                 indicator={displayUnreadIndicator ? "default" : undefined}
             >
-                <ToggleableIcon Icon={ChatIcon} phases={CHAT_PANE} />
+                <ToggleableIcon Icon={ChatIcon} toggled={isOpen} />
             </IconButton>
         </Tooltip>
     );

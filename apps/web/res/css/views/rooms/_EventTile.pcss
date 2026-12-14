@@ -166,11 +166,8 @@ $left-gutter: 64px;
             background-color: $inlinecode-background-color;
             border: 1px solid $inlinecode-border-color;
             border-radius: var(--tl-radius-inline);
-            /* The font's ascent and descent already leave as much room above and below the text as this leaves at
-               its sides. */
             padding: 0 var(--cpd-space-1x);
-            /* The chip, the font's height plus the border, fits inside the line with 1px to spare above and below, so
-               chips on consecutive lines don't touch. */
+            /* A 24px line around the 22px chip, so chips on consecutive lines don't touch */
             line-height: $font-24px;
             /* Avoid the border to be glued to the other words */
             margin-right: var(--cpd-space-0-5x);
@@ -191,13 +188,11 @@ $left-gutter: 64px;
                 background: transparent;
             }
 
-            /* One gray step over whatever is behind it, in both themes: a bubble of either color, the timeline, or a
-               selected or highlighted row. The border is transparent, keeping the inset below, and shows in forced
-               colors mode. */
+            /* A translucent gray step over any background; the transparent border shows in forced colors */
             background-color: var(--cpd-color-alpha-gray-300);
             border: 1px solid transparent;
             border-radius: var(--tl-radius-inline);
-            /* The text, the line numbers and the buttons' icons sit 12px inside the block's edge, border included. */
+            /* Content 12px from the edge, border included */
             padding: calc(var(--cpd-space-3x) - 1px);
 
             code {
@@ -233,7 +228,9 @@ $left-gutter: 64px;
         }
 
         blockquote {
-            @mixin quoteLine;
+            @mixin quoteLine $blockquote-bar-color;
+            border-left: none;
+            padding: 0 var(--cpd-space-3x);
             color: $secondary-content;
         }
 
@@ -358,9 +355,7 @@ $left-gutter: 64px;
                 background-color: transparent;
                 border-radius: 0;
 
-                /* Code cut off at the block's edge fades out over its last 24px on each side that has more to show, while
-                   the block can scroll there (useScrollEdges), so that a line clearly goes on. The fill is the
-                   container's, so it stays. The block's start is on the right in right-to-left text. */
+                /* Fade the side that can scroll further (useScrollEdges) */
                 &:dir(rtl) {
                     --EventTile_codeBlock-fade-direction: to left;
                 }
@@ -386,10 +381,7 @@ $left-gutter: 64px;
         }
     }
 
-    /* Telement: a 28px line at the block's top, as in Telegram, names the code's language in 13px secondary text on the
-       code's 12px edge and holds the expand and copy buttons at its end, always shown, so that they never cover the
-       code. A line sets it apart from the code. It is the block's end that holds them, its left in right-to-left text,
-       where the code ends. */
+    /* Telement: Telegram's 28px header with the language and the expand and copy buttons */
     .mx_EventTile_codeBlockHeader {
         display: flex;
         align-items: center;
@@ -436,9 +428,7 @@ $left-gutter: 64px;
     }
 }
 
-/* The numbers and the code sit side by side, so a block that shrinks to fit, as in a bubble, makes room for the numbers
-   on every line and not only the first, and a block that scrolls keeps its padding after its longest line. A reply's
-   quote clamps the code to its first lines, which this would stop, and shows no numbers. */
+/* Numbers beside the code on every line; reply quotes clamp the code and show none */
 pre:not(:is(.mx_ReplyChain, .mx_ReplyPreview) *):has(> .mx_EventTile_lineNumbers) {
     display: flex;
 }

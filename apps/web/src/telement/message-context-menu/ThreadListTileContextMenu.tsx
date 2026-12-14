@@ -40,7 +40,7 @@ export function ThreadListTileContextMenu({
     };
 
     return (
-        <IconizedContextMenu {...menuProps} onFinished={onFinished} className="mx_MessageContextMenu" compact>
+        <IconizedContextMenu {...menuProps} onFinished={onFinished} className="mx_MessageContextMenu">
             <IconizedContextMenuOptionList>
                 <IconizedContextMenuOption
                     icon={<VisibilityOnIcon />}

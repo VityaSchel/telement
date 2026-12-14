@@ -12,12 +12,10 @@ import { type MatrixEvent } from "matrix-js-sdk/src/matrix";
 import { type IDestroyable } from "../utils/IDestroyable";
 
 /**
- * Tracks the position in an audio clip for the interface, as informed by managed playback.
+ * Tracks the position in an audio clip for the interface.
  *
- * Telement: the position is the one of the media element that plays the clip, which follows the clip at whatever speed
- * it plays and wherever it was sought to, so the clock, the progress and the seek bar move at the playback's speed.
- * While the clip plays, the clock checks the element ten times a second and tells its listeners when the position
- * changed; on a pause, stop or seek, the Playback class asks it to tell them at once.
+ * Telement: the position is the playing media element's, so it follows the playback speed and seeks. While the clip
+ * plays the clock polls it every 100ms; Playback asks it to report at once on pause, stop and seek.
  *
  * Note that the clip duration is fed to the clock: this is to ensure that we have the most accurate time possible to
  * present.

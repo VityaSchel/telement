@@ -6,7 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Avatar, AvatarStack } from "@vector-im/compound-web";
 import { CopyIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
@@ -40,16 +40,15 @@ const READERS: Array<[name: string, time: string]> = [
     ["Dan", "Thu 18:40"],
 ];
 
-const avatar = (name: string): string =>
-    renderToStaticMarkup(
-        createElement(Avatar, {
-            id: `@${name.toLowerCase()}:example.org`,
-            name,
-            size: "20px",
-            type: "round",
-            className: "mx_BaseAvatar",
-        }),
-    );
+const avatarElement = (name: string): ReactElement =>
+    createElement(Avatar, {
+        key: name,
+        id: `@${name.toLowerCase()}:example.org`,
+        name,
+        size: "20px",
+        type: "round",
+        className: "mx_BaseAvatar",
+    });
 
 /** The message menu with the "Seen by" item on top, as MessageContextMenu and SeenByMenuItem render them. */
 function menuHtml(left: number): string {
@@ -57,22 +56,13 @@ function menuHtml(left: number): string {
         createElement(
             AvatarStack,
             { className: "mx_SeenByMenuItem_faces" },
-            ...READERS.slice(0, 3).map(([name]) =>
-                createElement(Avatar, {
-                    key: name,
-                    id: `@${name.toLowerCase()}:example.org`,
-                    name,
-                    size: "20px",
-                    type: "round",
-                    className: "mx_BaseAvatar",
-                }),
-            ),
+            ...READERS.slice(0, 3).map(([name]) => avatarElement(name)),
         ),
     );
     return `
         <div class="mx_ContextualMenu_wrapper" style="top: 100px; left: ${left}px">
             <div class="mx_ContextualMenu mx_ContextualMenu_left mx_ContextualMenu_top" role="menu" id="menu">
-                <ul role="none" class="mx_IconizedContextMenu mx_MessageContextMenu mx_IconizedContextMenu_compact">
+                <ul role="none" class="mx_IconizedContextMenu mx_MessageContextMenu">
                     <div class="mx_IconizedContextMenu_optionList">
                         <li class="mx_AccessibleButton mx_SeenByMenuItem mx_IconizedContextMenu_item" role="menuitem"
                             aria-haspopup="menu" tabindex="-1" id="seen-by">
@@ -103,7 +93,7 @@ function submenuHtml(): string {
         ([name, time]) => `
             <li class="mx_AccessibleButton mx_SeenByMenu_reader mx_IconizedContextMenu_item" role="menuitem"
                 tabindex="-1">
-                ${avatar(name)}
+                ${renderToStaticMarkup(avatarElement(name))}
                 <span class="mx_IconizedContextMenu_label">${name}</span>
                 <span class="mx_SeenByMenu_time">${time}</span>
             </li>
@@ -113,7 +103,7 @@ function submenuHtml(): string {
         <div class="mx_ContextualMenu_wrapper" style="top: ${top}px; ${side}">
             <div class="mx_ContextualMenu mx_SeenByMenu_submenu mx_ContextualMenu_${left === undefined ? "right" : "left"} mx_ContextualMenu_top"
                 role="menu" id="submenu">
-                <ul role="none" class="mx_IconizedContextMenu mx_SeenByMenu mx_IconizedContextMenu_compact">
+                <ul role="none" class="mx_IconizedContextMenu mx_SeenByMenu">
                     <div class="mx_IconizedContextMenu_optionList">${rows}</div>
                 </ul>
             </div>
@@ -198,7 +188,7 @@ describe("The message menu's Seen by item", () => {
         );
     });
 
-    it("opens the submenu of readers against the menu's end edge, its first row level with the item", () => {
+    it("opens the submenu of readers against the menu's right edge, its first row level with the item", () => {
         render();
         const menu = rectOf(document.getElementById("menu")!);
         const submenu = rectOf(document.getElementById("submenu")!);
@@ -208,7 +198,7 @@ describe("The message menu's Seen by item", () => {
         expect(rectOf(first).top).toBe(rectOf(document.getElementById("seen-by")!).top);
     });
 
-    it("opens the submenu against the menu's start edge where the end side has no room for it", () => {
+    it("opens the submenu against the menu's left edge where the right side has no room for it", () => {
         render(document.documentElement.clientWidth - 300);
         const menu = rectOf(document.getElementById("menu")!);
         const submenu = rectOf(document.getElementById("submenu")!);

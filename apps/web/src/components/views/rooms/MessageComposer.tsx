@@ -65,7 +65,8 @@ import { ComposerRecorderViewModel } from "../../../viewmodels/telement/composer
 import { notifyDraftChanged } from "../../../telement/room-list/roomDrafts";
 import { setComposerReply } from "../../../telement/composer/composerReplies";
 import { StickerSuggestions } from "../../../telement/composer/StickerSuggestions";
-import { type ComposerMessage } from "../../../telement/stickers";
+import { type ComposerMessage } from "../../../telement/stickers/messageEmoji";
+import { SWITCH_RECORD_MODE } from "../../../telement/composer/switchRecordMode";
 
 // The prefix used when persisting editor drafts to localstorage.
 export const WYSIWYG_EDITOR_STATE_STORAGE_PREFIX = "mx_wysiwyg_state_";
@@ -121,6 +122,11 @@ type WysiwygComposerState = {
     isRichText: boolean;
     replyEventId?: string;
 };
+
+/** Telement: the thread a composer with this relation writes in, if any. */
+function threadIdOf(relation?: IEventRelation): string | null {
+    return relation?.rel_type === THREAD_RELATION_TYPE.name ? (relation.event_id ?? null) : null;
+}
 
 export class MessageComposer extends React.Component<IProps, IState> {
     private dispatcherRef?: string;
@@ -247,9 +253,7 @@ export class MessageComposer extends React.Component<IProps, IState> {
 
     /** Telement: the thread this composer writes in, if any. */
     private get threadId(): string | null {
-        return this.props.relation?.rel_type === THREAD_RELATION_TYPE.name
-            ? (this.props.relation.event_id ?? null)
-            : null;
+        return threadIdOf(this.props.relation);
     }
 
     public componentDidMount(): void {
@@ -307,7 +311,7 @@ export class MessageComposer extends React.Component<IProps, IState> {
                 break;
 
             // Telement: the room's shortcut switches the record button between voice and video, while it shows
-            case "switch_record_mode":
+            case SWITCH_RECORD_MODE:
                 if (payload.context === this.context.timelineRenderingType && this.showsRecordButton) {
                     this.state.recorderVm?.onSwitchShortcut();
                 }
@@ -351,8 +355,7 @@ export class MessageComposer extends React.Component<IProps, IState> {
     }
 
     public componentDidUpdate(prevProps: Readonly<IProps>): void {
-        const prevThreadId =
-            prevProps.relation?.rel_type === THREAD_RELATION_TYPE.name ? prevProps.relation.event_id : null;
+        const prevThreadId = threadIdOf(prevProps.relation);
         if (prevProps.room.roomId !== this.props.room.roomId || prevThreadId !== this.threadId) {
             setComposerReply(prevProps.room.roomId, prevThreadId);
         }
@@ -572,7 +575,6 @@ export class MessageComposer extends React.Component<IProps, IState> {
                         onSend={this.sendMessage}
                         isRichTextEnabled={this.state.isRichTextEnabled}
                         initialContent={this.state.initialComposerContent}
-                        menuPosition={menuPosition}
                         placeholder={placeholder}
                         eventRelation={this.props.relation}
                     />

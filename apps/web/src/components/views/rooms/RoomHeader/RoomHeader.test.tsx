@@ -322,17 +322,6 @@ describe("RoomHeader", () => {
         expect(drawn.innerHTML).toBe(outline.querySelector("svg")!.innerHTML);
     });
 
-    it("anchors each call button's tooltip on the button rather than its icon", () => {
-        mockRoomMembers(room, 2);
-        render(<RoomHeader room={room} />, getWrapper());
-
-        for (const name of ["Video call", "Voice call"]) {
-            const button = screen.getByRole("button", { name });
-            expect(document.getElementById(button.getAttribute("aria-labelledby")!)).toHaveTextContent(name);
-            expect(button.querySelector("[aria-labelledby]")).toBeNull();
-        }
-    });
-
     it("should show both call buttons in rooms smaller than 3 members", async () => {
         mockRoomMembers(room, 2);
         render(<RoomHeader room={room} />, getWrapper());

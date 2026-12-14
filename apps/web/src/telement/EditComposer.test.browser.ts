@@ -34,9 +34,10 @@ import eventTileStyles from "../../res/css/views/rooms/_EventTile.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
 import darkTheme from "../../res/themes/dark/css/_dark.pcss?raw";
 import lightHighContrastTheme from "../../res/themes/light-high-contrast/css/_light-high-contrast.pcss?raw";
-import { toBrowserCss } from "../test/telement/browserCss";
-import { tokenColor } from "../test/telement/computedStyle";
+import { toBrowserCss, unglobal } from "../test/telement/browserCss";
+import { compositeColor, contrast, textBox, tokenColor } from "../test/telement/computedStyle";
 import { loadInter } from "../test/telement/fonts";
+import { box, get } from "../test/telement/dom";
 
 /** Each theme with the theme stylesheets it is built from, in the order its entry point imports them. Dark high
  * contrast is the dark theme on a system that asks for more contrast. */
@@ -84,47 +85,6 @@ function tile(text: string, saveDisabled: boolean): string {
 
 const TEXT = "See https://telegram.org for the reference, and _please_ keep the corners concentric.";
 
-function get(selector: string): HTMLElement {
-    const element = document.querySelector<HTMLElement>(selector);
-    if (!element) throw new Error(`nothing matches ${selector}`);
-    return element;
-}
-
-function box(selector: string): DOMRect {
-    return get(selector).getBoundingClientRect();
-}
-
-function channels(color: string): number[] {
-    return color.match(/\d+(\.\d+)?/g)!.map(Number);
-}
-
-/** The opaque color the screen shows for `color` painted over the opaque `under`. */
-function composite(color: string, under: string): string {
-    const [red, green, blue, alpha = 1] = channels(color);
-    const base = channels(under);
-    return `rgb(${[red, green, blue].map((channel, i) => channel * alpha + base[i] * (1 - alpha)).join(", ")})`;
-}
-
-/** WCAG's contrast ratio between two opaque `rgb()` colors. */
-function contrast(first: string, second: string): number {
-    const luminance = (color: string): number => {
-        const [red, green, blue] = channels(color).map((channel) => {
-            const value = channel / 255;
-            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    };
-    const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a);
-    return (lighter + 0.05) / (darker + 0.05);
-}
-
-/** Where the field's text is drawn. */
-function textBox(): DOMRect {
-    const range = document.createRange();
-    range.selectNodeContents(get(".mx_BasicMessageComposer_input"));
-    return range.getBoundingClientRect();
-}
-
 let stylesheet: HTMLStyleElement;
 let unloadInter: () => void;
 
@@ -144,7 +104,7 @@ describe("Editing your own message in place", () => {
             }
             @layer shared-components {
                 ${telementTokens}
-                ${eventTileViewStyles.replace(/:global\(([^)]*)\)/g, "$1")}
+                ${unglobal(eventTileViewStyles)}
             }
             @layer app-web { ${themed} }
         `;
@@ -198,13 +158,15 @@ describe("Editing your own message in place", () => {
             expect(field.height).toBe(36);
             expect(style.borderTopLeftRadius).toBe("8px");
             expect(style.borderTopWidth).toBe("1px");
-            expect(textBox().left - field.left).toBe(13);
+            expect(textBox(get(".mx_BasicMessageComposer_input")).left - field.left).toBe(13);
         });
 
         it("starts right-to-left text 12px inside the field's other end", () => {
             render("תוקן את הפינות");
 
-            expect(box(".mx_BasicMessageComposer_input").right - textBox().right).toBe(13);
+            expect(
+                box(".mx_BasicMessageComposer_input").right - textBox(get(".mx_BasicMessageComposer_input")).right,
+            ).toBe(13);
         });
 
         it("borders the field in the bubble's translucent white, brighter when hovered and white when focused", async () => {
@@ -222,10 +184,13 @@ describe("Editing your own message in place", () => {
         it("labels Save, while it is disabled, in the bubble's secondary white, legible on its translucent fill", () => {
             const list = render(TEXT, true);
             const save = getComputedStyle(get("[data-testid=save]"));
-            const pill = composite(save.backgroundColor, getComputedStyle(get("[data-testid=bubble]")).backgroundColor);
+            const pill = compositeColor(
+                getComputedStyle(get("[data-testid=bubble]")).backgroundColor,
+                save.backgroundColor,
+            );
 
             expect(save.color).toBe(tokenColor("--tl-color-on-bubble-own-secondary", list));
-            expect(contrast(composite(save.color, pill), pill)).toBeGreaterThanOrEqual(2);
+            expect(contrast(compositeColor(pill, save.color), pill)).toBeGreaterThanOrEqual(2);
         });
     });
 });

@@ -27,6 +27,7 @@ import NotificationSettings2 from "./NotificationSettings2";
 import MatrixClientContext from "../../../../contexts/MatrixClientContext";
 import { MatrixClientPeg } from "../../../../MatrixClientPeg";
 import { StandardActions } from "../../../../notifications/StandardActions";
+import { hasModuleClass } from "../../../../test/telement/moduleClass";
 
 const waitForUpdate = (): Promise<void> => new Promise((resolve) => setTimeout(resolve));
 
@@ -762,11 +763,11 @@ describe("<Notifications />", () => {
             const list = reset.parentElement!;
 
             expect([...list.children]).toEqual([markAllRead, reset]);
-            // A list of rows, which the card puts 4px from its edges (ValueRowList)
+            // A list of rows, which the card puts 4px from its edges (SettingsRowList)
             expect(list).toHaveAttribute("data-settings-row");
             expect(list.parentElement).toHaveClass("mx_SettingsSubsection_content");
-            expect(markAllRead.className).toMatch(/(^|\s)_accent_/);
-            expect(reset.className).toMatch(/(^|\s)_critical_/);
+            expect(hasModuleClass(markAllRead, "accent")).toBe(true);
+            expect(hasModuleClass(reset, "critical")).toBe(true);
         });
     });
 

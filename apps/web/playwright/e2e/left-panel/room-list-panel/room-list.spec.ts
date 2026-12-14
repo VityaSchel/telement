@@ -729,9 +729,8 @@ test.describe("Room list", () => {
             await app.viewSpaceByName(SPACE_NAME);
 
             const roomListView = getRoomList(page);
-            // Match rooms on their label
-            const dm = roomListView.getByLabel("Open room BotBob");
-            const room = roomListView.getByLabel("Open room Space room");
+            const dm = roomListView.getByRole("option", { name: "Open room BotBob" });
+            const room = roomListView.getByRole("option", { name: "Open room Space room" });
             await expect(dm).toBeVisible();
             await expect(room).toBeVisible();
 

@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React from "react";
 import { composeStories } from "@storybook/react-vite";
-import { act, fireEvent, render, screen } from "@test-utils";
+import { fireEvent, render, screen } from "@test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands } from "vitest/browser";
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
@@ -25,34 +25,20 @@ import {
     type VideoNoteBodyViewSnapshot,
 } from "./VideoNoteBodyView";
 import { VideoNoteSlotView } from "./VideoNoteSlotView";
+import { TestViewModel } from "../../../../test/utils/TestViewModel";
 
 const { Preview, Looping, Small, Playing, Paused, Floating, Uploading, Hidden, ErrorState } = composeStories(stories);
 
-class TestVideoNoteViewModel implements VideoNoteBodyViewModel {
-    private readonly listeners = new Set<() => void>();
-    public readonly onPreviewClick = vi.fn<NonNullable<VideoNoteBodyViewActions["onPreviewClick"]>>();
-    public readonly onToggle = vi.fn<NonNullable<VideoNoteBodyViewActions["onToggle"]>>();
-    public readonly onTimeUpdate = vi.fn<NonNullable<VideoNoteBodyViewActions["onTimeUpdate"]>>();
-    public readonly onEnded = vi.fn<NonNullable<VideoNoteBodyViewActions["onEnded"]>>();
-    public readonly onCancelUpload = vi.fn<NonNullable<VideoNoteBodyViewActions["onCancelUpload"]>>();
-    public readonly onVisibilityChange = vi.fn<NonNullable<VideoNoteBodyViewActions["onVisibilityChange"]>>();
-    public readonly onHoverChange = vi.fn<NonNullable<VideoNoteBodyViewActions["onHoverChange"]>>();
-    public readonly onFloatingCornerChange = vi.fn<NonNullable<VideoNoteBodyViewActions["onFloatingCornerChange"]>>();
-    public readonly onStop = vi.fn<NonNullable<VideoNoteBodyViewActions["onStop"]>>();
-
-    public constructor(private snapshot: VideoNoteBodyViewSnapshot) {}
-
-    public getSnapshot = (): VideoNoteBodyViewSnapshot => this.snapshot;
-
-    public subscribe = (listener: () => void): (() => void) => {
-        this.listeners.add(listener);
-        return () => this.listeners.delete(listener);
-    };
-
-    public update(changes: Partial<VideoNoteBodyViewSnapshot>): void {
-        this.snapshot = { ...this.snapshot, ...changes };
-        act(() => this.listeners.forEach((listener) => listener()));
-    }
+class TestVideoNoteViewModel extends TestViewModel<VideoNoteBodyViewSnapshot> implements VideoNoteBodyViewModel {
+    public readonly onPreviewClick = vi.fn<VideoNoteBodyViewActions["onPreviewClick"]>();
+    public readonly onToggle = vi.fn<VideoNoteBodyViewActions["onToggle"]>();
+    public readonly onTimeUpdate = vi.fn<VideoNoteBodyViewActions["onTimeUpdate"]>();
+    public readonly onEnded = vi.fn<VideoNoteBodyViewActions["onEnded"]>();
+    public readonly onCancelUpload = vi.fn<VideoNoteBodyViewActions["onCancelUpload"]>();
+    public readonly onVisibilityChange = vi.fn<VideoNoteBodyViewActions["onVisibilityChange"]>();
+    public readonly onHoverChange = vi.fn<VideoNoteBodyViewActions["onHoverChange"]>();
+    public readonly onFloatingCornerChange = vi.fn<VideoNoteBodyViewActions["onFloatingCornerChange"]>();
+    public readonly onStop = vi.fn<VideoNoteBodyViewActions["onStop"]>();
 }
 
 const readySnapshot: VideoNoteBodyViewSnapshot = {
@@ -309,7 +295,7 @@ describe("VideoNoteBodyView", () => {
 
     it("says when it scrolls out of the timeline and back", async () => {
         const vm = new TestVideoNoteViewModel(readySnapshot);
-        const { container } = render(
+        render(
             <div data-testid="timeline" style={{ height: 300, overflowY: "auto" }}>
                 <VideoNoteBodyView vm={vm} />
                 <div style={{ height: 1000 }} />
@@ -319,18 +305,23 @@ describe("VideoNoteBodyView", () => {
 
         screen.getByTestId("timeline").scrollTop = 600;
         await vi.waitFor(() => expect(vm.onVisibilityChange).toHaveBeenLastCalledWith(false, true));
-        expect(container).toBeTruthy();
+
+        screen.getByTestId("timeline").scrollTop = 0;
+        await vi.waitFor(() => expect(vm.onVisibilityChange).toHaveBeenLastCalledWith(true, true));
     });
 
-    it("says when the pointer is on it", () => {
+    it("says when the pointer or the focus is on it", () => {
         const vm = new TestVideoNoteViewModel(readySnapshot);
         const { container } = render(<VideoNoteBodyView vm={vm} />);
         const root = container.firstElementChild!;
+        const toggle = screen.getByRole("button", { name: "Play video message" });
 
         fireEvent.pointerEnter(root);
         fireEvent.pointerLeave(root);
+        fireEvent.focus(toggle);
+        fireEvent.blur(toggle);
 
-        expect(vm.onHoverChange.mock.calls).toEqual([[true], [false]]);
+        expect(vm.onHoverChange.mock.calls).toEqual([[true], [false], [true], [false]]);
     });
 
     describe("floating", () => {

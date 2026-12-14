@@ -35,7 +35,6 @@ export const PollHistoryDialog: React.FC<PollHistoryDialogProps> = ({
                 matrixClient={matrixClient}
                 permalinkCreator={permalinkCreator}
                 onFinished={onFinished}
-                showListHeading={false}
             />
         </BaseDialog>
     );

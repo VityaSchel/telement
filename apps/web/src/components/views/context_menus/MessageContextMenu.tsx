@@ -89,7 +89,7 @@ import { shouldDisplayReply } from "../../../utils/Reply";
 import { checkMediaSavingAllowed, saveMediaAs } from "../../../telement/media/saveMediaAs";
 import { StickerMenuOptions } from "../../../telement/message-context-menu/StickerMenuOptions";
 import { GifMenuOption } from "../../../telement/message-context-menu/GifMenuOption";
-import { isGifMessage } from "../../../telement/gifs";
+import { isGifMessage } from "../../../telement/gifs/gifLibrary";
 import { MessageQuickReactions } from "../../../telement/message-context-menu/MessageQuickReactions";
 import { getMessageText } from "../../../telement/message-context-menu/getMessageText";
 import { SeenByMenuItem } from "../../../telement/message-context-menu/SeenByMenuItem";
@@ -138,7 +138,7 @@ interface IProps extends MenuProps {
     permalinkCreator?: RoomPermalinkCreator;
     /* an optional function to be called when the user clicks collapse thread, if not provided hide button */
     collapseReplyChain?(): void;
-    /* whether the message's quotes are expanded, shown with onToggleQuoteExpanded */
+    /* whether the message's quotes are expanded; undefined while they are too short to collapse */
     isQuoteExpanded?: boolean;
     /* expands or collapses the message's quotes; without it the menu doesn't offer to */
     onToggleQuoteExpanded?(): void;
@@ -311,7 +311,7 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
         this.closeMenu();
     };
 
-    private onPinClick = (isPinned: boolean): void => {
+    private onPinClick = (): void => {
         // Pin or unpin in background
         void PinningUtils.pinOrUnpinEvent(MatrixClientPeg.safeGet(), this.props.mxEvent);
 
@@ -519,8 +519,7 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
             );
         }
 
-        // A message, its edit or its removal that is still sending or failed to send, which Telegram's menu offers to
-        // send again or cancel instead of the hover toolbar Element had
+        // Retry and Cancel for the message, its edit or its removal, as Element's message toolbar offers them
         const editStatus = mxEvent.replacingEvent()?.status;
         const redactStatus = mxEvent.localRedactionEvent()?.status;
         let resendButton: JSX.Element | undefined;
@@ -556,7 +555,6 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
         }
 
         let toggleQuoteExpandedButton: JSX.Element | undefined;
-        // The tile only knows whether its quotes are expanded once they are long enough to collapse
         if (
             this.props.onToggleQuoteExpanded &&
             this.props.isQuoteExpanded !== undefined &&
@@ -870,7 +868,7 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
                 <IconizedContextMenuOption
                     icon={isPinned ? <UnpinIcon /> : <PinIcon />}
                     label={isPinned ? _t("action|unpin") : _t("action|pin")}
-                    onClick={() => this.onPinClick(isPinned)}
+                    onClick={this.onPinClick}
                 />
             );
         }
@@ -972,12 +970,12 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
                     top={quickReactionsRect?.top}
                     // The chevron would sit on the picker's round corner
                     chevronFace={ChevronFace.None}
-                    menuClassName="mx_TelementEmojiPickerMenu"
+                    menuClassName="mx_EmojiPickerMenu"
                     onFinished={this.closeMenu}
                     managed={false}
                     focusLock
                 >
-                    {/* Without the picker's own quick reactions: the menu's, a different set, just opened it */}
+                    {/* No quick reactions of its own: the menu's, a different set, opened it */}
                     <ReactionPicker
                         mxEvent={mxEvent}
                         onFinished={this.onCloseReactionPicker}
@@ -993,7 +991,6 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
                 <IconizedContextMenu
                     {...other}
                     className="mx_MessageContextMenu"
-                    compact={true}
                     data-testid="mx_MessageContextMenu"
                     header={quickReactions}
                     menuClassName={classNames({

@@ -37,7 +37,7 @@ test.describe("Preferences user settings tab", () => {
     });
 
     test(
-        "should be able to find and change the app language",
+        "should find a language in the app language menu",
         { tag: ["@no-firefox", "@no-webkit"] },
         async ({ uut, page, user }) => {
             const languageRow = uut.getByRole("button", { name: /^Application language/ });

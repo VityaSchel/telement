@@ -6,7 +6,7 @@
  */
 
 import React, { createRef } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
 import "../../../../telement/tokens.css";
@@ -229,36 +229,127 @@ const ircRootSlotOrder = [
 ];
 
 const shellPlacementMatrix = [
-    { name: "informational", rootState: { info: true }, lineState: {}, layout: "group" },
-    { name: "informational in bubble layout", rootState: { info: true }, lineState: {}, layout: "bubble" },
-    { name: "bubble container in group layout", rootState: { bubbleContainer: true }, lineState: {}, layout: "group" },
+    {
+        name: "informational",
+        rootState: { info: true },
+        lineState: {},
+        layout: "group",
+        lineSlotOrder: groupLineSlotOrder,
+        rootSlotOrder: groupRootSlotOrder,
+    },
+    {
+        name: "informational in bubble layout",
+        rootState: { info: true },
+        lineState: {},
+        layout: "bubble",
+        lineSlotOrder: bubbleInfoLineSlotOrder,
+        rootSlotOrder: groupRootSlotOrder,
+    },
+    {
+        name: "bubble container in group layout",
+        rootState: { bubbleContainer: true },
+        lineState: {},
+        layout: "group",
+        lineSlotOrder: groupLineSlotOrder,
+        rootSlotOrder: groupRootSlotOrder,
+    },
     {
         name: "bubble container in bubble layout",
         rootState: { bubbleContainer: true },
         lineState: {},
         layout: "bubble",
+        lineSlotOrder: groupLineSlotOrder,
+        rootSlotOrder: groupRootSlotOrder,
     },
-    { name: "bubble container in IRC layout", rootState: { bubbleContainer: true }, lineState: {}, layout: "irc" },
-    { name: "left-aligned bubble", rootState: { leftAlignedBubble: true }, lineState: {}, layout: "bubble" },
-    { name: "aligned between bubbles", rootState: { alignedBetweenBubbles: true }, lineState: {}, layout: "bubble" },
-    { name: "no bubble", rootState: { noBubble: true }, lineState: {}, layout: "bubble" },
-    { name: "no sender", rootState: { noSender: true }, lineState: {}, layout: "bubble" },
+    {
+        name: "bubble container in IRC layout",
+        rootState: { bubbleContainer: true },
+        lineState: {},
+        layout: "irc",
+        lineSlotOrder: ircLineSlotOrder,
+        rootSlotOrder: ircRootSlotOrder,
+    },
+    {
+        name: "left-aligned bubble",
+        rootState: { leftAlignedBubble: true },
+        lineState: {},
+        layout: "bubble",
+        lineSlotOrder: groupLineSlotOrder,
+        rootSlotOrder: groupRootSlotOrder,
+    },
+    {
+        name: "aligned between bubbles",
+        rootState: { alignedBetweenBubbles: true },
+        lineState: {},
+        layout: "bubble",
+        lineSlotOrder: bubbleLineSlotOrder,
+        rootSlotOrder: bubbleMessageRootSlotOrder,
+    },
+    {
+        name: "no bubble",
+        rootState: { noBubble: true },
+        lineState: {},
+        layout: "bubble",
+        lineSlotOrder: groupLineSlotOrder,
+        rootSlotOrder: noBubbleMessageRootSlotOrder,
+    },
+    {
+        name: "no sender",
+        rootState: { noSender: true },
+        lineState: {},
+        layout: "bubble",
+        lineSlotOrder: bubbleLineSlotOrder,
+        rootSlotOrder: bubbleMessageRootSlotOrder,
+    },
     {
         name: "encryption failure with reply",
         rootState: { encryptionFailure: true, hasReply: true },
         lineState: {},
         layout: "bubble",
+        lineSlotOrder: bubbleLineSlotOrder,
+        rootSlotOrder: bubbleMessageRootSlotOrder,
     },
-    { name: "editing continuation", rootState: { editing: true, continuation: true }, lineState: {}, layout: "bubble" },
-    { name: "media line", rootState: {}, lineState: { media: true }, layout: "group" },
-    { name: "emote line", rootState: {}, lineState: { emote: true }, layout: "bubble" },
-    { name: "other-event bubble alignment", rootState: {}, lineState: {}, layout: "bubble", isOwnEvent: false },
+    {
+        name: "editing continuation",
+        rootState: { editing: true, continuation: true },
+        lineState: {},
+        layout: "bubble",
+        lineSlotOrder: bubbleLineSlotOrder,
+        rootSlotOrder: bubbleMessageRootSlotOrder,
+    },
+    {
+        name: "media line",
+        rootState: {},
+        lineState: { media: true },
+        layout: "group",
+        lineSlotOrder: groupLineSlotOrder,
+        rootSlotOrder: groupRootSlotOrder,
+    },
+    {
+        name: "emote line",
+        rootState: {},
+        lineState: { emote: true },
+        layout: "bubble",
+        lineSlotOrder: bubbleLineSlotOrder,
+        rootSlotOrder: bubbleMessageRootSlotOrder,
+    },
+    {
+        name: "other-event bubble alignment",
+        rootState: {},
+        lineState: {},
+        layout: "bubble",
+        isOwnEvent: false,
+        lineSlotOrder: bubbleLineSlotOrder,
+        rootSlotOrder: bubbleMessageRootSlotOrder,
+    },
 ] satisfies ReadonlyArray<{
     name: string;
     rootState: Partial<EventTileViewRootState>;
     lineState: EventTileViewLine;
     layout: EventLayout;
     isOwnEvent?: boolean;
+    lineSlotOrder: string[];
+    rootSlotOrder: string[];
 }>;
 
 describe("EventTileView", () => {
@@ -370,7 +461,7 @@ describe("EventTileView", () => {
 
     it.each(shellPlacementMatrix)(
         "keeps $name slots contained and ordered by the shell",
-        ({ rootState, lineState, layout, isOwnEvent = renderState.state.isOwnEvent }) => {
+        ({ rootState, lineState, layout, isOwnEvent = renderState.state.isOwnEvent, lineSlotOrder, rootSlotOrder }) => {
             const { container } = render(
                 <EventTileView
                     {...createProps({
@@ -390,27 +481,6 @@ describe("EventTileView", () => {
             if (!root || !line) {
                 throw new Error("Expected EventTile root and line to be present");
             }
-
-            const isBubbleMessage =
-                layout === "bubble" &&
-                !["info", "bubbleContainer", "leftAlignedBubble"].some((state) => state in rootState);
-            const hasBubble = isBubbleMessage && !("noBubble" in rootState);
-            const lineSlotOrder =
-                layout === "irc"
-                    ? ircLineSlotOrder
-                    : hasBubble
-                      ? bubbleLineSlotOrder
-                      : layout === "bubble" && "info" in rootState
-                        ? bubbleInfoLineSlotOrder
-                        : groupLineSlotOrder;
-            const rootSlotOrder =
-                layout === "irc"
-                    ? ircRootSlotOrder
-                    : hasBubble
-                      ? bubbleMessageRootSlotOrder
-                      : isBubbleMessage
-                        ? noBubbleMessageRootSlotOrder
-                        : groupRootSlotOrder;
 
             expect(Array.from(line.children).map((child) => child.getAttribute("data-testid"))).toEqual(lineSlotOrder);
             expect(Array.from(root.children).map((child) => child.getAttribute("data-testid") ?? child.id)).toEqual(
@@ -786,21 +856,30 @@ describe("EventTileView", () => {
         expect(onClick).toHaveBeenCalledOnce();
     });
 
-    it.each(["group", "bubble", "irc"] as const)(
-        "opens the context menu from anywhere on the %s layout row",
-        (layout) => {
-            const onContextMenu = vi.fn();
-            render(<EventTileView {...createProps({ onContextMenu, slots: createStylingContractSlots() })} />, {
-                presentation: { layout },
-            });
+    it.each([
+        ["group", "Room"],
+        ["bubble", "Room"],
+        ["irc", "Room"],
+        ["group", "Thread"],
+    ] as const)("opens the context menu from anywhere on the %s layout's %s row", (layout, shape) => {
+        const onContextMenu = vi.fn();
+        render(
+            <EventTileView
+                {...createProps({
+                    root: { ...renderState, shape },
+                    onContextMenu,
+                    slots: createStylingContractSlots(),
+                })}
+            />,
+            { presentation: { layout } },
+        );
 
-            for (const slotName of ["avatar", "sender", "timestamp", "replyChain", "body", "footer", "receipt"]) {
-                fireEvent.contextMenu(screen.getByTestId(`styling-contract-${slotName}`));
-            }
+        for (const slotName of ["avatar", "sender", "timestamp", "replyChain", "body", "footer", "receipt"]) {
+            fireEvent.contextMenu(screen.getByTestId(`styling-contract-${slotName}`));
+        }
 
-            expect(onContextMenu).toHaveBeenCalledTimes(7);
-        },
-    );
+        expect(onContextMenu).toHaveBeenCalledTimes(7);
+    });
 
     it.each(["Room", "Thread"] as const)(
         "hands presses and double clicks anywhere on a %s row to the application",
@@ -828,25 +907,6 @@ describe("EventTileView", () => {
             expect(onDoubleClick).toHaveBeenCalledTimes(3);
         },
     );
-
-    it("opens the context menu from anywhere on a thread row", () => {
-        const onContextMenu = vi.fn();
-        render(
-            <EventTileView
-                {...createProps({
-                    root: { ...renderState, shape: "Thread" },
-                    onContextMenu,
-                    slots: createStylingContractSlots(),
-                })}
-            />,
-        );
-
-        for (const slotName of ["avatar", "sender", "body", "footer"]) {
-            fireEvent.contextMenu(screen.getByTestId(`styling-contract-${slotName}`));
-        }
-
-        expect(onContextMenu).toHaveBeenCalledTimes(4);
-    });
 
     it.each(["Room", "Thread"] as const)("focuses a %s row that is right-clicked", async (shape) => {
         const { container, getByTestId } = render(
@@ -1033,7 +1093,10 @@ describe("EventTileView bubble layout reactions", () => {
 });
 
 describe("EventTileView placement", () => {
+    const PIXEL_GIF = "data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs=";
     const timestamp = <span>23:59</span>;
+    /** Your own message's status, Telegram's checks */
+    const status = <span data-testid="status" style={{ display: "block", width: 16, height: 16 }} />;
     const textBody = (text: string): React.ReactElement => (
         <div className="mx_EventTile_content">
             <div className="mx_EventTile_body" dir="auto">
@@ -1078,6 +1141,8 @@ describe("EventTileView placement", () => {
     }
 
     const timestampRect = (): DOMRect => screen.getByTestId("event-tile-slot-timestamp").getBoundingClientRect();
+    const timeRect = (): DOMRect => screen.getByText("23:59").getBoundingClientRect();
+    const setDirection = (dir: "ltr" | "rtl"): void => document.querySelector("ol")!.setAttribute("dir", dir);
 
     it("lets the pointer in a bubble row's side margins reach the row", () => {
         renderTiles("bubble", { slots: { body: textBody("Hello") } });
@@ -1150,12 +1215,11 @@ describe("EventTileView placement", () => {
     it.each(["bubble", "group"] as const)(
         "grows a tiny %s layout picture so that its timestamp badge fits",
         (layout) => {
-            const tinyPicture = "data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs=";
             const vm = new MockViewModel<ImageBodyViewSnapshot>({
                 state: ImageBodyViewState.READY,
                 alt: "Tiny picture",
-                src: tinyPicture,
-                thumbnailSrc: tinyPicture,
+                src: PIXEL_GIF,
+                thumbnailSrc: PIXEL_GIF,
                 maxWidth: 1,
                 maxHeight: 1,
                 aspectRatio: "1 / 1",
@@ -1214,15 +1278,14 @@ describe("EventTileView placement", () => {
     });
 
     describe("bubble geometry", () => {
-        const picture = "data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs=";
         const imageBody = (): React.ReactElement => (
             <ImageBodyView
                 vm={
                     new MockViewModel<ImageBodyViewSnapshot>({
                         state: ImageBodyViewState.READY,
                         alt: "Office",
-                        src: picture,
-                        thumbnailSrc: picture,
+                        src: PIXEL_GIF,
+                        thumbnailSrc: PIXEL_GIF,
                         maxWidth: 160,
                         maxHeight: 120,
                         aspectRatio: "4 / 3",
@@ -1282,10 +1345,10 @@ describe("EventTileView placement", () => {
             const tint = document.createElement("div");
             tint.style.backgroundColor = "var(--tl-color-bg-message-selected)";
             document.body.append(tint);
+            onTestFinished(() => tint.remove());
 
             expect(band).toBe(getComputedStyle(tint).backgroundColor);
             expect(band).not.toBe(getComputedStyle(screen.getByTestId("event-tile-line")).backgroundColor);
-            tint.remove();
         });
 
         it("separates a quoted reply from the text below it by 4px", () => {
@@ -1323,7 +1386,6 @@ describe("EventTileView placement", () => {
                 ];
             };
             const tailOf = (line: Element): CSSStyleDeclaration => getComputedStyle(line, "::after");
-            const setDirection = (dir: "ltr" | "rtl"): void => document.querySelector("ol")!.setAttribute("dir", dir);
 
             function renderRun(isOwnEvent: boolean): HTMLElement[] {
                 renderTiles(
@@ -1494,7 +1556,7 @@ describe("EventTileView placement", () => {
                 renderTiles("bubble", { line: mediaLine, slots: { body: videoBody() } });
                 const frame = videoFrame().getBoundingClientRect();
                 const time = screen.getByTestId("event-tile-slot-timestamp");
-                const duration = document.querySelector(`.${videoBodyStyles.duration}`)!;
+                const duration = document.querySelector('[data-part="duration"]')!;
                 const timeBox = time.getBoundingClientRect();
                 const durationBox = duration.getBoundingClientRect();
 
@@ -1538,8 +1600,6 @@ describe("EventTileView placement", () => {
     const lastChipBox = (): DOMRect => screen.getAllByTestId("chip").at(-1)!.getBoundingClientRect();
 
     describe("reactions in the bubble layout", () => {
-        const setDirection = (dir: "ltr" | "rtl"): void => document.querySelector("ol")!.setAttribute("dir", dir);
-
         it.each([
             ["another person's", false],
             ["your own", true],
@@ -1721,7 +1781,7 @@ describe("EventTileView placement", () => {
 
         it("ends right-to-left emoji with the badge on the left", () => {
             renderTiles("bubble", { slots: { body: emojiBody("👍") } });
-            document.querySelector("ol")!.setAttribute("dir", "rtl");
+            setDirection("rtl");
 
             expect(time().getBoundingClientRect().left).toBeCloseTo(line().getBoundingClientRect().left, 1);
         });
@@ -1776,9 +1836,7 @@ describe("EventTileView placement", () => {
     });
 
     describe("the status of your own message", () => {
-        const status = <span data-testid="status" style={{ display: "block", width: 16, height: 16 }} />;
         const statusRect = (): DOMRect => screen.getByTestId("status").getBoundingClientRect();
-        const timeRect = (): DOMRect => screen.getByText("23:59").getBoundingClientRect();
         const own = { isOwnEvent: true, lastInSection: true };
 
         it("puts the status after the time, in the time's slot", () => {
@@ -1791,13 +1849,6 @@ describe("EventTileView placement", () => {
                 ),
             ).toEqual(["23:59", "event-tile-slot-status"]);
             expect(screen.getByTestId("event-tile")).toHaveClass(styles.hasStatusSlot);
-        });
-
-        it("shows no status where the time is hidden", () => {
-            renderTiles("bubble", { state: own, slots: { body: textBody("Hello"), timestamp: undefined, status } });
-
-            expect(screen.queryByTestId("status")).not.toBeInTheDocument();
-            expect(screen.getByTestId("event-tile")).not.toHaveClass(styles.hasStatusSlot);
         });
 
         it("draws the status 2px after the time, as tall as the time's line and centered on it", () => {
@@ -1818,27 +1869,6 @@ describe("EventTileView placement", () => {
             expect(line.right - statusRect().right).toBe(12);
         });
 
-        it("keeps every last line of a text bubble clear of the time and the status after it", () => {
-            // Messages a narrow letter longer each, so that one of them ends where only the time would fit beside it
-            const tiles = Array.from({ length: 60 }, (_, index) => ({
-                state: own,
-                slots: { body: textBody(`ok ${"i".repeat(index)}`), status },
-            }));
-            renderTiles("bubble", ...tiles);
-
-            for (const tile of screen.getAllByTestId("event-tile")) {
-                const last = lastLineOf(tile.querySelector(".mx_EventTile_body")!);
-                const time = tile
-                    .querySelector("[data-testid='event-tile-slot-timestamp'] > span")!
-                    .getBoundingClientRect();
-                const checks = tile.querySelector("[data-testid='status']")!.getBoundingClientRect();
-                const overlaps = (box: DOMRect): boolean =>
-                    last.top < box.bottom && box.top < last.bottom && last.right > box.left;
-
-                expect(overlaps(time) || overlaps(checks)).toBe(false);
-            }
-        });
-
         it("puts the status on the badge over a picture, after the time", () => {
             renderTiles("bubble", {
                 state: own,
@@ -1852,31 +1882,13 @@ describe("EventTileView placement", () => {
             expect(box.right - statusRect().right).toBe(8);
             expect(getComputedStyle(screen.getByTestId("event-tile-slot-status")).color).toBe("rgb(255, 255, 255)");
         });
-
-        it("keeps a picture wide enough for its badge with the status", () => {
-            renderTiles("bubble", {
-                state: own,
-                line: { media: true, timestampOverMedia: true },
-                slots: { body: <div data-testid="picture" style={{ width: 1, height: 1 }} />, status },
-            });
-            const minWidth = getComputedStyle(screen.getByTestId("event-tile-line")).getPropertyValue(
-                "--image-body-min-width",
-            );
-            const probe = document.createElement("div");
-            probe.style.width = minWidth;
-            document.body.append(probe);
-
-            // The time's room, the status's 18px and the badge's padding and inset, 8px on each side
-            expect(probe.getBoundingClientRect().width).toBe(30 + 18 + 32);
-            probe.remove();
-        });
     });
 
+    /** A pinned message's pin, Telegram's 12px one */
+    const pin = <span data-testid="pin" style={{ display: "block", width: 12, height: 12 }} />;
+
     describe("the pin of a pinned message", () => {
-        const pin = <span data-testid="pin" style={{ display: "block", width: 12, height: 12 }} />;
-        const status = <span data-testid="status" style={{ display: "block", width: 16, height: 16 }} />;
         const pinRect = (): DOMRect => screen.getByTestId("pin").getBoundingClientRect();
-        const timeRect = (): DOMRect => screen.getByText("23:59").getBoundingClientRect();
         const slotOrder = (): Array<string | null> =>
             Array.from(screen.getByTestId("event-tile-slot-timestamp").children).map(
                 (child) => child.getAttribute("data-testid") ?? child.textContent,
@@ -1895,18 +1907,11 @@ describe("EventTileView placement", () => {
             expect(slotOrder()).toEqual(["event-tile-slot-pin", "23:59", "event-tile-slot-status"]);
         });
 
-        it("shows no pin where the time is hidden", () => {
-            renderTiles("bubble", { slots: { body: textBody("Hello"), timestamp: undefined, pin } });
-
-            expect(screen.queryByTestId("pin")).not.toBeInTheDocument();
-            expect(screen.getByTestId("event-tile")).not.toHaveClass(styles.hasPinSlot);
-        });
-
         it.each(["ltr", "rtl"] as const)(
             "draws the pin 4px before the time in %s text, as tall as the time's line and centered on it",
             (dir) => {
                 renderTiles("bubble", { slots: { body: textBody("Hello"), pin } });
-                document.querySelector("ol")!.setAttribute("dir", dir);
+                setDirection(dir);
                 const slot = screen.getByTestId("event-tile-slot-pin").getBoundingClientRect();
                 const time = timeRect();
 
@@ -1936,23 +1941,6 @@ describe("EventTileView placement", () => {
             );
         });
 
-        it("keeps every last line of a text bubble clear of the pin and the time", () => {
-            // Messages a narrow letter longer each, so that one of them ends where only the time would fit beside it
-            const tiles = Array.from({ length: 60 }, (_, index) => ({
-                slots: { body: textBody(`ok ${"i".repeat(index)}`), pin },
-            }));
-            renderTiles("bubble", ...tiles);
-
-            for (const tile of screen.getAllByTestId("event-tile")) {
-                const last = lastLineOf(tile.querySelector(".mx_EventTile_body")!);
-                const mark = tile.querySelector("[data-testid='pin']")!.getBoundingClientRect();
-                const overlaps = (box: DOMRect): boolean =>
-                    last.top < box.bottom && box.top < last.bottom && last.right > box.left;
-
-                expect(overlaps(mark)).toBe(false);
-            }
-        });
-
         it("puts the pin on the badge over a picture, before the time, in its white", () => {
             renderTiles("bubble", {
                 line: { media: true, timestampOverMedia: true },
@@ -1964,23 +1952,67 @@ describe("EventTileView placement", () => {
             expect(pinRect().left - badge.getBoundingClientRect().left).toBe(8);
             expect(getComputedStyle(screen.getByTestId("event-tile-slot-pin")).color).toBe("rgb(255, 255, 255)");
         });
+    });
 
-        it("keeps a picture wide enough for its badge with the pin", () => {
-            renderTiles("bubble", {
-                line: { media: true, timestampOverMedia: true },
-                slots: { body: <div style={{ width: 1, height: 1 }} />, pin },
-            });
-            const minWidth = getComputedStyle(screen.getByTestId("event-tile-line")).getPropertyValue(
-                "--image-body-min-width",
-            );
-            const probe = document.createElement("div");
-            probe.style.width = minWidth;
-            document.body.append(probe);
+    /** The marks the time's slot holds beside the time, each with the room it takes on a picture's badge */
+    const timeMarks = [
+        {
+            name: "status",
+            slots: { status },
+            state: { isOwnEvent: true, lastInSection: true },
+            slotClass: styles.hasStatusSlot,
+            markWidth: 18,
+        },
+        { name: "pin", slots: { pin }, state: {}, slotClass: styles.hasPinSlot, markWidth: 16 },
+    ];
 
-            // The time's room, the pin's 16px and the badge's padding and inset, 8px on each side
-            expect(probe.getBoundingClientRect().width).toBe(30 + 16 + 32);
-            probe.remove();
+    it.each(timeMarks)("shows no $name where the time is hidden", ({ name, slots, state, slotClass }) => {
+        renderTiles("bubble", { state, slots: { body: textBody("Hello"), timestamp: undefined, ...slots } });
+
+        expect(screen.queryByTestId(name)).not.toBeInTheDocument();
+        expect(screen.getByTestId("event-tile")).not.toHaveClass(slotClass);
+    });
+
+    it.each(timeMarks)(
+        "keeps every last line of a text bubble clear of the time and the $name",
+        ({ name, slots, state }) => {
+            // Messages a narrow letter longer each, so that one of them ends where only the time would fit beside it
+            const tiles = Array.from({ length: 60 }, (_, index) => ({
+                state,
+                slots: { body: textBody(`ok ${"i".repeat(index)}`), ...slots },
+            }));
+            renderTiles("bubble", ...tiles);
+
+            for (const tile of screen.getAllByTestId("event-tile")) {
+                const last = lastLineOf(tile.querySelector(".mx_EventTile_body")!);
+                const time = tile
+                    .querySelector("[data-testid='event-tile-slot-timestamp'] > span")!
+                    .getBoundingClientRect();
+                const mark = tile.querySelector(`[data-testid='${name}']`)!.getBoundingClientRect();
+                const overlaps = (box: DOMRect): boolean =>
+                    last.top < box.bottom && box.top < last.bottom && last.right > box.left;
+
+                expect(overlaps(time) || overlaps(mark)).toBe(false);
+            }
+        },
+    );
+
+    it.each(timeMarks)("keeps a picture wide enough for its badge with the $name", ({ slots, state, markWidth }) => {
+        renderTiles("bubble", {
+            state,
+            line: { media: true, timestampOverMedia: true },
+            slots: { body: <div style={{ width: 1, height: 1 }} />, ...slots },
         });
+        const minWidth = getComputedStyle(screen.getByTestId("event-tile-line")).getPropertyValue(
+            "--image-body-min-width",
+        );
+        const probe = document.createElement("div");
+        probe.style.width = minWidth;
+        document.body.append(probe);
+        onTestFinished(() => probe.remove());
+
+        // The time's room, the mark's and the badge's padding and inset, 8px on each side
+        expect(probe.getBoundingClientRect().width).toBe(30 + markWidth + 32);
     });
 });
 

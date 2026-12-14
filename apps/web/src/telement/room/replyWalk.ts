@@ -12,9 +12,8 @@ import { type ActionPayload } from "../../dispatcher/payloads";
 import { isContentActionable } from "../../utils/EventUtils";
 
 /**
- * Asks the room to make the message before or after the one being replied to the reply's target, as Telegram Desktop's
- * Ctrl+Up and Ctrl+Down do in the message field. The composer asks only while it is empty or the keys are already
- * choosing, as with text in it they move the caret.
+ * Asks the room to reply to the message before or after the current reply target, as Telegram Desktop's Ctrl+Up and
+ * Ctrl+Down do. The composer sends it only while empty or already choosing, as otherwise the keys move the caret.
  */
 export const WALK_REPLY_TARGET = "telement_walk_reply_target";
 
@@ -28,9 +27,9 @@ export interface WalkReplyTargetPayload extends ActionPayload {
 }
 
 /**
- * Finds the message to reply to next among the timeline's messages, oldest first, which only takes those one can reply
- * to. Going back starts from the newest message when nothing is replied to yet; going forward past the newest stops
- * replying, which is `null`. `undefined` means there's nothing to do.
+ * Finds the message to reply to before or after the current one, among those one can reply to. Going back with no reply
+ * starts from the newest; going forward past the newest stops replying (`null`). `undefined` means there's nothing to
+ * do.
  *
  * @param events - The timeline's events, oldest first.
  * @param currentEventId - The message replied to now, if any.

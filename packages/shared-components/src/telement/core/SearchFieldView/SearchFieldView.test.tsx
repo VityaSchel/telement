@@ -18,10 +18,9 @@ import "../../tokens.css";
 import * as stories from "./SearchFieldView.stories";
 import * as buttonStories from "./SearchFieldButtonView.stories";
 import { SearchFieldView, type SearchFieldViewProps } from "./SearchFieldView";
-import { SearchFieldButtonView } from "./SearchFieldButtonView";
 
 const { Default, WithValue, CustomPlaceholder } = composeStories(stories);
-const { Default: DefaultButton, IconOnly: IconOnlyButton } = composeStories(buttonStories);
+const { IconOnly: IconOnlyButton } = composeStories(buttonStories);
 
 // The magnifier and the placeholder, which the field centers at rest and moves to its left edge
 function getDecoration(field: HTMLElement): HTMLElement {
@@ -108,8 +107,8 @@ describe("SearchFieldView", () => {
     it("labels the input with its placeholder", () => {
         render(<CustomPlaceholder />);
 
-        const input = screen.getByRole("textbox", { name: "Search KLIPY" });
-        expect(input).toHaveAttribute("placeholder", "Search KLIPY");
+        const input = screen.getByRole("textbox", { name: "Search GIFs" });
+        expect(input).toHaveAttribute("placeholder", "Search GIFs");
     });
 
     it("is a 36px pill with the round clear button concentric inside it", () => {
@@ -287,42 +286,7 @@ describe("SearchFieldView", () => {
 });
 
 describe("SearchFieldButtonView", () => {
-    it("matches snapshot", () => {
-        const { container } = render(<DefaultButton />);
-        expect(container).toMatchSnapshot();
-    });
-
-    it("fills its container", () => {
-        render(<DefaultButton />);
-        const button = screen.getByRole("button", { name: "Search (Ctrl+K)" });
-
-        expect(button.getBoundingClientRect().width).toBe(button.parentElement!.getBoundingClientRect().width);
-    });
-
-    it("looks like a resting field", () => {
-        render(
-            <>
-                <div style={{ width: 320 }}>
-                    <SearchFieldView value="" onChange={vi.fn()} />
-                </div>
-                <div style={{ width: 320 }}>
-                    <SearchFieldButtonView>Search</SearchFieldButtonView>
-                </div>
-            </>,
-        );
-        const field = getField();
-        const button = screen.getByRole("button", { name: "Search" });
-        const buttonLabel = screen.getByText("Search", { selector: "button span" });
-
-        const fieldStyle = getComputedStyle(field);
-        const buttonStyle = getComputedStyle(button);
-        for (const property of ["height", "width", "backgroundColor", "borderRadius", "font", "color"] as const) {
-            expect(buttonStyle[property]).toBe(fieldStyle[property]);
-        }
-        expect(getInsets(button, buttonLabel.parentElement!)).toEqual(getInsets(field, getDecoration(field)));
-    });
-
-    it("is a circle as tall as the field around the magnifier without a label", () => {
+    it("is a circle as tall as the field around the magnifier", () => {
         render(<IconOnlyButton />);
         const button = screen.getByRole("button", { name: "Search settings" });
         const box = button.getBoundingClientRect();
@@ -331,15 +295,5 @@ describe("SearchFieldButtonView", () => {
         expect([box.width, box.height]).toEqual([36, 36]);
         expect(parseFloat(getComputedStyle(button).borderTopLeftRadius)).toBeGreaterThanOrEqual(18);
         expect([icon.left - box.left, box.right - icon.right, icon.top - box.top]).toEqual([8, 8, 8]);
-    });
-
-    it("is a button named after its label", async () => {
-        const onClick = vi.fn();
-        render(<SearchFieldButtonView onClick={onClick}>Search (Ctrl+K)</SearchFieldButtonView>);
-
-        await userEvent.click(screen.getByRole("button", { name: "Search (Ctrl+K)" }));
-
-        expect(onClick).toHaveBeenCalledTimes(1);
-        expect(screen.queryByRole("textbox")).toBeNull();
     });
 });

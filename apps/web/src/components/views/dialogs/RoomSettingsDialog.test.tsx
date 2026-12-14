@@ -23,6 +23,7 @@ import {
 import { getMockClientWithEventEmitter, mockClientMethodsUser, TestSDKContext } from "test-utils";
 
 import RoomSettingsDialog from "./RoomSettingsDialog";
+import { RoomSettingsTab } from "./RoomSettingsDialog-tab";
 import MatrixClientContext from "../../../contexts/MatrixClientContext";
 import SettingsStore from "../../../settings/SettingsStore";
 import { UIFeature } from "../../../settings/UIFeature";
@@ -70,12 +71,20 @@ describe("<RoomSettingsDialog />", () => {
         vi.spyOn(DMRoomMap, "shared").mockReturnValue(dmRoomMap);
     });
 
-    const getComponent = (onFinished = vi.fn(), propRoomId = roomId) =>
-        render(<RoomSettingsDialog roomId={propRoomId} onFinished={onFinished} sdkContext={sdkContext} />, {
-            wrapper: ({ children }) => (
-                <MatrixClientContext.Provider value={mockClient}>{children}</MatrixClientContext.Provider>
-            ),
-        });
+    const getComponent = (onFinished = vi.fn(), propRoomId = roomId, initialTabId?: RoomSettingsTab) =>
+        render(
+            <RoomSettingsDialog
+                roomId={propRoomId}
+                onFinished={onFinished}
+                sdkContext={sdkContext}
+                initialTabId={initialTabId}
+            />,
+            {
+                wrapper: ({ children }) => (
+                    <MatrixClientContext.Provider value={mockClient}>{children}</MatrixClientContext.Provider>
+                ),
+            },
+        );
 
     it("catches errors when room is not found", () => {
         getComponent(undefined, "!room-that-does-not-exist");
@@ -102,6 +111,13 @@ describe("<RoomSettingsDialog />", () => {
 
         fireEvent.click(screen.getByRole("tab", { name: "Notifications" }));
         expect(title).toHaveTextContent(`${room.name}: Notifications`);
+    });
+
+    it("titles itself with the room's name alone when it opens on a tab the room doesn't have", () => {
+        vi.mocked(DMRoomMap.shared().getUserIdForRoomId).mockReturnValue("@bob:server.org");
+        getComponent(undefined, roomId, RoomSettingsTab.Stickers);
+
+        expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(room.name);
     });
 
     it("keeps the room's profile on General, its addresses and media now being on Security & privacy and Notifications", () => {

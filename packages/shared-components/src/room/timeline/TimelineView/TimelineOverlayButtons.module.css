@@ -149,7 +149,7 @@
 
 .jumpToBottom {
     position: absolute;
-    /* 12 because height is 48 but button is only 36 = 12+(48-36) = 24 */
+    /* The box is 12px taller than the button, so 12px from the bottom puts the button 24px from the edge */
     bottom: var(--cpd-space-3x);
     right: var(--cpd-space-6x);
     width: var(--tl-control-size);

@@ -25,7 +25,7 @@ import { type IState as IRovingTabIndexState } from "../../../../accessibility/R
 import { RoomListHeaderViewModel } from "../../../../viewmodels/room-list/RoomListHeaderViewModel";
 import { useMatrixClientContext } from "../../../../contexts/MatrixClientContext";
 import { SDKContext } from "../../../../contexts/SDKContext.ts";
-import { ChatListSearchViewModel } from "../../../../viewmodels/room-list/ChatListSearchViewModel";
+import { ChatListSearchViewModel } from "../../../../viewmodels/telement/room-list/ChatListSearchViewModel";
 import { ChatListSearchResults } from "../../../../telement/room-list/ChatListSearchResults";
 
 type RoomListPanelProps = {
@@ -78,7 +78,6 @@ export const RoomListPanel: React.FC<RoomListPanelProps> = ({ activeSpace }) => 
             }),
     );
 
-    // Telement: the search's results take the chat list's place while it is in use, as in Telegram
     const search = useCreateAutoDisposedViewModel(() => new ChatListSearchViewModel({ client: matrixClient }));
     const { open: searching } = useViewModel(search);
 

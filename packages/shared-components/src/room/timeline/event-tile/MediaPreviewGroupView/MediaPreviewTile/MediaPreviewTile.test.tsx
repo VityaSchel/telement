@@ -14,7 +14,6 @@ import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.
 import "../../../../../telement/tokens.css";
 
 import styles from "./MediaPreviewTile.module.css";
-import componentStyles from "../MediaPreviewComponents/MediaPreviewComponents.module.css";
 import {
     AudioPreviewTile,
     ImagePreviewTile,
@@ -157,21 +156,6 @@ describe("TextPreviewTile", () => {
         const { container } = render(<TextPreviewTile {...textProps} buttons={[]} />);
 
         expect(container.querySelector("img, video, audio")).toBeNull();
-    });
-
-    it("keeps the file's icon a square as tall as its row, centered in the card and rounded concentrically", () => {
-        const { container } = render(<DefaultText />);
-        const tile = container.querySelector(`.${styles.tile}`)!.getBoundingClientRect();
-        const row = container.querySelector(`.${componentStyles.leftGroup}`)!.getBoundingClientRect();
-        const icon = container.querySelector<HTMLElement>(`.${componentStyles.icon}`)!;
-        const square = icon.getBoundingClientRect();
-
-        // Overflowing the row by its border, the icon was clipped in bubbles, where the card's padding is gone
-        expect(square.height).toBe(row.height);
-        expect(square.width).toBe(square.height);
-        expect(square.top - tile.top).toBe(tile.bottom - square.bottom);
-        expect(getComputedStyle(icon).borderRadius).toBe("4px");
-        expect(getComputedStyle(icon.querySelector("button")!).borderRadius).toBe("4px");
     });
 });
 

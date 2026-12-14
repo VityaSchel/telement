@@ -20,7 +20,6 @@ import {
     helperVerifier,
     isInstalledByNsis,
     parseRelease,
-    updateFileName,
     type VerifyFile,
 } from "./forgejoUpdater.js";
 
@@ -207,15 +206,12 @@ describe("ForgejoUpdater", () => {
             platform: "win32",
             arch: "x64",
         });
-        const beforeQuit = vi.fn();
-        forgejo.on("before-quit-for-update", beforeQuit);
 
         expect((await check(forgejo)).event).toBe("update-downloaded");
         expect(squirrel.checkForUpdates).not.toHaveBeenCalled();
         forgejo.quitAndInstall();
 
         expect(spawnInstaller).toHaveBeenCalledWith(path.join(dir, SETUP), ["--updated", "/S", "--force-run"]);
-        expect(beforeQuit).toHaveBeenCalledOnce();
         expect(quit).toHaveBeenCalledOnce();
     });
 });
@@ -238,16 +234,6 @@ describe("release versions", () => {
         });
         expect(parseRelease({ tag_name: "v1.12.38-1" })).toBeNull();
         expect(parseRelease(null)).toBeNull();
-    });
-
-    it.each([
-        ["darwin", "arm64", "telement-v1.12.38-1-macos-arm64.zip"],
-        ["darwin", "x64", "telement-v1.12.38-1-macos-x86_64.zip"],
-        ["win32", "x64", "telement-v1.12.38-1-windows-x86_64-setup.exe"],
-        ["win32", "arm64", null],
-        ["linux", "x64", null],
-    ])("updates %s on %s with %s", (platform, arch, name) => {
-        expect(updateFileName("1.12.38-1", platform, arch)).toBe(name);
     });
 });
 

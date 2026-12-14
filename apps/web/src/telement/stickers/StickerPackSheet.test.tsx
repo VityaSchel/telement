@@ -11,17 +11,19 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
-import { EventType, THREAD_RELATION_TYPE } from "matrix-js-sdk/src/matrix";
+import { EventType, type MatrixEvent, THREAD_RELATION_TYPE } from "matrix-js-sdk/src/matrix";
 import { mkEvent } from "test-utils";
 
 import Modal from "../../Modal";
 import { TimelineRenderingType } from "../../contexts/RoomContext";
 import { ImagePackStore } from "./ImagePackStore";
-import { openStickerPackSheet, openStickerSheetForEvent, StickerPackSheet } from "./StickerPackSheet";
 import {
-    StickerPackSheetViewModel,
-    type StickerPackSheetViewModelProps,
-} from "../../viewmodels/telement/stickers/StickerPackSheetViewModel";
+    openStickerPackSheet,
+    openStickerSheetForEvent,
+    StickerPackSheet,
+    stickerSheetForEvent,
+} from "./StickerPackSheet";
+import { StickerPackSheetViewModel } from "../../viewmodels/telement/stickers/StickerPackSheetViewModel";
 import { setComposerReply } from "../composer/composerReplies";
 import { makeRoom, packEvent, setUpStickerTestClient, type StickerTestClient } from "./__mocks__/stickerTestClient";
 
@@ -33,9 +35,8 @@ const dialog = (): object => ({ close: vi.fn(), finished: new Promise(() => {}) 
 
 const sheetVm = (props: unknown): StickerPackSheetViewModel => (props as { vm: StickerPackSheetViewModel }).vm;
 
-/** What the sheet opened with, which its view model keeps. */
-const sheetProps = (props: unknown): StickerPackSheetViewModelProps =>
-    (sheetVm(props) as unknown as { props: StickerPackSheetViewModelProps }).props;
+const stickerEvent = (content: object): MatrixEvent =>
+    mkEvent({ event: true, type: EventType.Sticker, room: ROOM, user: "@mira:example.org", content });
 
 describe("StickerPackSheet", () => {
     let test: StickerTestClient;
@@ -61,27 +62,28 @@ describe("StickerPackSheet", () => {
         vi.restoreAllMocks();
     });
 
-    it("opens the pack a sticker in a chat came from, sending stickers back to its thread", () => {
+    it("opens a sticker's sheet over the app, and nothing for a sticker without an image", () => {
         const createDialog = vi.spyOn(Modal, "createDialog").mockReturnValue(dialog() as never);
-        const event = mkEvent({
-            event: true,
-            type: EventType.Sticker,
-            room: ROOM,
-            user: "@mira:example.org",
-            content: {
-                "url": "mxc://example.org/tent",
-                "body": "⛺",
-                "info": {},
-                "m.relates_to": { rel_type: THREAD_RELATION_TYPE.name, event_id: "$root" },
-            },
-        });
 
-        openStickerSheetForEvent(test.client, event);
+        openStickerSheetForEvent(test.client, stickerEvent({ body: "🦊" }));
+        openStickerSheetForEvent(test.client, stickerEvent(fox));
 
+        expect(createDialog).toHaveBeenCalledTimes(1);
         const [component, props, className] = createDialog.mock.calls[0];
         expect(component).toBe(StickerPackSheet);
-        expect(className).toBe("mx_TelementStickerPackSheet");
-        expect(sheetProps(props)).toMatchObject({
+        expect(className).toBe("mx_StickerPackSheet");
+        expect(sheetVm(props)).toBeInstanceOf(StickerPackSheetViewModel);
+    });
+
+    it("shows the pack a sticker in a chat came from, sending stickers back to its thread", () => {
+        const event = stickerEvent({
+            "url": "mxc://example.org/tent",
+            "body": "⛺",
+            "info": {},
+            "m.relates_to": { rel_type: THREAD_RELATION_TYPE.name, event_id: "$root" },
+        });
+
+        expect(stickerSheetForEvent(test.client, event)).toMatchObject({
             target: {
                 sticker: { url: "mxc://example.org/tent", body: "⛺" },
                 lookup: { kind: "pack", pack: { name: "Trail days" } },
@@ -91,25 +93,16 @@ describe("StickerPackSheet", () => {
         });
     });
 
-    it("sends to the room for a sticker outside threads, and opens nothing for one without an image", () => {
-        const createDialog = vi.spyOn(Modal, "createDialog").mockReturnValue(dialog() as never);
-        const event = (content: object) =>
-            mkEvent({ event: true, type: EventType.Sticker, room: ROOM, user: "@mira:example.org", content });
-
-        openStickerSheetForEvent(test.client, event({ body: "🦊" }));
-        openStickerSheetForEvent(test.client, event(fox));
-
-        expect(createDialog).toHaveBeenCalledTimes(1);
-        expect(sheetProps(createDialog.mock.calls[0][1])).toMatchObject({
+    it("sends to the room for a sticker outside threads, and shows nothing for one without an image", () => {
+        expect(stickerSheetForEvent(test.client, stickerEvent({ body: "🦊" }))).toBeUndefined();
+        expect(stickerSheetForEvent(test.client, stickerEvent(fox))).toMatchObject({
             target: { lookup: { kind: "none" } },
             sendTo: { threadId: undefined, context: TimelineRenderingType.Room },
         });
     });
 
     it("sends stickers as a reply to the message the composer of the sticker's chat is replying to", () => {
-        const createDialog = vi.spyOn(Modal, "createDialog").mockReturnValue(dialog() as never);
-        const event = (content: object) =>
-            mkEvent({ event: true, type: EventType.Sticker, room: ROOM, user: "@mira:example.org", content });
+        const sendTo = (content: object) => stickerSheetForEvent(test.client, stickerEvent(content))?.sendTo;
         const reply = mkEvent({
             event: true,
             type: "m.room.message",
@@ -127,16 +120,15 @@ describe("StickerPackSheet", () => {
         setComposerReply(ROOM, null, reply);
         setComposerReply(ROOM, "$root", threadReply);
 
-        openStickerSheetForEvent(test.client, event(fox));
-        openStickerSheetForEvent(
-            test.client,
-            event({ ...fox, "m.relates_to": { rel_type: THREAD_RELATION_TYPE.name, event_id: "$root" } }),
-        );
+        const sent = [
+            sendTo(fox),
+            sendTo({ ...fox, "m.relates_to": { rel_type: THREAD_RELATION_TYPE.name, event_id: "$root" } }),
+        ];
         setComposerReply(ROOM, null);
-        openStickerSheetForEvent(test.client, event(fox));
+        sent.push(sendTo(fox));
         setComposerReply(ROOM, "$root");
 
-        expect(createDialog.mock.calls.map(([, props]) => sheetProps(props).sendTo)).toEqual([
+        expect(sent).toEqual([
             expect.objectContaining({ threadId: undefined, replyToEvent: reply }),
             expect.objectContaining({ threadId: "$root", replyToEvent: threadReply }),
             expect.objectContaining({ replyToEvent: undefined }),

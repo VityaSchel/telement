@@ -23,7 +23,7 @@ import {
 } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import TabbedView, { Tab } from "../../structures/TabbedView";
-import { _t, _td } from "../../../languageHandler";
+import { _td } from "../../../languageHandler";
 import AdvancedRoomSettingsTab from "../settings/tabs/room/AdvancedRoomSettingsTab";
 import RolesRoomSettingsTab from "../settings/tabs/room/RolesRoomSettingsTab";
 import GeneralRoomSettingsTab from "../settings/tabs/room/GeneralRoomSettingsTab";
@@ -48,6 +48,7 @@ import SdkConfig from "../../../SdkConfig";
 import { RoomStickersSettingsTab } from "../../../telement/settings/RoomStickersSettingsTab";
 import { offersRoomPacks } from "../../../telement/stickers/offersRoomPacks";
 import { isKnockJoinRule } from "../../../utils/room/isKnockJoinRule";
+import { settingsDialogTitle } from "../../../telement/settings/settingsDialogTitle";
 
 interface IProps {
     roomId: string;
@@ -229,22 +230,6 @@ class RoomSettingsDialog extends React.Component<IProps, IState> {
         return tabs as NonEmptyArray<Tab<RoomSettingsTab>>;
     }
 
-    /**
-     * The dialog's title, "<room name>: <tab>" as the user settings dialog titles itself "Settings: <tab>", with the
-     * room's name in the stronger weight. When the active tab isn't available, TabbedView shows none and the title is
-     * the room's name alone.
-     */
-    private renderTitle(tabs: Tab<RoomSettingsTab>[]): React.ReactNode {
-        const roomName = this.state.room.name;
-        const activeTab = tabs.find((tab) => tab.id === this.state.activeTabId);
-        if (!activeTab) return roomName;
-        return _t(
-            "room_settings|dialog_title",
-            { roomName, tabName: _t(activeTab.label) },
-            { strong: (sub) => <span className="mx_RoomSettingsDialog_title_strong">{sub}</span> },
-        );
-    }
-
     public render(): React.ReactNode {
         const tabs = this.getTabs();
         return (
@@ -253,7 +238,10 @@ class RoomSettingsDialog extends React.Component<IProps, IState> {
                     className="mx_RoomSettingsDialog"
                     hasCancel={true}
                     onFinished={this.props.onFinished}
-                    title={this.renderTitle(tabs)}
+                    title={settingsDialogTitle(
+                        this.state.room.name,
+                        tabs.find((tab) => tab.id === this.state.activeTabId),
+                    )}
                     titleClass="mx_RoomSettingsDialog_title"
                 >
                     <div className="mx_SettingsDialog_content">

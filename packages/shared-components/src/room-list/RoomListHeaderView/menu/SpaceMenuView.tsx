@@ -18,6 +18,7 @@ import styles from "./SpaceMenuView.module.css";
 import { useViewModel } from "../../../core/viewmodel";
 import { useI18n } from "../../../core/i18n/i18nContext";
 import { type RoomListHeaderViewModel } from "../RoomListHeaderView";
+import { controlIconButtonProps } from "../../../telement/core/controlIconButtonProps";
 
 interface SpaceMenuViewProps {
     /**
@@ -53,9 +54,7 @@ export function SpaceMenuView({ vm }: SpaceMenuViewProps): JSX.Element {
                 <IconButton
                     className={styles.button}
                     aria-label={_t("room_list|open_space_menu")}
-                    // A 36px control with a 24px icon, like the room header's
-                    size="var(--tl-control-size)"
-                    style={{ padding: "var(--cpd-space-1-5x)" }}
+                    {...controlIconButtonProps}
                 >
                     <ChevronDownIcon />
                 </IconButton>

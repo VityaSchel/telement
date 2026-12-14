@@ -141,7 +141,6 @@ exports[`AppearanceUserSettingsTab > should render 1`] = `
           </div>
           <div
             class="mx_SettingsSubsection"
-            data-testid="chatWallpaperPanel"
           >
             <div
               class="mx_SettingsSubsectionHeading"

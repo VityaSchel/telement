@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type ButtonHTMLAttributes, forwardRef, type HTMLAttributes, type JSX, type ReactNode } from "react";
+import React, { type ButtonHTMLAttributes, type HTMLAttributes, type JSX, type ReactNode, type Ref } from "react";
 import classNames from "classnames";
 
 import styles from "./DialogFooterView.module.css";
@@ -53,6 +53,10 @@ export interface DialogFooterButtonProps extends ButtonHTMLAttributes<HTMLButton
      * Writes the label in red, for an action that deletes something or can't be undone.
      */
     destructive?: boolean;
+    /**
+     * Ref to the button.
+     */
+    ref?: Ref<HTMLButtonElement>;
 }
 
 /**
@@ -61,13 +65,14 @@ export interface DialogFooterButtonProps extends ButtonHTMLAttributes<HTMLButton
  * be used but has a tooltip saying why takes `aria-disabled`, which looks disabled and, unlike `disabled`, shows the
  * tooltip.
  */
-export const DialogFooterButton = forwardRef<HTMLButtonElement, DialogFooterButtonProps>(function DialogFooterButton(
-    { destructive = false, type = "button", className, ...props },
-    ref,
-) {
+export function DialogFooterButton({
+    destructive = false,
+    type = "button",
+    className,
+    ...props
+}: Readonly<DialogFooterButtonProps>): JSX.Element {
     return (
         <button
-            ref={ref}
             // The type is "button" unless the caller asks for a submit button
             // oxlint-disable-next-line react/button-has-type
             type={type}
@@ -75,4 +80,4 @@ export const DialogFooterButton = forwardRef<HTMLButtonElement, DialogFooterButt
             {...props}
         />
     );
-});
+}

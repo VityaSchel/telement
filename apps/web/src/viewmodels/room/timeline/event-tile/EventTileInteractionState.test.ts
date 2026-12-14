@@ -10,11 +10,8 @@ import { describe, it, expect } from "vitest";
 import {
     eventTileActionBarFocusChange,
     eventTileBlurWithin,
-    eventTileClearHover,
     eventTileCloseContextMenu,
     eventTileFocusWithin,
-    eventTileMouseEnter,
-    eventTileMouseLeave,
     eventTileOpenContextMenu,
     initialEventTileInteractionState,
     type EventTileInteractionState,
@@ -28,14 +25,6 @@ function makeState(overrides: Partial<EventTileInteractionState> = {}): EventTil
 }
 
 describe("EventTileInteractionState", () => {
-    it("tracks hover state", () => {
-        const hovered = eventTileMouseEnter(makeState());
-        const unhovered = eventTileMouseLeave(hovered);
-
-        expect(hovered.hover).toBe(true);
-        expect(unhovered.hover).toBe(false);
-    });
-
     it("tracks focus-within state and keyboard action bar visibility", () => {
         const focused = eventTileFocusWithin(makeState(), true);
         const blurred = eventTileBlurWithin(focused);
@@ -46,26 +35,12 @@ describe("EventTileInteractionState", () => {
         expect(blurred.showActionBarFromFocus).toBe(false);
     });
 
-    it("preserves hover while action bar receives focus", () => {
-        const state = makeState({ hover: true });
-        const focused = eventTileActionBarFocusChange(state, true, false);
+    it("tracks action bar focus", () => {
+        const focused = eventTileActionBarFocusChange(makeState(), true);
+        const blurred = eventTileActionBarFocusChange(focused, false);
 
         expect(focused.actionBarFocused).toBe(true);
-        expect(focused.hover).toBe(true);
-    });
-
-    it("restores hover from the tile when action bar loses focus", () => {
-        const state = makeState({ actionBarFocused: true, hover: false });
-        const focused = eventTileActionBarFocusChange(state, false, true);
-
-        expect(focused.actionBarFocused).toBe(false);
-        expect(focused.hover).toBe(true);
-    });
-
-    it("clears stale hover", () => {
-        const state = eventTileClearHover(makeState({ hover: true }));
-
-        expect(state.hover).toBe(false);
+        expect(blurred.actionBarFocused).toBe(false);
     });
 
     it("opens and closes the context menu", () => {
@@ -77,14 +52,12 @@ describe("EventTileInteractionState", () => {
             },
             link: "https://example.org/",
         };
-        const opened = eventTileOpenContextMenu(makeState({ hover: true }), menu);
+        const opened = eventTileOpenContextMenu(makeState(), menu);
         const closed = eventTileCloseContextMenu(opened);
 
         expect(opened.contextMenu).toEqual(menu);
         expect(opened.actionBarFocused).toBe(true);
-        expect(opened.hover).toBe(false);
         expect(closed.contextMenu).toBeUndefined();
         expect(closed.actionBarFocused).toBe(false);
-        expect(closed.hover).toBe(false);
     });
 });

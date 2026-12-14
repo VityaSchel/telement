@@ -101,6 +101,17 @@ describe("showRecorderError", () => {
         });
     });
 
+    it("on Linux points at the desktop app's settings", async () => {
+        electron("Linux", { camera: "denied" });
+
+        await showRecorderError("permission-denied");
+
+        expect(dialog()).toMatchObject({
+            component: ErrorDialog,
+            text: "Telement needs your camera and microphone to record video messages. Allow Telement to use them, then try again.",
+        });
+    });
+
     it("in a browser points at the site's settings", async () => {
         mockPlatformPeg({ getHumanReadableName: () => "Web Platform", getMediaAccessStatus: async () => "unknown" });
 

@@ -27,11 +27,10 @@ describe("getQuickReactions", () => {
         vi.mocked(recent.get).mockReturnValue(["😂", "🔥", "🙏"]);
 
         expect(getQuickReactions()).toEqual(["😂", "🔥", "🙏", "👍", "❤️", "🥰"]);
-        expect(recent.get).toHaveBeenCalledWith(6);
     });
 
-    it("is only the user's own once they have used six emoji", () => {
-        vi.mocked(recent.get).mockReturnValue(["😂", "🙏", "🎉", "😢", "🤔", "👀"]);
+    it("is only the user's own six most used once they have used six or more emoji", () => {
+        vi.mocked(recent.get).mockReturnValue(["😂", "🙏", "🎉", "😢", "🤔", "👀", "🍕"]);
 
         expect(getQuickReactions()).toEqual(["😂", "🙏", "🎉", "😢", "🤔", "👀"]);
     });

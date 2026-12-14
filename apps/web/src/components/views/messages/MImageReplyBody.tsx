@@ -13,7 +13,6 @@ import { CSSTransition, SwitchTransition } from "react-transition-group";
 import { logger } from "matrix-js-sdk/src/logger";
 import { ClientEvent } from "matrix-js-sdk/src/matrix";
 import { type ImageContent } from "matrix-js-sdk/src/types";
-import { Tooltip } from "@vector-im/compound-web";
 import { ImageErrorIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 import { HiddenMediaPlaceholder, StickerVideo } from "@element-hq/web-shared-components";
 
@@ -34,7 +33,7 @@ import { DecryptError, DownloadError } from "../../../utils/DecryptFile";
 import { useMediaVisible } from "../../../hooks/useMediaVisible";
 import { isMimeTypeAllowed } from "../../../utils/blobs.ts";
 import { FileBodyFactory, renderMBody } from "./MBodyFactory";
-import { isVideoStickerEvent } from "../../../telement/stickers";
+import { isVideoStickerEvent, stickerStill } from "../../../telement/stickers/stickerAnimation";
 
 enum Placeholder {
     NoImage,
@@ -236,10 +235,11 @@ export class ImageBodyBaseInner extends React.Component<ImageBodyBaseProps, ISta
         const media = mediaFromContent(content);
         const info = content.info;
 
-        // Telement: a video sticker's still, else its video, which shows its first frame when it doesn't play
-        if (this.isVideoSticker) {
-            const still = info?.thumbnail_url;
-            return still && still !== content.url ? mediaFromMxc(still).srcHttp : media.srcHttp;
+        // Telement: the still a sticker carries, else a video sticker's video, which shows its first frame when it
+        // doesn't play
+        if (this.isVideoSticker || this.thumbnailIsStill) {
+            const still = stickerStill(content);
+            return still ? mediaFromMxc(still).srcHttp : media.srcHttp;
         }
 
         if (info?.mimetype === "image/svg+xml" && media.hasThumbnail) {
@@ -529,14 +529,8 @@ export class ImageBodyBaseInner extends React.Component<ImageBodyBaseProps, ISta
             );
         }
 
-        const tooltipProps = this.getTooltipProps();
-        let thumbnail = (
-            <div
-                className="mx_MImageBody_thumbnail_container"
-                style={{ maxHeight, maxWidth, aspectRatio: ratio }}
-                // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-                tabIndex={tooltipProps ? 0 : undefined}
-            >
+        const thumbnail = (
+            <div className="mx_MImageBody_thumbnail_container" style={{ maxHeight, maxWidth, aspectRatio: ratio }}>
                 {placeholder}
 
                 <div style={sizing}>
@@ -549,14 +543,6 @@ export class ImageBodyBaseInner extends React.Component<ImageBodyBaseProps, ISta
                 )}
             </div>
         );
-
-        if (tooltipProps) {
-            thumbnail = (
-                <Tooltip {...tooltipProps} isTriggerInteractive={true}>
-                    {thumbnail}
-                </Tooltip>
-            );
-        }
 
         return this.wrapImage(contentUrl, thumbnail);
     }
@@ -589,10 +575,6 @@ export class ImageBodyBaseInner extends React.Component<ImageBodyBaseProps, ISta
             }
         }
         return <Spinner size={32} />;
-    }
-
-    protected getTooltipProps(): ComponentProps<typeof Tooltip> | null {
-        return null;
     }
 
     public render(): React.ReactNode {

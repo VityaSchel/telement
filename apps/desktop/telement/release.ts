@@ -27,20 +27,13 @@ import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-import { macFeedAsset, WINDOWS_FEED_ASSET } from "../src/telement/updateFeed.ts";
+import { macFeedAsset, updateFileName, WINDOWS_FEED_ASSET } from "../src/telement/updateFeed.ts";
 
 /** Where the files of each release are, under its tag. */
-export const RELEASE_DOWNLOADS = "https://git.hloth.dev/valegram/telement/releases/download/";
-
-/**
- * Where releases up to 1.12.37-1 look for their feeds: the latest release's. Later ones ask Forgejo's API for the
- * latest release and check signatures, but those older installs update only through the feeds, which every release
- * therefore keeps until nobody runs them.
- */
-export const LEGACY_FEED_BASE = `${RELEASE_DOWNLOADS}latest/`;
+const RELEASE_DOWNLOADS = "https://git.hloth.dev/valegram/telement/releases/download/";
 
 /** The public key whose signatures the app's updater accepts, as a minisign public key file. */
-export const MINISIGN_PUBLIC_KEY_FILE = path.join(import.meta.dirname, "release", "minisign.pub");
+const MINISIGN_PUBLIC_KEY_FILE = path.join(import.meta.dirname, "release", "minisign.pub");
 
 /** Forgejo's apt repository of the valegram organization, and where the deb of each release goes in it. */
 const APT_REPOSITORY = "https://git.hloth.dev/api/packages/valegram/debian";
@@ -71,9 +64,12 @@ export function releaseFiles(version: string): {
 } {
     const prefix = `telement-v${version}`;
     return {
-        macZip: { arm64: `${prefix}-macos-arm64.zip`, x86_64: `${prefix}-macos-x86_64.zip` },
+        macZip: {
+            arm64: updateFileName(version, "darwin", "arm64")!,
+            x86_64: updateFileName(version, "darwin", "x64")!,
+        },
         macDmg: `${prefix}-macos-arm64.dmg`,
-        windowsSetup: `${prefix}-windows-x86_64-setup.exe`,
+        windowsSetup: updateFileName(version, "win32", "x64")!,
         windowsZip: `${prefix}-windows-x86_64.zip`,
         deb: `${prefix}-linux-x86_64.deb`,
         tarGz: `${prefix}-linux-x86_64.tar.gz`,

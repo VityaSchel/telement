@@ -6,11 +6,8 @@ Please see LICENSE files in the repository root for full details.
 */
 
 /* The viewer sits over a black backdrop in every theme, so it uses the dark theme's tokens. Its top bar matches the
-   image viewer's (_ImageView.pcss): 68px tall, its buttons 16px from the top and the end, the sender 16px from the
-   start. */
+   image viewer's (_ImageView.pcss). */
 .root {
-    /* The size of the playback controls, which the view also gives the icon buttons. */
-    --control-size: var(--tl-control-size);
     --bar-padding: var(--tl-inset-menu);
     /* How far the controls float above the bottom edge, which is also where the video's space ends. */
     --bar-inset: var(--cpd-space-6x);
@@ -39,13 +36,12 @@ Please see LICENSE files in the repository root for full details.
     align-items: center;
     justify-content: space-between;
     gap: var(--cpd-space-4x);
-    min-block-size: calc(var(--control-size) + 2 * var(--cpd-space-4x));
+    min-block-size: calc(var(--tl-control-size) + 2 * var(--cpd-space-4x));
     padding-inline: var(--cpd-space-4x);
 }
 
-/* While the video plays and the user is idle, the bars fade out and the pointer hides. The bars stay in place and
-   only turn transparent, so that screen readers still reach their controls. Their controls ignore the pointer then,
-   so that a touch on a hidden bar only brings it back. */
+/* While the video plays and the user is idle, the bars fade out and the pointer hides. The bars only turn transparent,
+   so screen readers still reach them, and their controls ignore the pointer, so a touch only brings them back. */
 .topBar,
 .controls {
     transition: opacity 0.2s ease-out;
@@ -70,51 +66,6 @@ Please see LICENSE files in the repository root for full details.
     min-width: 0;
 }
 
-.avatar {
-    flex-shrink: 0;
-}
-
-.avatarButton {
-    display: flex;
-    flex-shrink: 0;
-    padding: 0;
-    border: none;
-    border-radius: 50%;
-    background: none;
-}
-
-.avatarButton:focus-visible {
-    outline: 2px solid var(--cpd-color-border-focused);
-    outline-offset: 2px;
-}
-
-.senderText {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-}
-
-.senderName {
-    overflow: hidden;
-    font: var(--cpd-font-body-md-semibold);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.date {
-    overflow: hidden;
-    color: var(--cpd-color-text-secondary);
-    font: var(--cpd-font-body-sm-regular);
-    text-decoration: none;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.date:hover,
-.date:focus-visible {
-    text-decoration: underline;
-}
-
 .actions {
     display: flex;
     flex-shrink: 0;
@@ -128,7 +79,7 @@ Please see LICENSE files in the repository root for full details.
 
 /* Compound draws the icon 3/4 of the button; the top bar keeps 24px icons, like the image viewer's. */
 .actions .iconButton {
-    padding: calc((var(--control-size) - var(--cpd-space-6x)) / 2);
+    padding: calc((var(--tl-control-size) - var(--cpd-space-6x)) / 2);
 }
 
 /* The video reaches down under the floating controls, which hide while it plays. A video limited by the window's
@@ -149,7 +100,7 @@ Please see LICENSE files in the repository root for full details.
     max-height: 100%;
 }
 
-/* Covers the video's space, so that the spinner is centred on the video. */
+/* Covers the video's space, so that the spinner is centered on the video. */
 .status {
     position: absolute;
     inset: 0 0 var(--bar-inset);
@@ -167,7 +118,7 @@ Please see LICENSE files in the repository root for full details.
     width: 56px;
     height: 56px;
     border-radius: 50%;
-    background-color: rgb(0 0 0 / 55%);
+    background-color: var(--tl-color-bg-media-overlay);
 }
 
 .spinner > svg {
@@ -192,10 +143,9 @@ Please see LICENSE files in the repository root for full details.
     text-align: center;
 }
 
-/* The controls float centred over the bottom of the video, up to 640px wide. Their dark grey translucent background
-   shows on the black backdrop too, and keeps them readable over any picture: white on it over a white picture is
-   above 9:1. Its corners are concentric with the round buttons at its ends: their 18px radius plus the bar's 4px
-   padding, which makes a one-row bar a pill. */
+/* The controls float centered over the bottom of the video, up to 640px wide, on a translucent dark gray that shows on
+   the black backdrop and keeps them readable over any picture. Their radius is the buttons' plus the bar's padding,
+   so a one-row bar is a pill. */
 .controls {
     /* Compound's hover color is the bar's own, so the controls lighten it instead. */
     --control-hover-color: var(--cpd-color-alpha-gray-400);
@@ -212,7 +162,7 @@ Please see LICENSE files in the repository root for full details.
     max-width: 640px;
     margin-inline: auto;
     padding: var(--bar-padding);
-    border-radius: calc(var(--control-size) / 2 + var(--bar-padding));
+    border-radius: calc(var(--tl-control-size) / 2 + var(--bar-padding));
     background-color: color-mix(in srgb, var(--cpd-color-bg-subtle-primary) 90%, transparent);
 }
 
@@ -222,8 +172,10 @@ Please see LICENSE files in the repository root for full details.
 
 /* The bar's padding leaves no room for a focus ring around a control, so the rings sit on the controls' edges,
    concentric with the bar. */
-.controls .iconButton:focus-visible {
-    outline: 2px solid var(--cpd-color-border-focused);
+.controls .iconButton:focus-visible,
+.range:focus-visible,
+.speedButton:focus-visible {
+    outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
     outline-offset: 0;
 }
 
@@ -293,8 +245,6 @@ Please see LICENSE files in the repository root for full details.
 }
 
 .range:focus-visible {
-    outline: 2px solid var(--cpd-color-border-focused);
-    outline-offset: 0;
     border-radius: var(--tl-radius-control);
 }
 
@@ -320,7 +270,7 @@ Please see LICENSE files in the repository root for full details.
 /* Round-ended like the icon buttons, so that it stays concentric with the bar when it is the last control. */
 .speedButton {
     min-width: 48px;
-    height: var(--control-size);
+    height: var(--tl-control-size);
     padding: 0 var(--cpd-space-2x);
     border: none;
     border-radius: var(--tl-radius-control);
@@ -333,11 +283,6 @@ Please see LICENSE files in the repository root for full details.
 .speedButton:hover,
 .speedButton[aria-expanded="true"] {
     background-color: var(--control-hover-color);
-}
-
-.speedButton:focus-visible {
-    outline: 2px solid var(--cpd-color-border-focused);
-    outline-offset: 0;
 }
 
 /* The menu opens 8px above the bar, lined up with the end of the speed button. Like Telement's other menus, its
@@ -359,7 +304,7 @@ Please see LICENSE files in the repository root for full details.
     box-shadow: 0 4px 24px rgb(0 0 0 / 40%);
 }
 
-/* The shared menu rows: 32px tall, content 16px from the menu's edge, the radio 10px before the label */
+/* Telement's shared menu rows */
 .speedMenuItem {
     display: flex;
     align-items: center;

@@ -122,7 +122,6 @@ export const AutocompleteInput: React.FC<AutocompleteInputProps> = ({
                 className={classNames({
                     "mx_AutocompleteInput_editor": true,
                     "mx_AutocompleteInput_editor--focused": isFocused,
-                    "mx_AutocompleteInput_editor--has-suggestions": suggestions.length > 0,
                 })}
                 onClick={onClickInputArea}
                 data-testid="autocomplete-editor"

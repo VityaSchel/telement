@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-    ComposerDrawerTab,
+    ComposerDrawerTabId,
     ComposerDrawerViewModel,
     type ComposerDrawerViewModelProps,
 } from "./ComposerDrawerViewModel";
@@ -24,7 +24,7 @@ describe("ComposerDrawerViewModel", () => {
     afterEach(() => {
         // Leave the remembered tab where every test expects to start
         viewModels.splice(0).forEach((vm) => {
-            vm.onTabSelected(ComposerDrawerTab.Emoji);
+            vm.onTabSelected(ComposerDrawerTabId.Emoji);
             vm.dispose();
         });
     });
@@ -32,10 +32,10 @@ describe("ComposerDrawerViewModel", () => {
     it("offers Emoji and Stickers tabs, whatever the room and its widgets, opening on Emoji", () => {
         expect(createVm().getSnapshot()).toEqual({
             tabs: [
-                { id: ComposerDrawerTab.Emoji, label: "Emoji" },
-                { id: ComposerDrawerTab.Stickers, label: "Stickers" },
+                { id: ComposerDrawerTabId.Emoji, label: "Emoji" },
+                { id: ComposerDrawerTabId.Stickers, label: "Stickers" },
             ],
-            activeTab: ComposerDrawerTab.Emoji,
+            activeTab: ComposerDrawerTabId.Emoji,
             canDock: false,
         });
     });
@@ -52,10 +52,10 @@ describe("ComposerDrawerViewModel", () => {
     it("switches tabs and reopens on the tab used last", () => {
         const vm = createVm();
 
-        vm.onTabSelected(ComposerDrawerTab.Stickers);
+        vm.onTabSelected(ComposerDrawerTabId.Stickers);
 
-        expect(vm.getSnapshot().activeTab).toBe(ComposerDrawerTab.Stickers);
-        expect(createVm().getSnapshot().activeTab).toBe(ComposerDrawerTab.Stickers);
+        expect(vm.getSnapshot().activeTab).toBe(ComposerDrawerTabId.Stickers);
+        expect(createVm().getSnapshot().activeTab).toBe(ComposerDrawerTabId.Stickers);
     });
 
     it("ignores tabs it doesn't offer, such as GIFs without a GIPHY key", () => {
@@ -64,22 +64,22 @@ describe("ComposerDrawerViewModel", () => {
         vm.onTabSelected("gifs");
         vm.onTabSelected("videos");
 
-        expect(vm.getSnapshot().activeTab).toBe(ComposerDrawerTab.Emoji);
+        expect(vm.getSnapshot().activeTab).toBe(ComposerDrawerTabId.Emoji);
     });
 
     it("offers a GIFs tab after Stickers where GIF search has a key, and reopens on it", () => {
         const vm = createVm({ showGifs: true });
 
         expect(vm.getSnapshot().tabs).toEqual([
-            { id: ComposerDrawerTab.Emoji, label: "Emoji" },
-            { id: ComposerDrawerTab.Stickers, label: "Stickers" },
-            { id: ComposerDrawerTab.Gifs, label: "GIFs" },
+            { id: ComposerDrawerTabId.Emoji, label: "Emoji" },
+            { id: ComposerDrawerTabId.Stickers, label: "Stickers" },
+            { id: ComposerDrawerTabId.Gifs, label: "GIFs" },
         ]);
-        vm.onTabSelected(ComposerDrawerTab.Gifs);
+        vm.onTabSelected(ComposerDrawerTabId.Gifs);
 
-        expect(vm.getSnapshot().activeTab).toBe(ComposerDrawerTab.Gifs);
-        expect(createVm({ showGifs: true }).getSnapshot().activeTab).toBe(ComposerDrawerTab.Gifs);
+        expect(vm.getSnapshot().activeTab).toBe(ComposerDrawerTabId.Gifs);
+        expect(createVm({ showGifs: true }).getSnapshot().activeTab).toBe(ComposerDrawerTabId.Gifs);
         // A drawer without the tab opens on Emoji instead
-        expect(createVm().getSnapshot().activeTab).toBe(ComposerDrawerTab.Emoji);
+        expect(createVm().getSnapshot().activeTab).toBe(ComposerDrawerTabId.Emoji);
     });
 });

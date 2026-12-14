@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import React, { type CSSProperties, type JSX, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import classNames from "classnames";
 import { Tooltip } from "@vector-im/compound-web";
 import {
@@ -68,7 +68,7 @@ export interface RecordButtonViewSnapshot {
     dragX: number;
     /** How far up the pointer was dragged while holding, in pixels, 0 or less, which the lock follows. */
     dragY: number;
-    /** How far the pointer was dragged up towards locking, from 0 to 1. */
+    /** How far the pointer was dragged up toward locking, from 0 to 1. */
     lockProgress: number;
 }
 
@@ -99,10 +99,6 @@ export interface RecordButtonViewProps {
     /** Class of the small button, so that it looks like the composer's other buttons. */
     className?: string;
 }
-
-/** The lock capsule's height with the arrow under the lock, and its width, to which it closes as a circle. */
-const LOCK_OPEN_HEIGHT = 56;
-const LOCK_WIDTH = 32;
 
 /** Keys that switch between voice and video on the focused button, as they move between a radio group's options. */
 const SWITCH_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
@@ -183,7 +179,7 @@ export function RecordButtonView({ vm, className }: Readonly<RecordButtonViewPro
                     style={canSend ? undefined : { transform: `translateX(${dragX}px)` }}
                     aria-hidden={canSend ? undefined : true}
                 >
-                    <span className={styles.level} style={{ transform: `scale(${(80 + 40 * level) / 120})` }} />
+                    <span className={styles.level} style={{ "--level": level } as CSSProperties} />
                     {canSend ? (
                         <button type="button" className={styles.disc} aria-label={sendLabel} onClick={vm.onSend}>
                             <SendSolidIcon width="32" height="32" aria-hidden="true" />
@@ -198,10 +194,9 @@ export function RecordButtonView({ vm, className }: Readonly<RecordButtonViewPro
             {phase === RecordPhase.HOLDING && (
                 <span
                     className={styles.lock}
-                    style={{
-                        height: `${LOCK_OPEN_HEIGHT - (LOCK_OPEN_HEIGHT - LOCK_WIDTH) * lockProgress}px`,
-                        transform: `translate(-50%, ${dragY}px)`,
-                    }}
+                    style={
+                        { "--lock-progress": lockProgress, "transform": `translate(-50%, ${dragY}px)` } as CSSProperties
+                    }
                     aria-hidden="true"
                     data-testid="record-lock"
                 >

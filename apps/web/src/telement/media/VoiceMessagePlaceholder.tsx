@@ -11,9 +11,11 @@ import { Clock, MediaBody } from "@element-hq/web-shared-components";
 
 import Waveform from "../../components/views/audio_messages/Waveform";
 import { DEFAULT_WAVEFORM, PLAYBACK_WAVEFORM_SAMPLES } from "../../audio/consts";
-import { arrayFastResample, arraySeed, arrayTrimFill } from "../../utils/arrays";
+import { arrayFastResample } from "../../utils/arrays";
 import { MediaDownloadRing } from "./MediaDownloadRing";
 import { getMediaDownloadParts } from "./getMediaDownloadParts";
+import { getInfoDurationSeconds } from "./getInfoDurationSeconds";
+import { voiceWaveform } from "../player/clipPlayback";
 
 /** Props for {@link VoiceMessagePlaceholder}. */
 interface VoiceMessagePlaceholderProps {
@@ -37,13 +39,9 @@ export function VoiceMessagePlaceholder({
 }: Readonly<VoiceMessagePlaceholderProps>): JSX.Element {
     const content = mxEvent.getContent();
     // The waveform and the duration the player starts with (MAudioBody and PlaybackClock)
-    const waveform = content["org.matrix.msc1767.audio"]?.waveform?.map((point: number) => point / 1024);
-    const heights = arrayTrimFill(
-        arrayFastResample(waveform ?? DEFAULT_WAVEFORM, PLAYBACK_WAVEFORM_SAMPLES),
-        PLAYBACK_WAVEFORM_SAMPLES,
-        arraySeed(0, PLAYBACK_WAVEFORM_SAMPLES),
-    );
-    const durationMs = Number(content.info?.duration);
+    const waveform = voiceWaveform(content);
+    const heights = arrayFastResample(waveform ?? DEFAULT_WAVEFORM, PLAYBACK_WAVEFORM_SAMPLES);
+    const durationSeconds = getInfoDurationSeconds(mxEvent);
 
     return (
         <MediaBody className="mx_VoiceMessagePrimaryContainer" aria-busy={true}>
@@ -56,7 +54,7 @@ export function VoiceMessagePlaceholder({
             <div className="mx_RecordingPlayback_timelineLayoutMiddle">
                 <Waveform relHeights={heights} progress={0} />
             </div>
-            <Clock seconds={Number.isFinite(durationMs) ? durationMs / 1000 : 0} role="timer" />
+            <Clock seconds={durationSeconds} role="timer" />
         </MediaBody>
     );
 }

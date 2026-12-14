@@ -358,9 +358,6 @@ describe("RolesRoomSettingsTab", () => {
                     content: {
                         users: {
                             [cli.getUserId()!]: 100,
-                            // needs at least one remaning admin in the room if we want to demote our user
-                            // otherwise another modal will be displayed
-                            ["@admin:server"]: 100,
                         },
                     },
                 });
@@ -371,7 +368,7 @@ describe("RolesRoomSettingsTab", () => {
         vi.mocked(room.getMember).mockReturnValue(member(100));
         await renderTab();
 
-        // Promoting someone to one's own level asks first, as the member info does
+        // Demoting oneself asks first, as the member info does
         const privileged = screen.getByRole("group", { name: "Privileged Users" });
         const [mine] = within(privileged).getAllByRole("button");
         await userEvent.click(mine);

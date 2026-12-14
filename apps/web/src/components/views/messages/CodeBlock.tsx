@@ -29,14 +29,14 @@ const ExpandCollapseButton: React.FC<{
     expanded: boolean;
     onClick(this: void): void;
 }> = ({ expanded, onClick }) => {
-    // Telement: the icon button CopyTextButton is, beside it, so that the two look the same in every state
+    // Telement: the same icon button as CopyTextButton beside it, so both look alike in every state
     return (
         <IconButton
             tooltip={expanded ? _t("action|collapse") : _t("action|expand")}
             onClick={onClick}
             className="mx_EventTile_button"
             size="28px"
-            style={{ padding: "4px" }} // CopyTextButton's workaround for the padding of Compound's 28px button
+            style={{ padding: "4px" }} // Work around miscalculated padding on 28px button: https://github.com/element-hq/compound/issues/409
         >
             {expanded ? <CollapseIcon /> : <ExpandIcon />}
         </IconButton>
@@ -132,8 +132,7 @@ const CodeBlock: React.FC<Props> = ({ preNode }) => {
         content = <code>{content}</code>;
     }
 
-    // Telement: a header line names the language and holds the buttons, always shown, so that they never cover the
-    // code, and the code fades out on the side it is scrolled past
+    // Telement: a header line names the language and holds the buttons, so they never cover the code
     return (
         <div className="mx_EventTile_pre_container">
             <div className="mx_EventTile_codeBlockHeader">

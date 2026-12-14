@@ -187,7 +187,7 @@ export class VideoBodyViewModel
             return state.blurhashUrl;
         }
         // An encrypted thumbnail's address serves the encrypted bytes.
-        if (!media.isEncrypted && media.hasThumbnail && media.thumbnailHttp) {
+        if (!media.isEncrypted && media.thumbnailHttp) {
             return media.thumbnailHttp;
         }
 
@@ -289,7 +289,7 @@ export class VideoBodyViewModel
         this.updateSnapshotFromState();
 
         const media = mediaFromContent(this.props.mxEvent.getContent<MediaEventContent>());
-        if (media.isEncrypted || !media.hasThumbnail || !media.thumbnailHttp) {
+        if (media.isEncrypted || !media.thumbnailHttp) {
             return;
         }
 

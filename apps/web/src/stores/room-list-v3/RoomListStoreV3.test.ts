@@ -1353,6 +1353,7 @@ describe("RoomListStoreV3", () => {
 
         it("Pinned rooms stay at the top when sorting alphabetically", async () => {
             const { store, rooms } = await getRoomListStoreWithPinnedRooms([70, 7]);
+            vi.spyOn(SettingsStore, "setValue").mockResolvedValue(undefined);
 
             store.resort(SortingAlgorithm.Alphabetic);
 
@@ -1361,9 +1362,6 @@ describe("RoomListStoreV3", () => {
                 rooms.filter((room) => room !== rooms[7] && room !== rooms[70]),
             );
             expect(store.getSortedRooms()).toEqual([rooms[7], rooms[70], ...otherRooms]);
-
-            // Resorting saves the preferred sorting, which the stores of the next tests would use
-            store.resort(SortingAlgorithm.Recency);
         });
 
         it("Pinned rooms are at the top of a space and of a filtered list", async () => {

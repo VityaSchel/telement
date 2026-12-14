@@ -8,20 +8,27 @@ Please see LICENSE files in the repository root for full details.
 import { expect } from "vitest";
 import { cdp, userEvent } from "vitest/browser";
 
-/** What a color token resolves to inside `scope`, such as a theme container, as a computed color. */
-export function tokenColor(token: string, scope: Element): string {
-    const probe = document.createElement("div");
-    probe.style.color = `var(${token})`;
-    scope.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
-}
+// The style helpers of the shared components' tests, which these tests share
+// eslint-disable-next-line no-restricted-imports
+export { textBox, tokenColor } from "../../../../../packages/shared-components/src/test/utils/styles";
 
 /** The computed style once the element's transitions have run. */
-export function settledStyle(element: HTMLElement): CSSStyleDeclaration {
+export function settledStyle(element: Element): CSSStyleDeclaration {
     for (const animation of element.getAnimations()) animation.finish();
     return getComputedStyle(element);
+}
+
+/** Focuses the element as the keyboard does, so that it matches :focus-visible, and returns its computed style. */
+export async function keyboardFocus(element: HTMLElement): Promise<CSSStyleDeclaration> {
+    await userEvent.keyboard("{Shift}");
+    element.focus();
+    expect(element.matches(":focus-visible")).toBe(true);
+    return getComputedStyle(element);
+}
+
+/** The outline's style, width and offset, such as `solid 2px -2px`. */
+export function outlineRing(style: CSSStyleDeclaration): string {
+    return `${style.outlineStyle} ${style.outlineWidth} ${style.outlineOffset}`;
 }
 
 /** Holds Space on a focused `<button>`, which keeps it `:active` until `[/Space]` releases it. */
@@ -89,17 +96,31 @@ export function composite(top: string, bottom: string): [number, number, number]
     return [red, green, blue].map((channel, i) => channel * alpha + under[i] * (1 - alpha)) as [number, number, number];
 }
 
+/**
+ * The color the screen shows for colors drawn over each other, the opaque `bottom` first and each of `layers`, which
+ * may be translucent, over what is under it, as an opaque `rgb()` color.
+ */
+export function compositeColor(bottom: string, ...layers: string[]): string {
+    const channels = layers.reduce((under, layer) => `rgb(${composite(layer, under).join(", ")})`, bottom);
+    return `rgb(${colorChannels(channels).slice(0, 3).join(", ")})`;
+}
+
+/** WCAG's relative luminance of an opaque color. */
+export function luminance(color: string): number {
+    const [red, green, blue] = colorChannels(color).map((channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+/** WCAG's contrast ratio between two opaque colors. */
+export function contrast(first: string, second: string): number {
+    const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a);
+    return (lighter + 0.05) / (darker + 0.05);
+}
+
 /** WCAG's contrast ratio between `top` drawn over the opaque `bottom` and `bottom` itself. */
 export function contrastOver(top: string, bottom: string): number {
-    const luminance = (rgb: number[]): number => {
-        const [red, green, blue] = rgb.map((channel) => {
-            const value = channel / 255;
-            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    };
-    const [lighter, darker] = [luminance(composite(top, bottom)), luminance(colorChannels(bottom))].sort(
-        (a, b) => b - a,
-    );
-    return (lighter + 0.05) / (darker + 0.05);
+    return contrast(`rgb(${composite(top, bottom).join(", ")})`, bottom);
 }

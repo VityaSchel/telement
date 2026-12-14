@@ -11,11 +11,11 @@ import FileSaver from "file-saver";
 import React, { type ChangeEvent } from "react";
 import { type MatrixClient } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
-import { DialogFooterButton, DialogFooterView } from "@element-hq/web-shared-components";
 
 import { _t, _td } from "../../../../languageHandler";
 import * as MegolmExportEncryption from "../../../../utils/MegolmExportEncryption";
 import BaseDialog from "../../../../components/views/dialogs/BaseDialog";
+import DialogButtons from "../../../../components/views/elements/DialogButtons";
 import { type KeysStartingWith } from "../../../../@types/common";
 import PassphraseField from "../../../../components/views/auth/PassphraseField";
 import PassphraseConfirmField from "../../../../components/views/auth/PassphraseConfirmField";
@@ -205,15 +205,12 @@ export default class ExportE2eKeysDialog extends React.Component<IProps, IState>
                             </div>
                         </div>
                     </div>
-                    {/* Telement: the shared dialog footer */}
-                    <DialogFooterView className="mx_Dialog_buttons">
-                        <DialogFooterButton onClick={this.onCancelClick} disabled={disableForm} className="cancel">
-                            {_t("action|cancel")}
-                        </DialogFooterButton>
-                        <DialogFooterButton className="mx_Dialog_primary" type="submit" disabled={disableForm}>
-                            {_t("action|export")}
-                        </DialogFooterButton>
-                    </DialogFooterView>
+                    <DialogButtons
+                        primaryButton={_t("action|export")}
+                        primaryIsSubmit
+                        onCancel={this.onCancelClick}
+                        disabled={disableForm}
+                    />
                 </form>
             </BaseDialog>
         );

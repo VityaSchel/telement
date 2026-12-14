@@ -100,7 +100,6 @@ export type MemberWithSeparator = Member | typeof SEPARATOR;
 
 export interface MemberListViewState {
     members: MemberWithSeparator[];
-    memberCount: number;
     /**
      * Telement: how many people the room has, joined and invited, whatever the list is filtered by.
      */
@@ -128,13 +127,6 @@ export function useMemberListViewModel(roomId: string): MemberListViewState {
     const [totalMemberCount, setTotalMemberCount] = useState(0);
 
     const memberCountWithout3Pid = useRoomMemberCount(room, { includeInvited: true });
-
-    /**
-     * This is the current number of members in the list.
-     * This number will be less than the total number of members
-     * in the room when the search functionality is used.
-     */
-    const [memberCount, setMemberCount] = useState(0);
 
     const [threePidInviteCount, setThreePidInviteCount] = useState(() => getPending3PidInvites(room).length);
     const peopleCount = memberCountWithout3Pid + threePidInviteCount;
@@ -175,7 +167,6 @@ export function useMemberListViewModel(roomId: string): MemberListViewState {
                     }
 
                     setMemberMap(newMemberMap);
-                    setMemberCount(memberCountWithout3Pid + threePidInvited.length);
                     if (!searchQuery) {
                         /**
                          * Since searching for members only gives you the relevant
@@ -187,7 +178,7 @@ export function useMemberListViewModel(roomId: string): MemberListViewState {
                 500,
                 { leading: true, trailing: true },
             ),
-        [sdkContext.memberListStore, roomId, room, memberCountWithout3Pid],
+        [sdkContext.memberListStore, roomId, room],
     );
     // Drop any pending trailing call so it cannot run after unmount or against a stale room
     useEffect(() => () => loadMembers.cancel(), [loadMembers]);
@@ -274,7 +265,6 @@ export function useMemberListViewModel(roomId: string): MemberListViewState {
 
     return {
         members: Array.from(memberMap.values()),
-        memberCount,
         peopleCount,
         search: loadMembers,
         shouldShowInvite,

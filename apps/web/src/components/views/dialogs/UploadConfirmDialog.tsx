@@ -128,7 +128,7 @@ class UploadPreviewViewModel extends MediaPreviewGroupViewModel {
         const body =
             compressedSize === undefined
                 ? size
-                : _t("upload_file|compressed_size", { original: size, compressed: fileSize(compressedSize) });
+                : _t("telement|upload|compressed_size", { original: size, compressed: fileSize(compressedSize) });
         this.setProps({ entries: [{ ...this.preview, body }] });
     }
 }
@@ -214,7 +214,7 @@ export default function UploadConfirmDialog({
                             checked={compression.compress}
                             onChange={(ev) => compression.setCompress(ev.target.checked)}
                         >
-                            {_t("upload_file|compress_images")}
+                            {_t("telement|upload|compress_images")}
                         </StyledCheckbox>
                     )
                 }

@@ -12,24 +12,18 @@ import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.
 import "../../tokens.css";
 
 import { act, render, screen } from "@test-utils";
-import { BaseViewModel } from "../../../core/viewmodel/BaseViewModel";
 import { ChatWallpaperView, type ChatWallpaperViewModel, type ChatWallpaperViewSnapshot } from "./ChatWallpaperView";
 import { GRADIENT_SIZE, paintGradient } from "../gradient";
 import { CHAT_WALLPAPER_PRESETS } from "../presets";
 import * as stories from "./ChatWallpaperView.stories";
+import { tokenColor } from "../../../test/utils/styles";
+import { TestViewModel } from "../../../test/utils/TestViewModel";
 
 const { Blue, PatternOnly } = composeStories(stories);
 
-class TestChatWallpaperViewModel
-    extends BaseViewModel<ChatWallpaperViewSnapshot, undefined>
-    implements ChatWallpaperViewModel
-{
+class TestChatWallpaperViewModel extends TestViewModel<ChatWallpaperViewSnapshot> implements ChatWallpaperViewModel {
     public constructor(snapshot: Partial<ChatWallpaperViewSnapshot> = {}) {
-        super(undefined, { preset: "blue", step: 0, patternUrl: "pattern.svg", ...snapshot });
-    }
-
-    public update(snapshot: Partial<ChatWallpaperViewSnapshot>): void {
-        this.snapshot.merge(snapshot);
+        super({ preset: "blue", step: 0, patternUrl: "pattern.svg", ...snapshot });
     }
 }
 
@@ -49,16 +43,6 @@ function shownLook(): HTMLElement {
     const shown = looks.filter((look) => getComputedStyle(look).display !== "none");
     expect(shown).toHaveLength(1);
     return shown[0];
-}
-
-/** What a color token resolves to in the document. */
-function tokenColor(token: string): string {
-    const probe = document.createElement("div");
-    probe.style.color = `var(${token})`;
-    document.body.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
 }
 
 function canvasPixels(look: HTMLElement): Uint8ClampedArray {
@@ -147,13 +131,13 @@ describe("ChatWallpaperView", () => {
         }
     });
 
-    it("moves the gradient to a new step over half a second, and then stops", async () => {
+    it("moves the gradient to a new step over half a second, even one that comes mid-move, and then stops", async () => {
         vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"] });
         const vm = new TestChatWallpaperViewModel();
         renderInTimeline(vm);
         const look = shownLook();
 
-        act(() => vm.update({ step: 1 }));
+        vm.update({ step: 1 });
         expect(canvasPixels(look)).toEqual(gradientAt(0));
 
         await act(async () => vi.advanceTimersByTime(200));
@@ -161,8 +145,9 @@ describe("ChatWallpaperView", () => {
         expect(moving).not.toEqual(gradientAt(0));
         expect(moving).not.toEqual(gradientAt(1));
 
-        await act(async () => vi.advanceTimersByTime(400));
-        expect(canvasPixels(look)).toEqual(gradientAt(1));
+        vm.update({ step: 2 });
+        await act(async () => vi.advanceTimersByTime(600));
+        expect(canvasPixels(look)).toEqual(gradientAt(2));
         expect(vi.getTimerCount()).toBe(0);
     });
 });

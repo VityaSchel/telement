@@ -37,7 +37,6 @@ export const KebabContextMenu: React.FC<KebabContextMenuProps> = ({ options, tit
             {menuDisplayed && (
                 <IconizedContextMenu
                     onFinished={closeMenu}
-                    compact
                     rightAligned
                     closeOnInteraction
                     {...contextMenuBelow(button.current!.getBoundingClientRect())}

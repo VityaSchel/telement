@@ -99,13 +99,14 @@ async function loadIntoIframe(iframe: FakeIframe): Promise<PdfHostMessage & { ty
 /** Render, load and lay out. */
 async function renderLoaded(
     pdfMedia: DocumentMedia = media(),
-    { pageCount = 100, page = 1, onControlsChange = vi.fn() } = {},
-): Promise<{ iframe: FakeIframe; unmount: () => void }> {
+    { pageCount = 100, page = 1 } = {},
+): Promise<{ iframe: FakeIframe; unmount: () => void; onControlsChange: ReturnType<typeof vi.fn> }> {
+    const onControlsChange = vi.fn();
     const { unmount } = render(<PdfViewer media={pdfMedia} onControlsChange={onControlsChange} />);
     const iframe = attachIframe();
     await loadIntoIframe(iframe);
     fromIframe(iframe, { type: "loaded", pageCount, page } satisfies PdfUsercontentMessage);
-    return { iframe, unmount };
+    return { iframe, unmount, onControlsChange };
 }
 
 /** The controls the viewer was last handed for its top bar. */
@@ -198,8 +199,7 @@ describe("PdfViewer", () => {
         });
 
         it("ignores messages from its iframe that do not fit the protocol", async () => {
-            const onControlsChange = vi.fn();
-            const { iframe } = await renderLoaded(media(), { onControlsChange });
+            const { iframe, onControlsChange } = await renderLoaded();
 
             fromIframe(iframe, { type: "page", page: "7" });
             fromIframe(iframe, { type: "page", page: -1 });
@@ -323,8 +323,7 @@ describe("PdfViewer", () => {
         });
 
         it("follows the document as it is scrolled", async () => {
-            const onControlsChange = vi.fn();
-            const { iframe } = await renderLoaded(media(), { onControlsChange });
+            const { iframe, onControlsChange } = await renderLoaded();
 
             fromIframe(iframe, { type: "page", page: 5 } satisfies PdfUsercontentMessage);
 
@@ -332,8 +331,7 @@ describe("PdfViewer", () => {
         });
 
         it("asks the iframe to go to the page the viewer asks for", async () => {
-            const onControlsChange = vi.fn();
-            const { iframe } = await renderLoaded(media(), { onControlsChange });
+            const { iframe, onControlsChange } = await renderLoaded();
 
             act(() => lastControls(onControlsChange)!.goToPage(42));
 
@@ -341,8 +339,7 @@ describe("PdfViewer", () => {
         });
 
         it("asks the iframe to step the zoom when the viewer asks", async () => {
-            const onControlsChange = vi.fn();
-            const { iframe } = await renderLoaded(media(), { onControlsChange });
+            const { iframe, onControlsChange } = await renderLoaded();
 
             act(() => lastControls(onControlsChange)!.zoomIn());
             expect(iframe.port.postMessage).toHaveBeenCalledWith({ type: "zoom", direction: "in" });
@@ -359,8 +356,7 @@ describe("PdfViewer", () => {
         });
 
         it("takes its controls back when it closes", async () => {
-            const onControlsChange = vi.fn();
-            const { unmount } = await renderLoaded(media(), { onControlsChange });
+            const { unmount, onControlsChange } = await renderLoaded();
 
             unmount();
 

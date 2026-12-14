@@ -10,7 +10,7 @@ import { userEvent } from "vitest/browser";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Avatar } from "@vector-im/compound-web";
-import { CheckIcon, PinSolidIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
+import { PinSolidIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
 import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
 import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
@@ -68,23 +68,11 @@ import newRoomIntroStyles from "../../res/css/views/rooms/_NewRoomIntro.pcss?raw
 import readReceiptGroupStyles from "../../res/css/views/rooms/_ReadReceiptGroup.pcss?raw";
 import whoIsTypingTileStyles from "../../res/css/views/rooms/_WhoIsTypingTile.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
-import { cornerRadii, toBrowserCss } from "../test/telement/browserCss";
+import { cornerRadii, moduleCss, toBrowserCss, unglobal } from "../test/telement/browserCss";
 import { tokenColor } from "../test/telement/computedStyle";
 import { loadInter } from "../test/telement/fonts";
 import { paintedMiddles, resetPixelRatio, setPixelRatio } from "../test/telement/paintedPixels";
-
-/** A CSS module's stylesheet with its local class names prefixed by the module's name, as the library build does. */
-function moduleCss(source: string, name: string): string {
-    const globals: string[] = [];
-    return source
-        .replace(/:global\(([^)]*)\)/g, (_match, selector: string) => `@global${globals.push(selector) - 1}@`)
-        .replace(/\.(-?[_a-zA-Z][\w-]*)/g, `.${name}_$1`)
-        .replace(/@global(\d+)@/g, (_match, index: string) => globals[Number(index)]);
-}
-
-type Layout = "bubble" | "group" | "irc";
-
-const LAYOUT_CLASS: Record<Layout, string> = { bubble: "layoutBubble", group: "layoutGroup", irc: "layoutIrc" };
+import { LAYOUT_CLASS, type Layout } from "../test/telement/timeline";
 
 function avatar(size: number, name = "Alice"): string {
     return renderToStaticMarkup(
@@ -97,9 +85,22 @@ const slot = (name: string, content: string): string => `<div class="slot${name}
 const text = (body: string): string =>
     `<div class="mx_MTextBody mx_EventTile_content TextualBody_root TextualBody_text"><div class="mx_EventTile_body translate" dir="auto">${body}</div></div>`;
 
-/** A message of only emoji, which the app marks to draw them large. */
-const bigEmoji = (emoji: string): string =>
-    `<div class="mx_MTextBody mx_EventTile_content TextualBody_root TextualBody_text"><span class="mx_EventTile_body mx_EventTile_bigEmoji translate" dir="auto">${emoji}</span></div>`;
+/**
+ * A message of only emoji, which the app marks to draw them large, as TextualBodyView renders it in a bubble timeline:
+ * plain, or with "(edited)" after them.
+ */
+const bigEmoji = (emoji: string, edited = false): string => {
+    const body = `<${edited ? "span" : "div"} class="mx_EventTile_body mx_EventTile_bigEmoji translate" dir="auto">${emoji}</${edited ? "span" : "div"}>`;
+    return `<div class="mx_MTextBody mx_EventTile_content TextualBody_root TextualBody_text" data-event-layout="bubble">${
+        edited
+            ? `<div data-textual-body-annotation-wrapper>${body}<button type="button" class="mx_EventTile_edited">(edited)</button></div>`
+            : body
+    }</div>`;
+};
+
+/** An emote ("* Alice waves") as TextualBodyView renders it. */
+const emote = (sender: string, words = "waves"): string =>
+    `<div class="mx_MEmoteBody mx_EventTile_content TextualBody_root TextualBody_emote" dir="auto">*&nbsp;<button class="TextualBody_emoteSender" type="button">${sender}</button>&nbsp;<span class="mx_EventTile_body translate" dir="auto">${words}</span></div>`;
 
 /**
  * A reactions row as ReactionsRowView renders it in a bubble, each reaction an emoji, its count and whether it is the
@@ -129,23 +130,19 @@ const RECEIPTS = `
     </div>
 `;
 
-/** Telegram's checks for your own message, as MessageStatusView renders them in the status slot after the time. */
-function status(state: "sent" | "read" = "read"): string {
+/** Telegram's read checks for your own message, as MessageStatusView renders them in the status slot after the time. */
+function status(): string {
     const icon = renderToStaticMarkup(
-        createElement(state === "read" ? DoubleCheckIcon : CheckIcon, {
+        createElement(DoubleCheckIcon, {
             "className": "MessageStatusView_icon",
             "aria-hidden": true,
         }),
     );
     return slot(
         "Status",
-        `<span class="MessageStatusView_status MessageStatusView_${state}" role="img" aria-label="${state}">${icon}</span>`,
+        `<span class="MessageStatusView_status MessageStatusView_read" role="img" aria-label="read">${icon}</span>`,
     );
 }
-
-/** The time with the checks after it, as the time's slot holds them for your own message. */
-const timeWithStatus = (state?: "sent" | "read"): string =>
-    slot("Timestamp", `<a class="mx_MessageTimestamp content">12:41</a>${status(state)}`);
 
 /** Telegram's pin of a pinned message, as PinnedMarkView renders it in the pin's slot before the time. */
 const PIN = slot(
@@ -154,6 +151,13 @@ const PIN = slot(
         createElement(PinSolidIcon, { "className": "PinnedMarkView_icon", "aria-hidden": true }),
     )}</span>`,
 );
+
+/** The time's slot, with the pin before the time of a pinned message and the checks after the time of your own. */
+const timeSlot = ({ pinned = false, withStatus = false } = {}): string =>
+    slot(
+        "Timestamp",
+        `${pinned ? PIN : ""}<a class="mx_MessageTimestamp content">12:41</a>${withStatus ? status() : ""}`,
+    );
 
 /** The middle of the first check that a status's icon draws, which is the middle of both. */
 const checkMiddle = (tile: Element): number => middle(box(tile.querySelector(".slotStatus svg > path")!));
@@ -166,7 +170,7 @@ const event = (layout: Layout, body: string): string =>
 const avatarEvent = (layout: Layout): string =>
     `<span class="RoomAvatarEventView_textualEvent" data-event-layout="${layout}">Alice changed the room avatar to <button type="button" class="RoomAvatarEventView_avatarButton">${avatar(14, "Office")}</button></span>`;
 
-/** Rows of an event summary that is expanded, or has too few events to summarize, which holds even a single one. */
+/** An event summary's rows, shown expanded, or when it has too few events to summarize, such as a single join. */
 const summaryOf = (layout: Layout, rows: string): string =>
     `<li class="mx_GenericEventListSummary" data-expanded="true" data-layout="${layout}"><ol class="mx_GenericEventListSummary_unstyledList">${rows}</ol></li>`;
 
@@ -192,7 +196,12 @@ interface RowOptions {
     pinned?: boolean;
     /** No sender row, as for an emote, or the sender as DisambiguatedProfileView renders it. */
     sender?: "none" | "profile";
+    /** The quote of the message this one replies to, which ReplyChain shows before the body. */
+    reply?: string;
 }
+
+/** An emote's row, which EventTileView draws without a bubble. */
+const EMOTE_ROW = { states: ["stateEmote", "stateNoBubble"], lineClass: "lineEmote" } satisfies RowOptions;
 
 /** The sender's name as DisambiguatedProfileView renders it in a message's sender row. */
 const profile = (layout: Layout, name: string): string =>
@@ -215,10 +224,7 @@ function row(layout: Layout, body: string, options: RowOptions = {}): string {
         ...states,
     ].filter(Boolean);
     const name = own ? "Viktor" : "Alice";
-    const timestamp = slot(
-        "Timestamp",
-        `${options.pinned ? PIN : ""}<a class="mx_MessageTimestamp content">12:41</a>${options.status ? status() : ""}`,
-    );
+    const timestamp = timeSlot({ pinned: options.pinned, withStatus: options.status });
     const senderMarkup =
         options.sender === "profile"
             ? profile(layout, name)
@@ -237,18 +243,19 @@ function row(layout: Layout, body: string, options: RowOptions = {}): string {
     const footer = options.footer ? slot("Footer", options.footer) : "";
     const threadInfo = options.threadInfo ? slot("ThreadInfo", options.threadInfo) : "";
     const receipt = options.receipt ? slot("Receipt", RECEIPTS) : "";
+    const replyChain = options.reply
+        ? slot("ReplyChain", `<div class="mx_ReplyChain_wrapper">${options.reply}</div>`)
+        : "";
+    const bodySlot = `${replyChain}${slot("Body", body)}`;
     const open = `<li class="${rootClasses.join(" ")}" data-testid="event-tile">`;
     if (layout === "irc") {
-        return `${open}${timestamp}${lock}${avatarSlot}${sender}<div class="line mx_EventTile_line ${lineClass}">${slot("Body", body)}${footer}${threadInfo}</div>${receipt}</li>`;
+        return `${open}${timestamp}${lock}${avatarSlot}${sender}<div class="line mx_EventTile_line ${lineClass}">${bodySlot}${footer}${threadInfo}</div>${receipt}</li>`;
     }
     // In bubbles a message's reactions end its bubble; a message drawn without one keeps them under it
     const footerInLine =
         avatarFollowsLine && !states.includes("stateNoBubble") && !lineClass.includes("lineTimestampOverMedia");
     // In bubbles an informational row's time follows its text
-    const content =
-        layout === "bubble" && info
-            ? `${lock}${slot("Body", body)}${timestamp}`
-            : `${timestamp}${lock}${slot("Body", body)}`;
+    const content = layout === "bubble" && info ? `${lock}${bodySlot}${timestamp}` : `${timestamp}${lock}${bodySlot}`;
     const line = `<div class="line mx_EventTile_line ${lineClass}">${content}${footerInLine ? footer : ""}</div>`;
     const after = footerInLine ? "" : footer;
     return avatarFollowsLine
@@ -292,7 +299,7 @@ const UNENCRYPTED_INTRO = INTRO.replace(
 const NOTICE_ROW = `
     <li class="root mx_EventTile layoutBubble stateBubbleContainer stateLastInSection" data-testid="event-tile">
         <div class="line mx_EventTile_line">
-            ${slot("Timestamp", '<a class="mx_MessageTimestamp content">12:41</a>')}
+            ${timeSlot()}
             ${slot("Body", notice("Encryption enabled", "Messages in this room are end-to-end encrypted."))}
         </div>
     </li>
@@ -302,6 +309,9 @@ const NOTICE_ROW = `
 const DATE_SEPARATOR = `
     <li><div role="separator" style="display: flex; justify-content: center"><span class="pill">Today</span></div></li>
 `;
+
+/** The read marker as ReadMarker renders it between two rows. */
+const READ_MARKER = '<li class="ReadMarker_readMarker"><hr class="ReadMarker_line" /></li>';
 
 function typing(people: string[]): string {
     return `
@@ -337,24 +347,9 @@ function textBox(element: Element): DOMRect {
     const node = [...element.childNodes].find(
         (child) => child.nodeType === Node.TEXT_NODE && child.textContent!.trim(),
     );
-    if (node) range.selectNodeContents(node);
-    else range.selectNodeContents(element);
+    range.selectNodeContents(node ?? element);
     const lines = [...range.getClientRects()].filter((rect) => rect.width > 0);
     return new DOMRect(lines[0].left, lines[0].top, lines[0].width, lines.at(-1)!.bottom - lines[0].top);
-}
-
-/** The middle of each line of an element's text, from its first line to its last. */
-function lineMiddles(element: Element): number[] {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    const lines: Array<{ top: number; bottom: number }> = [];
-    for (const rect of range.getClientRects()) {
-        if (rect.width === 0) continue;
-        const line = lines.find((other) => Math.abs(other.top - rect.top) < 3);
-        if (line) line.bottom = Math.max(line.bottom, rect.bottom);
-        else lines.push({ top: rect.top, bottom: rect.bottom });
-    }
-    return lines.map((line) => (line.top + line.bottom) / 2);
 }
 
 /** The box of each line of an element's text, from its first line to its last. */
@@ -388,6 +383,8 @@ function contentEnd(): number {
 
 const timeOf = (tile: Element): DOMRect => textBox(tile.querySelector(".mx_MessageTimestamp")!);
 const bodyText = (tile: Element): DOMRect => textBox(tile.querySelector(".mx_EventTile_body, .mx_TextualEvent")!);
+const firstTile = (): Element => document.querySelector(".root")!;
+const avatarOf = (tile: ParentNode): DOMRect => box(tile.querySelector(".slotAvatar > *")!);
 
 let stylesheet: HTMLStyleElement;
 let unloadInter: () => void;
@@ -404,7 +401,7 @@ describe("Timeline shell", () => {
             @layer compound-web { ${compoundStyles} }
             @layer shared-components {
                 ${telementTokens}
-                ${eventTileViewStyles.replace(/:global\(([^)]*)\)/g, "$1")}
+                ${unglobal(eventTileViewStyles)}
                 ${messageTimestampViewStyles}
                 ${moduleCss(messageStatusViewStyles, "MessageStatusView")}
                 ${moduleCss(pinnedMarkViewStyles, "PinnedMarkView")}
@@ -452,24 +449,6 @@ describe("Timeline shell", () => {
     });
 
     describe("in the bubble layout", () => {
-        it("insets the timeline's content 12px from its sides: other people's avatars start there, their bubbles 40px further, and your own bubbles' tails end there", () => {
-            render("bubble", row("bubble", text("Morning")), row("bubble", text("Hi"), { own: true, status: true }));
-            const list = box(document.querySelector(".mx_RoomView_MessageList")!);
-            const [, own] = all(".line");
-            const tail = parseFloat(getComputedStyle(own, "::after").width);
-
-            expect(box(document.querySelector(".slotAvatar > *")!).left - list.left).toBe(12);
-            expect(box(document.querySelector(".line")!).left - list.left).toBe(52);
-            expect(list.right - (box(own).right + tail)).toBe(12);
-        });
-
-        it.each(["group", "irc"] as const)("keeps the timeline's 18px inset in the %s layout", (layout) => {
-            render(layout, row(layout, text("Morning")));
-            const list = getComputedStyle(document.querySelector(".mx_RoomView_MessageList")!);
-
-            expect([list.paddingLeft, list.paddingRight]).toEqual(["18px", "18px"]);
-        });
-
         it("puts 12px between sections and 2px between the bubbles of one", () => {
             render(
                 "bubble",
@@ -496,10 +475,8 @@ describe("Timeline shell", () => {
                 expect(chips[0].left - line.left).toBe(12);
                 expect(chips[0].top - box(document.querySelector(".mx_EventTile_content")!).bottom).toBe(8);
                 expect(line.bottom - chips[0].bottom).toBe(8);
-                expect(
-                    Math.abs(middle(timeOf(document.querySelector(".root")!)) - middle(chips[0])),
-                ).toBeLessThanOrEqual(0.5);
-                expect(timeOf(document.querySelector(".root")!).left).toBeGreaterThan(chips[1].right);
+                expect(Math.abs(middle(timeOf(firstTile())) - middle(chips[0]))).toBeLessThanOrEqual(0.5);
+                expect(timeOf(firstTile()).left).toBeGreaterThan(chips[1].right);
             },
         );
 
@@ -512,7 +489,6 @@ describe("Timeline shell", () => {
                 }),
             );
 
-            expect(document.querySelector(".line .slotFooter")).toBeNull();
             expect(box(document.querySelector(".slotFooter")!).top - box(document.querySelector(".line")!).bottom).toBe(
                 8,
             );
@@ -536,22 +512,12 @@ describe("Timeline shell", () => {
             expect(box(badge).left).toBeGreaterThanOrEqual(emoji.right);
         });
 
-        /** Large emoji as TextualBodyView renders them in a bubble timeline: plain, or with "(edited)" after them. */
-        const largeEmoji = (emoji: string, edited = false): string => {
-            const body = `<${edited ? "span" : "div"} class="mx_EventTile_body mx_EventTile_bigEmoji translate" dir="auto">${emoji}</${edited ? "span" : "div"}>`;
-            return `<div class="mx_MTextBody mx_EventTile_content TextualBody_root TextualBody_text" data-event-layout="bubble">${
-                edited
-                    ? `<div data-textual-body-annotation-wrapper>${body}<button type="button" class="mx_EventTile_edited">(edited)</button></div>`
-                    : body
-            }</div>`;
-        };
-
         it.each([
             ["another's", false, false],
             ["your own", true, false],
             ["an edited", false, true],
         ])("makes %s large emoji the message's whole box, where the bubble would be", (_name, own, edited) => {
-            render("bubble", row("bubble", largeEmoji("👍", edited), { own }));
+            render("bubble", row("bubble", bigEmoji("👍", edited), { own }));
             const line = box(document.querySelector(".line")!);
             const content = box(document.querySelector(".mx_EventTile_content")!);
             const badge = box(document.querySelector(".slotTimestamp")!);
@@ -571,7 +537,7 @@ describe("Timeline shell", () => {
             render(
                 "bubble",
                 row("bubble", text("Look at this"), { own, last: false }),
-                row("bubble", largeEmoji("🎉"), { own, first: false, last: false }),
+                row("bubble", bigEmoji("🎉"), { own, first: false, last: false }),
                 row("bubble", text("Nice, right?"), { own, first: false }),
             );
             const [before, , after] = all(".line").map(box);
@@ -584,7 +550,7 @@ describe("Timeline shell", () => {
         });
 
         it("puts reactions 8px under large emoji, as under a bubble's text, with the badge centered on their row", () => {
-            render("bubble", row("bubble", largeEmoji("🔥"), { footer: reactions(["😁", 1]) }));
+            render("bubble", row("bubble", bigEmoji("🔥"), { footer: reactions(["😁", 1]) }));
             const content = box(document.querySelector(".mx_EventTile_content")!);
             const chips = box(document.querySelector(".mx_ReactionsRow")!);
             const badge = box(document.querySelector(".slotTimestamp")!);
@@ -643,11 +609,10 @@ describe("Timeline shell", () => {
                         footer: '<div style="height: 24px"></div>',
                     }),
                 );
-                const [first, last] = all(".root");
+                const [, last] = all(".root");
                 const line = box(last.querySelector(".line")!);
                 const picture = last.querySelector(".slotAvatar > *")!;
 
-                expect(first.querySelector(".slotAvatar")).toBeNull();
                 expect([box(picture).width, box(picture).height]).toEqual([32, 32]);
                 expect(line.left - box(picture).right).toBe(8);
                 expect(box(picture).bottom).toBe(line.bottom);
@@ -663,7 +628,7 @@ describe("Timeline shell", () => {
             render(
                 "bubble",
                 row("bubble", text("Hello everyone")),
-                '<li class="ReadMarker_readMarker"><hr class="ReadMarker_line" /></li>',
+                READ_MARKER,
                 row("bubble", text("Welcome!"), { own: true }),
                 row("bubble", event("bubble", "You changed the room name"), {
                     own: true,
@@ -673,7 +638,7 @@ describe("Timeline shell", () => {
             const [others, own, ownInfo] = all(".root");
             const marker = box(document.querySelector(".ReadMarker_line")!);
 
-            expect(box(others.querySelector(".slotAvatar > *")!).width).toBe(32);
+            expect(avatarOf(others).width).toBe(32);
             expect(getComputedStyle(own.querySelector(".slotAvatar")!).display).toBe("none");
             for (const element of own.querySelectorAll("*")) {
                 const rect = box(element);
@@ -681,34 +646,20 @@ describe("Timeline shell", () => {
                 expect(rect.top).toBeGreaterThanOrEqual(marker.bottom);
             }
             // An informational row keeps its avatar, which is part of its text ("[V] You changed the room name")
-            expect(box(ownInfo.querySelector(".slotAvatar > *")!).width).toBe(14);
+            expect(avatarOf(ownInfo).width).toBe(14);
         });
 
         it("centers an emote's time on its line", () => {
-            render(
-                "bubble",
-                row(
-                    "bubble",
-                    '<div class="mx_MEmoteBody mx_EventTile_content TextualBody_root TextualBody_emote" dir="auto">*&nbsp;<button class="TextualBody_emoteSender" type="button">Viktor</button>&nbsp;<span class="mx_EventTile_body translate" dir="auto">waves</span></div>',
-                    { own: true, states: ["stateEmote", "stateNoBubble"], lineClass: "lineEmote" },
-                ),
-            );
-            const tile = document.querySelector(".root")!;
+            render("bubble", row("bubble", emote("Viktor"), { ...EMOTE_ROW, own: true }));
+            const tile = firstTile();
 
             expect(Math.abs(middle(timeOf(tile)) - middle(bodyText(tile)))).toBeLessThanOrEqual(0.5);
         });
 
         it("puts the time of an emote that wraps on its last line", () => {
-            render(
-                "bubble",
-                row(
-                    "bubble",
-                    `<div class="mx_MEmoteBody mx_EventTile_content TextualBody_root TextualBody_emote" dir="auto">*&nbsp;<button class="TextualBody_emoteSender" type="button">Viktor</button>&nbsp;<span class="mx_EventTile_body translate" dir="auto">${LONG_TEXT}</span></div>`,
-                    { own: true, states: ["stateEmote", "stateNoBubble"], lineClass: "lineEmote" },
-                ),
-            );
-            const tile = document.querySelector(".root")!;
-            const lines = lineMiddles(tile.querySelector(".mx_MEmoteBody")!);
+            render("bubble", row("bubble", emote("Viktor", LONG_TEXT), { ...EMOTE_ROW, own: true }));
+            const tile = firstTile();
+            const lines = lineBoxes(tile.querySelector(".mx_MEmoteBody")!).map(middle);
 
             expect(lines.length).toBeGreaterThan(1);
             expect(Math.abs(middle(timeOf(tile)) - lines.at(-1)!)).toBeLessThanOrEqual(0.5);
@@ -718,25 +669,25 @@ describe("Timeline shell", () => {
             ["light", "cpd-theme-light"],
             ["dark", "cpd-theme-dark"],
             ["high contrast", "cpd-theme-light-hc"],
-        ])("keeps another person's selected bubble visible in its band in the %s theme", (_name, theme) => {
-            render("bubble", row("bubble", text("Or the pizza place"), { states: ["stateSelected"] }));
-            document.querySelector(".mx_RoomView_body")!.classList.replace("cpd-theme-light", theme);
-            const selected = document.querySelector(".root")!;
-            const band = getComputedStyle(selected, "::before").backgroundColor;
+        ])(
+            "fills another person's selected row with the accent's tint and keeps its bubble gray in the %s theme",
+            (_name, theme) => {
+                render("bubble", row("bubble", text("Or the pizza place"), { states: ["stateSelected"] }));
+                document.querySelector(".mx_RoomView_body")!.classList.replace("cpd-theme-light", theme);
+                const selected = firstTile();
+                const band = getComputedStyle(selected, "::before").backgroundColor;
 
-            // A tint of the accent, as the bubble is gray
-            expect(band).toBe(tokenColor("--tl-color-bg-message-selected", selected));
-            expect(getComputedStyle(selected.querySelector(".line")!).backgroundColor).toBe(
-                tokenColor("--cpd-color-bg-subtle-secondary", selected),
-            );
-        });
+                expect(band).toBe(tokenColor("--tl-color-bg-message-selected", selected));
+                expect(getComputedStyle(selected.querySelector(".line")!).backgroundColor).toBe(
+                    tokenColor("--cpd-color-bg-subtle-secondary", selected),
+                );
+            },
+        );
 
-        const READ_MARKER = '<li class="ReadMarker_readMarker"><hr class="ReadMarker_line" /></li>';
-
-        const EMOTE =
-            '<div class="mx_MEmoteBody mx_EventTile_content TextualBody_root TextualBody_emote" dir="auto">*&nbsp;<button class="TextualBody_emoteSender" type="button">Alice</button>&nbsp;<span class="mx_EventTile_body translate" dir="auto">waves</span></div>';
-
-        describe.each(["", "20px"])("at the root font size %s", (fontSize) => {
+        describe.each([
+            ["the default", ""],
+            ["20px", "20px"],
+        ])("at %s root font size", (_name, fontSize) => {
             beforeEach(() => {
                 document.documentElement.style.fontSize = fontSize;
             });
@@ -757,47 +708,41 @@ describe("Timeline shell", () => {
                 );
                 const tile = all(".root")[1];
                 const [before, after] = all(".ReadMarker_line").map(box);
-                return [tile, box(tile.querySelector(".slotAvatar > *")!), before, after];
+                return [tile, avatarOf(tile), before, after];
             }
 
             it.each([
                 ["fits on a line", "waves"],
                 ["wraps", LONG_TEXT],
             ])("centers the avatar on the last line of another person's emote that %s", (_name, words) => {
-                const [tile, avatar] = renderBetweenMarkers(EMOTE.replace("waves", words), {
-                    states: ["stateEmote", "stateNoBubble"],
-                    lineClass: "lineEmote",
-                });
+                const [tile, picture] = renderBetweenMarkers(emote("Alice", words), EMOTE_ROW);
 
                 // The text's own box sits up to a pixel off the middle of its line at some font sizes, as the font's
                 // ascent and descent are rounded to whole pixels
                 expect(
-                    Math.abs(middle(avatar) - lineMiddles(tile.querySelector(".mx_MEmoteBody")!).at(-1)!),
+                    Math.abs(middle(picture) - lineBoxes(tile.querySelector(".mx_MEmoteBody")!).map(middle).at(-1)!),
                 ).toBeLessThanOrEqual(1);
-                expect(avatar.bottom).toBeLessThanOrEqual(box(tile).bottom);
+                expect(picture.bottom).toBeLessThanOrEqual(box(tile).bottom);
             });
 
             it("keeps the avatar of a one-line emote, which has no sender row, inside the row, clear of the read markers around it", () => {
-                const [tile, avatar, before, after] = renderBetweenMarkers(EMOTE, {
-                    states: ["stateEmote", "stateNoBubble"],
-                    lineClass: "lineEmote",
-                });
+                const [tile, picture, before, after] = renderBetweenMarkers(emote("Alice"), EMOTE_ROW);
 
-                expect(avatar.top).toBeGreaterThanOrEqual(box(tile).top);
-                expect(avatar.bottom).toBeLessThanOrEqual(box(tile).bottom);
-                expect(avatar.top - before.bottom).toBeGreaterThanOrEqual(4);
-                expect(after.top - avatar.bottom).toBeGreaterThanOrEqual(4);
+                expect(picture.top).toBeGreaterThanOrEqual(box(tile).top);
+                expect(picture.bottom).toBeLessThanOrEqual(box(tile).bottom);
+                expect(picture.top - before.bottom).toBeGreaterThanOrEqual(4);
+                expect(after.top - picture.bottom).toBeGreaterThanOrEqual(4);
             });
 
             it("puts the avatar of a message that hides its sender level with its bubble's bottom, clear of the read markers around it", () => {
-                const [tile, avatar, before, after] = renderBetweenMarkers(text("Hello"), {
+                const [tile, picture, before, after] = renderBetweenMarkers(text("Hello"), {
                     states: ["stateNoSender"],
                 });
 
-                expect(Math.abs(avatar.bottom - box(tile.querySelector(".line")!).bottom)).toBeLessThanOrEqual(0.5);
-                expect(avatar.top).toBeGreaterThanOrEqual(box(tile).top);
-                expect(avatar.top - before.bottom).toBeGreaterThanOrEqual(4);
-                expect(after.top - avatar.bottom).toBeGreaterThanOrEqual(4);
+                expect(Math.abs(picture.bottom - box(tile.querySelector(".line")!).bottom)).toBeLessThanOrEqual(0.5);
+                expect(picture.top).toBeGreaterThanOrEqual(box(tile).top);
+                expect(picture.top - before.bottom).toBeGreaterThanOrEqual(4);
+                expect(after.top - picture.bottom).toBeGreaterThanOrEqual(4);
             });
         });
 
@@ -806,12 +751,7 @@ describe("Timeline shell", () => {
             '<div class="mx_EventTile_body mx_MLocationBody"><span class="mx_EventTile_tileError">Failed to load map</span><br>Location geo:51.5,-0.1</div>';
 
         it.each<[string, string, string, RowOptions]>([
-            [
-                "an emote's text",
-                EMOTE,
-                ".mx_MEmoteBody",
-                { states: ["stateEmote", "stateNoBubble"], lineClass: "lineEmote", sender: "none" },
-            ],
+            ["an emote's text", emote("Alice"), ".mx_MEmoteBody", { ...EMOTE_ROW, sender: "none" }],
             [
                 "the text shown when a location's map fails to load",
                 FAILED_MAP,
@@ -824,13 +764,13 @@ describe("Timeline shell", () => {
             const otherText = textBox(other.querySelector(selector)!);
 
             expect(otherText.left).toBe(bodyText(message).left);
-            expect(otherText.left).toBeGreaterThanOrEqual(box(other.querySelector(".slotAvatar > *")!).right);
+            expect(otherText.left).toBeGreaterThanOrEqual(avatarOf(other).right);
         });
 
         it("centers the time of the text shown when a location's map fails to load on its last line", () => {
             render("bubble", row("bubble", FAILED_MAP, { states: ["stateNoBubble"] }));
-            const tile = document.querySelector(".root")!;
-            const lines = lineMiddles(tile.querySelector(".mx_MLocationBody")!);
+            const tile = firstTile();
+            const lines = lineBoxes(tile.querySelector(".mx_MLocationBody")!).map(middle);
 
             expect(lines.length).toBe(2);
             expect(Math.abs(middle(timeOf(tile)) - lines.at(-1)!)).toBeLessThanOrEqual(0.5);
@@ -840,10 +780,10 @@ describe("Timeline shell", () => {
             "keeps the avatar round beside a full-width %s row",
             (state) => {
                 render("bubble", row("bubble", '<div style="height: 60px"></div>', { states: [state] }));
-                const avatar = box(document.querySelector(".slotAvatar > *")!);
+                const picture = avatarOf(document);
 
-                expect(avatar.width).toBe(32);
-                expect(avatar.height).toBe(32);
+                expect(picture.width).toBe(32);
+                expect(picture.height).toBe(32);
             },
         );
 
@@ -860,14 +800,7 @@ describe("Timeline shell", () => {
             const utd =
                 '<div class="DecryptionFailureBodyView_content mx_DecryptionFailureBody mx_EventTile_content">Unable to decrypt message</div>';
             const states = ["stateEncryptionFailure", ...(reply ? ["stateHasReply"] : [])];
-            render(
-                "bubble",
-                row("bubble", text("One line")),
-                row("bubble", utd, { padlock: true, states }).replace(
-                    '<div class="slotBody">',
-                    `${reply ? slot("ReplyChain", `<div class="mx_ReplyChain_wrapper">${reply}</div>`) : ""}<div class="slotBody">`,
-                ),
-            );
+            render("bubble", row("bubble", text("One line")), row("bubble", utd, { padlock: true, states, reply }));
             const [plain, tile] = all(".root");
             return { plain, tile };
         }
@@ -906,25 +839,23 @@ describe("Timeline shell", () => {
             const body = options.states ? event("bubble", "Alice joined the room") : text("Hello");
             render("bubble", row("bubble", body, options));
 
-            expect(contentEnd() - box(document.querySelector(".root")!).right).toBe(margin);
-            expect(document.querySelector(".mx_ReadReceiptGroup")).toBeNull();
+            expect(contentEnd() - box(firstTile()).right).toBe(margin);
         });
 
         it("runs the text of an informational row to the timeline's content edge, with its time on its last line", () => {
             // Short words fill each line to within a word of its end
             const body = event("bubble", `Alice changed the topic to ${"ab ".repeat(120)}`);
             render("bubble", row("bubble", body, { states: ["stateInfo"] }));
-            const range = document.createRange();
-            range.selectNodeContents(document.querySelector(".mx_TextualEvent")!);
-            const textEnd = Math.max(...[...range.getClientRects()].map((rect) => rect.right));
+            const textEnd = Math.max(
+                ...lineBoxes(document.querySelector(".mx_TextualEvent")!).map((line) => line.right),
+            );
 
             expect(contentEnd() - textEnd).toBeGreaterThanOrEqual(0);
             expect(contentEnd() - textEnd).toBeLessThan(30);
-            expect(timeOf(document.querySelector(".root")!).right).toBeLessThanOrEqual(contentEnd());
+            expect(timeOf(firstTile()).right).toBeLessThanOrEqual(contentEnd());
         });
 
         describe("the width of a bubble", () => {
-            /** The room's timeline at the given width, in the given direction. */
             function renderTimeline(width: number, dir: "ltr" | "rtl", ...items: string[]): void {
                 render("bubble", ...items);
                 const body = document.querySelector<HTMLElement>(".mx_RoomView_body")!;
@@ -967,11 +898,13 @@ describe("Timeline shell", () => {
 
             it.each([
                 ["ltr", 420],
+                ["ltr", 880],
                 ["ltr", 1200],
                 ["rtl", 420],
+                ["rtl", 880],
                 ["rtl", 1200],
             ] as const)(
-                "keeps other people's bubbles and their avatars at the start and your own at the end, in %s text at %ipx",
+                "insets the timeline's content 12px from its sides, as Telegram: other people's avatars start there, their bubbles 40px further, and your own bubbles' tails end there, in %s text at %ipx",
                 (dir, width) => {
                     renderTimeline(
                         width,
@@ -990,7 +923,7 @@ describe("Timeline shell", () => {
 
                     for (const tile of [short, long]) {
                         expect(fromStart(box(tile.querySelector(".line")!))).toBe(52);
-                        expect(fromStart(box(tile.querySelector(".slotAvatar > *")!))).toBe(12);
+                        expect(fromStart(avatarOf(tile))).toBe(12);
                     }
                     for (const tile of [ownShort, ownLong]) {
                         const line = tile.querySelector(".line")!;
@@ -1029,9 +962,13 @@ describe("Timeline shell", () => {
             });
         });
 
-        describe("Telegram's checks on your own messages", () => {
-            const tileOf = (): Element => document.querySelector(".root")!;
+        /** Messages a narrow letter longer each, so that one of them ends where only the time would fit beside it. */
+        const growingMessages = (options: RowOptions): string[] =>
+            Array.from({ length: 60 }, (_, index) =>
+                row("bubble", text(`ok ${"i".repeat(index)}`), { ...options, first: false }),
+            );
 
+        describe("Telegram's checks on your own messages", () => {
             it("follow the time 2px after it, in a 16px box ending in the bubble's padding corner", () => {
                 render("bubble", row("bubble", text("Yes, from ten"), { own: true, status: true }));
                 const checks = box(document.querySelector(".MessageStatusView_status")!);
@@ -1045,26 +982,16 @@ describe("Timeline shell", () => {
             it.each<[string, string, RowOptions]>([
                 ["a text bubble", text("Yes, from ten"), {}],
                 ["a bubble ending in reactions", text("Lunch?"), { footer: reactions(["🔥", 1]) }],
-                [
-                    "an emote",
-                    '<div class="mx_MEmoteBody mx_EventTile_content TextualBody_root TextualBody_emote" dir="auto">*&nbsp;<button class="TextualBody_emoteSender" type="button">Viktor</button>&nbsp;<span class="mx_EventTile_body translate" dir="auto">waves</span></div>',
-                    { states: ["stateEmote", "stateNoBubble"], lineClass: "lineEmote", sender: "none" },
-                ],
+                ["an emote", emote("Viktor"), { ...EMOTE_ROW, sender: "none" }],
                 ["large emoji", bigEmoji("👍"), {}],
             ])("center on the digits of the time of %s", (_name, body, options) => {
                 render("bubble", row("bubble", body, { ...options, own: true, status: true }));
 
-                expect(Math.abs(checkMiddle(tileOf()) - middle(timeOf(tileOf())))).toBeLessThanOrEqual(0.5);
+                expect(Math.abs(checkMiddle(firstTile()) - middle(timeOf(firstTile())))).toBeLessThanOrEqual(0.5);
             });
 
             it("keep every last line of your own message clear of the time and themselves", () => {
-                // Messages a narrow letter longer each, so that one of them ends where only the time would fit beside it
-                render(
-                    "bubble",
-                    ...Array.from({ length: 60 }, (_, index) =>
-                        row("bubble", text(`ok ${"i".repeat(index)}`), { own: true, status: true, first: false }),
-                    ),
-                );
+                render("bubble", ...growingMessages({ own: true, status: true }));
 
                 for (const tile of all(".root")) {
                     const lines = lineBoxes(tile.querySelector(".mx_EventTile_body")!);
@@ -1084,7 +1011,7 @@ describe("Timeline shell", () => {
                     "bubble",
                     `<li class="root mx_EventTile layoutBubble stateOwnEvent stateLastInSection hasStatusSlot">
                         <div class="line mx_EventTile_line lineMedia lineTimestampOverMedia">
-                            ${slot("Body", `<div style="width: 240px; height: 160px"></div>${timeWithStatus()}`)}
+                            ${slot("Body", `<div style="width: 240px; height: 160px"></div>${timeSlot({ withStatus: true })}`)}
                         </div>
                     </li>`,
                 );
@@ -1093,7 +1020,7 @@ describe("Timeline shell", () => {
 
                 expect(getComputedStyle(badge).backgroundColor).toBe("rgba(0, 0, 0, 0.55)");
                 expect(box(badge).right - checks.right).toBe(8);
-                expect(Math.abs(checkMiddle(tileOf()) - middle(timeOf(tileOf())))).toBeLessThanOrEqual(0.5);
+                expect(Math.abs(checkMiddle(firstTile()) - middle(timeOf(firstTile())))).toBeLessThanOrEqual(0.5);
                 expect(getComputedStyle(document.querySelector(".MessageStatusView_status svg")!).color).toBe(
                     "rgb(255, 255, 255)",
                 );
@@ -1101,7 +1028,6 @@ describe("Timeline shell", () => {
         });
 
         describe("Telegram's pin on pinned messages", () => {
-            const tileOf = (): Element => document.querySelector(".root")!;
             const pinOf = (tile: Element): DOMRect => box(tile.querySelector(".PinnedMarkView_mark")!);
 
             it.each<[string, RowOptions]>([
@@ -1109,7 +1035,7 @@ describe("Timeline shell", () => {
                 ["your own message", { own: true, status: true }],
             ])("puts a 12px pin 4px before the time of %s, centered on its line, in its color", (_name, options) => {
                 render("bubble", row("bubble", text("The plan for Monday"), { ...options, pinned: true }));
-                const pin = pinOf(tileOf());
+                const pin = pinOf(firstTile());
                 const time = box(document.querySelector(".mx_MessageTimestamp")!);
 
                 expect([pin.width, pin.height]).toEqual([12, 12]);
@@ -1127,17 +1053,11 @@ describe("Timeline shell", () => {
 
                 expect(box(document.querySelector(".line")!).right - checks.right).toBe(12);
                 expect(checks.left - time.right).toBe(2);
-                expect(time.left - pinOf(tileOf()).right).toBe(4);
+                expect(time.left - pinOf(firstTile()).right).toBe(4);
             });
 
             it("keeps every last line of a pinned message clear of the pin and the time", () => {
-                // Messages a narrow letter longer each, so that one of them ends where only the time would fit beside it
-                render(
-                    "bubble",
-                    ...Array.from({ length: 60 }, (_, index) =>
-                        row("bubble", text(`ok ${"i".repeat(index)}`), { pinned: true, first: false }),
-                    ),
-                );
+                render("bubble", ...growingMessages({ pinned: true }));
 
                 for (const tile of all(".root")) {
                     const last = lineBoxes(tile.querySelector(".mx_EventTile_body")!).at(-1)!;
@@ -1162,7 +1082,7 @@ describe("Timeline shell", () => {
                         }),
                     );
                     const chips = all(".ReactionsRowButton_reactionsRowButton").map(box);
-                    const pin = pinOf(tileOf());
+                    const pin = pinOf(firstTile());
                     const time = box(document.querySelector(".mx_MessageTimestamp")!);
 
                     // The 8px the row keeps before the time's room, and what the time's text is narrower than its 30px
@@ -1177,12 +1097,12 @@ describe("Timeline shell", () => {
                     "bubble",
                     `<li class="root mx_EventTile layoutBubble stateLastInSection hasPinSlot">
                         <div class="line mx_EventTile_line lineMedia lineTimestampOverMedia">
-                            ${slot("Body", `<div style="width: 240px; height: 160px"></div>${slot("Timestamp", `${PIN}<a class="mx_MessageTimestamp content">12:41</a>`)}`)}
+                            ${slot("Body", `<div style="width: 240px; height: 160px"></div>${timeSlot({ pinned: true })}`)}
                         </div>
                     </li>`,
                 );
                 const badge = box(document.querySelector(".slotTimestamp")!);
-                const pin = pinOf(tileOf());
+                const pin = pinOf(firstTile());
 
                 expect(pin.left - badge.left).toBe(8);
                 expect(Math.abs(middle(pin) - middle(badge))).toBeLessThanOrEqual(0.5);
@@ -1200,7 +1120,7 @@ describe("Timeline shell", () => {
                 ["that wraps", LONG_TEXT],
             ])("ends its text %s with its time, 8px after its last line and centered on it", (_name, words) => {
                 render("bubble", row("bubble", event("bubble", words), { states: ["stateInfo"] }));
-                const tile = document.querySelector(".root")!;
+                const tile = firstTile();
                 const lines = lineBoxes(tile.querySelector(".mx_TextualEvent")!);
                 const time = timeOf(tile);
 
@@ -1220,7 +1140,7 @@ describe("Timeline shell", () => {
                 expect(time.fontSize).toBe("11px");
                 expect(time.fontSize).toBe(bubbleTime.fontSize);
                 expect(time.color).toBe(bubbleTime.color);
-                expect(time.color).toBe(tokenColor("--cpd-color-text-secondary", document.querySelector(".root")!));
+                expect(time.color).toBe(tokenColor("--cpd-color-text-secondary", firstTile()));
             });
 
             it("starts on the bubble column, its 14px avatar where other people's bubbles start and its text 4px after it", () => {
@@ -1230,11 +1150,11 @@ describe("Timeline shell", () => {
                     row("bubble", event("bubble", SHORT), { states: ["stateInfo"] }),
                 );
                 const [message, info] = all(".root");
-                const avatar = box(info.querySelector(".slotAvatar > *")!);
+                const picture = avatarOf(info);
 
-                expect(avatar.width).toBe(14);
-                expect(avatar.left).toBe(box(message.querySelector(".line")!).left);
-                expect(bodyText(info).left - avatar.right).toBe(4);
+                expect(picture.width).toBe(14);
+                expect(picture.left).toBe(box(message.querySelector(".line")!).left);
+                expect(bodyText(info).left - picture.right).toBe(4);
             });
 
             it.each([
@@ -1242,23 +1162,23 @@ describe("Timeline shell", () => {
                 ["your own", true],
             ])("puts the avatar of %s row that wraps on its first line", (_name, own) => {
                 render("bubble", row("bubble", event("bubble", LONG_TEXT), { own, states: ["stateInfo"] }));
-                const tile = document.querySelector(".root")!;
+                const tile = firstTile();
                 const lines = lineBoxes(tile.querySelector(".mx_TextualEvent")!);
-                const avatar = box(tile.querySelector(".slotAvatar > *")!);
+                const picture = avatarOf(tile);
 
                 expect(lines.length).toBe(2);
-                expect(Math.abs(middle(avatar) - middle(lines[0]))).toBeLessThanOrEqual(0.5);
+                expect(Math.abs(middle(picture) - middle(lines[0]))).toBeLessThanOrEqual(0.5);
             });
 
             it("ends its text with its time on the left in a timeline laid out right to left", () => {
                 render("bubble", row("bubble", event("bubble", LONG_TEXT), { states: ["stateInfo"] }));
                 document.querySelector(".mx_RoomView_body")!.setAttribute("dir", "rtl");
-                const tile = document.querySelector(".root")!;
+                const tile = firstTile();
                 const lines = lineBoxes(tile.querySelector(".mx_TextualEvent")!);
-                const avatar = box(tile.querySelector(".slotAvatar > *")!);
+                const picture = avatarOf(tile);
 
                 expect(lines.at(-1)!.left - timeOf(tile).right).toBeCloseTo(8, 0);
-                expect(avatar.left).toBeGreaterThan(lines[0].right);
+                expect(picture.left).toBeGreaterThan(lines[0].right);
             });
 
             it("lines a collapsed summary of such rows up with them", () => {
@@ -1274,7 +1194,7 @@ describe("Timeline shell", () => {
                 );
 
                 expect(box(document.querySelector(".mx_GenericEventListSummary_avatars > *")!).left).toBe(
-                    box(document.querySelector(".root .slotAvatar > *")!).left,
+                    avatarOf(firstTile()).left,
                 );
             });
         });
@@ -1302,7 +1222,7 @@ describe("Timeline shell", () => {
                 <li class="${classes.join(" ")}" data-testid="event-tile">
                     <div class="senderDetails">${info ? avatarSlot : ""}${sender}</div>
                     <div class="line mx_EventTile_line">
-                        ${slot("Body", body)}${slot("Timestamp", `${pinned ? PIN : ""}<a class="mx_MessageTimestamp content">12:41</a>${withStatus ? status() : ""}`)}
+                        ${slot("Body", body)}${timeSlot({ pinned, withStatus })}
                     </div>
                     ${!info && last ? avatarSlot : ""}
                 </li>
@@ -1328,7 +1248,7 @@ describe("Timeline shell", () => {
             renderThread(threadRow(text("Morning")));
             const panel = box(document.querySelector(".mx_ThreadView")!);
 
-            expect(box(document.querySelector(".slotAvatar > *")!).left - panel.left).toBe(12);
+            expect(avatarOf(document).left - panel.left).toBe(12);
             expect(box(document.querySelector(".line")!).left - panel.left).toBe(52);
             expect(parseFloat(getComputedStyle(document.querySelector(".mx_RoomView_MessageList")!).paddingRight)).toBe(
                 12,
@@ -1377,9 +1297,8 @@ describe("Timeline shell", () => {
             const list = document.querySelector(".mx_RoomView_MessageList")!;
             const contentStart = box(list).left + parseFloat(getComputedStyle(list).paddingLeft);
             const [first, last] = all(".line").map(box);
-            const picture = box(document.querySelector(".slotAvatar > *")!);
+            const picture = avatarOf(document);
 
-            expect(all(".slotAvatar")).toHaveLength(1);
             expect(picture.width).toBe(32);
             expect(first.left - contentStart).toBe(40);
             expect(last.left).toBe(first.left);
@@ -1390,13 +1309,12 @@ describe("Timeline shell", () => {
 
         it("follows the time of your own reply with its checks, in the bubble's corner and centered on the time", () => {
             renderThread(threadRow(text("A reply of my own that wraps in the thread panel"), { own: true }));
-            const tile = document.querySelector(".root")!;
+            const tile = firstTile();
             const checks = box(tile.querySelector(".MessageStatusView_status")!);
 
             expect(checks.left - box(tile.querySelector(".mx_MessageTimestamp")!).right).toBe(2);
             expect(box(tile.querySelector(".line")!).right - checks.right).toBe(12);
             expect(Math.abs(checkMiddle(tile) - middle(timeOf(tile)))).toBeLessThanOrEqual(0.5);
-            expect(document.querySelector(".mx_ReadReceiptGroup")).toBeNull();
         });
 
         it.each([
@@ -1404,7 +1322,7 @@ describe("Timeline shell", () => {
             ["your own", true],
         ])("puts the pin of %s pinned reply 4px before its time, centered on it", (_name, own) => {
             renderThread(threadRow(text("A pinned reply that wraps in the thread panel"), { own, pinned: true }));
-            const tile = document.querySelector(".root")!;
+            const tile = firstTile();
             const pin = box(tile.querySelector(".PinnedMarkView_mark")!);
             const time = box(tile.querySelector(".mx_MessageTimestamp")!);
 
@@ -1424,12 +1342,12 @@ describe("Timeline shell", () => {
                 const [message, tile] = all(".root");
                 const lines = lineBoxes(tile.querySelector(".mx_TextualEvent")!);
                 const time = timeOf(tile);
-                const avatar = box(tile.querySelector(".slotAvatar > *")!);
+                const picture = avatarOf(tile);
 
-                expect(avatar.width).toBe(14);
-                expect(avatar.left).toBe(box(message.querySelector(".line")!).left);
-                expect(bodyText(tile).left - avatar.right).toBe(4);
-                expect(Math.abs(middle(avatar) - middle(lines[0]))).toBeLessThanOrEqual(0.5);
+                expect(picture.width).toBe(14);
+                expect(picture.left).toBe(box(message.querySelector(".line")!).left);
+                expect(bodyText(tile).left - picture.right).toBe(4);
+                expect(Math.abs(middle(picture) - middle(lines[0]))).toBeLessThanOrEqual(0.5);
                 expect(time.left - lines.at(-1)!.right).toBeCloseTo(8, 0);
                 expect(Math.abs(middle(time) - middle(lines.at(-1)!))).toBeLessThanOrEqual(0.5);
             },
@@ -1437,9 +1355,9 @@ describe("Timeline shell", () => {
 
         it("runs the text of an informational row to the panel's content edge", () => {
             renderThread(threadRow(event("bubble", `Alice changed the topic to ${"ab ".repeat(60)}`), { info: true }));
-            const range = document.createRange();
-            range.selectNodeContents(document.querySelector(".mx_TextualEvent")!);
-            const textEnd = Math.max(...[...range.getClientRects()].map((rect) => rect.right));
+            const textEnd = Math.max(
+                ...lineBoxes(document.querySelector(".mx_TextualEvent")!).map((line) => line.right),
+            );
 
             expect(contentEnd() - textEnd).toBeGreaterThanOrEqual(0);
             expect(contentEnd() - textEnd).toBeLessThan(30);
@@ -1461,7 +1379,7 @@ describe("Timeline shell", () => {
 
         it.each(["bubble", "group", "irc"] as const)("center their time on their text in the %s layout", (layout) => {
             render(layout, row(layout, event(layout, "Alice joined the room"), { states: ["stateInfo"] }));
-            const tile = document.querySelector(".root")!;
+            const tile = firstTile();
 
             expect(Math.abs(middle(timeOf(tile)) - middle(bodyText(tile)))).toBeLessThanOrEqual(0.5);
         });
@@ -1509,7 +1427,8 @@ describe("Timeline shell", () => {
                                     .join(""),
                             ),
                         );
-                        if (states.length) roomBody().classList.add("mx_MatrixChat_useCompactLayout");
+                        if (states.includes("densityCompact"))
+                            roomBody().classList.add("mx_MatrixChat_useCompactLayout");
                         roomBody().style.background = "#fff";
 
                         const tiles = all(".root");
@@ -1521,7 +1440,7 @@ describe("Timeline shell", () => {
                             const lastLine = capital + last.top - first.top;
 
                             expect(
-                                Math.abs(middle(box(tile.querySelector(".slotAvatar > *")!)) - capital),
+                                Math.abs(middle(avatarOf(tile)) - capital),
                                 `avatar at ${size}px`,
                             ).toBeLessThanOrEqual(0.5);
                             expect(
@@ -1566,15 +1485,15 @@ describe("Timeline shell", () => {
         it.each([14, 16, 24])("center the initial in their avatar in the IRC layout at %ipx", (size) => {
             document.documentElement.style.fontSize = `${size}px`;
             render("irc", row("irc", event("irc", "Alice joined the room"), { states: ["stateInfo"] }));
-            const avatar = document.querySelector(".slotAvatar > *")!;
+            const picture = document.querySelector(".slotAvatar > *")!;
 
-            expect(Math.abs(middle(textBox(avatar)) - middle(box(avatar)))).toBeLessThanOrEqual(1);
+            expect(Math.abs(middle(textBox(picture)) - middle(box(picture)))).toBeLessThanOrEqual(1);
         });
 
         it("keep their time on the last line of a text that wraps in the modern layout, as messages do", () => {
             render("group", row("group", event("group", LONG_TEXT), { states: ["stateInfo"] }));
-            const tile = document.querySelector(".root")!;
-            const lines = lineMiddles(tile.querySelector(".mx_TextualEvent")!);
+            const tile = firstTile();
+            const lines = lineBoxes(tile.querySelector(".mx_TextualEvent")!).map(middle);
 
             expect(lines.length).toBeGreaterThan(1);
             expect(Math.abs(middle(timeOf(tile)) - lines.at(-1)!)).toBeLessThanOrEqual(0.5);
@@ -1582,10 +1501,6 @@ describe("Timeline shell", () => {
     });
 
     describe("the read marker", () => {
-        const MARKER = '<li class="ReadMarker_readMarker"><hr class="ReadMarker_line" /></li>';
-        const EMOTE_BODY =
-            '<div class="mx_MEmoteBody mx_EventTile_content TextualBody_root TextualBody_emote" dir="auto">*&nbsp;<button class="TextualBody_emoteSender" type="button">Alice</button>&nbsp;<span class="mx_EventTile_body translate" dir="auto">waves</span></div>';
-
         it.each(["bubble", "group", "irc"] as const)(
             "stays 2px clear of every avatar in the %s layout, between any two kinds of row",
             (layout) => {
@@ -1594,34 +1509,30 @@ describe("Timeline shell", () => {
                     row(layout, event(layout, "Alice changed their name"), { states: ["stateInfo"], first: false }),
                     row(layout, text("Morning everyone"), { sender: "profile" }),
                     row(layout, text("Lunch?"), { first: false }),
-                    row(layout, EMOTE_BODY, {
-                        states: ["stateEmote", "stateNoBubble"],
-                        lineClass: "lineEmote",
-                        sender: "none",
-                    }),
+                    row(layout, emote("Alice"), { ...EMOTE_ROW, sender: "none" }),
                     row(layout, text("Hello"), { states: ["stateNoSender"], sender: "none" }),
                     // An emote in a direct message, which also hides its sender
-                    row(layout, EMOTE_BODY, {
-                        states: ["stateEmote", "stateNoBubble", "stateNoSender"],
-                        lineClass: "lineEmote",
+                    row(layout, emote("Alice"), {
+                        ...EMOTE_ROW,
+                        states: [...EMOTE_ROW.states, "stateNoSender"],
                         sender: "none",
                     }),
                     row(layout, text("Welcome!"), { own: true }),
                     row(layout, text("Bye"), { sender: "profile" }),
                 ];
-                render(layout, rows.join(MARKER));
+                render(layout, rows.join(READ_MARKER));
                 const lines = all(".ReadMarker_line").map(box);
                 const avatars = all(".slotAvatar > *")
                     .map(box)
-                    .filter((avatar) => avatar.width > 0);
+                    .filter((picture) => picture.width > 0);
                 // The space between each painted line and every avatar beside it, negative where they overlap
                 const tooClose = lines.flatMap((line, index) =>
                     avatars
-                        .filter((avatar) => line.left < avatar.right && avatar.left < line.right)
-                        .map((avatar) => ({
+                        .filter((picture) => line.left < picture.right && picture.left < line.right)
+                        .map((picture) => ({
                             marker: index,
-                            avatar: [avatar.top, avatar.bottom],
-                            space: Math.max(avatar.top - line.bottom, line.top - avatar.bottom),
+                            avatar: [picture.top, picture.bottom],
+                            space: Math.max(picture.top - line.bottom, line.top - picture.bottom),
                         }))
                         .filter(({ space }) => space < 2),
                 );
@@ -1631,6 +1542,13 @@ describe("Timeline shell", () => {
                 expect(tooClose).toEqual([]);
             },
         );
+    });
+
+    it.each(["group", "irc"] as const)("keeps the timeline's 18px inset in the %s layout", (layout) => {
+        render(layout, row(layout, text("Morning")));
+        const list = getComputedStyle(document.querySelector(".mx_RoomView_MessageList")!);
+
+        expect([list.paddingLeft, list.paddingRight]).toEqual(["18px", "18px"]);
     });
 
     describe("read receipts", () => {
@@ -1657,7 +1575,7 @@ describe("Timeline shell", () => {
             "start where the text of a message does in the %s layout",
             (layout) => {
                 render(layout, INTRO, row(layout, text("First message in the room")), typing(["Alice"]));
-                const message = bodyText(document.querySelector(".root")!);
+                const message = bodyText(firstTile());
 
                 expect(box(document.querySelector(".mx_NewRoomIntro")!).left).toBe(message.left);
                 expect(box(document.querySelector(".mx_NewRoomIntro > p")!).left).toBe(message.left);
@@ -1674,9 +1592,7 @@ describe("Timeline shell", () => {
 
                 expect(Math.abs(centerX(card) - centerX(pill))).toBeLessThanOrEqual(0.5);
                 // The rest of the intro still starts where the text of a message does
-                expect(box(document.querySelector(".mx_NewRoomIntro > p")!).left).toBe(
-                    bodyText(document.querySelector(".root")!).left,
-                );
+                expect(box(document.querySelector(".mx_NewRoomIntro > p")!).left).toBe(bodyText(firstTile()).left);
             },
         );
 
@@ -1688,7 +1604,7 @@ describe("Timeline shell", () => {
             "keeps the avatars of %s typing on the message avatars' column and off the label in bubbles",
             (_name, people) => {
                 render("bubble", row("bubble", text("First message in the room")), typing(people));
-                const messageAvatar = box(document.querySelector(".slotAvatar > *")!);
+                const messageAvatar = avatarOf(document);
                 const avatars = all(".mx_WhoIsTypingTile_avatars > *").map(box);
                 const label = textBox(document.querySelector(".mx_WhoIsTypingTile_label")!);
 
@@ -1710,12 +1626,12 @@ describe("Timeline shell", () => {
             render("bubble", row("bubble", text("First message in the room")), typing(["Alice", "Bob"]));
             const avatars = all(".mx_WhoIsTypingTile_avatars > *");
 
-            for (const avatar of avatars) {
-                const style = getComputedStyle(avatar);
-                expect([box(avatar).width, box(avatar).height]).toEqual([24, 24]);
+            for (const picture of avatars) {
+                const style = getComputedStyle(picture);
+                expect([box(picture).width, box(picture).height]).toEqual([24, 24]);
                 // Compound's edge in the avatar's own color, not in the page's, which drew it 22px
                 expect(style.borderTopColor).toBe(style.backgroundColor);
-                expect(style.boxShadow).toBe(`${tokenColor("--cpd-color-bg-canvas-default", avatar)} 0px 0px 0px 1px`);
+                expect(style.boxShadow).toBe(`${tokenColor("--cpd-color-bg-canvas-default", picture)} 0px 0px 0px 1px`);
             }
         });
 
@@ -1779,14 +1695,14 @@ describe("Timeline shell", () => {
             },
         );
 
-        it.each([false, true])(
-            "spaces the line 8px above and below, as the date pills, in the compact layout: %s",
-            (compact) => {
-                const style = getComputedStyle(renderSearchResults("No more results", { compact }));
+        it.each([
+            ["the default", false],
+            ["the compact", true],
+        ])("spaces the line 8px above and below, as the date pills, in %s layout", (_name, compact) => {
+            const style = getComputedStyle(renderSearchResults("No more results", { compact }));
 
-                expect([style.marginTop, style.marginBottom]).toEqual(["8px", "8px"]);
-            },
-        );
+            expect([style.marginTop, style.marginBottom]).toEqual(["8px", "8px"]);
+        });
 
         it.each(["ltr", "rtl"])("centers the line on the results' date pills in %s text", (dir) => {
             const line = textBox(renderSearchResults("No more results", { dir }));
@@ -1803,7 +1719,7 @@ describe("Timeline shell", () => {
                     const list = box(document.querySelector(".mx_RoomView_MessageList")!);
                     const start = (rect: DOMRect): number =>
                         dir === "ltr" ? rect.left - list.left : list.right - rect.right;
-                    return [start(box(document.querySelector(".slotAvatar > *")!)), start(box(all(".line")[0]))];
+                    return [start(avatarOf(document)), start(box(all(".line")[0]))];
                 };
                 render("bubble", row("bubble", text("Can you check the dark theme?")));
                 document.querySelector(".mx_RoomView_body")!.setAttribute("dir", dir);

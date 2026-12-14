@@ -83,13 +83,10 @@ describe("EventTileViewModel", () => {
                 isInfoMessage: false,
                 noBubbleEvent: false,
                 isHighlighted: false,
-                isSelected: false,
                 ...overrides.display,
             },
             interaction: {
-                hover: false,
                 showActionBarFromFocus: false,
-                focusWithin: false,
                 isActionBarFocused: false,
                 hasContextMenu: false,
                 ...overrides.interaction,
@@ -253,9 +250,6 @@ describe("EventTileViewModel", () => {
                 display: {
                     layout: Layout.Group,
                 },
-                interaction: {
-                    hover: true,
-                },
             }),
         );
 
@@ -268,9 +262,6 @@ describe("EventTileViewModel", () => {
                 display: {
                     layout: Layout.IRC,
                 },
-                interaction: {
-                    hover: true,
-                },
             }),
         );
 
@@ -282,9 +273,6 @@ describe("EventTileViewModel", () => {
             makeProps({
                 display: {
                     layout: Layout.IRC,
-                },
-                interaction: {
-                    hover: true,
                 },
                 timestamp: {
                     hideTimestamp: true,
@@ -449,7 +437,6 @@ describe("EventTileViewModel", () => {
                     isInfoMessage: true,
                     noBubbleEvent: true,
                     isHighlighted: true,
-                    isSelected: true,
                     isJumpedTo: true,
                     isKeyboardTarget: true,
                     isLastInSection: true,
@@ -457,6 +444,7 @@ describe("EventTileViewModel", () => {
                 },
                 interaction: {
                     isActionBarFocused: true,
+                    hasContextMenu: true,
                 },
                 sender: {
                     hideSender: true,
@@ -602,8 +590,7 @@ describe("EventTileViewModel", () => {
         expect(snapshot.sender.forceHistoricalAvatar).toBe(true);
     });
 
-    it("derives action bar visibility from interaction state, showing it for keyboard focus but not on hover", () => {
-        const hoverSnapshot = EventTileViewModel.createSnapshot(makeProps({ interaction: { hover: true } }));
+    it("derives action bar visibility from interaction state, showing it for keyboard focus", () => {
         const focusSnapshot = EventTileViewModel.createSnapshot(
             makeProps({ interaction: { showActionBarFromFocus: true } }),
         );
@@ -616,7 +603,6 @@ describe("EventTileViewModel", () => {
             }),
         );
 
-        expect(hoverSnapshot.actionBar.show).toBe(false);
         expect(focusSnapshot.actionBar.show).toBe(true);
         expect(contextMenuSnapshot.actionBar.show).toBe(false);
     });
@@ -634,9 +620,6 @@ describe("EventTileViewModel", () => {
                 display: {
                     timelineRenderingType: TimelineRenderingType.ThreadsList,
                 },
-                interaction: {
-                    hover: true,
-                },
                 timestamp: {
                     threadReplyEventTs: 456,
                 },
@@ -653,9 +636,6 @@ describe("EventTileViewModel", () => {
             makeProps({
                 event: {
                     isRtcNotification: true,
-                },
-                interaction: {
-                    hover: true,
                 },
             }),
         );
@@ -721,9 +701,9 @@ describe("EventTileViewModel", () => {
         });
     });
 
-    it.each([Layout.Group, Layout.IRC])("keeps the pinned badge and no pin in the %s layout", (layout) => {
+    it("keeps the pinned badge and no pin in the IRC layout", () => {
         const snapshot = EventTileViewModel.createSnapshot(
-            makeProps({ display: { layout }, footer: { hasPinnedMessageBadge: true } }),
+            makeProps({ display: { layout: Layout.IRC }, footer: { hasPinnedMessageBadge: true } }),
         );
 
         expect(snapshot.footer).toMatchObject({ hasFooter: true, showPinBeforeTimestamp: false });
@@ -800,7 +780,7 @@ describe("EventTileViewModel", () => {
         const listener = vi.fn();
         const unsubscribe = vm.subscribe(listener);
 
-        vm.setInputs(makeDependencies(), makeProps({ interaction: { hover: true } }));
+        vm.setInputs(makeDependencies(), makeProps({ display: { isHighlighted: true } }));
 
         expect(listener).toHaveBeenCalledTimes(1);
 

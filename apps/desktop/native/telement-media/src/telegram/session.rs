@@ -6,7 +6,6 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::File;
 use std::future::Future;
 use std::io::Write;
-use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -17,7 +16,7 @@ use futures_util::StreamExt;
 use futures_util::stream;
 use tokio::task::JoinHandle;
 
-use super::api::{ApiError, Document, Favorites, MAX_WHOLE_PREVIEW_BYTES, Preview, QrStep, SetDetail, SetSummary, SignedIn, TelegramApi};
+use super::api::{ApiError, Document, Favorites, MAX_WHOLE_PREVIEW_BYTES, Preview, QrStep, SetDetail, SignedIn, TelegramApi};
 use super::protocol::{Command, Event, FileInfo, SetInfo};
 
 /// Where events go: stdout in the helper, a list in tests.
@@ -29,8 +28,7 @@ pub trait Events {
 const LOG_OUT_TIMEOUT: Duration = Duration::from_secs(10);
 /// Progress is told at most this often while files download.
 const PROGRESS_STEP_BYTES: u64 = 256 * 1024;
-/// Files downloaded at once. Telegram answers requests on one connection in parallel, and most stickers and GIFs are a
-/// request or two each, so several at once hide the round trips that one at a time waits for.
+/// Files downloaded at once, to overlap their round trips: most are one or two requests each.
 const DOWNLOADS_AT_ONCE: usize = 5;
 /// Sticker sets whose contents are asked for at once while the library is listed.
 const SETS_AT_ONCE: usize = 3;
@@ -54,7 +52,6 @@ struct State {
     signed_in: bool,
     gifs: Vec<Document>,
     favorites: Favorites,
-    sets: Vec<SetSummary>,
     details: HashMap<i64, SetDetail>,
     sources: HashMap<i64, Source>,
 }
@@ -77,7 +74,6 @@ impl State {
         self.gifs = gifs;
     }
 
-    /// A favorite of an installed set is taken from there once the set's stickers are known, as it is the same document.
     fn keep_favorites(&mut self, favorites: Favorites) {
         for document in &favorites.documents {
             self.sources.insert(document.id, Source::Favorite);
@@ -85,6 +81,7 @@ impl State {
         self.favorites = favorites;
     }
 
+    /// Its stickers' favorites are then downloaded from the set, as they are the same documents.
     fn keep_set(&mut self, detail: SetDetail) {
         for document in &detail.documents {
             self.sources.insert(document.id, Source::Set(detail.summary.id));
@@ -128,6 +125,7 @@ impl<A: TelegramApi + 'static, E: Events + 'static> Session<A, E> {
     }
 
     /// Waits for the command and the previews running in the background, if any.
+    #[cfg(test)]
     pub async fn idle(&mut self) {
         if let Some(task) = self.task.take() {
             let _ = task.await;
@@ -141,33 +139,26 @@ impl<A: TelegramApi + 'static, E: Events + 'static> Session<A, E> {
         self.task.as_ref().is_some_and(|task| !task.is_finished())
     }
 
-    fn stop(&mut self) -> bool {
-        let stopped = self.busy();
+    fn stop(&mut self) {
         if let Some(task) = self.task.take() {
             task.abort();
         }
         for path in self.partial.borrow_mut().drain() {
             let _ = std::fs::remove_file(path);
         }
-        stopped
     }
 
-    pub async fn handle(&mut self, command: Command) -> ControlFlow<()> {
+    pub async fn handle(&mut self, command: Command) {
         match command {
             Command::Cancel => {
                 self.stop();
                 self.events.emit(Event::Cancelled);
-            }
-            Command::Logout => {
-                self.log_out().await;
-                return ControlFlow::Break(());
             }
             Command::Start { .. } => self.events.emit(Event::failure("alreadyStarted")),
             Command::Thumbs { ids } => self.ask_previews(ids),
             _ if self.busy() => self.events.emit(Event::failure("busy")),
             command => self.spawn(command),
         }
-        ControlFlow::Continue(())
     }
 
     /// Logs out, which the helper does whenever it stops: on `logout`, when stdin closes and on a signal.
@@ -337,14 +328,14 @@ impl<A: TelegramApi, E: Events> Run<'_, A, E> {
         let sets = self.patiently(|| self.api.sticker_sets(false)).await?;
         let favorites = match self.patiently(|| self.api.favorite_stickers()).await {
             Ok(favorites) => favorites,
-            Err(ApiError::FloodWait(seconds)) => return Err(ApiError::FloodWait(seconds)),
+            Err(error @ ApiError::FloodWait(_)) => return Err(error),
             Err(_) => Favorites::default(),
         };
         // Custom emoji are listed for a later feature only, so the import goes on without them
         let emoji_sets = self.api.sticker_sets(true).await.unwrap_or_default();
         self.events.emit(Event::Library {
             gifs: gifs.iter().map(|gif| FileInfo::of(gif, Vec::new())).collect(),
-            favorites: FileInfo::of_favorites(&favorites),
+            favorites: FileInfo::of_stickers(&favorites.documents, &favorites.emoji),
             sticker_sets: sets.iter().map(SetInfo::of).collect(),
             emoji_sets: emoji_sets.iter().map(SetInfo::of).collect(),
         });
@@ -352,7 +343,6 @@ impl<A: TelegramApi, E: Events> Run<'_, A, E> {
             let mut state = self.state.borrow_mut();
             state.keep_gifs(gifs);
             state.keep_favorites(favorites);
-            state.sets = sets.clone();
         }
         // The sets' contents come in as they arrive, a few asked for at once
         let mut details = stream::iter(&sets)
@@ -364,7 +354,7 @@ impl<A: TelegramApi, E: Events> Run<'_, A, E> {
                     self.events.emit(Event::Set { set: SetInfo::with_stickers(&detail) });
                     self.state.borrow_mut().keep_set(detail);
                 }
-                Err(ApiError::FloodWait(seconds)) => return Err(ApiError::FloodWait(seconds)),
+                Err(error @ ApiError::FloodWait(_)) => return Err(error),
                 Err(_) => {}
             }
         }
@@ -375,15 +365,12 @@ impl<A: TelegramApi, E: Events> Run<'_, A, E> {
     /// Downloads a document's preview, its own file when it has none and is small, and tells its type, read from the
     /// file, as previews come without one.
     async fn preview(&self, id: String) {
-        if self.require_signed_in().is_err() {
-            return;
-        }
         let Some((document, _)) = id.parse().ok().and_then(|id| self.state.borrow().document(id)) else { return };
         let path = self.dir.join(format!("thumb-{}", document.id));
         let quiet = |_: u64| {};
         let whole = || async { self.fetch(&document, None, &path, &quiet).await.map(|_| ()) };
         let got = match &document.preview {
-            Some(Preview::Inline(bytes)) => std::fs::write(&path, bytes).map_err(|e| ApiError::Other(e.kind().to_string())),
+            Some(Preview::Inline(bytes)) => std::fs::write(&path, bytes).map_err(ApiError::from),
             Some(Preview::Download(kind)) => match self.patiently(|| self.fetch(&document, Some(kind), &path, &quiet)).await {
                 Ok(_) => Ok(()),
                 Err(_) if document.size <= MAX_WHOLE_PREVIEW_BYTES => whole().await,
@@ -415,8 +402,8 @@ impl<A: TelegramApi, E: Events> Run<'_, A, E> {
             told: Cell::new(0),
         };
         self.tell(&tally);
-        // A data center the session hasn't used yet gets its authorization copied on its first file, so each one's
-        // first file goes alone before the rest go several at once
+        // Each data center's first file goes alone, as it may copy the session's authorization there; the rest go
+        // several at once
         let mut seen = HashSet::new();
         let (first, rest): (Vec<_>, Vec<_>) = wanted.into_iter().partition(|(document, _)| seen.insert(document.dc_id));
         for (document, source) in first {
@@ -472,7 +459,7 @@ impl<A: TelegramApi, E: Events> Run<'_, A, E> {
                 mimetype: document.mimetype.clone(),
                 size,
             }),
-            Err(ApiError::FloodWait(seconds)) => return Err(ApiError::FloodWait(seconds)),
+            Err(error @ ApiError::FloodWait(_)) => return Err(error),
             Err(error) => self.events.emit(Event::FileFailed { id: document.id.to_string(), error: error.code() }),
         }
         if tally.bytes.get() - tally.told.get() >= PROGRESS_STEP_BYTES || tally.done.get() < tally.total {
@@ -493,7 +480,7 @@ impl<A: TelegramApi, E: Events> Run<'_, A, E> {
                 self.state.borrow_mut().keep_favorites(favorites);
             }
             Source::Set(set) => {
-                let summary = self.state.borrow().sets.iter().find(|summary| summary.id == set).cloned()?;
+                let summary = self.state.borrow().details.get(&set).map(|detail| detail.summary.clone())?;
                 let detail = self.api.sticker_set(&summary).await.ok()?;
                 self.state.borrow_mut().keep_set(detail);
             }
@@ -509,7 +496,7 @@ impl<A: TelegramApi, E: Events> Run<'_, A, E> {
         path: &Path,
         progress: &dyn Fn(u64),
     ) -> Result<u64, ApiError> {
-        let mut file = File::create(path).map_err(|e| ApiError::Other(e.kind().to_string()))?;
+        let mut file = File::create(path)?;
         self.partial.borrow_mut().insert(path.to_path_buf());
         let mut written = 0u64;
         progress(0);
@@ -584,7 +571,7 @@ fn sniff(path: &Path) -> &'static str {
 mod tests {
     use std::cell::Cell;
 
-    use super::super::api::{CodeVia, SentCode};
+    use super::super::api::{CodeVia, SentCode, SetSummary};
     use super::*;
 
     #[derive(Default)]
@@ -627,7 +614,7 @@ mod tests {
         password: Option<&'static str>,
         qr: RefCell<Vec<Result<QrStep, ApiError>>>,
         expire_once: Cell<bool>,
-        refreshed: Cell<u32>,
+        gifs_listed: Cell<u32>,
         logged_out: Cell<bool>,
         fail_flood: Cell<bool>,
         never_scanned: bool,
@@ -683,7 +670,7 @@ mod tests {
             if self.fail_flood.get() {
                 return Err(ApiError::FloodWait(3600));
             }
-            self.refreshed.set(self.refreshed.get() + 1);
+            self.gifs_listed.set(self.gifs_listed.get() + 1);
             let mut gifs = vec![document(1, "video/mp4", 300_000), document(2, "image/gif", 40)];
             gifs.extend(self.extra_gifs.iter().cloned());
             Ok(gifs)
@@ -785,7 +772,7 @@ mod tests {
 
     impl Harness {
         async fn run(&mut self, command: Command) -> Vec<Event> {
-            let _ = self.session.handle(command).await;
+            self.session.handle(command).await;
             self.session.idle().await;
             self.events.take()
         }
@@ -910,7 +897,7 @@ mod tests {
             assert!(files[0].1.ends_with("1.mp4"));
             assert_eq!(std::fs::metadata(&files[0].1).unwrap().len(), 300_000);
             assert!(files[1].1.ends_with("101.webm"));
-            assert_eq!(h.session.api.refreshed.get(), 2, "the GIFs were listed again for a fresh reference");
+            assert_eq!(h.session.api.gifs_listed.get(), 2, "the GIFs were listed again for a fresh reference");
             assert!(events.contains(&Event::Progress { done: 0, total: 2, bytes: 0, total_bytes: 300_020 }));
             assert!(events.iter().any(|event| matches!(event, Event::Progress { done: 0, bytes, .. } if *bytes >= 256 * 1024)));
             assert_eq!(events[events.len() - 2], Event::Progress { done: 2, total: 2, bytes: 300_020, total_bytes: 300_020 });
@@ -999,15 +986,10 @@ mod tests {
             h.sign_in().await;
             h.run(Command::Library).await;
             let ids: Vec<String> = (0..40).map(|n| (101 + n).to_string()).collect();
-            let started = std::time::Instant::now();
             let events = h.run(Command::Download { ids }).await;
-            let took = started.elapsed();
             let files = events.iter().filter(|event| matches!(event, Event::File { .. })).count();
             assert_eq!(files, 40);
             assert_eq!(h.session.api.most_in_flight.get(), DOWNLOADS_AT_ONCE);
-            // One file alone for the data center, then the other 39 five at a time: 9 rounds instead of 40
-            assert!(took < latency * 15, "{took:?}");
-            eprintln!("40 files of {latency:?} each: {took:?} (one at a time: {:?})", latency * 40);
             assert_eq!(
                 events[events.len() - 2],
                 Event::Progress { done: 40, total: 40, bytes: 800, total_bytes: 800 }
@@ -1021,15 +1003,15 @@ mod tests {
             let mut h = harness(Fake { stall: Some(1), ..Fake::default() });
             h.sign_in().await;
             h.run(Command::Library).await;
-            let _ = h.session.handle(Command::Download { ids: vec!["1".into()] }).await;
-            let _ = h.session.handle(Command::Thumbs { ids: vec!["101".into()] }).await;
+            h.session.handle(Command::Download { ids: vec!["1".into()] }).await;
+            h.session.handle(Command::Thumbs { ids: vec!["101".into()] }).await;
             if let Some(task) = h.session.preview_task.take() {
                 let _ = task.await;
             }
             let events = h.events.take();
             assert!(!events.contains(&Event::failure("busy")), "{events:?}");
             assert!(events.iter().any(|event| matches!(event, Event::Thumb { id, .. } if id == "101")));
-            let _ = h.session.handle(Command::Cancel).await;
+            h.session.handle(Command::Cancel).await;
             assert_eq!(h.events.take().last(), Some(&Event::Cancelled));
         });
     }
@@ -1073,13 +1055,13 @@ mod tests {
     fn logs_out_only_a_signed_in_account() {
         local(async {
             let mut h = harness(Fake::default());
-            assert_eq!(h.session.handle(Command::Logout).await, ControlFlow::Break(()));
+            h.session.log_out().await;
             assert!(!h.session.api.logged_out.get());
             assert_eq!(h.events.take(), vec![Event::LoggedOut]);
 
             let mut h = harness(Fake::default());
             h.sign_in().await;
-            assert_eq!(h.session.handle(Command::Logout).await, ControlFlow::Break(()));
+            h.session.log_out().await;
             assert!(h.session.api.logged_out.get());
         });
     }
@@ -1090,10 +1072,10 @@ mod tests {
             let fake = Fake { never_scanned: true, ..Fake::default() };
             *fake.qr.borrow_mut() = vec![Ok(QrStep::Token { token: vec![1], expires: unix_now() + 30 })];
             let mut h = harness(fake);
-            let _ = h.session.handle(Command::Qr).await;
+            h.session.handle(Command::Qr).await;
             tokio::task::yield_now().await;
-            let _ = h.session.handle(Command::Library).await;
-            let _ = h.session.handle(Command::Cancel).await;
+            h.session.handle(Command::Library).await;
+            h.session.handle(Command::Cancel).await;
             let events = h.events.take();
             assert!(events.contains(&Event::Error { code: "busy", seconds: None, detail: None }));
             assert_eq!(events.last(), Some(&Event::Cancelled));

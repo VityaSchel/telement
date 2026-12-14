@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { createRef, type KeyboardEvent } from "react";
 import userEvent from "@testing-library/user-event";
-import { act, render, screen } from "@test-utils";
+import { render, screen } from "@test-utils";
 import { describe, expect, it, vi } from "vitest";
 // The layout assertions need the real spacing tokens and Telement's radius tokens
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
@@ -21,38 +21,27 @@ import {
     type StickerSuggestionsViewSnapshot,
 } from "./StickerSuggestionsView";
 import { ballVideoSticker, emojiStickers } from "../stickers-mock";
+import { TestViewModel } from "../../../test/utils/TestViewModel";
 
 const STICKERS = emojiStickers(["😂", "🤣", "😹", "😭", "🙈", "🤪", "😆"]);
 
 /** A view model whose picked sticker follows `select`, as the app's does. */
-class TestStickerSuggestionsViewModel implements StickerSuggestionsViewModel {
-    private readonly listeners = new Set<() => void>();
+class TestStickerSuggestionsViewModel
+    extends TestViewModel<StickerSuggestionsViewSnapshot>
+    implements StickerSuggestionsViewModel
+{
     public readonly select = vi.fn<StickerSuggestionsViewActions["select"]>((selectedId) =>
         this.update({ selectedId }),
     );
     public readonly send = vi.fn<StickerSuggestionsViewActions["send"]>();
     public readonly dismiss = vi.fn<StickerSuggestionsViewActions["dismiss"]>(() => this.update({ stickers: [] }));
-
-    public constructor(private snapshot: StickerSuggestionsViewSnapshot) {}
-
-    public getSnapshot = (): StickerSuggestionsViewSnapshot => this.snapshot;
-
-    public subscribe = (listener: () => void): (() => void) => {
-        this.listeners.add(listener);
-        return () => this.listeners.delete(listener);
-    };
-
-    public update(changes: Partial<StickerSuggestionsViewSnapshot>): void {
-        this.snapshot = { ...this.snapshot, ...changes };
-        act(() => this.listeners.forEach((listener) => listener()));
-    }
 }
 
 /**
- * The panel 424px wide (400px of grid inside its 12px insets: five 80px cells a row) over a text field that hands it
- * the keys typed there, as the composer does. Keys the panel leaves alone reach `onFieldKey`.
+ * The panel `width` wide, by default 424px (400px of grid inside its 12px insets: five 80px cells a row), over a text
+ * field that hands it the keys typed there, as the composer does. Keys the panel leaves alone reach `onFieldKey`.
  */
-function renderSuggestions(changes: Partial<StickerSuggestionsViewSnapshot> = {}) {
+function renderSuggestions(changes: Partial<StickerSuggestionsViewSnapshot> = {}, width = 424) {
     const vm = new TestStickerSuggestionsViewModel({
         stickers: STICKERS,
         selectedId: null,
@@ -66,7 +55,7 @@ function renderSuggestions(changes: Partial<StickerSuggestionsViewSnapshot> = {}
         else onFieldKey(event.key);
     };
     const result = render(
-        <div style={{ width: 424 }}>
+        <div style={{ width }}>
             <div style={{ maxHeight: 120, display: "flex", flexDirection: "column" }}>
                 <StickerSuggestionsView vm={vm} ref={handle} />
             </div>
@@ -115,8 +104,7 @@ describe("StickerSuggestionsView", () => {
     });
 
     it("stretches the cells to share a width that isn't a multiple of 80px", () => {
-        renderSuggestions();
-        screen.getByRole("listbox").parentElement!.parentElement!.parentElement!.style.width = "474px";
+        renderSuggestions({}, 474);
 
         const cells = screen.getAllByRole("option").map((option) => option.getBoundingClientRect());
         expect(cells.slice(0, 5).map((cell) => cell.width)).toEqual(Array.from({ length: 5 }, () => 90));
@@ -223,7 +211,7 @@ describe("StickerSuggestionsView", () => {
         expect(vm.select).not.toHaveBeenCalled();
     });
 
-    it("plays a video sticker in a video while it moves, and shows its still otherwise", async () => {
+    it("plays a video sticker in a video while it moves, hovered or picked, and shows its still otherwise", async () => {
         const ball = ballVideoSticker();
         const { vm } = renderSuggestions({ stickers: [ball] });
         const option = screen.getByRole("option", { name: "⚽" });
@@ -232,6 +220,11 @@ describe("StickerSuggestionsView", () => {
         vm.update({ animation: "hover" });
         expect(option.querySelector("img")).toHaveAttribute("src", ball.stillSrc);
         await userEvent.hover(option);
+        expect(option.querySelector("video")).toHaveAttribute("src", ball.src);
+        await userEvent.unhover(option);
+        expect(option.querySelector("img")).toHaveAttribute("src", ball.stillSrc);
+
+        vm.update({ selectedId: ball.id });
         expect(option.querySelector("video")).toHaveAttribute("src", ball.src);
     });
 

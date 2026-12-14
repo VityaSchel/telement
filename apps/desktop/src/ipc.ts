@@ -22,12 +22,13 @@ import { randomArray } from "./utils.js";
 import { consumeDisplayMediaCallback } from "./displayMediaCallback.js";
 import Store, { clearData } from "./store.js";
 import { getConfig } from "./config.js";
-// Telement: the updater that has the feed, which isn't Electron's on Windows
+// Telement: the updater that installs only signed releases on macOS and Windows
 import { autoUpdater } from "./telement/autoUpdater.js";
-// Telement: the native helper that compresses pictures and GIFs before they are sent
+// Telement: the media helper
 import { compressMedia, findMediaHelper, FrameSessions, isMediaKind } from "./telement/mediaHelper.js";
-// Telement: importing saved GIFs and sticker sets from the user's own Telegram account, through the same helper
-import { TelegramBridge, telegramCredentials } from "./telement/telegramSession.js";
+// Telement: Telegram account import
+import { telegramCredentials } from "./telement/telegramCredentials.js";
+import { TelegramBridge } from "./telement/telegramSession.js";
 
 // Telement: the panes of System Settings that allow the app to use the camera or the microphone
 const MAC_MEDIA_PRIVACY_SETTINGS = {
@@ -42,10 +43,8 @@ function isMediaAccessKind(kind: unknown): kind is MediaAccessKind {
 }
 
 let focusHandlerAttached = false;
-let mediaHelper: string | null | undefined;
 function getMediaHelper(): string | null {
-    mediaHelper ??= findMediaHelper(process.resourcesPath, app.isPackaged);
-    return mediaHelper;
+    return findMediaHelper(process.resourcesPath, app.isPackaged);
 }
 const frameSessions = new FrameSessions(getMediaHelper);
 /** The app's one Telegram session, which electron-main ends as the app quits. */
@@ -246,10 +245,6 @@ ipcMain.on("ipcCall", async function (_ev: IpcMainEvent, payload) {
             } else {
                 ret = await compressMedia(getMediaHelper(), args[0], args[1]);
             }
-            break;
-
-        case "hasMediaHelper":
-            ret = getMediaHelper() !== null;
             break;
 
         case "beginGifFrames":

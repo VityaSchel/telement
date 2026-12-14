@@ -164,23 +164,19 @@ describe("MBodyFactory", () => {
     });
 
     describe("media in lists of messages", () => {
-        const renderMedia = (msgtype: string, timelineRenderingType: TimelineRenderingType): RenderResult => {
+        const renderMedia = (msgtype: string): RenderResult => {
             const mimetype = msgtype === "m.image" ? "image/png" : "video/mp4";
             const mediaEvent = mkEvent(msgtype, { body: "holiday", info: { mimetype, w: 320, h: 240, size: 1024 } });
             return renderInRoomContext(
                 renderMBody({ ...props, mxEvent: mediaEvent, mediaEventHelper: new MediaEventHelper(mediaEvent) }),
-                timelineRenderingType,
+                TimelineRenderingType.Notification,
             );
         };
 
-        it.each(
-            ["m.image", "m.video"].flatMap((msgtype) =>
-                Object.values(TimelineRenderingType).map((type) => [msgtype, type] as const),
-            ),
-        )(
-            "puts no download button under %s in the %s timeline, which the message menu's Save as… saves",
-            async (msgtype, timelineRenderingType) => {
-                const { container } = renderMedia(msgtype, timelineRenderingType);
+        it.each(["m.image", "m.video"])(
+            "puts no download button under %s outside room timelines, which the message menu's Save as… saves",
+            async (msgtype) => {
+                const { container } = renderMedia(msgtype);
 
                 await waitFor(() =>
                     expect(

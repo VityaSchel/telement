@@ -48,6 +48,7 @@ import {
 import { EventPreviewViewModel, type EventPreviewViewModelProps } from "./EventPreviewViewModel";
 import { getEventTileReplyChainState } from "./EventTileReplyChainState";
 import { getEventDisplayInfo } from "../../../../utils/EventRenderingUtils";
+import { MediaEventHelper } from "../../../../utils/MediaEventHelper";
 import {
     validateImageOrVideoMimetype,
     validateStickerMimetype,
@@ -147,8 +148,6 @@ export interface EventTileDisplayInput {
     noBubbleEvent?: boolean;
     /** Whether the event should be highlighted. */
     isHighlighted: boolean;
-    /** Whether the tile has an open context menu. */
-    isSelected: boolean;
     /** Whether the timeline has just jumped to the tile, from a reply's quote, a pin, a search result or a link. */
     isJumpedTo?: boolean;
     /** Whether the composer's keys chose the tile's event to reply to, which is marked like keyboard focus. */
@@ -170,12 +169,8 @@ export interface EventTileDerivedDisplayInput extends EventTileDisplayInput {
 
 /** Interaction inputs for deriving the EventTile snapshot. */
 export interface EventTileInteractionInput {
-    /** Whether the tile is currently hovered. */
-    hover: boolean;
     /** Whether focus should force the action bar visible. */
     showActionBarFromFocus: boolean;
-    /** Whether focus is currently inside the tile. */
-    focusWithin: boolean;
     /** Whether the action bar currently has focus. */
     isActionBarFocused: boolean;
     /** Whether an EventTile context menu is currently open. */
@@ -575,7 +570,7 @@ export class EventTileViewModel extends BaseViewModel<EventTileViewModelRenderSt
                 ...props.event,
                 eventType,
                 msgtype: content.msgtype,
-                hasMediaCaption: !!content.filename && content.filename !== content.body,
+                hasMediaCaption: MediaEventHelper.hasCaption(mxEvent),
                 mediaNotShown: isPictureOrVideo({ eventType, msgtype: content.msgtype }) && !showsMedia(mxEvent),
                 eventTs: mxEvent.getTs(),
                 eventId: mxEvent.getId() ?? undefined,
@@ -663,7 +658,7 @@ export class EventTileViewModel extends BaseViewModel<EventTileViewModelRenderSt
             encryptionFailure: event.isEncryptionFailure,
             emote: sender.isEmote,
             highlighted: display.isHighlighted,
-            selected: display.isSelected,
+            selected: interaction.hasContextMenu,
             jumpedTo: display.isJumpedTo,
             keyboardTarget: display.isKeyboardTarget,
             editing: event.isEditing,

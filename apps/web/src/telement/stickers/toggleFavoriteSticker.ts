@@ -10,7 +10,7 @@ import { logger } from "matrix-js-sdk/src/logger";
 
 import { _t } from "../../languageHandler";
 import { addFavoriteSticker, isFavoriteSticker, removeFavoriteSticker, type StickerEntry } from "./stickerCollections";
-import { showStickerToast } from "./stickerToast";
+import { showShortToast } from "../toast/showShortToast";
 
 /**
  * Adds a sticker to the favorites, or removes it from them, and says so in a toast, as Telegram does: also when the
@@ -20,15 +20,15 @@ export async function toggleFavoriteSticker(client: MatrixClient, sticker: Stick
     try {
         if (isFavoriteSticker(client, sticker.url)) {
             await removeFavoriteSticker(client, sticker.url);
-            showStickerToast(_t("telement|stickers|favorite_removed"));
+            showShortToast(_t("telement|stickers|favorite_removed"));
         } else {
             const replaced = await addFavoriteSticker(client, sticker);
-            showStickerToast(
+            showShortToast(
                 replaced ? _t("telement|stickers|favorite_added_replacing") : _t("telement|stickers|favorite_added"),
             );
         }
     } catch (e) {
         logger.error("Failed to change the favorite stickers", e);
-        showStickerToast(_t("telement|stickers|favorites_failed"));
+        showShortToast(_t("telement|stickers|favorites_failed"));
     }
 }

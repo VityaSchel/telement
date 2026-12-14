@@ -11,21 +11,12 @@ import "../../../../../telement/tokens.css";
 import React from "react";
 import { composeStories } from "@storybook/react-vite";
 import { render, screen } from "@test-utils";
-import { describe, it, expect, onTestFinished } from "vitest";
-import interMediumUrl from "@fontsource/inter/files/inter-latin-500-normal.woff2?url";
+import { describe, it, expect } from "vitest";
 
 import * as stories from "./ImageBodyView.stories.tsx";
+import { loadInter } from "../../../../../test/utils/fonts";
 
 const { AnimatedPreview } = composeStories(stories);
-
-// Text is measured to the half pixel, so with the app's font rather than whatever the system falls back to
-async function loadInterMedium(): Promise<void> {
-    const inter = await new FontFace("Inter", `url(${interMediumUrl})`, { weight: "500" }).load();
-    document.fonts.add(inter);
-    onTestFinished(() => {
-        document.fonts.delete(inter);
-    });
-}
 
 describe("GIF badge", () => {
     it("is a pill 8px from the picture's top and start, like a video's duration", () => {
@@ -45,7 +36,7 @@ describe("GIF badge", () => {
     });
 
     it("is 20px tall, on the grid, with its text centered", async () => {
-        await loadInterMedium();
+        await loadInter(500);
         render(<AnimatedPreview />);
 
         const badge = screen.getByText("GIF");

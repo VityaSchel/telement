@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { createElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -29,6 +29,7 @@ import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 import tokens from "../../../../packages/shared-components/src/telement/tokens.css?raw";
 
 import compoundOverrides from "../../res/css/telement/_CompoundOverrides.pcss?raw";
+import { tokenColor } from "../test/telement/computedStyle";
 
 let stylesheet: HTMLStyleElement;
 let root: Root | undefined;
@@ -58,19 +59,10 @@ async function renderMenu(children: ReactNode[], title?: string): Promise<HTMLEl
             ),
         ),
     );
-    const menu = await waitForElement<HTMLElement>('[role="menu"]');
+    const menu = await vi.waitUntil(() => document.querySelector<HTMLElement>('[role="menu"]'));
     // Compound's menus slide in; the measurements need them at rest
     await Promise.all(menu.getAnimations().map((animation) => animation.finished));
     return menu;
-}
-
-async function waitForElement<T extends Element>(selector: string): Promise<T> {
-    for (let i = 0; i < 50; i++) {
-        const element = document.querySelector<T>(selector);
-        if (element) return element;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    throw new Error(`No ${selector}`);
 }
 
 function item(label: string, Icon?: typeof ImageIcon): ReactNode {
@@ -250,7 +242,7 @@ describe("Compound's menus", () => {
         const check = chosen.querySelector("svg")!.getBoundingClientRect();
         expect(edge.right - check.right).toBe(16);
         expect(check.top + check.height / 2).toBe(rowBox.top + rowBox.height / 2);
-        // Only Compound's chevron, which shows where an item opens a submenu
+        // The other row draws no icon: its only one is Compound's submenu chevron, which stays hidden
         for (const icon of other.querySelectorAll("svg")) expect(getComputedStyle(icon).display).toBe("none");
     });
 
@@ -331,11 +323,7 @@ describe("Compound's menus", () => {
             createElement(MenuItem, { key: "Delete", label: "Delete", kind: "critical", onSelect: () => {} }),
         ]);
         const remove = rows(menu)[1];
-        const probe = document.createElement("div");
-        probe.style.color = "var(--cpd-color-red-300)";
-        menu.append(probe);
-        const red = getComputedStyle(probe).color;
-        probe.remove();
+        const red = tokenColor("--cpd-color-red-300", menu);
 
         await userEvent.hover(remove);
         expect(getComputedStyle(remove).backgroundColor).toBe(red);

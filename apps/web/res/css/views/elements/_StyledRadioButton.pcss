@@ -13,9 +13,7 @@ Please see LICENSE files in the repository root for full details.
 
 .mx_StyledRadioButton {
     $radio-circle-color: var(--cpd-color-border-interactive-primary);
-    /* Telement: Compound's radio (TELEMENT.md, "Colors, type and components": selected options keep Compound's
-       radios), so these look like the theme and layout choices beside them: a 20px ring, filled with the accent when
-       checked, its dot white on the fill (telement/tokens.css) */
+    /* Telement: Compound's 20px radio, filled with the accent and a white dot when checked */
     $radio-size: 20px;
     position: relative;
 
@@ -29,8 +27,7 @@ Please see LICENSE files in the repository root for full details.
         display: flex;
         flex-direction: column;
 
-        /* Telement: the label starts 12px after the radio, as on Compound's radios (InlineField), in settings, dialogs
-           and polls alike */
+        /* Telement: the label 12px after the radio, as Compound's */
         margin-inline: var(--cpd-space-3x) var(--cpd-space-2x);
     }
 
@@ -84,7 +81,7 @@ Please see LICENSE files in the repository root for full details.
 
         &:checked {
             & + div {
-                /* Telement: a ring of its own where Telement gives it one (telement/tokens.css) */
+                /* Telement: a distinct ring where tokens.css sets one */
                 border-color: var(--tl-color-border-radio-checked, var(--cpd-color-bg-accent-rest));
                 background-color: var(--cpd-color-bg-accent-rest);
 
@@ -97,14 +94,8 @@ Please see LICENSE files in the repository root for full details.
         }
 
         &:disabled {
-            & + div + span {
-                opacity: 0.5;
-                cursor: not-allowed;
-            }
-
             /* Compound's disabled colors show it, without fading it as well */
             & + div {
-                cursor: not-allowed;
                 border-color: var(--cpd-color-border-disabled);
                 background-color: var(--cpd-color-bg-canvas-disabled);
             }

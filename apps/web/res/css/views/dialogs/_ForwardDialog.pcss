@@ -16,8 +16,7 @@ Please see LICENSE files in the repository root for full details.
     min-height: 0;
     height: 80vh;
 
-    /* Telement: drawn like the section header of Start chat's suggestions (RichList), 16px under the title together
-       with the header's 8px margin, which this column doesn't collapse into its own */
+    /* Telement: Start chat's section header (RichList); its 8px margin adds to the title's for 16px */
     > h3 {
         margin: var(--cpd-space-2x) 0;
         font: var(--cpd-font-body-sm-semibold);
@@ -42,10 +41,8 @@ Please see LICENSE files in the repository root for full details.
             display: none;
         }
 
-        /* Telement: your own bubble sits at the content edge with its tail ending there, as in the settings previews
-           (_FontScalingPanel.pcss), and the preview is as tall as the bubble. The timeline's column for read receipts
-           and its space between messages have no place here. The fallback, the tail's width, is for stylelint, which
-           doesn't read the tile's own variables. */
+        /* Telement: your own bubble ends on the content edge, as in the settings previews; the fallback is for
+           stylelint */
         &[data-layout="bubble"] .mx_EventTile {
             margin-block: 0;
             margin-inline-end: 0;
@@ -87,18 +84,14 @@ Please see LICENSE files in the repository root for full details.
             margin-inline: var(--cpd-space-2x);
         }
 
-        /* Telement: the selected row, which Enter sends to, in the pressed fill. The pointer selects the row it moves
-           over (ForwardDialog.tsx) and the arrow keys move the same selection, so it is the only highlighted row while
-           the search field has the focus or the pointer is over the list */
+        /* Telement: the selected row, which Enter sends to and the pointer and arrow keys move */
         .mx_SearchBox:focus-within + .mx_ForwardList_content .mx_ForwardList_entry_active,
         .mx_ForwardList_content:hover .mx_ForwardList_entry_active {
             background-color: var(--cpd-color-bg-action-secondary-pressed);
         }
 
-        /* Telement: the send button rests hidden, so ten of them don't outweigh the rooms' names, and shows on the
-           selected row and while it has the focus. It stays in the page, so it is still there for the keyboard and
-           screen readers, and the state of a forward, once sent, always shows. It hides only where a pointer can hover,
-           as nothing would ever show it on a touch screen */
+        /* Telement: the send button shows only on the selected or focused row where a pointer can hover; opacity
+           keeps it there for keyboard and screen readers */
         @media (hover) {
             .mx_ForwardList_sendButton.mx_ForwardList_canSend {
                 opacity: 0;
@@ -126,14 +119,12 @@ Please see LICENSE files in the repository root for full details.
                 padding: var(--cpd-space-2x);
                 border-radius: var(--tl-radius-row);
 
-                /* Telement: the one hover fill, while the keyboard has the row's focus. A row under the pointer is
-                   the selected one, in the pressed fill, so hovering doesn't fill a second row */
+                /* Telement: keyboard focus gets the hover fill; the pointer's row is the selected one */
                 &:has(:focus-visible) {
                     background-color: var(--cpd-color-bg-action-secondary-hovered);
                 }
 
-                /* Telement: focused, the room's button rings the whole row, inside it, as a menu item's ring is, rather
-                   than its avatar and name, where the list's edge cut the ring off */
+                /* Telement: ring the whole row, which the list's edge would otherwise clip */
                 &:has(> .mx_ForwardList_roomButton:focus-visible) {
                     outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
                     outline-offset: calc(-1 * var(--cpd-border-width-2));
@@ -183,9 +174,7 @@ Please see LICENSE files in the repository root for full details.
                     }
                 }
 
-                /* Telement: a 36px circle around a 24px accent paper plane, transparent until hovered, as the
-                   composer's send button is (_MessageComposer.pcss). Once sent, the state of the forward takes its
-                   place in the same circle */
+                /* Telement: a 36px circle around the accent plane, as the composer's send button */
                 .mx_ForwardList_sendButton {
                     flex-shrink: 0;
                     display: flex;
@@ -202,10 +191,8 @@ Please see LICENSE files in the repository root for full details.
                         height: var(--cpd-space-6x);
                     }
 
-                    /* A translucent gray, so the circle shows a step over the row's fill whether the row is hovered or
-                       selected. An opaque gray would match one of them: the subtle one is the selected row's fill in
-                       dark themes. The lightest step, as the selected row's pressed fill is already deep enough that a
-                       further step would leave the plane under 3:1 on it in light themes. */
+                    /* Translucent, a step over both the hover and the selected fill; the lightest step keeps the
+                       plane at 3:1 on the selected row */
                     &:not(.mx_AccessibleButton_disabled):hover {
                         background-color: var(--cpd-color-alpha-gray-200);
                     }
@@ -221,8 +208,7 @@ Please see LICENSE files in the repository root for full details.
                 }
             }
 
-            /* Telement: "and N others" holds its icon where the rooms hold their avatars, and its focus ring inside
-               it, as the rooms' rows do, where the list's edge would cut it off */
+            /* Telement: "and N others" aligned and ringed like the rows */
             .mx_OverflowTileView {
                 padding-block: var(--cpd-space-2x);
                 padding-inline-start: var(--cpd-space-2x);

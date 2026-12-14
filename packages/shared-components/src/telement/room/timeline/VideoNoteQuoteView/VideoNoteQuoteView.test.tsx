@@ -11,29 +11,12 @@ import { composeStories } from "@storybook/react-vite";
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
 import "../../../tokens.css";
 
-import { act, render, screen } from "@test-utils";
-import { BaseViewModel } from "../../../../core/viewmodel/BaseViewModel";
-import {
-    VideoNoteQuoteView,
-    type VideoNoteQuoteViewModel,
-    type VideoNoteQuoteViewSnapshot,
-} from "./VideoNoteQuoteView";
+import { render, screen } from "@test-utils";
+import { VideoNoteQuoteView, type VideoNoteQuoteViewSnapshot } from "./VideoNoteQuoteView";
 import * as stories from "./VideoNoteQuoteView.stories";
+import { TestViewModel } from "../../../../test/utils/TestViewModel";
 
 const { Default, WithoutThumbnail, InReplyQuote, InComposerReplyPreview } = composeStories(stories);
-
-class TestVideoNoteQuoteViewModel
-    extends BaseViewModel<VideoNoteQuoteViewSnapshot, undefined>
-    implements VideoNoteQuoteViewModel
-{
-    public constructor(snapshot: VideoNoteQuoteViewSnapshot) {
-        super(undefined, snapshot);
-    }
-
-    public update(snapshot: Partial<VideoNoteQuoteViewSnapshot>): void {
-        this.snapshot.merge(snapshot);
-    }
-}
 
 function thumbnail(): HTMLElement {
     return screen.getByTestId("video-note-quote-thumbnail");
@@ -84,17 +67,17 @@ describe("VideoNoteQuoteView", () => {
     });
 
     it("shows the still once the view model has it", () => {
-        const vm = new TestVideoNoteQuoteViewModel({ label: "Video message" });
+        const vm = new TestViewModel<VideoNoteQuoteViewSnapshot>({ label: "Video message" });
         render(<VideoNoteQuoteView vm={vm} />);
         expect(thumbnail().querySelector("img")).toBeNull();
 
-        act(() => vm.update({ thumbnailSrc: "blob:still" }));
+        vm.update({ thumbnailSrc: "blob:still" });
 
         expect(thumbnail().querySelector("img")).toHaveAttribute("src", "blob:still");
     });
 
     it("ends the label in an ellipsis where the quote is too narrow, keeping the whole circle", () => {
-        const vm = new TestVideoNoteQuoteViewModel({ label: "Video message" });
+        const vm = new TestViewModel<VideoNoteQuoteViewSnapshot>({ label: "Video message" });
         render(
             <div style={{ width: 70 }}>
                 <VideoNoteQuoteView vm={vm} />

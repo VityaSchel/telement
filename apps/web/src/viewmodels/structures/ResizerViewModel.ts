@@ -64,6 +64,11 @@ export class ResizerViewModel
      */
     private firstResizedEventSeen = false;
 
+    /**
+     * Ends the separator drag in progress, if any, giving the pointer back to the widgets.
+     */
+    private endDrag?: () => void;
+
     public constructor(callStore: CallStore) {
         super(undefined, getInitialState());
 
@@ -80,6 +85,7 @@ export class ResizerViewModel
             ),
         );
         this.disposables.track(() => this.onLeftPanelResize.cancel());
+        this.disposables.track(() => this.endDrag?.());
     }
 
     public onLeftPanelResize = debounce((panelSize: PanelSize): void => {
@@ -133,7 +139,6 @@ export class ResizerViewModel
 
     public onPointerUp = (): void => {
         this.mouseClickHandler.onPointerUp();
-        setPersistedElementsInteractive(true);
     };
 
     public onPointerMove = (event: PointerEvent): void => {
@@ -142,24 +147,23 @@ export class ResizerViewModel
 
     public onPointerDown = (event: PointerEvent): void => {
         this.mouseClickHandler.onPointerDown(event.clientX, event.clientY);
+        this.endDrag?.();
         setPersistedElementsInteractive(false);
-        // The pointer can also be released or cancelled away from the separator
-        const restore = (): void => {
+        // The pointer can be released or cancelled away from the separator, so the drag ends on the window
+        const listeners = new AbortController();
+        const endDrag = (this.endDrag = (): void => {
             setPersistedElementsInteractive(true);
-            window.removeEventListener("pointerup", restore, true);
-            window.removeEventListener("pointercancel", restore, true);
-            window.removeEventListener("blur", restore);
-        };
-        window.addEventListener("pointerup", restore, true);
-        window.addEventListener("pointercancel", restore, true);
-        window.addEventListener("blur", restore);
+            listeners.abort();
+        });
+        window.addEventListener("pointerup", endDrag, { capture: true, signal: listeners.signal });
+        window.addEventListener("pointercancel", endDrag, { capture: true, signal: listeners.signal });
+        window.addEventListener("blur", endDrag, { signal: listeners.signal });
     };
 }
 
 /**
- * Widgets in the persisted element container (calls, Jitsi) are iframes, which would take the pointer from the
- * separator while it is dragged over them. Set on the container directly: a style rule on the separator's state needed
- * `:root:has()`, which restyled the whole page each time a drag started and ended.
+ * Widgets in the persisted element container (calls, Jitsi) are iframes that would take the pointer from the
+ * separator mid-drag. Set inline, as a `:root:has()` rule on the separator's state restyles the whole page.
  */
 function setPersistedElementsInteractive(interactive: boolean): void {
     const container = document.getElementById("mx_PersistedElement_container");

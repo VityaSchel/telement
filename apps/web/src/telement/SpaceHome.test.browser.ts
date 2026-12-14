@@ -15,8 +15,6 @@ import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-c
 import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
 import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
 import compoundLightSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-semantic.css?raw";
-import compoundDarkTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-base.css?raw";
-import compoundDarkSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-semantic.css?raw";
 import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 // The package doesn't export its token stylesheet on its own
 // eslint-disable-next-line no-restricted-imports
@@ -26,10 +24,10 @@ import homePageStyles from "../../res/css/structures/_HomePage.pcss?raw";
 import spaceHierarchyStyles from "../../res/css/structures/_SpaceHierarchy.pcss?raw";
 import spaceHomeEmptyStateStyles from "../../res/css/telement/_SpaceHomeEmptyState.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
-import darkTheme from "../../res/themes/dark/css/_dark.pcss?raw";
 import { cornerRadii, toBrowserCss } from "../test/telement/browserCss";
 import { settledStyle, tokenColor } from "../test/telement/computedStyle";
 import { EMPTY_STATE_VIEW_STYLES, emptyStateView } from "../test/telement/emptyStateView";
+import { COMPOUND_TOKENS, THEMES as ALL_THEMES } from "../test/telement/themes";
 
 /** A SpaceHierarchy tile as Tile renders it: the room's avatar, name and member count, and its actions. */
 function tile(name: string, { subspace = false }: { subspace?: boolean } = {}): string {
@@ -80,6 +78,27 @@ function tileNamed(name: string): HTMLElement {
     return document.querySelector<HTMLElement>(`[data-name="${name}"]`)!;
 }
 
+/** HomePage's default page in a theme: the title and subtitle over its three action tiles. */
+function renderHomePage(theme: string): HTMLElement {
+    const container = document.createElement("div");
+    container.className = theme;
+    container.innerHTML = `
+        <main class="mx_HomePage mx_HomePage_default">
+            <div class="mx_HomePage_default_wrapper">
+                <h1>Welcome Alice</h1>
+                <h2>Now, let's help you get started</h2>
+                <div class="mx_HomePage_default_buttons">
+                    <div class="mx_AccessibleButton mx_HomePage_button_sendDm" role="button" tabindex="0">
+                        <svg viewBox="0 0 24 24"></svg>Send a Direct Message
+                    </div>
+                </div>
+            </div>
+        </main>
+    `;
+    document.body.append(container);
+    return container;
+}
+
 let stylesheet: HTMLStyleElement;
 
 describe("Home and space home", () => {
@@ -108,22 +127,13 @@ describe("Home and space home", () => {
         document.documentElement.classList.remove("cpd-theme-light");
     });
 
-    afterEach(() => {
+    afterEach(async () => {
+        await userEvent.unhover(document.body);
         document.body.innerHTML = "";
     });
 
     it("rounds the home page's action tiles as cards, with their padding and gap on the 4px grid", () => {
-        document.body.innerHTML = `
-            <main class="mx_HomePage mx_HomePage_default">
-                <div class="mx_HomePage_default_wrapper">
-                    <div class="mx_HomePage_default_buttons">
-                        <div class="mx_AccessibleButton mx_HomePage_button_sendDm" role="button" tabindex="0">
-                            <svg viewBox="0 0 24 24"></svg>Send a Direct Message
-                        </div>
-                    </div>
-                </div>
-            </main>
-        `;
+        renderHomePage("cpd-theme-light");
         const button = document.querySelector<HTMLElement>(".mx_HomePage_button_sendDm")!;
         const style = getComputedStyle(button);
 
@@ -221,50 +231,26 @@ describe("Home and space home", () => {
             const buttons = [...document.querySelectorAll(".mx_SpaceHomeEmptyState button")].map((element) =>
                 element.getBoundingClientRect(),
             );
-            const centre = (box: DOMRect): number => box.left + box.width / 2;
+            const center = (box: DOMRect): number => box.left + box.width / 2;
 
             expect(tile.top - header.bottom).toBe(44);
-            expect(centre(tile)).toBeCloseTo(centre(landing), 0);
+            expect(center(tile)).toBeCloseTo(center(landing), 0);
             for (const box of buttons) {
-                expect(centre(box)).toBeCloseTo(centre(landing), 0);
+                expect(center(box)).toBeCloseTo(center(landing), 0);
                 expect(box.width).toBe(360);
             }
         });
     });
 });
 
-/** Each theme's class with the theme stylesheets it is built from, in the order its entry point imports them. */
-const THEMES: [string, string[]][] = [
-    ["cpd-theme-light", [lightTheme]],
-    ["cpd-theme-dark", [lightTheme, darkTheme]],
-];
+/** The light and dark themes, which the home page's colors are checked in. */
+const THEMES = ALL_THEMES.slice(0, 2);
 
 /** The accent step each theme fills with where white sits on it: the accent itself, or a deeper step in dark themes. */
 const ACCENT_FILL_STEP: Record<string, string> = {
     "cpd-theme-light": "--tl-accent-900",
     "cpd-theme-dark": "--tl-accent-800",
 };
-
-/** HomePage's default page in a theme: the title and subtitle over its three action tiles. */
-function renderHomePage(theme: string): HTMLElement {
-    const container = document.createElement("div");
-    container.className = theme;
-    container.innerHTML = `
-        <main class="mx_HomePage mx_HomePage_default">
-            <div class="mx_HomePage_default_wrapper">
-                <h1>Welcome Alice</h1>
-                <h2>Now, let's help you get started</h2>
-                <div class="mx_HomePage_default_buttons">
-                    <div class="mx_AccessibleButton mx_HomePage_button_sendDm" role="button" tabindex="0">
-                        <svg viewBox="0 0 24 24"></svg>Send a Direct Message
-                    </div>
-                </div>
-            </div>
-        </main>
-    `;
-    document.body.append(container);
-    return container;
-}
 
 describe("Home page colors", () => {
     beforeAll(() => {
@@ -276,8 +262,7 @@ describe("Home page colors", () => {
         stylesheet.textContent = `
             @layer compound-tokens, shared-components, app-web;
             @layer compound-tokens {
-                ${compoundBase} ${compoundSemantic}
-                ${compoundLightTheme} ${compoundLightSemantic} ${compoundDarkTheme} ${compoundDarkSemantic}
+                ${COMPOUND_TOKENS}
             }
             @layer shared-components { ${telementTokens} }
             @layer app-web { ${themed} }

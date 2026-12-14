@@ -30,8 +30,6 @@ export type FloatingDateViewModel = ViewModel<FloatingDateViewSnapshot>;
 export interface FloatingDateViewProps {
     /** The view model of the pill. */
     vm: FloatingDateViewModel;
-    /** Extra class name for the pill's container. */
-    className?: string;
 }
 
 /**
@@ -39,11 +37,11 @@ export interface FloatingDateViewProps {
  * the first message in view. It fades out when hidden. It is only a reminder of the date, so screen readers, which read
  * the timeline's own separators, and the pointer pass it by.
  */
-export function FloatingDateView({ vm, className }: Readonly<FloatingDateViewProps>): JSX.Element {
+export function FloatingDateView({ vm }: Readonly<FloatingDateViewProps>): JSX.Element {
     const { label, visible, endInset } = useViewModel(vm);
     return (
         <div
-            className={classNames(styles.floatingDate, className, { [styles.visible]: visible })}
+            className={classNames(styles.floatingDate, { [styles.visible]: visible })}
             style={{ insetInlineEnd: endInset }}
             aria-hidden={true}
             data-testid="floating-date"

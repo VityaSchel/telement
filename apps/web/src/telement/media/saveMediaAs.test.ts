@@ -85,7 +85,7 @@ describe("saveMediaAs", () => {
 
     it("shows nothing when the user cancels", async () => {
         const createDialog = vi.spyOn(Modal, "createDialog");
-        vi.mocked(saveFileAs).mockResolvedValue(false);
+        vi.mocked(saveFileAs).mockResolvedValue(undefined);
 
         await saveAs("video.mp4", () => Promise.resolve(new Blob()));
 

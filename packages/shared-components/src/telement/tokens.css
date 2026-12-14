@@ -11,7 +11,6 @@ Please see LICENSE files in the repository root for full details.
  * The derived tokens resolve here, so a container that changes a leaf token locally writes its own calc().
  */
 :root {
-    --tl-radius-none: 0;
     --tl-radius-inline: var(--cpd-space-1x);
     --tl-radius-row: var(--cpd-space-2x);
     --tl-radius-bubble: var(--cpd-space-3x);
@@ -20,6 +19,9 @@ Please see LICENSE files in the repository root for full details.
     --tl-inset-menu: var(--cpd-space-1x);
     --tl-inset-surface: var(--cpd-space-4x);
     --tl-control-size: var(--cpd-space-9x);
+    /* An unread counter's padding around its digits' cap height, a whole pixel, making it 20px tall at the default
+       font size. Unregistered, so that 1cap is each counter's own where it is used. */
+    --tl-counter-inset: round(calc((1.25rem - 1cap) / 2), 1px);
 
     /* Menus: 32px rows, a label 10px after its icon, and separators 2px from the rows, Telegram's proportions */
     --tl-menu-row-size: var(--cpd-space-8x);
@@ -28,6 +30,11 @@ Please see LICENSE files in the repository root for full details.
 
     --tl-radius-menu: calc(var(--tl-radius-row) + var(--tl-inset-menu));
     --tl-radius-surface: calc(var(--tl-radius-row) + var(--tl-inset-surface));
+    /* A sticker sheet's corners, concentric with its 36px buttons inset 8px at the top and its 36px pill inset 16px at
+       the bottom */
+    --tl-radius-sheet: calc(var(--tl-control-size) / 2 + var(--cpd-space-2x))
+        calc(var(--tl-control-size) / 2 + var(--cpd-space-2x)) calc(var(--tl-control-size) / 2 + var(--cpd-space-4x))
+        calc(var(--tl-control-size) / 2 + var(--cpd-space-4x));
 }
 
 /*
@@ -240,12 +247,8 @@ Please see LICENSE files in the repository root for full details.
 }
 
 /*
- * One hover fill and one pressed fill for rows, menu items and tabs, as strong as the room list's. Compound's secondary
- * hover is a step fainter than its tertiary one, which the room list, the settings tabs and the space bar are filled
- * with, so the secondary hover and pressed fills take the next steps of Compound's translucent gray: about 1.12:1 and
- * 1.3:1 on the page in every theme. Icon buttons and chips are filled a step deeper when pressed than when hovered
- * (bg-subtle-primary); Compound has no token for that step. Your reactions' chips and other people's take a deeper
- * accent when hovered and pressed, as the accent fills do.
+ * One hover and one pressed fill for rows, menu items and tabs, as strong as the room list's; icon buttons and chips
+ * press a step deeper, and reaction chips take deeper accents.
  */
 :root,
 [class*="cpd-theme-"] {
@@ -257,13 +260,8 @@ Please see LICENSE files in the repository root for full details.
 }
 
 /*
- * Your own bubbles, filled like Telegram for macOS's day and night themes: the accent in light themes and the night
- * theme's muted blue, the dark selection plate, in dark ones, both with white text, 4.1:1 and 5.7:1. High contrast
- * themes take a deeper blue, where white is at least 7:1, as it is on their text selection. A selected bubble, jumped
- * to or right-clicked, takes Telegram's highlighted fill. What the bubble holds is white, secondary text and icons are
- * Telegram's #effaff at 80% (opaque in high contrast), and fills and lines in it are translucent white, so they read
- * on the plain and the highlighted bubble alike. A fill is one step lighter than the bubble, as a gray fill is one step
- * from the page, so the darker bubbles take less white.
+ * Own bubbles as in Telegram: the accent in light themes, the dark selection blue in dark ones, deeper in high contrast
+ * (white at least 7:1). Fills and lines in them are translucent white, so they read on the highlighted bubble too.
  */
 :root,
 [class*="cpd-theme-"] {
@@ -313,14 +311,7 @@ Please see LICENSE files in the repository root for full details.
     }
 }
 
-/*
- * The band of a message being acted on, a tint of the accent as Telegram's message selection is: while its right-click
- * menu is open, as the timeline jumps to it (where the band fades), and while the keyboard is on it. A gray band would
- * barely be apart from other people's gray bubbles, so this one is a hue away from them: about 1.3:1 on the page in
- * light themes and 1.25:1 in dark ones, more than the room list's hover, with your own bubble, at rest or highlighted,
- * 3:1 on it or as clear as on a gray band a step darker than other people's bubbles. Light themes take the step 60% of
- * the way from accent 400 to 500, dark ones 40% from 300 to 400.
- */
+/* The band of a message being acted on: an accent tint, so it stands apart from other people's gray bubbles. */
 :root,
 [class*="cpd-theme-"] {
     --tl-color-bg-message-selected: color-mix(in srgb, var(--tl-accent-400) 40%, var(--tl-accent-500));
@@ -337,14 +328,7 @@ Please see LICENSE files in the repository root for full details.
     }
 }
 
-/*
- * Voice, audio and file messages, as in Telegram: the play button and a file's or link's icon square are filled with
- * the accent and hold a white glyph, and the played part of a voice message's waveform or an audio's seek bar is a
- * line in the accent. The icon square has no edge on the accent. Your own bubbles point these at their translucent
- * white fill and edge, white and secondary white (EventTileView.module.css), so they keep showing on the bubble's blue.
- * The play button has its own pair, as your own bubbles draw it as Telegram does: a white circle with the bubble's blue
- * as its glyph. Hovered and pressed, it takes the accent's deeper fills, and a translucent white in your own bubbles.
- */
+/* Play buttons and file icons: accent fills with white glyphs; own bubbles repoint these (EventTileView.module.css). */
 :root,
 [class*="cpd-theme-"] {
     --tl-color-bg-media-icon: var(--cpd-color-bg-accent-rest);
@@ -357,23 +341,19 @@ Please see LICENSE files in the repository root for full details.
     --tl-color-media-played: var(--cpd-color-icon-accent-primary);
 }
 
+/* Badges and buttons over pictures and videos: a dark backing with white on it, fixed so they read over any picture */
+:root,
+[class*="cpd-theme-"] {
+    --tl-color-bg-media-overlay: rgb(0 0 0 / 55%);
+    --tl-color-bg-media-overlay-hovered: rgb(0 0 0 / 65%);
+    --tl-color-bg-media-overlay-pressed: rgb(0 0 0 / 75%);
+    --tl-color-on-media-overlay: #ffffff;
+}
+
 /*
- * Floating surfaces: menus, pickers, autocomplete, dropdowns and dialogs. Shadows barely show on near-black, so in dark
- * themes they are one gray step lighter than the page, Compound's raised canvas, and the fills and separators inside
- * them one step further, so that hovered, selected and disabled rows, fields and separators still show. Light themes
- * keep the page's colors. These name Compound's grays rather than its color roles, because a floating surface points
- * those roles at these tokens.
- *
- * A menu's destructive items have a red hover and pressed fill as strong as the gray ones: Compound's lightest reds in
- * light themes, whose first step barely shows on white (1.06:1), and a translucent red over the raised gray in dark
- * ones, where Compound's dark reds are opaque maroon blocks.
- *
- * The raised gray is also the incoming bubble's, so a menu over a bubble would only have its border to set it apart:
- * in dark themes the menus' shadow is much darker than in light ones. A dialog's Glass frame rises with the dialog, so
- * that it stays lighter than the dialog's body and still reads as a frame.
- *
- * The filter is the same shadow for surfaces that cast one together, such as the quick reactions and the message menu
- * below them. drop-shadow() takes its blur as a standard deviation, which is half of box-shadow's blur radius.
+ * Menus, pickers, dropdowns and dialogs. Shadows barely show on near-black, so dark themes raise them a gray step, and
+ * their fills and separators one more. These name Compound's grays, not its roles, as a floating surface points those
+ * roles at these tokens. drop-shadow()'s blur is half box-shadow's.
  */
 :root,
 [class*="cpd-theme-"] {
@@ -460,12 +440,7 @@ Please see LICENSE files in the repository root for full details.
     }
 }
 
-/*
- * Secondary text on a settings row's fills, at 4.5:1. On the hover fill, which the row also has while the keyboard is on
- * it, only the dark theme's text is a step deeper, as its dialogs are raised a gray step and their fills with them. On
- * the pressed fill, which the row keeps while its menu is open, it is a step deeper in light themes, as on the band of
- * a message being acted on, and two in dark ones.
- */
+/* Secondary text on a settings row's hover and pressed fills, kept at 4.5:1. */
 :root,
 [class*="cpd-theme-"] {
     --tl-color-text-secondary-on-hovered: var(--cpd-color-gray-900);
@@ -489,11 +464,7 @@ Please see LICENSE files in the repository root for full details.
 }
 
 /*
- * Switches are drawn as Telegram's (_CompoundOverrides.pcss, _ToggleSwitch.pcss): when off, the track is filled with
- * the separator gray of the surface the switch is on rather than outlined, and the knob is white with a soft shadow, as
- * when on. That gray is under 3:1 against the page, as in Telegram, so high contrast themes fill the track with
- * Compound's outline color instead, 3:1 or more against the page and the settings cards. Elsewhere the track's color is
- * left to the surface, as dialogs and menus raise their separator (floatingSurface in _common.pcss).
+ * Off switches fill the track with the surface's separator gray; high contrast uses Compound's outline color for 3:1.
  */
 :root,
 [class*="cpd-theme-"] {
@@ -521,12 +492,8 @@ Please see LICENSE files in the repository root for full details.
 }
 
 /*
- * Chat wallpapers (ChatWallpaperView): over a colored wallpaper, the timeline's dates, informational rows and typing
- * notice sit on frosted pills, the page's color made translucent over a blur of the wallpaper, as Telegram's service
- * messages do, and other people's bubbles are white in light themes. Text on a pill is the primary text color, and its
- * times take a step deeper gray than secondary text (a step lighter in dark themes), which keeps them at 4.5:1 or more
- * where the pill is over the wallpaper's darkest color (its brightest in dark themes). With Reduce transparency the pills
- * are opaque: the page's color, and the raised gray in dark themes, where the page's color is the wallpaper's own.
+ * Frosted pills over chat wallpapers (ChatWallpaperView), opaque with Reduce transparency; their times take a stronger
+ * gray than secondary text, to stay 4.5:1 over the wallpaper.
  */
 :root,
 [class*="cpd-theme-"] {

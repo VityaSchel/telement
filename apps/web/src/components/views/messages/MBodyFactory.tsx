@@ -53,7 +53,7 @@ export function FileBodyFactory(props: FileBodyProps): JSX.Element {
     return <PreviewFileBody mediaEventHelper={props.mediaEventHelper} mxEvent={props.mxEvent} />;
 }
 
-/// the old look for files, still used for images, videos, audio, voice messages
+/// the old look for files, still used for images and audio
 function LegacyFileBody({ mxEvent, mediaEventHelper, forExport }: FileBodyProps): JSX.Element {
     const vm = useCreateAutoDisposedViewModel(
         () =>

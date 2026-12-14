@@ -18,31 +18,30 @@ import { _t } from "../../../languageHandler";
 import { type TimelineRenderingType } from "../../../contexts/RoomContext";
 import {
     addStickerPack,
-    confirmPackDeletion,
-    confirmPackSharing,
+    moveLegacyPack,
+    removeStickerPack,
+    sharePack,
+    stopSharingPack,
+} from "../../../telement/stickers/stickerPackActions";
+import { confirmPackDeletion } from "../../../telement/stickers/confirmPackDeletion";
+import { confirmPackSharing } from "../../../telement/stickers/confirmPackSharing";
+import {
     type ImagePack,
     ImagePackSource,
     ImagePackStore,
     ImagePackStoreEvent,
-    isFavoriteSticker,
-    loadPackSnapshot,
-    moveLegacyPack,
-    type PackLink,
-    PackTooLargeError,
-    readStickerEmoji,
-    removeStickerPack,
-    sendSticker,
-    sharePack,
-    showStickerToast,
-    stickerAnimation,
-    type StickerEntry,
-    stickerEntry,
     type StickerPackLookup,
     StickerPackStatus,
-    stopSharingPack,
-    toggleFavoriteSticker,
-    watchStickerAnimation,
-} from "../../../telement/stickers";
+} from "../../../telement/stickers/ImagePackStore";
+import { isFavoriteSticker, type StickerEntry, stickerEntry } from "../../../telement/stickers/stickerCollections";
+import { loadPackSnapshot } from "../../../telement/stickers/packSnapshot";
+import { type PackLink } from "../../../telement/stickers/packLink";
+import { PackTooLargeError } from "../../../telement/stickers/ImagePackWriter";
+import { readStickerEmoji } from "../../../telement/stickers/stickerEmoji";
+import { sendSticker } from "../../../telement/stickers/sendSticker";
+import { toggleFavoriteSticker } from "../../../telement/stickers/toggleFavoriteSticker";
+import { showShortToast } from "../../../telement/toast/showShortToast";
+import { animationMode, watchAnimationMode } from "../../../telement/media/animationMode";
 import { openPackEditor } from "../../../telement/stickers/openPackEditor";
 import { stickerItem } from "./stickerItem";
 
@@ -78,32 +77,29 @@ export interface StickerPackSheetViewModelProps {
     onFinished: () => void;
 }
 
-/** A pack is followed by where it is, so that the sheet shows it as it changes. */
-interface PackWhereabouts {
+/** Where the sheet's pack is, to follow its changes. */
+interface SheetPackLocation {
     legacy: boolean;
     roomId?: string;
     stateKey?: string;
 }
 
-function locationOf(pack: ImagePack): PackWhereabouts {
+function locationOf(pack: ImagePack): SheetPackLocation {
     return { legacy: pack.source === ImagePackSource.Legacy, roomId: pack.roomId, stateKey: pack.stateKey };
 }
 
 /**
- * View model of a sticker pack's preview sheet, opened from a sticker in a chat, a link to a shared pack, or the
- * Stickers tab. It shows the pack the sticker came from when Telement can read it, or a shared pack from its snapshot
- * without joining its room, with what the user can do with it as its status says (add a copy, remove it, edit, share
- * or delete a pack they made, move the legacy pack), and else the sticker alone with why. It follows the pack's
- * changes, and sends a sticker clicked to the chat it was opened from.
+ * View model of a sticker pack's preview sheet: a pack, read directly or from a shared pack's snapshot, with what its
+ * status lets the user do, else a sticker alone with why its pack can't be shown. It follows the pack's changes and
+ * sends a clicked sticker to the chat it was opened from.
  */
 export class StickerPackSheetViewModel
     extends BaseViewModel<StickerPackSheetViewSnapshot, StickerPackSheetViewModelProps>
     implements StickerPackSheetViewModelInterface
 {
     private readonly store: ImagePackStore;
-    private location?: PackWhereabouts;
+    private location?: SheetPackLocation;
     private pack?: ImagePack;
-    private busy = false;
     /** Whether the pack's snapshot is being loaded, or failed to load. */
     private snapshotState?: "loading" | "failed";
 
@@ -118,7 +114,7 @@ export class StickerPackSheetViewModel
             canStopSharing: false,
             canSend: !!props.sendTo,
             busy: false,
-            animation: stickerAnimation(),
+            animation: animationMode("Stickers.loopAnimated"),
         });
         this.store = ImagePackStore.of(props.client);
         const { target } = props;
@@ -129,7 +125,11 @@ export class StickerPackSheetViewModel
         this.loadSnapshot();
 
         this.disposables.trackListener(this.store, ImagePackStoreEvent.Update, this.update);
-        this.disposables.track(watchStickerAnimation(() => this.snapshot.merge({ animation: stickerAnimation() })));
+        this.disposables.track(
+            watchAnimationMode("Stickers.loopAnimated", () =>
+                this.snapshot.merge({ animation: animationMode("Stickers.loopAnimated") }),
+            ),
+        );
     }
 
     private currentPack(): ImagePack | undefined {
@@ -237,7 +237,6 @@ export class StickerPackSheetViewModel
             canShare: created && !shared,
             canCopyLink: this.store.getPackLink(pack) !== undefined,
             canStopSharing: created && shared,
-            busy: this.busy,
             loading: false,
         });
     }
@@ -245,17 +244,22 @@ export class StickerPackSheetViewModel
     private showSticker(): void {
         const { client, target } = this.props;
         if ("pack" in target) return;
-        const sharing = { canShare: false, canCopyLink: false, canStopSharing: false, loading: false };
+        const noPack = {
+            action: undefined,
+            note: undefined,
+            canEdit: false,
+            canDelete: false,
+            canShare: false,
+            canCopyLink: false,
+            canStopSharing: false,
+            loading: false,
+        };
         if ("link" in target) {
             this.snapshot.merge({
                 title: _t("telement|stickers|sticker_pack"),
                 stickers: [],
                 single: { emoji: "", explanation: _t("telement|stickers|pack_link_failed") },
-                action: undefined,
-                note: undefined,
-                canEdit: false,
-                canDelete: false,
-                ...sharing,
+                ...noPack,
             });
             return;
         }
@@ -276,11 +280,7 @@ export class StickerPackSheetViewModel
                 favorite: isFavoriteSticker(client, sticker.url),
                 link: lookup.kind === "link" ? lookup.url : undefined,
             },
-            action: undefined,
-            note: undefined,
-            canEdit: false,
-            canDelete: false,
-            ...sharing,
+            ...noPack,
         });
     }
 
@@ -319,18 +319,16 @@ export class StickerPackSheetViewModel
         failed: (e: unknown) => string,
         { close = true } = {},
     ): Promise<void> {
-        if (this.busy) return;
-        this.busy = true;
+        if (this.getSnapshot().busy) return;
         this.snapshot.merge({ busy: true });
         try {
             await work();
-            showStickerToast(done);
+            showShortToast(done);
             if (close) this.close();
         } catch (e) {
             logger.error("Failed to change the sticker packs", e);
-            showStickerToast(failed(e));
+            showShortToast(failed(e));
         } finally {
-            this.busy = false;
             if (!this.isDisposed) this.snapshot.merge({ busy: false });
         }
     }
@@ -361,7 +359,7 @@ export class StickerPackSheetViewModel
                 break;
             case "move":
                 void this.act(
-                    () => moveLegacyPack(client, pack, _t("telement|stickers|legacy_pack_copy_name")),
+                    () => moveLegacyPack(client, pack),
                     _t("telement|stickers|legacy_pack_moved"),
                     () => _t("telement|stickers|legacy_pack_move_failed"),
                 );
@@ -419,7 +417,7 @@ export class StickerPackSheetViewModel
         const link = this.pack && this.store.getPackLink(this.pack);
         if (!link) return;
         void copyPlainTextToClipboard(link).then((copied) => {
-            if (copied) showStickerToast(_t("share|link_copied"));
+            if (copied) showShortToast(_t("share|link_copied"));
         });
     };
 

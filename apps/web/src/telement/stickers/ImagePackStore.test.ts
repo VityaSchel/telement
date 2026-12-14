@@ -138,11 +138,10 @@ describe("ImagePackStore", () => {
             expect(names(store.getStickerPacks())).toEqual(["Gamma", "Beta", "Alpha", "Delta"]);
         });
 
-        it("tells of enabling and disabling, and of each update with a new version", () => {
+        it("tells of enabling and disabling", () => {
             roomWithPacks("!a:example.org", { cats: stickerPack("Cats", "cat") });
             const onUpdate = vi.fn();
             store.on(ImagePackStoreEvent.Update, onUpdate);
-            const version = store.version;
 
             enable({ "!a:example.org": ["cats"] });
             expect(names(store.getStickerPacks())).toEqual(["Cats"]);
@@ -150,7 +149,6 @@ describe("ImagePackStore", () => {
             expect(store.getStickerPacks()).toEqual([]);
 
             expect(onUpdate).toHaveBeenCalledTimes(2);
-            expect(store.version).toBe(version + 2);
             expect(store.isPackEnabled("!a:example.org", "cats")).toBe(false);
         });
 
@@ -280,6 +278,7 @@ describe("ImagePackStore", () => {
             updateRoomState(test, withPacks, [
                 stateEvent(withPacks.roomId, EventType.RoomName, "", { name: "Pets 2" }),
             ]);
+            test.client.emit(RoomEvent.Name, withPacks);
             expect(onUpdate).toHaveBeenCalledTimes(1);
             expect(names(store.getStickerPacks(withPacks.roomId))).toEqual(["Pets 2"]);
         });
@@ -631,18 +630,21 @@ describe("ImagePackStore", () => {
             );
         });
 
-        it("links to no shared pack without a snapshot, and to no pack that isn't shared", () => {
+        it("links to no shared pack without a snapshot", () => {
             publicRoom("knock");
-            expect(store.isPackShared(store.getPack("!public:example.org", "cats")!)).toBe(true);
-            expect(store.getPackLink(store.getPack("!public:example.org", "cats")!)).toBeUndefined();
+            const pack = store.getPack("!public:example.org", "cats")!;
 
-            store.destroy();
-            store = ImagePackStore.of(test.client);
+            expect(store.isPackShared(pack)).toBe(true);
+            expect(store.getPackLink(pack)).toBeUndefined();
+        });
+
+        it("tells a pack in an invite-only room as not shared", () => {
             publicRoom("invite", {
                 ...sharedPack,
                 pack: { "dev.hloth.telement.snapshot": { url: SNAPSHOT, via: [] } },
             });
             const pack = store.getPack("!public:example.org", "cats")!;
+
             expect(store.isPackShared(pack)).toBe(false);
             expect(store.getPackLink(pack)).toBeUndefined();
         });

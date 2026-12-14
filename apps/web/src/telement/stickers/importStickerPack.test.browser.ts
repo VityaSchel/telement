@@ -5,19 +5,12 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 
-import type {
-    planStickerPackImport as planStickerPackImportType,
-    uploadImportedSticker as uploadImportedStickerType,
-} from "./importStickerPack";
-import type { parseStickerZip as parseStickerZipType } from "./parseStickerZip";
+import { planStickerPackImport, uploadImportedSticker } from "./importStickerPack";
+import { parseStickerZip } from "./parseStickerZip";
 import { fakeWebp, manifestSticker, telegramManifest, telegramStickersZip } from "./__mocks__/telegramStickersZip";
-
-let planStickerPackImport: typeof planStickerPackImportType;
-let uploadImportedSticker: typeof uploadImportedStickerType;
-let parseStickerZip: typeof parseStickerZipType;
 
 /**
  * A zip made by the telegram-stickers-zip bot's own code: a still 100×100 icon, still 512×512 (😀) and 512×384 (👍)
@@ -60,13 +53,6 @@ function uploadingClient(): { client: MatrixClient; uploaded: (url: string) => B
 }
 
 describe("importing a Telegram sticker zip", () => {
-    beforeAll(async () => {
-        // The emoji dependency reads Node's `process`, which the browser lacks
-        Object.assign(globalThis, { process: { env: {} } });
-        ({ planStickerPackImport, uploadImportedSticker } = await import("./importStickerPack"));
-        ({ parseStickerZip } = await import("./parseStickerZip"));
-    });
-
     it("imports a zip the bot made: still and video stickers as they are, animated ones converted", async () => {
         const { client, uploaded } = uploadingClient();
         const parsed = await parseStickerZip(await botFixture());

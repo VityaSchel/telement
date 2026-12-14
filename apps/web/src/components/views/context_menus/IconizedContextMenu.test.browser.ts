@@ -7,39 +7,46 @@ Please see LICENSE files in the repository root for full details.
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import compoundTokens from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
 import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
 import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
 import compoundLightSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-semantic.css?raw";
+import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 import sharedComponentsStyles from "@element-hq/web-shared-components/dist/element-web-shared-components.css?raw";
 
 import contextualMenuStyles from "../../../../res/css/structures/_ContextualMenu.pcss?raw";
 import iconizedContextMenuStyles from "../../../../res/css/views/context_menus/_IconizedContextMenu.pcss?raw";
 import spacePanelStyles from "../../../../res/css/structures/_SpacePanel.pcss?raw";
+import { IconizedContextMenuRadio } from "./IconizedContextMenu";
 
 let stylesheet: HTMLStyleElement;
 
 const ICON = `<svg viewBox="0 0 24 24"><rect width="24" height="24" /></svg>`;
 
-function option(id: string, label: string, selectable = false): string {
-    // Compound's 20px radio, which marks a selectable option where its icon would be
-    const lead = selectable
-        ? `<input type="radio" class="mx_IconizedContextMenu_selection" id="${id}-radio" style="inline-size: 20px; block-size: 20px; margin: 0" checked>`
-        : ICON;
-    return `<li class="mx_IconizedContextMenu_item" role="menuitem" tabindex="-1" id="${id}">${lead}<span class="mx_IconizedContextMenu_label">${label}</span></li>`;
+function option(id: string, label: string): string {
+    return `<li class="mx_IconizedContextMenu_item" role="menuitem" tabindex="-1" id="${id}">${ICON}<span class="mx_IconizedContextMenu_label">${label}</span></li>`;
 }
 
-/** The DOM of the message menu, as MessageContextMenu renders it, with two lists of options. */
-function render(compact: boolean): void {
+/** A selectable option, its radio checked, as IconizedContextMenuRadio renders it. */
+function radioOption(id: string, label: string): string {
+    return renderToStaticMarkup(
+        createElement(IconizedContextMenuRadio, { id, label, active: true, onClick: () => {} }),
+    );
+}
+
+/** A menu with two lists of options, the second holding a selectable one. */
+function render(): void {
     document.body.innerHTML = `
         <div class="mx_ContextualMenu" id="menu" style="position: static">
-            <ul role="none" class="mx_IconizedContextMenu mx_MessageContextMenu${compact ? " mx_IconizedContextMenu_compact" : ""}">
+            <ul role="none" class="mx_IconizedContextMenu mx_MessageContextMenu">
                 <div class="mx_IconizedContextMenu_optionList">
                     ${option("copy", "Copy")}
                     ${option("quote", "Quote")}
                 </div>
                 <div class="mx_IconizedContextMenu_optionList" id="secondList">
-                    ${option("reply", "Reply", true)}
+                    ${radioOption("reply", "Reply")}
                 </div>
             </ul>
         </div>
@@ -50,7 +57,7 @@ function render(compact: boolean): void {
 function renderSpaceMenu(): void {
     document.body.innerHTML = `
         <div class="mx_ContextualMenu" id="menu" style="position: static">
-            <ul role="none" class="mx_IconizedContextMenu mx_SpacePanel_contextMenu mx_IconizedContextMenu_compact">
+            <ul role="none" class="mx_IconizedContextMenu mx_SpacePanel_contextMenu">
                 <div class="mx_SpacePanel_contextMenu_header" id="header">My space</div>
                 <div class="mx_IconizedContextMenu_optionList" id="options">
                     ${option("home", "Space home")}
@@ -64,7 +71,7 @@ function renderSpaceMenu(): void {
 function renderSpaceMenuWithAddGroup(): void {
     document.body.innerHTML = `
         <div class="mx_ContextualMenu" id="menu" style="position: static">
-            <ul role="none" class="mx_IconizedContextMenu mx_SpacePanel_contextMenu mx_IconizedContextMenu_compact">
+            <ul role="none" class="mx_IconizedContextMenu mx_SpacePanel_contextMenu">
                 <div class="mx_SpacePanel_contextMenu_header">My space</div>
                 <div class="mx_IconizedContextMenu_optionList">
                     ${option("home", "Space home")}
@@ -80,33 +87,25 @@ function renderSpaceMenuWithAddGroup(): void {
     `;
 }
 
-/** The color a token resolves to. */
-function tokenColor(token: string): string {
-    const probe = document.createElement("span");
-    probe.style.color = `var(${token})`;
-    document.body.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
-}
-
 function rectOf(id: string): DOMRect {
     return document.getElementById(id)!.getBoundingClientRect();
 }
 
 describe("IconizedContextMenu", () => {
-    beforeAll(() => {
+    beforeAll(async () => {
         stylesheet = document.createElement("style");
-        // The browser does the nesting. The SCSS variables only set colours, which these tests don't look at, but a
-        // border needs a valid colour to be drawn.
+        // The browser does the nesting and drops the SCSS variables. Compound's primitives apply only inside a theme
+        // class, which this DOM lacks, so the overrides give the borders a color, without which they aren't drawn, and
+        // fix the colors the tests compare.
         stylesheet.textContent = `
             ${compoundTokens} ${compoundSemantic} ${compoundLightTheme} ${compoundLightSemantic}
+            ${compoundStyles}
             ${sharedComponentsStyles}
             :root {
                 --cpd-color-border-interactive-secondary: gray;
                 --cpd-color-separator-primary: gray;
                 --cpd-color-border-focused: blue;
-                --cpd-color-text-primary: black;
+                --cpd-color-text-secondary: rgb(100, 100, 100);
                 --cpd-color-text-critical-primary: rgb(200, 0, 0);
                 --cpd-color-icon-critical-primary: rgb(200, 0, 0);
                 /* The menus' red hover (telement/tokens.css), which the menu points Compound's critical fill at */
@@ -129,7 +128,7 @@ describe("IconizedContextMenu", () => {
     });
 
     it("insets the items by 4px from the menu's edge, its 1px border included", () => {
-        render(true);
+        render();
         const menu = rectOf("menu");
 
         expect(rectOf("copy").top - menu.top).toBe(4);
@@ -139,7 +138,7 @@ describe("IconizedContextMenu", () => {
     });
 
     it("rounds the menu with an item highlight's radius plus that inset, so the corners are concentric", () => {
-        render(true);
+        render();
 
         expect(getComputedStyle(document.getElementById("menu")!).borderRadius).toBe("12px");
         for (const id of ["copy", "quote", "reply"]) {
@@ -148,7 +147,7 @@ describe("IconizedContextMenu", () => {
     });
 
     it("keeps the item highlights 2px from the separator between the lists", () => {
-        render(true);
+        render();
         const separator = document.getElementById("secondList")!;
 
         expect(getComputedStyle(separator).borderTopWidth).toBe("1px");
@@ -156,8 +155,8 @@ describe("IconizedContextMenu", () => {
         expect(rectOf("reply").top - rectOf("secondList").top).toBe(2 + 1);
     });
 
-    it("gives the compact items the room menus' size: 32px rows, their 16px icons centered and 12px from the start", () => {
-        render(true);
+    it("gives the items the room menus' size: 32px rows, their 16px icons centered and 12px from the start", () => {
+        render();
         const item = rectOf("copy");
         const icon = document.querySelector("#copy svg")!.getBoundingClientRect();
         const label = document.querySelector("#copy .mx_IconizedContextMenu_label")!.getBoundingClientRect();
@@ -176,16 +175,16 @@ describe("IconizedContextMenu", () => {
         expect(label.top + label.height / 2).toBe(item.top + item.height / 2);
     });
 
-    it.each([true, false])("puts what the items hold 16px from the menu's edge, compact: %s", (compact) => {
-        render(compact);
+    it("puts what the items hold 16px from the menu's edge", () => {
+        render();
         const menu = rectOf("menu");
 
         expect(document.querySelector("#copy svg")!.getBoundingClientRect().left - menu.left).toBe(16);
     });
 
     it("puts the radio of a selectable option where an icon would be, 10px before its label", () => {
-        render(true);
-        const radio = rectOf("reply-radio");
+        render();
+        const radio = document.querySelector("#reply .mx_IconizedContextMenu_selection")!.getBoundingClientRect();
         const labelElement = document.querySelector("#reply .mx_IconizedContextMenu_label")!;
         const label = labelElement.getBoundingClientRect();
 
@@ -197,7 +196,7 @@ describe("IconizedContextMenu", () => {
     });
 
     it("paints destructive items red, with a red highlight", async () => {
-        render(true);
+        render();
         const reply = document.getElementById("reply")!;
         reply.classList.add("mx_IconizedContextMenu_option_red");
         await userEvent.hover(reply);
@@ -207,7 +206,7 @@ describe("IconizedContextMenu", () => {
     });
 
     it("shows a disabled item in Compound's disabled color instead of fading it", () => {
-        render(true);
+        render();
         const copy = document.getElementById("copy")!;
         copy.classList.add("mx_AccessibleButton_disabled");
 
@@ -216,7 +215,7 @@ describe("IconizedContextMenu", () => {
     });
 
     it("draws the keyboard focus ring inside the item's highlight, clear of the menu's border", async () => {
-        render(true);
+        render();
         const item = document.getElementById("quote")!;
         // Focus moved after a key press, as the menu's arrow keys move it, matches :focus-visible
         await userEvent.keyboard("{Shift}");
@@ -262,7 +261,7 @@ describe("IconizedContextMenu", () => {
         // Compound's menu title text: 13px semibold in the secondary color, centered on its row
         expect(style.fontSize).toBe("13px");
         expect(style.fontWeight).toBe("600");
-        expect(style.color).toBe(tokenColor("--cpd-color-text-secondary"));
+        expect(style.color).toBe("rgb(100, 100, 100)");
         expect(text.getBoundingClientRect().left - menu.left).toBe(16);
         const textBox = text.getBoundingClientRect();
         // Within a pixel: the text's box follows the fallback font's metrics, which aren't symmetric

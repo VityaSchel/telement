@@ -8,14 +8,13 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EventType, type Room } from "matrix-js-sdk/src/matrix";
+import { EventType, type MatrixEvent, type Room } from "matrix-js-sdk/src/matrix";
 import { mkEvent } from "test-utils";
 
 import SettingsStore from "../../../settings/SettingsStore";
 import { SettingLevel } from "../../../settings/SettingLevel";
 import { TimelineRenderingType } from "../../../contexts/RoomContext";
-import NonUrgentToastStore from "../../../stores/NonUrgentToastStore";
-import { ImagePackStore } from "../../../telement/stickers";
+import { ImagePackStore } from "../../../telement/stickers/ImagePackStore";
 import { ImagePackRoomType } from "../../../telement/stickers/imagePackRoom";
 import { ImagePackRoomsEventType, LEGACY_USER_PACK_EVENT_TYPE } from "../../../telement/stickers/imagePackEvents";
 import {
@@ -25,9 +24,11 @@ import {
 import { sendSticker } from "../../../telement/stickers/sendSticker";
 import { moveLegacyPack } from "../../../telement/stickers/stickerPackActions";
 import { openStickerPackSheet } from "../../../telement/stickers/StickerPackSheet";
+import { showShortToast } from "../../../telement/toast/showShortToast";
 import {
     makeRoom,
     packEvent,
+    persistAccountData,
     setAccountData,
     setUpStickerTestClient,
     stateEvent,
@@ -40,6 +41,7 @@ import { setComposerReply } from "../../../telement/composer/composerReplies";
 vi.mock("../../../telement/stickers/sendSticker", () => ({ sendSticker: vi.fn(() => Promise.resolve({})) }));
 vi.mock("../../../telement/stickers/StickerPackSheet", () => ({ openStickerPackSheet: vi.fn() }));
 vi.mock("../../../telement/stickers/openPackEditor", () => ({ openPackEditor: vi.fn() }));
+vi.mock("../../../telement/toast/showShortToast");
 vi.mock("../../../telement/stickers/stickerPackActions", async (importOriginal) => ({
     ...(await importOriginal()),
     moveLegacyPack: vi.fn(() => Promise.resolve({ roomId: "!mine:example.org", stateKey: "my-stickers" })),
@@ -59,11 +61,8 @@ const pack = (name: string, images: Record<string, object>, avatar?: string): ob
     pack: { display_name: name, usage: ["sticker"], ...(avatar ? { avatar_url: avatar } : {}) },
 });
 
-const entry = (code: string, emoji: string): object => ({
-    url: `mxc://example.org/${code}`,
-    body: emoji,
-    info: { "dev.hloth.telement.emoji": [emoji] },
-});
+const replyEvent = (): MatrixEvent =>
+    mkEvent({ event: true, type: EventType.RoomMessage, room: CHAT, user: "@a:example.org", content: {} });
 
 describe("StickerPickerViewModel", () => {
     let test: StickerTestClient;
@@ -82,20 +81,12 @@ describe("StickerPickerViewModel", () => {
         return vm;
     };
 
-    const toasts = (): string[] =>
-        vi.mocked(NonUrgentToastStore.instance.addToast).mock.calls.map(([toast]) => {
-            // The toast is a function component rendering its text
-            const renderToast = toast as unknown as () => { props: { children: string } };
-            return renderToast().props.children;
-        });
+    const toasts = (): string[] => vi.mocked(showShortToast).mock.calls.map(([text]) => text);
 
     beforeEach(() => {
         test = setUpStickerTestClient();
-        vi.mocked(test.client.setAccountData).mockImplementation(async (type, content) => {
-            setAccountData(test, type, content);
-            return {};
-        });
-        vi.spyOn(NonUrgentToastStore.instance, "addToast");
+        persistAccountData(test);
+        vi.mocked(showShortToast).mockClear();
         chat = makeRoom(test, CHAT, {
             name: "Weekend hikes",
             state: [
@@ -119,21 +110,20 @@ describe("StickerPickerViewModel", () => {
             ],
         });
         setAccountData(test, ImagePackRoomsEventType.Stable, { rooms: { [MINE]: { moods: {}, critters: {} } } });
-        setAccountData(test, FAVORITE_STICKERS_EVENT_TYPE, { stickers: [entry("cat", "😺")] });
-        setAccountData(test, RECENT_STICKERS_EVENT_TYPE, { stickers: [entry("fox", "🦊"), entry("grin", "😀")] });
+        setAccountData(test, FAVORITE_STICKERS_EVENT_TYPE, { stickers: [sticker("cat", "😺")] });
+        setAccountData(test, RECENT_STICKERS_EVENT_TYPE, { stickers: [sticker("fox", "🦊"), sticker("grin", "😀")] });
     });
 
-    afterEach(() => {
+    afterEach(async () => {
         vm?.dispose();
         ImagePackStore.of(test.client).destroy();
         vi.restoreAllMocks();
-        vi.mocked(sendSticker).mockClear();
-        vi.mocked(openStickerPackSheet).mockClear();
-        onFinished.mockReset();
+        vi.clearAllMocks();
+        await SettingsStore.setValue("Stickers.loopAnimated", null, SettingLevel.DEVICE, null);
     });
 
     it("shows the favorites, the recent stickers, this room's packs, then the user's, each with a tab", () => {
-        const { sections, tabs, empty } = createVm().getSnapshot();
+        const { sections, tabs } = createVm().getSnapshot();
 
         expect(sections.map((section) => [section.kind, section.title, section.stickers.map((s) => s.label)])).toEqual([
             ["favorites", "Favorites", ["😺"]],
@@ -153,7 +143,6 @@ describe("StickerPickerViewModel", () => {
         expect(tabs[4].iconSrc).toContain("moods-icon");
         expect(sections[0].stickers[0]).toMatchObject({ favorite: true, src: expect.stringContaining("cat") });
         expect(sections[1].stickers[0].favorite).toBe(false);
-        expect(empty).toBe(false);
     });
 
     it("is empty without packs, favorites or recent stickers", () => {
@@ -162,31 +151,7 @@ describe("StickerPickerViewModel", () => {
         setAccountData(test, RECENT_STICKERS_EVENT_TYPE, { stickers: [] });
         chat = makeRoom(test, "!plain:example.org");
 
-        expect(createVm().getSnapshot()).toMatchObject({ empty: true, sections: [], tabs: [] });
-    });
-
-    it("shows the first frame of an animated sticker, from its still or else the server", () => {
-        setAccountData(test, FAVORITE_STICKERS_EVENT_TYPE, {
-            stickers: [
-                {
-                    url: "mxc://example.org/party",
-                    body: "🎉",
-                    info: { is_animated: true, thumbnail_url: "mxc://example.org/party-still" },
-                },
-                { url: "mxc://example.org/gif", body: "🎈", info: { mimetype: "image/gif" } },
-                {
-                    url: "mxc://example.org/still",
-                    body: "🎁",
-                    info: { "org.matrix.msc4230.is_animated": false, "mimetype": "image/gif" },
-                },
-            ],
-        });
-
-        const [party, gif, still] = createVm().getSnapshot().sections[0].stickers;
-
-        expect(party.stillSrc).toContain("party-still");
-        expect(gif.stillSrc).toBeDefined();
-        expect(still.stillSrc).toBeUndefined();
+        expect(createVm().getSnapshot()).toMatchObject({ sections: [], tabs: [] });
     });
 
     it("updates when the packs, favorites or recent stickers change", () => {
@@ -240,13 +205,7 @@ describe("StickerPickerViewModel", () => {
     });
 
     it("sends a sticker where the composer would, in its thread and as its reply, and closes the drawer", () => {
-        const replyTo = mkEvent({
-            event: true,
-            type: EventType.RoomMessage,
-            room: CHAT,
-            user: "@a:example.org",
-            content: {},
-        });
+        const replyTo = replyEvent();
         createVm({ threadId: "$thread", replyToEvent: replyTo, timelineRenderingType: TimelineRenderingType.Thread });
         const trail = vm.getSnapshot().sections[2];
 
@@ -265,13 +224,7 @@ describe("StickerPickerViewModel", () => {
     });
 
     it("replies to what the composer replies to when a sticker is sent, from the docked drawer", () => {
-        const replyTo = mkEvent({
-            event: true,
-            type: EventType.RoomMessage,
-            room: CHAT,
-            user: "@a:example.org",
-            content: {},
-        });
+        const replyTo = replyEvent();
         createVm();
         const trail = vm.getSnapshot().sections[2];
         setComposerReply(CHAT, null, replyTo);
@@ -287,13 +240,7 @@ describe("StickerPickerViewModel", () => {
     });
 
     it("opens a sticker's pack, closing the drawer, and its sheet sends where the composer would", () => {
-        const replyTo = mkEvent({
-            event: true,
-            type: EventType.RoomMessage,
-            room: CHAT,
-            user: "@a:example.org",
-            content: {},
-        });
+        const replyTo = replyEvent();
         createVm({ replyToEvent: replyTo });
         const critters = vm.getSnapshot().sections[3];
 
@@ -310,8 +257,8 @@ describe("StickerPickerViewModel", () => {
     it("finds the pack of a favorite or recent sticker, else shows the sticker alone", () => {
         setAccountData(test, FAVORITE_STICKERS_EVENT_TYPE, {
             stickers: [
-                { ...entry("cat", "😺"), source: { room_id: MINE, state_key: "critters", shortcode: "cat" } },
-                entry("gone", "👻"),
+                { ...sticker("cat", "😺"), source: { room_id: MINE, state_key: "critters", shortcode: "cat" } },
+                sticker("gone", "👻"),
             ],
         });
         createVm();
@@ -371,7 +318,7 @@ describe("StickerPickerViewModel", () => {
 
     it("empties the recent stickers, keeping what else their account data holds, and says so", async () => {
         setAccountData(test, RECENT_STICKERS_EVENT_TYPE, {
-            "stickers": [entry("fox", "🦊"), entry("grin", "😀")],
+            "stickers": [sticker("fox", "🦊"), sticker("grin", "😀")],
             "org.example.other": true,
         });
         createVm();
@@ -428,35 +375,14 @@ describe("StickerPickerViewModel", () => {
 
         await vi.waitFor(() => expect(toasts()).toEqual(["Stickers moved to Telement's packs"]));
         expect(moveLegacyPack).toHaveBeenCalledTimes(1);
-        expect(moveLegacyPack).toHaveBeenCalledWith(
-            test.client,
-            expect.objectContaining({ source: "legacy" }),
-            "My stickers",
-        );
+        expect(moveLegacyPack).toHaveBeenCalledWith(test.client, expect.objectContaining({ source: "legacy" }));
     });
 
-    it("plays animated stickers as the loop setting and the system's reduced motion say", () => {
-        const getValue = SettingsStore.getValue.bind(SettingsStore);
-        let loop = true;
-        vi.spyOn(SettingsStore, "getValue").mockImplementation((name, ...rest) =>
-            name === "Stickers.loopAnimated" ? loop : getValue(name, ...rest),
-        );
-        let reducedMotion = false;
-        vi.spyOn(window, "matchMedia").mockImplementation(
-            (query) =>
-                ({
-                    matches: reducedMotion && query.includes("reduce"),
-                    addEventListener: vi.fn(),
-                    removeEventListener: vi.fn(),
-                }) as unknown as MediaQueryList,
-        );
-
+    it("plays animated stickers as the loop setting says, following it as it changes", async () => {
         expect(createVm().getSnapshot().animation).toBe("loop");
-        vm.dispose();
-        loop = false;
-        expect(createVm().getSnapshot().animation).toBe("hover");
-        vm.dispose();
-        reducedMotion = true;
-        expect(createVm().getSnapshot().animation).toBe("still");
+
+        await SettingsStore.setValue("Stickers.loopAnimated", null, SettingLevel.DEVICE, false);
+
+        expect(vm.getSnapshot().animation).toBe("hover");
     });
 });

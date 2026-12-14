@@ -2065,7 +2065,6 @@
             "title": "Bridges"
         },
         "delete_avatar_label": "Delete avatar",
-        "dialog_title": "<strong>%(roomName)s:</strong> %(tabName)s",
         "general": {
             "alias_field_has_domain_invalid": "Missing domain separator e.g. (:domain.org)",
             "alias_field_has_localpart_invalid": "Missing room name or separator e.g. (my-room:domain.org)",
@@ -3220,6 +3219,7 @@
             "you": "You"
         },
         "room_settings": {
+            "dialog_title": "<strong>%(roomName)s:</strong> %(tabName)s",
             "remove_local_address_description": "This address will be deleted from %(server)s, and people won't be able to join with it anymore.",
             "remove_published_address_description": "This address won't be published anymore. It isn't deleted from its server."
         },
@@ -3415,6 +3415,10 @@
                 "quick_reactions": "Quick reactions"
             },
             "jump_back": "Back to where you were"
+        },
+        "upload": {
+            "compress_images": "Compress images",
+            "compressed_size": "%(original)s → %(compressed)s"
         },
         "video_note": {
             "access_denied_browser": "%(brand)s needs your camera and microphone to record video messages. Allow this site to use them in your browser's site settings, then try again.",
@@ -3989,8 +3993,6 @@
     "upload_failed_title": "Upload Failed",
     "upload_file": {
         "cancel_all_button": "Cancel All",
-        "compress_images": "Compress images",
-        "compressed_size": "%(original)s → %(compressed)s",
         "error_file_too_large": "This file is <b>too large</b> to upload. The file size limit is %(limit)s but this file is %(sizeOfThisFile)s.",
         "error_files_too_large": "These files are <b>too large</b> to upload. The file size limit is %(limit)s.",
         "error_some_files_too_large": "Some files are <b>too large</b> to be uploaded. The file size limit is %(limit)s.",

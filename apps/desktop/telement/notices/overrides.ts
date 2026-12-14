@@ -30,7 +30,10 @@ const APACHE_LICENSED: Override = { license: "Apache-2.0", texts: [APACHE] };
 const SESHAT_PLATFORMS = ["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-arm64", "win32-x64"];
 const SESHAT_PACKAGES = SESHAT_PLATFORMS.map((platform) => `@matrix-org/seshat-${platform}`);
 
-/** Packages of which Element Call bundles versions that aren't installed here, checked in npm's archives of them. */
+/**
+ * Packages of which Element Call bundles versions that aren't installed here, checked in npm's archives of them. A
+ * package that is sameAs itself takes the texts of any installed version, also outside the caret range.
+ */
 const ELEMENT_CALL_PACKAGES: Record<string, Override> = {
     "@formatjs/bigdecimal": { license: "MIT", versions: ["0.2.7"], texts: ["texts/formatjs-bigdecimal.txt"] },
     "@formatjs/ecma402-abstract": { license: "MIT", versions: ["2.3.6"], sameAs: "@formatjs/fast-memoize" },
@@ -62,7 +65,7 @@ const ELEMENT_CALL_PACKAGES: Record<string, Override> = {
     "@sentry-internal/browser-utils": { license: "MIT", versions: ["8.55.2"], texts: ["texts/sentry-internal.txt"] },
     "@use-gesture/core": { license: "MIT", versions: ["10.3.1"], texts: ["texts/use-gesture.txt"] },
     "@use-gesture/react": { license: "MIT", versions: ["10.3.1"], texts: ["texts/use-gesture.txt"] },
-    "copy-to-clipboard": { license: "MIT", versions: ["3.3.3"], texts: ["texts/copy-to-clipboard.txt"] },
+    "copy-to-clipboard": { license: "MIT", versions: ["3.3.3"], texts: ["texts/sudodoki.txt"] },
     "i18next": { license: "MIT", versions: ["26.4.1"], texts: ["texts/i18next.txt"] },
     "i18next-browser-languagedetector": {
         license: "MIT",
@@ -101,7 +104,7 @@ const PACKAGES_WITHOUT_LICENSE_FILE: Record<string, Override> = {
     "react-blurhash": { texts: [MIT], copyright: "Copyright (c) nygardk" },
     "react-property": { sameAs: "react" },
     "react-remove-scroll-bar": { texts: ["texts/react-remove-scroll-bar.txt"] },
-    "toggle-selection": { license: "MIT", texts: ["texts/toggle-selection.txt"] },
+    "toggle-selection": { license: "MIT", texts: ["texts/sudodoki.txt"] },
     "truncate-utf8-bytes": { sameAs: "utf8-byte-length" },
 };
 
@@ -240,6 +243,7 @@ const MEDIAPIPE_LIBRARIES = [
     "XNNPACK",
 ];
 
+/** The overrides that generate.ts gives collectNotices; see Overrides. */
 export const overrides: Overrides = {
     notices: {
         ...ELEMENT_CALL_PACKAGES,

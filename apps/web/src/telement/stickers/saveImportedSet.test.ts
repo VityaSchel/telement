@@ -29,7 +29,7 @@ function sticker(name: string): ZipSticker {
 }
 
 function set(stickers: ZipSticker[], icon?: Blob): ParsedStickerZip {
-    return { title: "Cats", name: "Cats", stickerType: "regular", icon, stickers, skipped: 1 };
+    return { title: "Cats", name: "Cats", icon, stickers, skipped: 1 };
 }
 
 describe("saveImportedSet", () => {
@@ -72,7 +72,7 @@ describe("saveImportedSet", () => {
             onSticker,
         );
 
-        expect(saved).toMatchObject({ saved: true, failed: 2 });
+        expect(saved).toMatchObject({ saved: true });
         expect(onSticker).toHaveBeenCalledTimes(3);
         expect(createPack).toHaveBeenCalledTimes(1);
         const [pack, roomId] = createPack.mock.calls[0];
@@ -89,19 +89,12 @@ describe("saveImportedSet", () => {
 
     it("writes no pack when none of its stickers uploaded, and saves one without its icon when that fails", async () => {
         vi.mocked(uploadImportedSticker).mockRejectedValue(new Error("offline"));
-        expect(await saveImportedSet(client, set([sticker("a")]))).toEqual({
-            saved: false,
-            failed: 2,
-            stickers: new Map(),
-        });
+        expect(await saveImportedSet(client, set([sticker("a")]))).toEqual({ saved: false, stickers: new Map() });
         expect(createPack).not.toHaveBeenCalled();
 
         vi.mocked(uploadImportedSticker).mockResolvedValue({ url: "mxc://example.org/a", info: {} });
         vi.mocked(preparePackIcon).mockRejectedValue(new Error("bad icon"));
-        expect(await saveImportedSet(client, set([sticker("a")], new Blob(["icon"])))).toMatchObject({
-            saved: true,
-            failed: 1,
-        });
+        expect(await saveImportedSet(client, set([sticker("a")], new Blob(["icon"])))).toMatchObject({ saved: true });
         expect(createPack.mock.calls[0][0].avatarUrl).toBeUndefined();
     });
 

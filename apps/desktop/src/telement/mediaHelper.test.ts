@@ -180,6 +180,28 @@ echo '{"width":1,"height":2,"size":6,"mimetype":"image/gif"}'`,
         await expect(new FrameSessions(() => "/helper").begin(1, 5000)).rejects.toThrow();
     });
 
+    it("drops a session the web app stops feeding, two minutes after the last frames came", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        try {
+            const sessions = new FrameSessions(() => "/helper");
+            const before = tempEntries("telement-frames-");
+            const id = await sessions.begin(1, 1);
+
+            vi.advanceTimersByTime(100_000);
+            expect(await sessions.append(id, records([{ rgba: [0, 0, 0, 0], duration: 1 }]))).toBe(true);
+            vi.advanceTimersByTime(100_000);
+            expect(sessions.size).toBe(1);
+
+            vi.advanceTimersByTime(20_000);
+            await vi.waitFor(() => {
+                expect(sessions.size).toBe(0);
+                expect(tempEntries("telement-frames-")).toEqual(before);
+            });
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     const devHelper = helperCandidates(undefined, false).find((candidate) => existsSync(candidate));
     describe.skipIf(!devHelper)("the helper built from the checkout", () => {
         it("re-encodes a GIF", async () => {

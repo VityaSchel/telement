@@ -19,6 +19,7 @@ import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 // eslint-disable-next-line no-restricted-imports
 import telementTokens from "../../../../../../packages/shared-components/src/telement/tokens.css?raw";
 import replyChainStyles from "../../../../res/css/views/elements/_ReplyChain.pcss?raw";
+import commonStyles from "../../../../res/css/_common.pcss?raw";
 import lightTheme from "../../../../res/themes/light/css/_light.pcss?raw";
 import { toBrowserCss } from "../../../test/telement/browserCss";
 import { tokenColor } from "../../../test/telement/computedStyle";
@@ -69,7 +70,7 @@ describe("ReplyChain styles", () => {
             @layer compound-tokens { ${compoundBase} ${compoundSemantic} ${compoundLightTheme} }
             @layer compound-web { ${compoundStyles} }
             @layer shared-components { ${telementTokens} }
-            @layer app-web { ${toBrowserCss(replyChainStyles, lightTheme)} }
+            @layer app-web { ${toBrowserCss(replyChainStyles, commonStyles, lightTheme)} }
         `;
         document.head.append(stylesheet);
     });

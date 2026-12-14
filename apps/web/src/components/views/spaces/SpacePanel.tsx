@@ -104,7 +104,7 @@ export const HomeButtonContextMenu: React.FC<ComponentProps<typeof SpaceContextM
     const allRoomsInHome = useSettingValue("Spaces.allRoomsInHome");
 
     return (
-        <IconizedContextMenu {...props} onFinished={onFinished} className="mx_SpacePanel_contextMenu" compact>
+        <IconizedContextMenu {...props} onFinished={onFinished} className="mx_SpacePanel_contextMenu">
             {!hideHeader && <div className="mx_SpacePanel_contextMenu_header">{_t("common|home")}</div>}
             <IconizedContextMenuOptionList first>
                 <IconizedContextMenuCheckbox

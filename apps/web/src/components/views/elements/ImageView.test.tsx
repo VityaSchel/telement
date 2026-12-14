@@ -8,7 +8,7 @@
 
 // @vitest-environment happy-dom
 
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, onTestFinished } from "vitest";
 import React from "react";
 import { render, fireEvent, waitFor } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
@@ -250,6 +250,9 @@ describe("<ImageView />", () => {
             createWritable: vi.fn().mockResolvedValue({ write, close: vi.fn(), abort: vi.fn() }),
         });
         Object.assign(window, { showSaveFilePicker });
+        onTestFinished(() => {
+            Reflect.deleteProperty(window, "showSaveFilePicker");
+        });
         fetchMock.get("https://example.com/image.png", "TESTFILE");
         const { getByRole } = render(
             <ImageView src="https://example.com/image.png" name="filename.png" onFinished={vi.fn()} />,
@@ -260,7 +263,6 @@ describe("<ImageView />", () => {
         expect(showSaveFilePicker).toHaveBeenCalledWith({ suggestedName: "filename.png" });
         await waitFor(() => expect(write).toHaveBeenCalledWith(expect.any(Blob)));
         expect(FileDownloader).not.toHaveBeenCalled();
-        Reflect.deleteProperty(window, "showSaveFilePicker");
     });
 
     it("should handle save errors", async () => {

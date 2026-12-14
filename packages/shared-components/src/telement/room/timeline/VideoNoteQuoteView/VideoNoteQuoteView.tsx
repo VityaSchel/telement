@@ -6,7 +6,6 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React, { type JSX } from "react";
-import classNames from "classnames";
 
 import { type ViewModel } from "../../../../core/viewmodel/ViewModel";
 import { useViewModel } from "../../../../core/viewmodel/useViewModel";
@@ -30,8 +29,6 @@ export type VideoNoteQuoteViewModel = ViewModel<VideoNoteQuoteViewSnapshot>;
 export interface VideoNoteQuoteViewProps {
     /** The view model of the quote's body. */
     vm: VideoNoteQuoteViewModel;
-    /** Extra class name for the quote's body. */
-    className?: string;
 }
 
 /**
@@ -39,10 +36,10 @@ export interface VideoNoteQuoteViewProps {
  * "Video message" beside it, in the timeline's reply quotes and the composer's reply preview. The still only
  * illustrates the label, so it is hidden from screen readers.
  */
-export function VideoNoteQuoteView({ vm, className }: Readonly<VideoNoteQuoteViewProps>): JSX.Element {
+export function VideoNoteQuoteView({ vm }: Readonly<VideoNoteQuoteViewProps>): JSX.Element {
     const { label, thumbnailSrc } = useViewModel(vm);
     return (
-        <div className={classNames(styles.quote, className)}>
+        <div className={styles.quote}>
             {/* The row has its own box, as a reply quote clamps its body's direct children to lines of text */}
             <div className={styles.row}>
                 <span className={styles.thumbnail} aria-hidden={true} data-testid="video-note-quote-thumbnail">

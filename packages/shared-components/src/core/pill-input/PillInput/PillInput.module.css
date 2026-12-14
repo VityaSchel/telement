@@ -9,7 +9,8 @@
     /* A pill while it holds one row, and concentric with the pills as it grows */
     border-radius: calc(var(--tl-control-size) / 2);
     /* One row of 24px pills, or the search line, makes a 36px field */
-    padding: calc((var(--tl-control-size) - 2 * var(--cpd-border-width-1) - 24px) / 2);
+    --pill-input-inset: calc((var(--tl-control-size) - 2 * var(--cpd-border-width-1) - 24px) / 2);
+    padding: var(--pill-input-inset);
     /* To match pill height in order to avoid the PillInput to grow when a pill is inserted */
     min-height: 24px;
     border: 1px solid var(--cpd-color-border-interactive-secondary);
@@ -32,7 +33,7 @@
     /* As tall as a row of pills, with the text 12px inside the border, where a 36px field's starts */
     box-sizing: border-box;
     min-height: 24px;
-    padding-inline: calc(var(--cpd-space-3x) - (var(--tl-control-size) - 2 * var(--cpd-border-width-1) - 24px) / 2);
+    padding-inline: calc(var(--cpd-space-3x) - var(--pill-input-inset));
 }
 
 .input::placeholder {

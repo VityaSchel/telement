@@ -13,6 +13,7 @@ import userEvent from "@testing-library/user-event";
 import { render, screen, waitFor } from "@test-utils";
 
 import { CustomStatusView } from "./CustomStatusView";
+import { tokenColor } from "../test/utils/styles";
 
 describe("CustomStatusView", () => {
     it("shows the default emoji and a Cancel link while the text is empty", () => {
@@ -217,11 +218,6 @@ describe("CustomStatusView", () => {
         const button = screen.getByRole("button", { name: "Choose Emoji" });
         await userEvent.click(button);
         await waitFor(() => expect(screen.getByLabelText("Emoji picker")).toBeInTheDocument());
-        const hoveredBorder = document.createElement("div");
-        hoveredBorder.style.color = "var(--cpd-color-border-interactive-hovered)";
-        document.body.append(hoveredBorder);
-
-        expect(getComputedStyle(button).borderColor).toBe(getComputedStyle(hoveredBorder).color);
-        hoveredBorder.remove();
+        expect(getComputedStyle(button).borderColor).toBe(tokenColor("--cpd-color-border-interactive-hovered"));
     });
 });

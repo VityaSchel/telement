@@ -12,9 +12,51 @@ export interface EbmlElement {
     children?: EbmlElement[];
 }
 
+/**
+ * The IDs of the elements a WebM file of Telement's holds, copied from the Matroska spec rather than taken from
+ * `webmWriter.ts`, so that tests check the writer's own.
+ */
+export const ID = {
+    EBML: 0x1a45dfa3,
+    DocType: 0x4282,
+    DocTypeVersion: 0x4287,
+    Segment: 0x18538067,
+    Info: 0x1549a966,
+    TimestampScale: 0x2ad7b1,
+    Duration: 0x4489,
+    Tracks: 0x1654ae6b,
+    TrackEntry: 0xae,
+    CodecID: 0x86,
+    DefaultDuration: 0x23e383,
+    MaxBlockAdditionID: 0x55ee,
+    Video: 0xe0,
+    PixelWidth: 0xb0,
+    PixelHeight: 0xba,
+    AlphaMode: 0x53c0,
+    Cluster: 0x1f43b675,
+    Timestamp: 0xe7,
+    SimpleBlock: 0xa3,
+    BlockGroup: 0xa0,
+    Block: 0xa1,
+    ReferenceBlock: 0xfb,
+    BlockAdditions: 0x75a1,
+    BlockMore: 0xa6,
+    BlockAddID: 0xee,
+    BlockAdditional: 0xa5,
+};
+
 /** The master elements a WebM file of Telement's holds, whose bodies are more elements. */
 const MASTER_IDS = new Set([
-    0x1a45dfa3, 0x18538067, 0x1549a966, 0x1654ae6b, 0xae, 0xe0, 0x1f43b675, 0xa0, 0x75a1, 0xa6,
+    ID.EBML,
+    ID.Segment,
+    ID.Info,
+    ID.Tracks,
+    ID.TrackEntry,
+    ID.Video,
+    ID.Cluster,
+    ID.BlockGroup,
+    ID.BlockAdditions,
+    ID.BlockMore,
 ]);
 
 function vint(bytes: Uint8Array, offset: number, keepMarker: boolean): { value: number; length: number } {

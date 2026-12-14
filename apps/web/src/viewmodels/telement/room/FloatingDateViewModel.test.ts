@@ -13,7 +13,7 @@ import { type FloatingDateScrollPosition } from "../../../telement/room/Floating
 import { FLOATING_DATE_IDLE_MS, FloatingDateViewModel } from "./FloatingDateViewModel";
 
 describe("FloatingDateViewModel", () => {
-    // Friday 2021-12-17, 9:09 in the morning
+    // Friday 2021-12-17, 08:09 UTC
     const now = new Date("2021-12-17T08:09:00.000Z");
     const events = new Map<string, number>([
         ["$today", now.getTime() - 60_000],

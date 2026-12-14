@@ -17,8 +17,6 @@ import {
 interface MediaDownloadRingProps {
     /** `large` over a picture, `small` in place of a player's play button. */
     size?: "large" | "small";
-    /** Extra class name for the ring. */
-    className?: string;
     /** The files the media is downloading, see {@link MediaDownloadProgressViewModel}. */
     parts: MediaDownloadPart[];
     /** Called once the user cancelled the downloads. */
@@ -28,13 +26,7 @@ interface MediaDownloadRingProps {
 }
 
 /** The download ring of a message's media while its files download, which cancels and restarts them. */
-export function MediaDownloadRing({
-    parts,
-    onCancel,
-    onRestart,
-    size,
-    className,
-}: MediaDownloadRingProps): JSX.Element {
+export function MediaDownloadRing({ parts, onCancel, onRestart, size }: MediaDownloadRingProps): JSX.Element {
     const vm = useCreateAutoDisposedViewModel(() => new MediaDownloadProgressViewModel({ parts, onCancel, onRestart }));
-    return <MediaDownloadProgressView vm={vm} size={size} className={className} />;
+    return <MediaDownloadProgressView vm={vm} size={size} />;
 }

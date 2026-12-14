@@ -7,6 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import { type UnzipFileInfo, unzipSync } from "fflate";
 
+import { isRecord } from "../json";
 import { sniffStickerType, TGS, WEBM } from "./prepareStickerImage";
 import { stickerEmojiList } from "./stickerEmoji";
 
@@ -27,7 +28,7 @@ export const MAX_STICKER_ZIP_ENTRIES = 256;
 export const MAX_STICKER_ZIP_ENTRY_BYTES = 1024 * 1024;
 
 /** The most all entries may take once extracted: the bot keeps a set's files to 48 MB. */
-export const MAX_STICKER_ZIP_TOTAL_BYTES = 64 * 1024 * 1024;
+const MAX_STICKER_ZIP_TOTAL_BYTES = 64 * 1024 * 1024;
 
 /** Telegram's limit on a set's title. */
 const MAX_TITLE_LENGTH = 64;
@@ -37,14 +38,12 @@ const VERSION = 1;
 const SOURCE = "telegram";
 const MANIFEST = "manifest.json";
 
-/** The only names the bot gives entries: the manifest, the set's icon and the stickers' counter names. */
-const ENTRY_NAME = /^(?:manifest\.json|icon\.(?:webp|tgs|webm)|[0-9]{3}\.(?:webp|tgs|webm))$/;
 const STICKER_FILE = /^[0-9]{3}\.(webp|tgs|webm)$/;
 const ICON_FILE = /^icon\.(webp|tgs|webm)$/;
 /** A set's short name, as in `t.me/addstickers/<name>`. */
 const SET_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 /** Control characters and the marks that override the text's direction, which have no place in a title. */
-const UNSAFE_TITLE_CHARACTERS = /[\p{Cc}‪-‮⁦-⁩]/gu;
+const UNSAFE_TITLE_CHARACTERS = /[\p{Cc}\u202A-\u202E\u2066-\u2069]/gu;
 
 const STORED = 0;
 const DEFLATED = 8;
@@ -63,10 +62,11 @@ export const STICKER_KIND_TYPES: Record<TelegramStickerKind, string> = {
     video: WEBM,
 };
 
-/**
- * What a Telegram set holds: stickers, masks (stickers placed on faces in photos) or custom emoji.
- */
-export type TelegramStickerType = "regular" | "mask" | "custom_emoji";
+/** A sticker's file as the kind it claims to be, if it starts as one of that kind does. */
+export async function stickerFileOfKind(data: BlobPart, kind: TelegramStickerKind): Promise<Blob | undefined> {
+    const blob = new Blob([data], { type: STICKER_KIND_TYPES[kind] });
+    return (await sniffStickerType(blob)) === STICKER_KIND_TYPES[kind] ? blob : undefined;
+}
 
 /**
  * A sticker read from the zip.
@@ -92,7 +92,6 @@ export interface ParsedStickerZip {
     title: string;
     /** The set's short name, as in `t.me/addstickers/<name>`, which tells the set again on a later import. */
     name: string;
-    stickerType: TelegramStickerType;
     /** The set's icon, a WebP, TGS or WebM file with the type of its kind. */
     icon?: Blob;
     /** The stickers, in the set's order. */
@@ -107,7 +106,7 @@ export interface ParsedStickerZip {
 /**
  * Why a zip can't be imported.
  */
-export enum StickerZipError {
+export enum StickerZipErrorReason {
     /** Not a zip, or a damaged one. */
     NotZip = "not_zip",
     /** A zip without manifest.json. */
@@ -129,22 +128,16 @@ export enum StickerZipError {
 /**
  * A zip that can't be imported, and why.
  */
-export class StickerZipProblem extends Error {
-    /** For {@link StickerZipError.UnsupportedVersion}, the manifest's version when it is a number. */
-    public readonly version?: number;
-
-    public constructor(
-        public readonly reason: StickerZipError,
-        { version }: { version?: number } = {},
-    ) {
+export class StickerZipError extends Error {
+    public constructor(public readonly reason: StickerZipErrorReason) {
         super(`The sticker zip can't be imported: ${reason}`);
-        this.name = "StickerZipProblem";
-        this.version = version;
+        this.name = "StickerZipError";
     }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
+/** Whether a name is one the bot gives an entry: manifest.json, the set's icon or a sticker's counter name. */
+function isBotEntryName(name: string): boolean {
+    return name === MANIFEST || STICKER_FILE.test(name) || ICON_FILE.test(name);
 }
 
 function isKind(value: unknown): value is TelegramStickerKind {
@@ -162,8 +155,8 @@ function unzip(data: Uint8Array, filter: (file: UnzipFileInfo) => boolean): Reco
     try {
         return unzipSync(data, { filter });
     } catch (e) {
-        if (e instanceof StickerZipProblem) throw e;
-        throw new StickerZipProblem(StickerZipError.NotZip);
+        if (e instanceof StickerZipError) throw e;
+        throw new StickerZipError(StickerZipErrorReason.NotZip);
     }
 }
 
@@ -177,13 +170,14 @@ function readEntries(data: Uint8Array): { sizes: Map<string, number>; manifest?:
     const sizes = new Map<string, number>();
     let total = 0;
     const files = unzip(data, ({ name, size, originalSize, compression }) => {
-        if (sizes.size >= MAX_STICKER_ZIP_ENTRIES) throw new StickerZipProblem(StickerZipError.TooLarge);
-        if (!ENTRY_NAME.test(name) || sizes.has(name)) throw new StickerZipProblem(StickerZipError.BadEntry);
-        if (compression !== STORED && compression !== DEFLATED) throw new StickerZipProblem(StickerZipError.BadEntry);
-        if (compression === STORED && size !== originalSize) throw new StickerZipProblem(StickerZipError.BadEntry);
+        if (sizes.size >= MAX_STICKER_ZIP_ENTRIES) throw new StickerZipError(StickerZipErrorReason.TooLarge);
+        if (!isBotEntryName(name) || sizes.has(name)) throw new StickerZipError(StickerZipErrorReason.BadEntry);
+        if (compression !== STORED && compression !== DEFLATED)
+            throw new StickerZipError(StickerZipErrorReason.BadEntry);
+        if (compression === STORED && size !== originalSize) throw new StickerZipError(StickerZipErrorReason.BadEntry);
         total += originalSize;
         if (Math.max(size, originalSize) > MAX_STICKER_ZIP_ENTRY_BYTES || total > MAX_STICKER_ZIP_TOTAL_BYTES) {
-            throw new StickerZipProblem(StickerZipError.TooLarge);
+            throw new StickerZipError(StickerZipErrorReason.TooLarge);
         }
         sizes.set(name, originalSize);
         return name === MANIFEST;
@@ -199,16 +193,13 @@ function parseManifest(bytes: Uint8Array): Record<string, unknown> {
     try {
         manifest = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     } catch {
-        throw new StickerZipProblem(StickerZipError.BadManifest);
+        throw new StickerZipError(StickerZipErrorReason.BadManifest);
     }
-    if (!isRecord(manifest)) throw new StickerZipProblem(StickerZipError.BadManifest);
-    if (manifest.format !== FORMAT) throw new StickerZipProblem(StickerZipError.UnknownFormat);
+    if (!isRecord(manifest)) throw new StickerZipError(StickerZipErrorReason.BadManifest);
+    if (manifest.format !== FORMAT) throw new StickerZipError(StickerZipErrorReason.UnknownFormat);
     // The version comes before anything else, which a later version may change
-    if (manifest.version !== VERSION) {
-        const version = typeof manifest.version === "number" ? manifest.version : undefined;
-        throw new StickerZipProblem(StickerZipError.UnsupportedVersion, { version });
-    }
-    if (manifest.source !== SOURCE) throw new StickerZipProblem(StickerZipError.UnknownFormat);
+    if (manifest.version !== VERSION) throw new StickerZipError(StickerZipErrorReason.UnsupportedVersion);
+    if (manifest.source !== SOURCE) throw new StickerZipError(StickerZipErrorReason.UnknownFormat);
     return manifest;
 }
 
@@ -225,10 +216,6 @@ export function cleanTitle(title: string, name: string): string {
 function iconFileKind(name: string): TelegramStickerKind | undefined {
     const extension = ICON_FILE.exec(name)?.[1];
     return (Object.keys(EXTENSIONS) as TelegramStickerKind[]).find((kind) => EXTENSIONS[kind] === extension);
-}
-
-function stickerType(value: unknown): TelegramStickerType {
-    return value === "mask" || value === "custom_emoji" ? value : "regular";
 }
 
 /** A sticker as the manifest describes it, with the name of its file. */
@@ -256,20 +243,20 @@ function readManifestSticker(value: unknown): ManifestSticker | undefined {
  * counted and left out, and files the manifest doesn't name are left in the zip, as a later bot may add some. Fields
  * the format may gain within its version are ignored.
  *
- * @throws StickerZipProblem when the zip can't be imported, or holds no sticker that can be read
+ * @throws StickerZipError when the zip can't be imported, or holds no sticker that can be read
  */
 export async function parseStickerZip(file: Blob): Promise<ParsedStickerZip> {
-    if (file.size > MAX_STICKER_ZIP_BYTES) throw new StickerZipProblem(StickerZipError.TooLarge);
+    if (file.size > MAX_STICKER_ZIP_BYTES) throw new StickerZipError(StickerZipErrorReason.TooLarge);
     const data = new Uint8Array(await file.arrayBuffer());
 
     const { sizes, manifest: manifestBytes } = readEntries(data);
-    if (!manifestBytes) throw new StickerZipProblem(StickerZipError.NoManifest);
+    if (!manifestBytes) throw new StickerZipError(StickerZipErrorReason.NoManifest);
     const manifest = parseManifest(manifestBytes);
     const { name, title, stickers, icon } = manifest;
     if (typeof name !== "string" || !SET_NAME.test(name) || typeof title !== "string" || !Array.isArray(stickers)) {
-        throw new StickerZipProblem(StickerZipError.BadManifest);
+        throw new StickerZipError(StickerZipErrorReason.BadManifest);
     }
-    if (stickers.length > MAX_STICKER_ZIP_ENTRIES) throw new StickerZipProblem(StickerZipError.TooLarge);
+    if (stickers.length > MAX_STICKER_ZIP_ENTRIES) throw new StickerZipError(StickerZipErrorReason.TooLarge);
 
     let skipped = 0;
     const used = new Set<string>();
@@ -292,8 +279,7 @@ export async function parseStickerZip(file: Blob): Promise<ParsedStickerZip> {
     const extracted = async (entry: string, kind: TelegramStickerKind): Promise<Blob | undefined> => {
         const bytes = files[entry];
         if (bytes?.length !== sizes.get(entry)) return undefined;
-        const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: STICKER_KIND_TYPES[kind] });
-        return (await sniffStickerType(blob)) === STICKER_KIND_TYPES[kind] ? blob : undefined;
+        return stickerFileOfKind(bytes as Uint8Array<ArrayBuffer>, kind);
     };
 
     const parsed: ZipSticker[] = [];
@@ -302,12 +288,11 @@ export async function parseStickerZip(file: Blob): Promise<ParsedStickerZip> {
         if (blob) parsed.push({ blob, ...sticker });
         else skipped++;
     }
-    if (parsed.length === 0) throw new StickerZipProblem(StickerZipError.Empty);
+    if (parsed.length === 0) throw new StickerZipError(StickerZipErrorReason.Empty);
 
     return {
         title: cleanTitle(title, name),
         name,
-        stickerType: stickerType(manifest.sticker_type),
         icon: iconKind ? await extracted(icon as string, iconKind) : undefined,
         stickers: parsed,
         skipped,

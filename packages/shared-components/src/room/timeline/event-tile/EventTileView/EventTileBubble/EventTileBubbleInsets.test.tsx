@@ -19,25 +19,28 @@ const { IsCryptoEventBubble } = composeStories(stories);
 
 describe("EventTileBubble insets", () => {
     // The timeline's layouts give their lines 18px (bubble, IRC) or 22px (modern)
-    it.each([18, 22])(
-        "centers the icon on the title's first line, %ipx tall, even when the title wraps",
-        (lineHeight) => {
-            for (const width of [600, 160]) {
-                const { container, unmount } = render(
-                    <div style={{ width, lineHeight: `${lineHeight}px` }}>
-                        <IsCryptoEventBubble />
-                    </div>,
-                );
-                const card = container.querySelector(`.${styles.container}`)!;
-                const title = card.querySelector(`.${styles.title}`)!.getBoundingClientRect();
-                const icon = card.querySelector("svg")!.getBoundingClientRect();
+    it.each([
+        [18, 600, "on one line"],
+        [18, 160, "wrapped"],
+        [22, 600, "on one line"],
+        [22, 160, "wrapped"],
+    ] as const)(
+        "centers the icon on the title's first line, %ipx tall, %ipx wide with the title %s",
+        (lineHeight, width, titleLines) => {
+            const { container } = render(
+                <div style={{ width, lineHeight: `${lineHeight}px` }}>
+                    <IsCryptoEventBubble />
+                </div>,
+            );
+            const card = container.querySelector(`.${styles.container}`)!;
+            const title = card.querySelector(`.${styles.title}`)!.getBoundingClientRect();
+            const icon = card.querySelector("svg")!.getBoundingClientRect();
 
-                if (width === 600) expect(title.height).toBe(lineHeight);
-                else expect(title.height).toBeGreaterThan(lineHeight);
-                expect(icon.top + icon.height / 2).toBe(title.top + lineHeight / 2);
-                expect(icon.left - card.getBoundingClientRect().left).toBe(12);
-                unmount();
-            }
+            // One line is exactly the line's height, and a wrapped title is taller
+            expect(title.height).toBeGreaterThanOrEqual(lineHeight);
+            expect(title.height > lineHeight).toBe(titleLines === "wrapped");
+            expect(icon.top + icon.height / 2).toBe(title.top + lineHeight / 2);
+            expect(icon.left - card.getBoundingClientRect().left).toBe(12);
         },
     );
 

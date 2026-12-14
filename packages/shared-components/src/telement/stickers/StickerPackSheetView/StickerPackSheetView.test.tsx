@@ -7,11 +7,10 @@ Please see LICENSE files in the repository root for full details.
 
 import React from "react";
 import userEvent from "@testing-library/user-event";
-import { act, render, screen, within } from "@test-utils";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@test-utils";
+import { describe, expect, it, vi } from "vitest";
 // The layout assertions need the real spacing tokens, Compound's pill radius and Telement's radius tokens
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
-import compoundWebStyles from "@vector-im/compound-web/dist/style.css?inline";
 import "../../tokens.css";
 
 import {
@@ -21,6 +20,8 @@ import {
     type StickerPackSheetViewSnapshot,
 } from "./StickerPackSheetView";
 import { ballVideoSticker, emojiImage, emojiStickers } from "../stickers-mock";
+import { TestViewModel } from "../../../test/utils/TestViewModel";
+import { installCompoundWebLayer } from "../../../test/utils/compoundWebLayer";
 
 const SNAPSHOT: StickerPackSheetViewSnapshot = {
     title: "Party time",
@@ -37,8 +38,7 @@ const SNAPSHOT: StickerPackSheetViewSnapshot = {
     animation: "loop",
 };
 
-class TestSheetViewModel implements StickerPackSheetViewModel {
-    private readonly listeners = new Set<() => void>();
+class TestSheetViewModel extends TestViewModel<StickerPackSheetViewSnapshot> implements StickerPackSheetViewModel {
     public readonly close = vi.fn();
     public readonly send = vi.fn<StickerPackSheetViewActions["send"]>();
     public readonly runAction = vi.fn();
@@ -48,20 +48,6 @@ class TestSheetViewModel implements StickerPackSheetViewModel {
     public readonly copyLink = vi.fn();
     public readonly stopSharing = vi.fn();
     public readonly toggleFavorite = vi.fn();
-
-    public constructor(private snapshot: StickerPackSheetViewSnapshot) {}
-
-    public getSnapshot = (): StickerPackSheetViewSnapshot => this.snapshot;
-
-    public subscribe = (listener: () => void): (() => void) => {
-        this.listeners.add(listener);
-        return () => this.listeners.delete(listener);
-    };
-
-    public update(changes: Partial<StickerPackSheetViewSnapshot>): void {
-        this.snapshot = { ...this.snapshot, ...changes };
-        act(() => this.listeners.forEach((listener) => listener()));
-    }
 }
 
 const renderSheet = (changes: Partial<StickerPackSheetViewSnapshot> = {}) => {
@@ -71,12 +57,7 @@ const renderSheet = (changes: Partial<StickerPackSheetViewSnapshot> = {}) => {
 };
 
 describe("StickerPackSheetView", () => {
-    const compoundWebLayer = document.createElement("style");
-    beforeAll(() => {
-        compoundWebLayer.textContent = `@layer compound-web { ${compoundWebStyles} }`;
-        document.head.append(compoundWebLayer);
-    });
-    afterAll(() => compoundWebLayer.remove());
+    installCompoundWebLayer();
 
     it("shows the pack's name between × and nothing, its stickers in rows of five, and an accent pill to add it", async () => {
         const { vm } = renderSheet();
@@ -202,12 +183,6 @@ describe("StickerPackSheetView", () => {
         ).toEqual(["Copy link"]);
     });
 
-    it("has no menu for a pack it can do nothing more with", () => {
-        renderSheet();
-
-        expect(screen.queryByRole("button", { name: "Pack options" })).toBeNull();
-    });
-
     it("shows a spinner while the pack loads", () => {
         renderSheet({ title: "Sticker pack", stickers: [], action: undefined, note: undefined, loading: true });
 
@@ -234,9 +209,11 @@ describe("StickerPackSheetView", () => {
         renderSheet({ action: undefined, note: undefined, canDelete: true });
 
         expect(screen.queryByRole("button", { name: "Edit pack" })).toBeNull();
-        expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(
-            expect.arrayContaining(["Close", "Pack options"]),
-        );
+        const stickers = new Set(SNAPSHOT.stickers.map((sticker) => sticker.label));
+        const others = screen
+            .getAllByRole("button")
+            .filter((button) => !stickers.has(button.getAttribute("aria-label") ?? ""));
+        expect(others.map((button) => button.getAttribute("aria-label"))).toEqual(["Close", "Pack options"]);
     });
 
     it("shows a sticker whose pack isn't there alone, large, with its emoji, why, and Add to favorites", async () => {

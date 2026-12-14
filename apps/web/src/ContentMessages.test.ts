@@ -28,10 +28,10 @@ import { doMaybeLocalRoomAction } from "./utils/local-room";
 import { BlurhashEncoder } from "./BlurhashEncoder";
 import Modal from "./Modal";
 import ErrorDialog from "./components/views/dialogs/ErrorDialog";
+import UploadConfirmDialog from "./components/views/dialogs/UploadConfirmDialog";
 import { _t } from "./languageHandler";
 import dis from "./dispatcher/dispatcher";
 import { Action } from "./dispatcher/actions";
-import UploadConfirmDialog from "./components/views/dialogs/UploadConfirmDialog";
 import SettingsStore from "./settings/SettingsStore";
 import { SettingLevel } from "./settings/SettingLevel";
 import { stripFileMetadata } from "./utils/media/stripFileMetadata";
@@ -403,13 +403,10 @@ describe("ContentMessages", () => {
         });
 
         it("leaves other uploads in the upload bar when one ends", async () => {
-            const deferred = Promise.withResolvers<UploadResponse>();
-            vi.mocked(client.uploadContent).mockReturnValue(deferred.promise);
+            vi.mocked(client.uploadContent).mockResolvedValue({ content_uri: "mxc://server/file" });
             const prepared = contentMessages.prepareUpload(roomId, "GIF", "Preparing GIF…", undefined);
             const file = new File([], "fileName", { type: "application/pdf" });
-            const sending = contentMessages.sendContentToRoom(file, roomId, undefined, client, undefined);
-            deferred.resolve({ content_uri: "mxc://server/file" });
-            await sending;
+            await contentMessages.sendContentToRoom(file, roomId, undefined, client, undefined);
 
             expect(contentMessages.getCurrentUploads()).toEqual([prepared]);
         });
@@ -434,55 +431,6 @@ describe("ContentMessages", () => {
                 }),
             );
             dialogSpy.mockRestore();
-        });
-    });
-
-    describe("sendContentListToRoom", () => {
-        it("sends each file as compressForSending made it, in order", async () => {
-            vi.mocked(client.getMediaConfig).mockResolvedValue({});
-            await contentMessages.ensureMediaConfigFetched(client);
-            vi.mocked(doMaybeLocalRoomAction).mockImplementation(
-                <T>(roomId: string, fn: (actualRoomId: string) => Promise<T>) => fn(roomId),
-            );
-            vi.spyOn(Modal, "createDialog").mockReturnValue({
-                finished: Promise.resolve([true, true]),
-                close: vi.fn(),
-            } as unknown as ReturnType<typeof Modal.createDialog>);
-            const send = vi.spyOn(contentMessages, "sendContentToRoom").mockResolvedValue(undefined);
-            const screenshot = new File([new Uint8Array(5000)], "Screenshot.png", { type: "image/png" });
-            const smaller = new File([new Uint8Array(300)], "Screenshot.jpg", { type: "image/jpeg" });
-            const notes = new File(["notes"], "notes.txt", { type: "text/plain" });
-            vi.mocked(compressForSending).mockImplementation(async (file) => (file === screenshot ? smaller : file));
-
-            await contentMessages.sendContentListToRoom([screenshot, notes], roomId, undefined, undefined, client);
-            await flushPromises();
-
-            expect(compressForSending).toHaveBeenCalledWith(screenshot);
-            expect(send.mock.calls.map(([file]) => file)).toEqual([smaller, notes]);
-            vi.mocked(Modal.createDialog).mockRestore();
-        });
-
-        it("sends the file the upload dialog prepared with Compress images, without compressing it again", async () => {
-            vi.mocked(client.getMediaConfig).mockResolvedValue({});
-            await contentMessages.ensureMediaConfigFetched(client);
-            vi.mocked(doMaybeLocalRoomAction).mockImplementation(
-                <T>(roomId: string, fn: (actualRoomId: string) => Promise<T>) => fn(roomId),
-            );
-            const screenshot = new File([new Uint8Array(5000)], "Screenshot.png", { type: "image/png" });
-            const prepared = new File([new Uint8Array(300)], "Screenshot.jpg", { type: "image/jpeg" });
-            vi.spyOn(Modal, "createDialog").mockReturnValue({
-                finished: Promise.resolve([true, false, undefined, Promise.resolve(prepared)]),
-                close: vi.fn(),
-            } as unknown as ReturnType<typeof Modal.createDialog>);
-            const send = vi.spyOn(contentMessages, "sendContentToRoom").mockResolvedValue(undefined);
-            vi.mocked(compressForSending).mockClear();
-
-            await contentMessages.sendContentListToRoom([screenshot], roomId, undefined, undefined, client);
-            await flushPromises();
-
-            expect(compressForSending).not.toHaveBeenCalled();
-            expect(send.mock.calls.map(([file]) => file)).toEqual([prepared]);
-            vi.mocked(Modal.createDialog).mockRestore();
         });
     });
 
@@ -700,13 +648,13 @@ describe("uploadFile", () => {
     });
 });
 
-describe("sendContentListToRoom metadata choice", () => {
+describe("sendContentListToRoom", () => {
     const roomId = "!roomId:server";
     let client: MatrixClient;
     let contentMessages: ContentMessages;
 
     /** Answers each upload dialog in turn with the given results. */
-    function answerDialogs(...results: [boolean, boolean, boolean | undefined][]): void {
+    function answerDialogs(...results: [boolean, boolean, boolean | undefined, Promise<File>?][]): void {
         vi.spyOn(Modal, "createDialog").mockImplementation((component: unknown) => {
             if (component === UploadConfirmDialog) {
                 return { finished: Promise.resolve(results.shift()) } as any;
@@ -731,6 +679,7 @@ describe("sendContentListToRoom metadata choice", () => {
 
     afterEach(async () => {
         vi.restoreAllMocks();
+        vi.mocked(compressForSending).mockReset();
         await SettingsStore.setValue("feature_strip_upload_metadata", null, SettingLevel.DEVICE, null);
     });
 
@@ -762,5 +711,31 @@ describe("sendContentListToRoom metadata choice", () => {
         answerDialogs([true, false, undefined], [true, false, undefined]);
         await contentMessages.sendContentListToRoom(files(), roomId, undefined, undefined, client);
         expect(stripMetadataArguments()).toEqual([true, true]);
+    });
+
+    it("sends each file as compressForSending made it, in order", async () => {
+        const screenshot = new File([new Uint8Array(5000)], "Screenshot.png", { type: "image/png" });
+        const smaller = new File([new Uint8Array(300)], "Screenshot.jpg", { type: "image/jpeg" });
+        const notes = new File(["notes"], "notes.txt", { type: "text/plain" });
+        vi.mocked(compressForSending).mockImplementation(async (file) => (file === screenshot ? smaller : file));
+        answerDialogs([true, true, undefined]);
+
+        await contentMessages.sendContentListToRoom([screenshot, notes], roomId, undefined, undefined, client);
+        await flushPromises();
+
+        expect(compressForSending).toHaveBeenCalledWith(screenshot);
+        expect(vi.mocked(contentMessages.sendContentToRoom).mock.calls.map(([file]) => file)).toEqual([smaller, notes]);
+    });
+
+    it("sends the file the upload dialog prepared with Compress images, without compressing it again", async () => {
+        const screenshot = new File([new Uint8Array(5000)], "Screenshot.png", { type: "image/png" });
+        const prepared = new File([new Uint8Array(300)], "Screenshot.jpg", { type: "image/jpeg" });
+        answerDialogs([true, false, undefined, Promise.resolve(prepared)]);
+
+        await contentMessages.sendContentListToRoom([screenshot], roomId, undefined, undefined, client);
+        await flushPromises();
+
+        expect(compressForSending).not.toHaveBeenCalled();
+        expect(vi.mocked(contentMessages.sendContentToRoom).mock.calls.map(([file]) => file)).toEqual([prepared]);
     });
 });

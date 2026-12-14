@@ -21,13 +21,7 @@ const GIPHY_RENDITIONS = [
 export type GiphyRenditionName = (typeof GIPHY_RENDITIONS)[number];
 
 /** GIPHY's `fields` parameter naming what this parser reads, so that responses carry nothing else. */
-export const GIPHY_FIELDS = [
-    "id",
-    "title",
-    "alt_text",
-    "username",
-    ...GIPHY_RENDITIONS.map((name) => `images.${name}`),
-].join(",");
+export const GIPHY_FIELDS = ["id", "title", "alt_text", ...GIPHY_RENDITIONS.map((name) => `images.${name}`)].join(",");
 
 /** The renditions a grid can show a GIF with, best first, each with its first frame: GIPHY advises its fixed sizes. */
 const PREVIEWS: ReadonlyArray<[GiphyRenditionName, GiphyRenditionName]> = [
@@ -55,8 +49,6 @@ export interface GiphyGif {
     readonly title: string;
     /** A description for screen readers, which GIPHY has for popular GIFs only. */
     readonly altText?: string;
-    /** The GIPHY user who made or uploaded the GIF, for crediting them. */
-    readonly username?: string;
     /** The renditions Telement asked for that GIPHY has, by GIPHY's names. */
     readonly images: Readonly<Partial<Record<GiphyRenditionName, GiphyImage>>>;
     /** What a grid shows: `fixed_height`, else `fixed_width`, else `original`. */
@@ -132,12 +124,10 @@ function parseGif(value: unknown): GiphyGif | undefined {
     if (!shown) return undefined;
     const [previewName, stillName] = shown;
     const altText = asText(gif.alt_text);
-    const username = asText(gif.username);
     return {
         id,
         title: typeof gif.title === "string" ? gif.title : "",
         ...(altText && { altText }),
-        ...(username && { username }),
         images: parsedImages,
         preview: parsedImages[previewName]!,
         ...(parsedImages[stillName] && { still: parsedImages[stillName] }),

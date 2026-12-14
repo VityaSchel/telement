@@ -142,9 +142,7 @@ const AvatarSetting: React.FC<IProps> = ({
 }) => {
     const fileInputRef = createRef<HTMLInputElement>();
 
-    // Real URL that we can supply to the img element, either a data URL or whatever mediaFromMxc gives
-    // This represents whatever avatar the user has chosen at the time
-    // Telement: an mxc URL's is there from the first render, so that the photo doesn't follow the letter avatar
+    // A picked file's data URL, read in the background
     const [fileURL, setFileURL] = useState<string | undefined>(undefined);
     useEffect(() => {
         setFileURL(undefined);
@@ -159,6 +157,7 @@ const AvatarSetting: React.FC<IProps> = ({
             reader.onload = null;
         };
     }, [avatar]);
+    // Telement: an mxc avatar's thumbnail from the first render, so the photo doesn't replace the letter avatar
     const avatarURL = useMemo(() => {
         if (avatar instanceof File) return fileURL;
         return avatar ? (mediaFromMxc(avatar).getSquareThumbnailHttp(96) ?? undefined) : undefined;

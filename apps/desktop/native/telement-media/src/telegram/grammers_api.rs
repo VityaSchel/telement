@@ -283,7 +283,7 @@ impl TelegramApi for GrammersApi {
         };
         let mut download = self.client.iter_download(&location);
         while let Some(chunk) = download.next().await.map_err(map_error)? {
-            write(&chunk).map_err(|e| ApiError::Other(e.kind().to_string()))?;
+            write(&chunk)?;
         }
         Ok(())
     }
@@ -316,8 +316,10 @@ impl Downloadable for Location {
 fn map_error(error: InvocationError) -> ApiError {
     match error {
         InvocationError::Rpc(rpc) => ApiError::from_rpc(&rpc.name, rpc.value),
-        InvocationError::Io(_) | InvocationError::Transport(_) | InvocationError::Dropped(_) => ApiError::Network,
-        InvocationError::Authentication(_) => ApiError::Network,
+        InvocationError::Io(_)
+        | InvocationError::Transport(_)
+        | InvocationError::Dropped(_)
+        | InvocationError::Authentication(_) => ApiError::Network,
         _ => ApiError::Other("INVOCATION".into()),
     }
 }
@@ -428,9 +430,8 @@ fn document(document: tl::enums::Document) -> Option<Document> {
 /// A preview is picked at least this large when Telegram has one, as the dialog shows it at 40 px on a 2x screen.
 const MIN_PREVIEW_SIDE: i32 = 96;
 
-/// The preview to show for a document: the smallest of Telegram's preview files that is at least
-/// [`MIN_PREVIEW_SIDE`] (else the largest), then a cached image that came with it, then its stripped preview, which is
-/// blurry but better than nothing. A GIF often has only a stripped one besides files larger than a list needs.
+/// The preview to show for a document: the smallest of Telegram's preview files at least [`MIN_PREVIEW_SIDE`] (else the
+/// largest), else a cached image, else the stripped preview.
 pub fn preview_of(thumbs: &[tl::enums::PhotoSize]) -> Option<Preview> {
     let mut files: Vec<(String, i32)> = thumbs
         .iter()
@@ -464,10 +465,8 @@ mod tests {
     #[test]
     #[ignore = "needs TELEMENT_TELEGRAM_API_ID, TELEMENT_TELEGRAM_API_HASH and the network"]
     fn gets_a_qr_token_with_the_app_credentials() {
-        let (Ok(id), Ok(hash)) = (std::env::var("TELEMENT_TELEGRAM_API_ID"), std::env::var("TELEMENT_TELEGRAM_API_HASH"))
-        else {
-            return;
-        };
+        let id = std::env::var("TELEMENT_TELEGRAM_API_ID").expect("TELEMENT_TELEGRAM_API_ID");
+        let hash = std::env::var("TELEMENT_TELEGRAM_API_HASH").expect("TELEMENT_TELEGRAM_API_HASH");
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         tokio::task::LocalSet::new().block_on(&runtime, async {
             let api = GrammersApi::new(id.parse().unwrap(), hash, "test".into(), "en".into());

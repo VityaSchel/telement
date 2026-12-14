@@ -38,7 +38,6 @@ const MAX_SAMPLES = 20_000;
 
 interface Box {
     type: string;
-    start: number;
     body: number;
     end: number;
 }
@@ -50,7 +49,7 @@ function fail(message: string): never {
 class Reader {
     private readonly view: DataView;
 
-    public constructor(public readonly data: Uint8Array) {
+    public constructor(private readonly data: Uint8Array) {
         this.view = new DataView(data.buffer, data.byteOffset, data.byteLength);
     }
 
@@ -99,7 +98,7 @@ class Reader {
                 size = end - at;
             }
             if (size < body - at || at + size > end) fail(`the ${type} box runs past its parent`);
-            boxes.push({ type, start: at, body, end: at + size });
+            boxes.push({ type, body, end: at + size });
             at += size;
         }
         return boxes;
@@ -175,11 +174,11 @@ export function readMp4Video(data: Uint8Array): Mp4Video {
     const sizes = Array.from({ length: count }, (_, i) => fixedSize || file.u32(stsz.body + 12 + i * 4));
 
     // Offsets, from the chunks and how many samples each holds
-    const stco = file.child(stbl, "stco");
-    const co64 = stco ? undefined : file.require(stbl, "co64");
-    const chunkCount = file.u32((stco ?? co64!).body + 4);
+    const chunks = file.child(stbl, "stco") ?? file.require(stbl, "co64");
+    const wide = chunks.type === "co64";
+    const chunkCount = file.u32(chunks.body + 4);
     const chunkOffset = (i: number): number =>
-        stco ? file.u32(stco.body + 8 + i * 4) : file.u64(co64!.body + 8 + i * 8);
+        wide ? file.u64(chunks.body + 8 + i * 8) : file.u32(chunks.body + 8 + i * 4);
     const stsc = file.require(stbl, "stsc");
     const stscEntries = file.u32(stsc.body + 4);
     const offsets: number[] = [];

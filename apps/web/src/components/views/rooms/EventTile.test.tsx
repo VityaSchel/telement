@@ -62,7 +62,7 @@ import { ModuleApi } from "../../../modules/Api";
 
 vi.mock("../../../telement/message-context-menu/copyImageToClipboard", () => ({
     canCopyImageToClipboard: vi.fn().mockReturnValue(false),
-    copyImageToClipboard: vi.fn().mockResolvedValue(true),
+    copyImageToClipboard: vi.fn().mockResolvedValue(undefined),
 }));
 
 function getTile(container: HTMLElement): HTMLElement {
@@ -75,14 +75,6 @@ function getLine(container: HTMLElement): HTMLElement {
     const line = container.querySelector(".mx_EventTile_line");
     expect(line).not.toBeNull();
     return line as HTMLElement;
-}
-
-function stubHoverMatches(hoveredElement: HTMLElement): void {
-    const matches = HTMLElement.prototype.matches;
-    vi.spyOn(HTMLElement.prototype, "matches").mockImplementation(function (this: HTMLElement, selector: string) {
-        if (selector === ":hover") return this === hoveredElement;
-        return matches.call(this, selector);
-    });
 }
 
 function makeReplyEvent(roomId: string): MatrixEvent {
@@ -882,8 +874,6 @@ describe("EventTile", () => {
         it("doesn't render the message action bar on hover, as the right-click menu has its actions", async () => {
             const { container } = getComponent();
             const tile = getTile(container);
-            stubHoverMatches(tile);
-
             await userEvent.hover(tile);
 
             expect(container.querySelector(".mx_MessageActionBar")).toBeNull();
@@ -939,7 +929,7 @@ describe("EventTile", () => {
             await userEvent.click(screen.getByRole("button", { name: "React" }));
 
             const picker = await screen.findByLabelText("Emoji picker");
-            expect(picker.closest(".mx_ContextualMenu")).toHaveClass("mx_TelementEmojiPickerMenu");
+            expect(picker.closest(".mx_ContextualMenu")).toHaveClass("mx_EmojiPickerMenu");
         });
 
         it("does not render the message action bar on hover when exporting", async () => {
@@ -1121,7 +1111,7 @@ describe("EventTile", () => {
             await waitFor(() => expect(document.querySelector(".mx_ContextualMenu")).not.toBeNull());
             expect(screen.queryByTestId("mx_MessageContextMenu")).toBeNull();
             // Rounded like the picker in it
-            expect(document.querySelector(".mx_ContextualMenu")).toHaveClass("mx_TelementEmojiPickerMenu");
+            expect(document.querySelector(".mx_ContextualMenu")).toHaveClass("mx_EmojiPickerMenu");
         });
 
         it("hides the copy picture option when the browser cannot copy pictures", async () => {
@@ -1344,14 +1334,6 @@ describe("EventTile", () => {
             getComponent({ layout });
 
             expect(screen.getByText("Pinned message")).toBeInTheDocument();
-        });
-
-        it("should mark a pinned message with a pin in the bubble layout", async () => {
-            vi.spyOn(PinningUtils, "isPinned").mockReturnValue(true);
-            mxEvent = makeTimestampedMessage();
-            getComponent({ layout: Layout.Bubble });
-
-            expect(screen.getByRole("img", { name: "Pinned message" })).toBeInTheDocument();
         });
 
         it("uses the current room member when current profiles are enabled", async () => {

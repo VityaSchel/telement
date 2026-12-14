@@ -11,7 +11,7 @@ Please see LICENSE files in the repository root for full details.
 import { describe, it, expect } from "vitest";
 import fetchMock from "@fetch-mock/vitest";
 
-import { getAllLanguagesWithLabels } from "./utils";
+import { getAllLanguagesWithLabels, getSortedLanguagesWithLabels } from "./utils";
 
 describe("getAllLanguagesWithLabels", () => {
     it("should handle unknown language sanely", async () => {
@@ -41,5 +41,26 @@ describe("getAllLanguagesWithLabels", () => {
                   },
                 ]
             `);
+    });
+});
+
+describe("getSortedLanguagesWithLabels", () => {
+    it("sorts the languages by their own names", async () => {
+        fetchMock.modifyRoute("languages", {
+            response: { en: "en_EN.json", de: "de_DE.json", cs: "cs.json" },
+        });
+        const languages = await getSortedLanguagesWithLabels();
+        expect(languages.map(({ labelInTargetLanguage }) => labelInTargetLanguage)).toEqual([
+            "čeština",
+            "Deutsch",
+            "English",
+        ]);
+    });
+
+    it("offers English alone when the list can't be loaded", async () => {
+        fetchMock.modifyRoute("languages", { response: 500 });
+        await expect(getSortedLanguagesWithLabels()).resolves.toEqual([
+            { value: "en", label: "English", labelInTargetLanguage: "English" },
+        ]);
     });
 });

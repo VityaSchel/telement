@@ -29,10 +29,9 @@ function findShadowedModules(directory: string): string[] {
         });
 }
 
-// TypeScript and Vite resolve an import without an extension to a TypeScript module before a JSON file of the same name,
-// while webpack loads the JSON, without failing the build: only the app would break, and neither the types nor the tests
+// webpack tries .js and .json before .ts, unlike TypeScript and Vite: a same-named file would break only the built app
 describe("webpack's module resolution", () => {
-    it("finds the order of extensions in webpack's config", () => {
+    it("reads the extensions from webpack's config", () => {
         expect(getWebpackExtensions()).toEqual(expect.arrayContaining([".js", ".json", ".ts", ".tsx"]));
     });
 

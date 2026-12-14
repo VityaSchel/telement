@@ -86,8 +86,11 @@ Please see LICENSE files in the repository root for full details.
     }
 
     .mx_WhoIsTypingTile_avatars {
-        --WhoIsTypingTile_bubble-label-inset: calc(49px - 9px + var(--cpd-space-3x) + 1px);
-        --WhoIsTypingTile_bubble-avatar-center: calc(49px - 9px - var(--cpd-space-2x) - 32px / 2);
+        --WhoIsTypingTile_bubble-start: calc(49px - 9px);
+        --WhoIsTypingTile_bubble-label-inset: calc(var(--WhoIsTypingTile_bubble-start) + var(--cpd-space-3x) + 1px);
+        --WhoIsTypingTile_bubble-avatar-center: calc(
+            var(--WhoIsTypingTile_bubble-start) - var(--cpd-space-2x) - 32px / 2
+        );
 
         box-sizing: border-box;
         flex-basis: var(--WhoIsTypingTile_bubble-label-inset);

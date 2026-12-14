@@ -203,10 +203,10 @@ describe("LeftPanelResizerViewModel", () => {
         });
 
         it.each([
-            ["released on the separator", (vm: ResizerViewModel) => vm.onPointerUp()],
             ["released elsewhere", () => window.dispatchEvent(new Event("pointerup"))],
             ["cancelled", () => window.dispatchEvent(new Event("pointercancel"))],
             ["lost with the window's focus", () => window.dispatchEvent(new Event("blur"))],
+            ["dropped with the view model", (vm: ResizerViewModel) => vm.dispose()],
         ])("until the pointer is %s", (_, release) => {
             const vm = new ResizerViewModel(CallStore.instance);
             tearDownAfterTest(vm);

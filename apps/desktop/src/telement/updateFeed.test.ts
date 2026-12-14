@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import { describe, expect, it } from "vitest";
 
-import { updateFeedUrl, WINDOWS_FEED_ASSET } from "./updateFeed.js";
+import { updateFeedUrl, updateFileName, WINDOWS_FEED_ASSET } from "./updateFeed.js";
 
 const BASE = "https://git.hloth.dev/valegram/telement/releases/download/latest/";
 
@@ -36,5 +36,17 @@ describe("updateFeedUrl", () => {
         ["darwin", "ia32"],
     ])("has no feed on %s %s", (platform, arch) => {
         expect(updateFeedUrl(BASE, platform, arch)).toBeNull();
+    });
+});
+
+describe("updateFileName", () => {
+    it.each([
+        ["darwin", "arm64", "telement-v1.12.38-1-macos-arm64.zip"],
+        ["darwin", "x64", "telement-v1.12.38-1-macos-x86_64.zip"],
+        ["win32", "x64", "telement-v1.12.38-1-windows-x86_64-setup.exe"],
+        ["win32", "arm64", null],
+        ["linux", "x64", null],
+    ])("updates %s on %s with %s", (platform, arch, name) => {
+        expect(updateFileName("1.12.38-1", platform, arch)).toBe(name);
     });
 });

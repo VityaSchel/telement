@@ -6,9 +6,8 @@ Please see LICENSE files in the repository root for full details.
 */
 
 /*
- * Made like the pinned messages banner (_PinnedMessageBanner.pcss), as Telement's other panes under the header: its
- * height with its bottom border, its padding, background, border and shadow, filled in the rows' hover gray while the
- * message is hovered.
+ * Matches the pinned messages banner (_PinnedMessageBanner.pcss): height with its border, padding, background, border,
+ * shadow and hover fill.
  */
 .pane {
     position: relative;
@@ -20,7 +19,7 @@ Please see LICENSE files in the repository root for full details.
     block-size: 64px;
     padding: 0 var(--cpd-space-3x);
     background-color: var(--cpd-color-bg-canvas-default);
-    border-block-end: 1px solid var(--cpd-color-gray-400);
+    border-block-end: var(--cpd-border-width-1) solid var(--cpd-color-gray-400);
     box-shadow: 0 var(--cpd-space-2x) var(--cpd-space-6x) calc(var(--cpd-space-2x) * -1) rgb(27, 29, 34, 0.1);
 
     &:has(> .main:hover) {
@@ -100,7 +99,7 @@ Please see LICENSE files in the repository root for full details.
 
     &:focus-visible {
         outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
-        outline-offset: 1px;
+        outline-offset: var(--cpd-border-width-1);
     }
 }
 
@@ -178,12 +177,17 @@ Please see LICENSE files in the repository root for full details.
     background: transparent;
     cursor: pointer;
 
-    --progress-line: 2px;
+    --progress-line: var(--cpd-border-width-2);
+    --progress-track: linear-gradient(
+        to right,
+        var(--cpd-color-bg-accent-rest) calc(var(--progress) * 100%),
+        transparent calc(var(--progress) * 100%)
+    );
 
     &:hover,
     &:active,
     &:focus-visible {
-        --progress-line: 4px;
+        --progress-line: var(--cpd-border-width-4);
     }
 
     &:focus-visible {
@@ -193,20 +197,12 @@ Please see LICENSE files in the repository root for full details.
 
 .progress::-webkit-slider-runnable-track {
     block-size: var(--progress-line);
-    background: linear-gradient(
-        to right,
-        var(--cpd-color-bg-accent-rest) calc(var(--progress) * 100%),
-        transparent calc(var(--progress) * 100%)
-    );
+    background: var(--progress-track);
 }
 
 .progress::-moz-range-track {
     block-size: var(--progress-line);
-    background: linear-gradient(
-        to right,
-        var(--cpd-color-bg-accent-rest) calc(var(--progress) * 100%),
-        transparent calc(var(--progress) * 100%)
-    );
+    background: var(--progress-track);
 }
 
 .progress::-webkit-slider-thumb {

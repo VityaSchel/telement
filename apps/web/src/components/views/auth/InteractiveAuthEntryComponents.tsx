@@ -89,11 +89,7 @@ interface IAuthEntryProps {
     clientSecret: string;
 }
 
-interface IPasswordAuthEntryProps extends IAuthEntryProps {
-    continueText?: string;
-    continueKind?: ContinueKind;
-    onCancel?: () => void;
-}
+type IPasswordAuthEntryProps = ISSOAuthEntryProps;
 
 interface IPasswordAuthEntryState {
     password: string;
@@ -140,7 +136,7 @@ export class PasswordAuthEntry extends React.Component<IPasswordAuthEntryProps, 
             error: this.props.errorText,
         });
 
-        // Telement: the dialog's footer, Cancel before the action at the bottom end, as every dialog's is
+        // Telement: the standard dialog footer, Cancel before the action
         let footerOrSpinner;
         if (this.props.busy) {
             footerOrSpinner = <Spinner />;
@@ -989,7 +985,7 @@ export class MasUnlockCrossSigningAuthEntry extends FallbackAuthEntry<{
                 description={_t("auth|uia|mas_cross_signing_reset_description", {
                     serverName: this.props.matrixClient.getDomain(),
                 })}
-                // Telement: the card is the dialog's body, so that its footer sits on the dialog's edges
+                // Telement: borderless, so its footer reaches the dialog's edges
                 className="mx_EncryptionCard_noBorder"
             >
                 <EncryptionCardButtons>

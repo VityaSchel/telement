@@ -21,8 +21,6 @@ export interface EventTileInteractionState {
     actionBarFocused: boolean;
     /** Whether focus should force the action bar visible. */
     showActionBarFromFocus: boolean;
-    /** Whether the tile is currently hovered. */
-    hover: boolean;
     /** Whether focus is currently inside the tile. */
     focusWithin: boolean;
     /** Context menu state, when the EventTile context menu is open. */
@@ -33,25 +31,8 @@ export interface EventTileInteractionState {
 export const initialEventTileInteractionState: EventTileInteractionState = {
     actionBarFocused: false,
     showActionBarFromFocus: false,
-    hover: false,
     focusWithin: false,
 };
-
-/** Updates interaction state when the tile is hovered. */
-export function eventTileMouseEnter(state: EventTileInteractionState): EventTileInteractionState {
-    return {
-        ...state,
-        hover: true,
-    };
-}
-
-/** Updates interaction state when the tile is no longer hovered. */
-export function eventTileMouseLeave(state: EventTileInteractionState): EventTileInteractionState {
-    return {
-        ...state,
-        hover: false,
-    };
-}
 
 /** Updates interaction state when focus enters the tile. */
 export function eventTileFocusWithin(
@@ -78,18 +59,11 @@ export function eventTileBlurWithin(state: EventTileInteractionState): EventTile
 export function eventTileActionBarFocusChange(
     state: EventTileInteractionState,
     actionBarFocused: boolean,
-    tileHovered: boolean,
 ): EventTileInteractionState {
     return {
         ...state,
         actionBarFocused,
-        hover: actionBarFocused ? state.hover : tileHovered,
     };
-}
-
-/** Updates interaction state when stale hover is detected. */
-export function eventTileClearHover(state: EventTileInteractionState): EventTileInteractionState {
-    return eventTileMouseLeave(state);
 }
 
 /** Updates interaction state when the EventTile context menu opens. */
@@ -101,7 +75,6 @@ export function eventTileOpenContextMenu(
         ...state,
         contextMenu,
         actionBarFocused: true,
-        hover: false,
     };
 }
 
@@ -111,6 +84,5 @@ export function eventTileCloseContextMenu(state: EventTileInteractionState): Eve
         ...state,
         contextMenu: undefined,
         actionBarFocused: false,
-        hover: false,
     };
 }

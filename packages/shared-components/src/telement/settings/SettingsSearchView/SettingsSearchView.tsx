@@ -132,8 +132,8 @@ export function SettingsSearchView({ vm, compact = false, className }: Readonly<
                 openResult(activeResult.id);
                 break;
             case "Escape":
-                // Empties the field. With nothing typed, it makes a compact search the button again, and otherwise
-                // closes the settings as before
+                // Empties the field; once it is empty, turns a compact search back into its button, or leaves Escape to
+                // the dialog
                 if (query !== "") {
                     vm.setQuery("");
                 } else if (compact) {
@@ -212,9 +212,7 @@ export function SettingsSearchView({ vm, compact = false, className }: Readonly<
                                     // Keep the focus in the field, which would otherwise close the list before the click
                                     onMouseDown={(event) => event.preventDefault()}
                                     // The pointer moves the one highlight the arrow keys move
-                                    onPointerMove={() => {
-                                        if (index !== activeIndex) vm.setActiveIndex(index);
-                                    }}
+                                    onPointerMove={() => vm.setActiveIndex(index)}
                                     onClick={() => openResult(result.id)}
                                 >
                                     {where.map((part, partIndex) => (

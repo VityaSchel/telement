@@ -112,6 +112,17 @@ export function fakeWebm(tag: string): Uint8Array<ArrayBuffer> {
     return new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, ...bytes(tag)]);
 }
 
+/** An EBML header of these children, each an ID and its bytes. */
+export function header(...children: Array<[number[], number[]]>): Uint8Array<ArrayBuffer> {
+    const body = children.flatMap(([id, data]) => [...id, 0x80 | data.length, ...data]);
+    return new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x80 | body.length, ...body]);
+}
+
+/** A string's UTF-8 bytes, for an element's data. */
+export function text(value: string): number[] {
+    return [...new TextEncoder().encode(value)];
+}
+
 /**
  * A manifest as the bot writes it, for a regular set named Cats with the stickers given.
  */

@@ -28,11 +28,11 @@ import compoundDarkTheme from "@vector-im/compound-design-tokens/assets/web/css/
 import compoundDarkSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-semantic.css?raw";
 import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 import sharedComponentsStyles from "@element-hq/web-shared-components/dist/element-web-shared-components.css?raw";
-import type {
-    DocumentLightboxViewActions,
-    DocumentLightboxViewSnapshot,
-    DocumentLightboxView as DocumentLightboxViewType,
-    MockViewModel as MockViewModelType,
+import {
+    type DocumentLightboxViewSnapshot,
+    DocumentLightboxView,
+    MockViewModel,
+    registerTranslations,
 } from "@element-hq/web-shared-components";
 
 // The package doesn't export its token stylesheet or its strings on their own
@@ -46,6 +46,7 @@ import imageViewStyles from "../../../res/css/views/elements/_ImageView.pcss?raw
 import lightTheme from "../../../res/themes/light/css/_light.pcss?raw";
 import { toBrowserCss } from "../../test/telement/browserCss";
 import { loadInter } from "../../test/telement/fonts";
+import { documentLightboxActions } from "./documentLightbox-mocks";
 
 const h = createElement;
 const markup = (node: ReactNode): string => renderToStaticMarkup(node);
@@ -54,8 +55,6 @@ const noop = (): void => {};
 let stylesheet: HTMLStyleElement;
 let removeInter: () => void;
 let root: Root | undefined;
-let DocumentLightboxView: typeof DocumentLightboxViewType;
-let MockViewModel: typeof MockViewModelType;
 
 const imageButton = (label: string, icon: ReactNode, extraClass = ""): string => `
     <div class="mx_AccessibleButton mx_ImageView_button${extraClass}" role="button" tabindex="0" aria-label="${label}">
@@ -104,20 +103,6 @@ const snapshot: DocumentLightboxViewSnapshot = {
     highContrast: false,
 };
 
-const actions: DocumentLightboxViewActions = {
-    onClose: noop,
-    onSaveClick: noop,
-    onOptionsClick: noop,
-    onSenderClick: noop,
-    onDateClick: noop,
-    zoomIn: noop,
-    zoomOut: noop,
-    onPageInputChange: noop,
-    onPageInputBlur: noop,
-    onPageInputCancel: noop,
-    onPageSubmit: noop,
-};
-
 /** Both viewers in the same 960 × 300 window, the picture viewer above the document viewer. */
 function renderViewers(): { image: HTMLElement; document: HTMLElement } {
     const container = window.document.createElement("div");
@@ -133,7 +118,7 @@ function renderViewers(): { image: HTMLElement; document: HTMLElement } {
             },
             child,
         );
-    const vm = Object.assign(new MockViewModel<DocumentLightboxViewSnapshot>(snapshot), actions);
+    const vm = Object.assign(new MockViewModel<DocumentLightboxViewSnapshot>(snapshot), documentLightboxActions);
     root = createRoot(container);
     flushSync(() =>
         root!.render(
@@ -152,11 +137,17 @@ function renderViewers(): { image: HTMLElement; document: HTMLElement } {
 }
 
 /** The document viewer in the focus lock that DocumentLightboxDialog puts it in, once the lock has moved the focus in. */
-async function renderInFocusLock(onClose = noop): Promise<HTMLElement> {
+async function renderInFocusLock(
+    onClose = noop,
+    overrides: Partial<DocumentLightboxViewSnapshot> = {},
+): Promise<HTMLElement> {
     const container = window.document.createElement("div");
     container.style.cssText = "width: 960px; height: 300px; display: flex";
     window.document.body.append(container);
-    const vm = Object.assign(new MockViewModel<DocumentLightboxViewSnapshot>(snapshot), { ...actions, onClose });
+    const vm = Object.assign(new MockViewModel<DocumentLightboxViewSnapshot>({ ...snapshot, ...overrides }), {
+        ...documentLightboxActions,
+        onClose,
+    });
     root = createRoot(container);
     flushSync(() =>
         root!.render(h(TooltipProvider, null, h(FocusLock, { returnFocus: true }, h(DocumentLightboxView, { vm })))),
@@ -203,11 +194,7 @@ function text(element: Element): object {
 describe("document viewer's top bar", () => {
     beforeAll(async () => {
         removeInter = await loadInter();
-        // The package's emoji dependency reads Node's `process`, which only the package's own tests polyfill
-        Object.assign(globalThis, { process: { env: {} } });
-        const sharedComponents = await import("@element-hq/web-shared-components");
-        ({ DocumentLightboxView, MockViewModel } = sharedComponents);
-        sharedComponents.registerTranslations("en", sharedStrings);
+        registerTranslations("en", sharedStrings);
         stylesheet = document.createElement("style");
         stylesheet.textContent = `
             @layer compound-tokens, compound-web, shared-components, app-web;
@@ -287,20 +274,9 @@ describe("document viewer's top bar", () => {
     });
 
     it("opens with the focus on its first control, the sender's avatar, as the picture viewer does", async () => {
-        const container = window.document.createElement("div");
-        window.document.body.append(container);
-        const vm = Object.assign(
-            new MockViewModel<DocumentLightboxViewSnapshot>({ ...snapshot, canViewSender: true }),
-            actions,
-        );
-        root = createRoot(container);
-        // In the focus lock that DocumentLightboxDialog puts it in. Its unit tests run in happy-dom, which doesn't match
-        // the `button:enabled` the lock looks for, so only a browser shows the avatar, a plain button, taking the focus.
-        flushSync(() =>
-            root!.render(
-                h(TooltipProvider, null, h(FocusLock, { returnFocus: true }, h(DocumentLightboxView, { vm }))),
-            ),
-        );
+        // The dialog's unit tests run in happy-dom, which doesn't match the `button:enabled` the lock looks for, so only
+        // a browser shows the avatar, a plain button, taking the focus.
+        await renderInFocusLock(noop, { canViewSender: true });
 
         await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("View profile");
     });

@@ -56,13 +56,14 @@ describe("MediaPreviewAccountSettings", () => {
         expect(getByLabelText("Always show")).toBeChecked();
     });
 
-    it("should leave the avatar toggle, the group's label and its help out of the choices of media", () => {
-        const { getByRole, queryByLabelText, queryByText } = render(<MediaPreviewAccountSettings />);
+    it("should label the choices of media by their subsection's heading and help alone, without the avatar toggle", () => {
+        const { getByRole, getAllByText, getByText, queryByLabelText } = render(<MediaPreviewAccountSettings />);
+        const choices = getByRole("radiogroup", { name: "Show media in timeline" });
 
-        expect(getByRole("radiogroup", { name: "Show media in timeline" })).toBeInTheDocument();
         expect(queryByLabelText("Hide avatars of room and inviter")).not.toBeInTheDocument();
-        expect(queryByText("Show media in timeline")).not.toBeInTheDocument();
-        expect(queryByText("Hidden media can always be shown by selecting it")).not.toBeInTheDocument();
+        expect(getAllByText("Show media in timeline")).toHaveLength(1);
+        expect(choices).not.toContainElement(getByRole("heading", { name: "Show media in timeline" }));
+        expect(choices).not.toContainElement(getByText("Hidden media can always be shown by selecting it"));
     });
 
     it("should be able to toggle hide avatar", async () => {

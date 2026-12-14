@@ -29,8 +29,7 @@
 
 /* Telement: over a colored chat wallpaper (ChatWallpaperView), a frosted pill (tokens.css), as Telegram draws dates */
 @media (forced-colors: none) {
-    :global(.cpd-theme-light) :has(> [data-tl-wallpaper="gradient"]) .pill,
-    :global(.cpd-theme-dark) :has(> [data-tl-wallpaper="gradient"]) .pill {
+    :is(:global(.cpd-theme-light), :global(.cpd-theme-dark)) :has(> [data-tl-wallpaper="gradient"]) .pill {
         background-color: var(--tl-color-bg-wallpaper-pill);
         backdrop-filter: var(--tl-wallpaper-pill-backdrop-filter);
     }

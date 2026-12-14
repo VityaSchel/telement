@@ -29,11 +29,10 @@ vi.mock("./flattenMp4", () => ({
 interface FakeTrack extends EventTarget {
     kind: string;
     stop: ReturnType<typeof vi.fn>;
-    getSettings: () => MediaTrackSettings;
 }
 
-function makeTrack(kind: string, settings: MediaTrackSettings = {}): FakeTrack {
-    return Object.assign(new EventTarget(), { kind, stop: vi.fn(), getSettings: () => settings });
+function makeTrack(kind: string): FakeTrack {
+    return Object.assign(new EventTarget(), { kind, stop: vi.fn() });
 }
 
 class FakeMediaStream {
@@ -119,7 +118,7 @@ describe("VideoNoteRecorder", () => {
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "performance"] });
         supportedTypes = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1.42E01E,opus"];
         recorders = [];
-        cameraVideo = makeTrack("video", { width: VIDEO_NOTE_SIZE, height: VIDEO_NOTE_SIZE });
+        cameraVideo = makeTrack("video");
         cameraAudio = makeTrack("audio");
         canvasTrack = makeTrack("video");
         HTMLCanvasElement.prototype.captureStream = vi.fn(
@@ -318,16 +317,29 @@ describe("VideoNoteRecorder", () => {
         expect(flattenMp4).toHaveBeenCalledTimes(1);
         expect(recording).toEqual({
             video: expect.any(Blob),
-            mimetype: "video/mp4",
             thumbnail: expect.any(Blob),
             blurhash: "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
             durationMs: 4321,
-            size: VIDEO_NOTE_SIZE,
         });
         expect(recording!.video.type).toBe("video/mp4");
         expect(cameraVideo.stop).toHaveBeenCalled();
         expect(cameraAudio.stop).toHaveBeenCalled();
         await expect(recorder.stop()).resolves.toBe(recording);
+    });
+
+    it("gives up and releases the devices when the encoder never stops", async () => {
+        const recorder = await startRecorder();
+        vi.spyOn(recorders[0], "stop").mockImplementation(() => {
+            recorders[0].state = "inactive";
+        });
+
+        await Promise.all([
+            expect(recorder.stop()).rejects.toMatchObject({ reason: "failed" }),
+            vi.advanceTimersByTimeAsync(5000),
+        ]);
+
+        expect(cameraVideo.stop).toHaveBeenCalled();
+        expect(cameraAudio.stop).toHaveBeenCalled();
     });
 
     it("makes the blurhash of the circle alone, its black surroundings painted in its average color", () => {

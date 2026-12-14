@@ -8,7 +8,7 @@ use gifski::progress::NoProgress;
 use image::AnimationDecoder;
 use image::codecs::gif::GifDecoder;
 use imgref::ImgVec;
-use rgb::RGBA8;
+use rgb::{FromSlice, RGBA8};
 
 use crate::{MediaError, Output};
 
@@ -41,21 +41,21 @@ pub fn reencode_gif<R: BufRead + Seek, W: Write + Send>(
     options: GifOptions,
 ) -> Result<Output, MediaError> {
     let (delays, repeat) = read_delays(&mut input)?;
-    if delays.is_empty() {
+    let Some(&last_duration) = delays.last() else {
         return Err(MediaError::Unsupported("the GIF has no frames".into()));
-    }
+    };
     input.seek(SeekFrom::Start(0))?;
     let decoder = GifDecoder::new(input)?;
-    let mut delays_left = delays.clone().into_iter();
+    let mut delays_left = delays.into_iter();
     let frames = decoder.into_frames().map(move |frame| {
         let frame = frame?;
         let buffer = frame.into_buffer();
         let (width, height) = buffer.dimensions();
-        let pixels = buffer.into_raw().chunks_exact(4).map(|p| RGBA8::new(p[0], p[1], p[2], p[3])).collect();
+        let pixels = buffer.into_raw().as_rgba().to_vec();
         let delay = delays_left.next().unwrap_or(0.1);
         Ok((ImgVec::new(pixels, width as usize, height as usize), delay))
     });
-    encode_gif(frames, *delays.last().unwrap(), repeat, output, options)
+    encode_gif(frames, last_duration, repeat, output, options)
 }
 
 fn read_delays<R: BufRead + Seek>(input: &mut R) -> Result<(Vec<f64>, gifski::Repeat), MediaError> {

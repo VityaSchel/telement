@@ -15,6 +15,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import React from "react";
 
 import * as stories from "./RoomListHeaderView.stories";
+import { tokenColor } from "../../test/utils/styles";
 
 const { Default, NoSpaceMenu, NoComposeMenu, Updating, WaitingForNetwork } = composeStories(stories);
 
@@ -30,7 +31,8 @@ describe("RoomListHeaderView", () => {
     });
 
     it("renders a start chat button instead of the compose menu when rooms can't be created", () => {
-        const { getByRole } = render(<NoComposeMenu />);
+        const { getByRole, queryByRole } = render(<NoComposeMenu />);
+        expect(queryByRole("button", { name: "New" })).toBeNull();
         getByRole("button", { name: "Start chat" }).click();
         expect(NoComposeMenu.args?.createChatRoom).toHaveBeenCalled();
     });
@@ -69,16 +71,6 @@ describe("RoomListHeaderView", () => {
     });
 });
 
-/** The color a token resolves to in the theme of the document's root. */
-function colorOf(token: string): string {
-    const probe = document.createElement("div");
-    probe.style.color = `var(${token})`;
-    document.body.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
-}
-
 /** The color a button's glyph is painted in: the fill its paths end up with. */
 function glyphColor(button: Element): string {
     return getComputedStyle(button.querySelector("svg path")!).fill;
@@ -100,7 +92,7 @@ describe.each(["cpd-theme-light", "cpd-theme-dark"])("RoomListHeaderView in %s",
 
             await user.click(button);
             await waitFor(() => expect(button).toHaveAttribute("aria-expanded", "true"));
-            expect(glyphColor(button)).toBe(colorOf("--cpd-color-icon-accent-primary"));
+            expect(glyphColor(button)).toBe(tokenColor("--cpd-color-icon-accent-primary"));
             expect(glyphColor(button)).not.toBe(rest);
             expect(getComputedStyle(button).backgroundColor).toBe("rgba(0, 0, 0, 0)");
             await user.keyboard("{Escape}");

@@ -187,6 +187,9 @@ export default defineProject({
                     },
                     provide: { canCompareScreenshots },
                 },
+                // @matrix-org/emojibase-bindings reads process.env.MAX_EMOJI_VERSION when it loads,
+                // and there is no `process` in the browser. Leave it unset, as it is for the web app.
+                define: { "process.env.MAX_EMOJI_VERSION": "undefined" },
             },
         ],
     },

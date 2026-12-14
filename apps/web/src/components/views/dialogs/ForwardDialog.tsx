@@ -44,7 +44,7 @@ import QueryMatcher from "../../../autocomplete/QueryMatcher";
 import TruncatedList from "../elements/TruncatedList";
 import { Action } from "../../../dispatcher/actions";
 import { type ViewRoomPayload } from "../../../dispatcher/payloads/ViewRoomPayload";
-import AccessibleButton, { type ButtonEvent } from "../elements/AccessibleButton";
+import AccessibleButton from "../elements/AccessibleButton";
 import { isLocationEvent } from "../../../utils/EventUtils";
 import { isSelfLocation, locationEventGeoUri } from "../../../utils/location";
 import { RoomContextDetails } from "../rooms/RoomContextDetails";
@@ -97,9 +97,8 @@ const Entry: React.FC<IEntryProps<any>> = ({ room, type, content, matrixClient: 
     const [sendState, setSendState] = useState<SendState>(SendState.CanSend);
     const [onFocus, isActive, ref, nodeRef] = useRovingTabIndex<HTMLDivElement>();
 
-    // Telement: the pointer moves the selection, as in Telegram's lists and the search dialog, so only one row is ever
-    // highlighted and Enter sends to the row under the pointer. While the keyboard's focus is on a row, it moves along
-    // with the selection, as a menu's does.
+    // Telement: the pointer moves the selection, as in the search dialog, so only one row is ever highlighted and Enter
+    // sends to the row under the pointer; a row with the keyboard's focus passes the focus along
     const onPointerMove = (): void => {
         if (isActive) return;
         const focusedRow = document.activeElement?.closest(".mx_ForwardList_entry");
@@ -110,7 +109,7 @@ const Entry: React.FC<IEntryProps<any>> = ({ room, type, content, matrixClient: 
         }
     };
 
-    const jumpToRoom = (ev: ButtonEvent): void => {
+    const jumpToRoom = (): void => {
         dis.dispatch<ViewRoomPayload>({
             action: Action.ViewRoom,
             room_id: room.roomId,
@@ -183,7 +182,7 @@ const Entry: React.FC<IEntryProps<any>> = ({ room, type, content, matrixClient: 
                 placement="top"
                 tabIndex={isActive ? 0 : -1}
             >
-                {/* Telement: Start chat's row (RichItem), its 36px avatar beside the name over the room's details */}
+                {/* Telement: laid out as Start chat's rows (RichItem) */}
                 <DecoratedRoomAvatar room={room} size="36px" tooltipProps={{ tabIndex: isActive ? 0 : -1 }} />
                 <span className="mx_ForwardList_entry_text">
                     <span className="mx_ForwardList_entry_name" id={`${id}_name`}>
@@ -192,8 +191,8 @@ const Entry: React.FC<IEntryProps<any>> = ({ room, type, content, matrixClient: 
                     <RoomContextDetails component="span" className="mx_ForwardList_entry_detail" room={room} />
                 </span>
             </AccessibleButton>
-            {/* Telement: an icon button that shows while the row is hovered or selected from the keyboard
-                (_ForwardDialog.pcss), and the state of the forward in its place once sent */}
+            {/* Telement: a paper plane shown while the row is hovered or selected (_ForwardDialog.pcss), and the
+                forward's state in its place once sent, which stays shown */}
             <AccessibleButton
                 className={`mx_ForwardList_sendButton ${className}`}
                 onClick={send}
@@ -366,9 +365,8 @@ const ForwardDialog: React.FC<IProps> = ({ matrixClient: cli, event, permalinkCr
             fixedWidth={false}
         >
             <h3>{_t("forward|message_preview_heading")}</h3>
-            {/* Telement: the layout is named, as the timeline names it, for the bubble's place in the preview. The preview
-                only shows the message, so it is inert: its links and time are no Tab stops, and focus can't show its
-                action bar. */}
+            {/* Telement: data-layout as the timeline sets it, for the bubble's styles; inert, as the preview is only
+                for show */}
             <div
                 className={classnames("mx_ForwardDialog_preview", {
                     mx_IRCLayout: previewLayout == Layout.IRC,

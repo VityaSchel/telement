@@ -6,6 +6,8 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import type { StickerItem } from "./StickerImage";
+import type { StickerPackEditorSticker } from "./StickerPackEditorView";
+import type { StickerPickerSticker } from "./StickerPickerView";
 import videoSticker from "../../../static/videoSticker.webm";
 import videoStickerStill from "../../../static/videoStickerStill.webp";
 
@@ -19,6 +21,16 @@ export function emojiImage(emoji: string): string {
 export function emojiStickers(emoji: string[]): StickerItem[] {
     return emoji.map((glyph, index) => ({ id: `${index}-${glyph}`, src: emojiImage(glyph), label: glyph }));
 }
+
+/** Stickers drawing these emoji for the sticker picker, those drawing `favorites` among the user's favorites. */
+export function pickerStickers(emoji: string[], favorites: string[] = []): StickerPickerSticker[] {
+    return emojiStickers(emoji).map((sticker) => ({ ...sticker, favorite: favorites.includes(sticker.label) }));
+}
+
+/** Seven ready stickers of moods, each labelled with its emoji, for the pack editor's stories and tests. */
+export const MOOD_STICKERS: StickerPackEditorSticker[] = emojiStickers(["😀", "😂", "🤣", "😭", "😉", "🤔", "😴"]).map(
+    (sticker) => ({ ...sticker, emoji: [sticker.label], status: "ready" }),
+);
 
 /**
  * Telement's hand-made test animation (a ball bouncing over its shadow) as a video sticker, a transparent WebM as

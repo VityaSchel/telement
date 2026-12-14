@@ -19,12 +19,12 @@ import { collectNotices } from "./notices.ts";
 import { overrides } from "./overrides.ts";
 import { renderNotices } from "./render.ts";
 
-const textsDir = import.meta.dirname;
-const desktopDir = path.join(textsDir, "..", "..");
+const noticesDir = import.meta.dirname;
+const desktopDir = path.join(noticesDir, "..", "..");
 
 /** Writes the notices, and a list of where they are from if asked to. Returns whether nothing would ship without one. */
 export function generate({ webapp, output, report }: { webapp: string; output: string; report?: string }): boolean {
-    const input = { webappDir: webapp, desktopDir, textsDir, overrides, crates };
+    const input = { webappDir: webapp, desktopDir, noticesDir, overrides, crates };
     const { notices, problems, unusedOverrides } = collectNotices(input);
 
     if (unusedOverrides.length) {
@@ -38,7 +38,7 @@ export function generate({ webapp, output, report }: { webapp: string; output: s
     }
     if (problems.length) {
         console.error(`These would ship without a license notice:\n  ${problems.join("\n  ")}`);
-        console.error(`See ${path.join(textsDir, "overrides.ts")}.`);
+        console.error(`See ${path.join(noticesDir, "overrides.ts")}.`);
         return false;
     }
 

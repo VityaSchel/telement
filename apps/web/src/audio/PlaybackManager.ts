@@ -43,9 +43,8 @@ export class PlaybackManager {
 
     public destroyPlaybackInstance(playback: ManagedPlayback): void {
         this.instances = this.instances.filter((p) => p !== playback);
-        for (const [eventId, shared] of this.eventPlaybacks) {
-            if (shared.playback === playback) this.eventPlaybacks.delete(eventId);
-        }
+        const entry = this.findShared(playback);
+        if (entry) this.eventPlaybacks.delete(entry[0]);
     }
 
     /**
@@ -85,12 +84,10 @@ export class PlaybackManager {
      * @returns whether it took one: a playback that isn't an event's is left to its view.
      */
     public holdPlayback(playback: Playback): boolean {
-        for (const shared of this.eventPlaybacks.values()) {
-            if (shared.playback !== playback) continue;
-            shared.views++;
-            return true;
-        }
-        return false;
+        const entry = this.findShared(playback);
+        if (!entry) return false;
+        entry[1].views++;
+        return true;
     }
 
     /**
@@ -99,8 +96,9 @@ export class PlaybackManager {
      *     {@link createPlaybackInstance}.
      */
     public releasePlayback(playback: Playback): void {
-        for (const [eventId, shared] of this.eventPlaybacks) {
-            if (shared.playback !== playback) continue;
+        const entry = this.findShared(playback);
+        if (entry) {
+            const [eventId, shared] = entry;
             if (--shared.views > 0) return;
             this.eventPlaybacks.delete(eventId);
         }
@@ -111,5 +109,12 @@ export class PlaybackManager {
         const instance = new ManagedPlayback(this, buf, waveform);
         this.instances.push(instance);
         return instance;
+    }
+
+    private findShared(playback: Playback): [string, { playback: Playback; views: number }] | undefined {
+        for (const entry of this.eventPlaybacks) {
+            if (entry[1].playback === playback) return entry;
+        }
+        return undefined;
     }
 }

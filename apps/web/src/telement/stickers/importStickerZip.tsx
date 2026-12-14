@@ -23,33 +23,32 @@ import {
     type StickerPackDraft,
 } from "./importStickerPack";
 import { openImportEditor } from "./openPackEditor";
-import { type ParsedStickerZip, parseStickerZip, StickerZipError, StickerZipProblem } from "./parseStickerZip";
-import { showStickerToast } from "./stickerToast";
+import { type ParsedStickerZip, parseStickerZip, StickerZipErrorReason, StickerZipError } from "./parseStickerZip";
+import { showShortToast } from "../toast/showShortToast";
 
 /**
- * The username of the telegram-stickers-zip bot, which sends a Telegram sticker set as the zip Telement imports. A
- * placeholder until the bot's username is chosen.
+ * The username of the telegram-stickers-zip bot, which sends a Telegram sticker set as the zip Telement imports.
  */
 export const STICKER_ZIP_BOT = "stickerszipbot";
 
 /** What the user is told about a zip that can't be imported, in one line. */
 function problemText(error: unknown): string {
-    if (!(error instanceof StickerZipProblem)) return _t("telement|stickers|import_failed");
+    if (!(error instanceof StickerZipError)) return _t("telement|stickers|import_failed");
     const bot = STICKER_ZIP_BOT;
     switch (error.reason) {
-        case StickerZipError.NotZip:
+        case StickerZipErrorReason.NotZip:
             return _t("telement|stickers|import_not_zip");
-        case StickerZipError.NoManifest:
-        case StickerZipError.UnknownFormat:
+        case StickerZipErrorReason.NoManifest:
+        case StickerZipErrorReason.UnknownFormat:
             return _t("telement|stickers|import_not_sticker_set", { bot });
-        case StickerZipError.BadManifest:
-        case StickerZipError.BadEntry:
+        case StickerZipErrorReason.BadManifest:
+        case StickerZipErrorReason.BadEntry:
             return _t("telement|stickers|import_damaged");
-        case StickerZipError.UnsupportedVersion:
+        case StickerZipErrorReason.UnsupportedVersion:
             return _t("telement|stickers|import_newer_version");
-        case StickerZipError.TooLarge:
+        case StickerZipErrorReason.TooLarge:
             return _t("telement|stickers|import_too_large");
-        case StickerZipError.Empty:
+        case StickerZipErrorReason.Empty:
             return _t("telement|stickers|import_unreadable");
     }
 }
@@ -105,23 +104,23 @@ export async function importStickerZip(client: MatrixClient, file: File): Promis
         parsed = await parseStickerZip(file);
     } catch (e) {
         logger.warn("Can't import a sticker zip", e);
-        showStickerToast(problemText(e));
+        showShortToast(problemText(e));
         return;
     }
     await importStickerSet(client, parsed);
 }
 
 /**
- * Imports a Telegram sticker set, read from the bot's zip or from the user's own account. For a set imported before, it
- * asks whether to update the import written last or import the set as a new one, naming the import's packs that Update
- * deletes as the set now fills fewer. Then the pack editor opens on the set at once, titled Import a pack, its stickers
- * uploading in their tiles, for the user to review before Done saves it. A set split into several packs is reviewed one
- * pack at a time, "Title (1)" first, each opening once the one before is saved; closing one without saving stops there,
- * deleting nothing.
+ * Imports a Telegram sticker set read from the bot's zip. For a set imported before, it asks whether to update the
+ * import written last or import the set as a new one, naming the import's packs that Update deletes as the set now
+ * fills fewer. Then the pack editor opens on the set at once, titled Import a pack, its stickers uploading in their
+ * tiles, for the user to review before Done saves it. A set split into several packs is reviewed one pack at a time,
+ * "Title (1)" first, each opening once the one before is saved; closing one without saving stops there, deleting
+ * nothing.
  *
  * @returns whether every pack of the set was saved
  */
-export async function importStickerSet(client: MatrixClient, parsed: ParsedStickerZip): Promise<boolean> {
+async function importStickerSet(client: MatrixClient, parsed: ParsedStickerZip): Promise<boolean> {
     let plan: StickerPackDraft[] | undefined;
     let leftovers: ImagePack[] = [];
     // Of a set imported more than once, an update writes over the import written last
@@ -146,7 +145,7 @@ export async function importStickerSet(client: MatrixClient, parsed: ParsedStick
         if (!(await openImportEditor(client, draft))) return false;
     }
     if (latest && leftovers.length > 0 && !(await deleteLeftoverImportedPacks(client, latest, leftovers))) {
-        showStickerToast(_t("telement|stickers|pack_remove_failed"));
+        showShortToast(_t("telement|stickers|pack_remove_failed"));
     }
     return true;
 }

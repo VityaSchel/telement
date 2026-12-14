@@ -5,11 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-// The Playwright provider's types give the CDP session its `send` method
-/// <reference types="@vitest/browser-playwright" />
-
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { cdp, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import compoundTokens from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
 import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
 import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
@@ -19,12 +16,14 @@ import compoundDarkSemantic from "@vector-im/compound-design-tokens/assets/web/c
 import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 import sharedComponentsStyles from "@element-hq/web-shared-components/dist/element-web-shared-components.css?raw";
 
+import commonStyles from "../../../../../res/css/_common.pcss?raw";
 import fontSizes from "../../../../../res/css/_font-sizes.pcss?raw";
 import decoratedRoomAvatarStyles from "../../../../../res/css/views/avatars/_DecoratedRoomAvatar.pcss?raw";
 import spotlightStyles from "../../../../../res/css/views/dialogs/_SpotlightDialog.pcss?raw";
 import lightTheme from "../../../../../res/themes/light/css/_light.pcss?raw";
 import { cornerRadii, toBrowserCss } from "../../../../test/telement/browserCss";
-import { tokenColor } from "../../../../test/telement/computedStyle";
+import { sendCdp, tokenColor } from "../../../../test/telement/computedStyle";
+import { resetPixelRatio, screenPixels, setPixelRatio } from "../../../../test/telement/paintedPixels";
 import { scrollSidewaysOnWheel } from "../../../../telement/search-dialog/scrollSidewaysOnWheel";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -43,6 +42,11 @@ const ARROW_ICONS = Object.fromEntries(
     ),
 );
 
+/** The "…" button of a room's result, a 16px icon padded by 2px. */
+const ROOM_OPTIONS_BUTTON =
+    `<button class="mx_SpotlightDialog_option--menu" aria-label="Room options">` +
+    `<svg viewBox="0 0 24 24"><rect width="24" height="24" /></svg></button>`;
+
 /**
  * The DOM SpotlightDialog renders inside its modal, with a filter and the given options, the first one selected, in a
  * Compound theme.
@@ -57,7 +61,7 @@ function spotlightDialog(arrows: string[], options = ["Home"], theme = "cpd-them
                 `<span class="mx_SpotlightDialog_result_name">${name}</span>` +
                 `<div class="mx_SpotlightDialog_option--endAdornment">` +
                 `<kbd class="mx_SpotlightDialog_enterPrompt" aria-hidden="true">↵</kbd>` +
-                (index === 0 ? ROOM_RESULT_BUTTONS : "") +
+                (index === 0 ? ROOM_OPTIONS_BUTTON : "") +
                 `</div></li>`,
         )
         .join("");
@@ -89,10 +93,14 @@ function spotlightDialog(arrows: string[], options = ["Home"], theme = "cpd-them
     `;
 }
 
-/** The "…" button of a room's result, a 16px icon padded by 2px. */
-const ROOM_RESULT_BUTTONS =
-    `<button class="mx_SpotlightDialog_option--menu" aria-label="Room options">` +
-    `<svg viewBox="0 0 24 24"><rect width="24" height="24" /></svg></button>`;
+/** A recently viewed room's tile as SpotlightDialog draws it, its 32px avatar over the room's name. */
+function recentlyViewedTile(name: string, selected: boolean): string {
+    return (
+        `<div class="mx_AccessibleButton mx_SpotlightDialog_option" role="option" aria-selected="${selected}" ` +
+        `tabindex="-1"><div class="mx_DecoratedRoomAvatar">` +
+        `<span class="mx_BaseAvatar" style="display: block; width: 32px; height: 32px"></span></div>${name}</div>`
+    );
+}
 
 function element(selector: string): Element {
     return document.querySelector(selector)!;
@@ -108,36 +116,8 @@ function radii(selector: string): Record<string, number> {
     };
 }
 
-function centre(rect: DOMRect): number {
+function middleY(rect: DOMRect): number {
     return rect.top + rect.height / 2;
-}
-
-/** Renders the page at the given device pixel ratio, as a 2x screen does. */
-async function setPixelRatio(deviceScaleFactor: number): Promise<void> {
-    await cdp().send("Emulation.setDeviceMetricsOverride", {
-        width: innerWidth,
-        height: innerHeight,
-        deviceScaleFactor,
-        mobile: false,
-    });
-}
-
-/** The pixels the screen shows in the given area of the page, at the current device pixel ratio. */
-async function screenPixels(area: { x: number; y: number; width: number; height: number }): Promise<ImageData> {
-    const frame = window.frameElement?.getBoundingClientRect() ?? { x: 0, y: 0 };
-    const { data } = await cdp().send("Page.captureScreenshot", {
-        format: "png",
-        clip: { ...area, x: frame.x + area.x, y: frame.y + area.y, scale: 1 },
-    });
-    const image = new Image();
-    image.src = `data:image/png;base64,${data}`;
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const context = canvas.getContext("2d")!;
-    context.drawImage(image, 0, 0);
-    return context.getImageData(0, 0, canvas.width, canvas.height);
 }
 
 /**
@@ -242,7 +222,7 @@ describe("SpotlightDialog styles", () => {
                 .mx_Dialog .mx_textinput { display: flex; align-items: center; }
                 .mx_Dialog .mx_textinput > input[type="text"] { border: none; flex: 1; }
                 ${toBrowserCss(decoratedRoomAvatarStyles, lightTheme)}
-                ${toBrowserCss(spotlightStyles, fontSizes, lightTheme)}
+                ${toBrowserCss(spotlightStyles, commonStyles, fontSizes, lightTheme)}
             }
         `;
         document.head.append(stylesheet);
@@ -263,6 +243,8 @@ describe("SpotlightDialog styles", () => {
         const optionRadius = radii(".mx_SpotlightDialog_option").topLeft;
 
         const dialogRadius = optionRadius + (option.left - dialog.left);
+        expect(dialogRadius).toBe(24);
+        expect(optionRadius).toBe(8);
         expect(dialog.right - option.right).toBe(option.left - dialog.left);
         expect(radii(".mx_Dialog")).toEqual({
             topLeft: dialogRadius,
@@ -291,13 +273,6 @@ describe("SpotlightDialog styles", () => {
             x: filter.height / 2,
             y: filter.height / 2,
         });
-    });
-
-    it("rounds the dialog by 24px, as a row's 8px plus the 16px padding around the options", () => {
-        document.body.innerHTML = spotlightDialog(["↓", "↑"]);
-
-        expect(radii(".mx_Dialog").topLeft).toBe(24);
-        expect(radii(".mx_SpotlightDialog_option").topLeft).toBe(8);
     });
 
     it("gives the options 8px above and below their 24px line", () => {
@@ -331,7 +306,7 @@ describe("SpotlightDialog styles", () => {
         const [selected, rested] = [...document.querySelectorAll<HTMLElement>(".mx_SpotlightDialog_option")];
         rested
             .querySelector(".mx_SpotlightDialog_option--endAdornment")!
-            .insertAdjacentHTML("beforeend", ROOM_RESULT_BUTTONS);
+            .insertAdjacentHTML("beforeend", ROOM_OPTIONS_BUTTON);
         const menu = (option: HTMLElement): string =>
             getComputedStyle(option.querySelector(".mx_SpotlightDialog_option--menu")!).display;
 
@@ -425,10 +400,10 @@ describe("SpotlightDialog styles", () => {
             for (let i = 1; i < keys.length; i++) {
                 expect(keys[i].left - keys[i - 1].right).toBe(2);
             }
-            for (const key of keys) expect(centre(key)).toBe(centre(words.getBoundingClientRect()));
+            for (const key of keys) expect(middleY(key)).toBe(middleY(words.getBoundingClientRect()));
             // The words' line is centered in the box
-            expect(centre(words.getBoundingClientRect())).toBe(
-                centre(element("#mx_SpotlightDialog_keyboardPrompt").getBoundingClientRect()),
+            expect(middleY(words.getBoundingClientRect())).toBe(
+                middleY(element("#mx_SpotlightDialog_keyboardPrompt").getBoundingClientRect()),
             );
         },
     );
@@ -511,7 +486,7 @@ describe("SpotlightDialog styles", () => {
                     }
                 }
             } finally {
-                await setPixelRatio(1);
+                await resetPixelRatio();
                 document.documentElement.style.fontSize = "";
             }
         },
@@ -524,15 +499,7 @@ describe("SpotlightDialog styles", () => {
         element("#mx_SpotlightDialog_content").innerHTML = `
             <div class="mx_SpotlightDialog_section mx_SpotlightDialog_recentlyViewed" role="group">
                 <h4>Recently viewed</h4>
-                <div>${["Design", "Random"]
-                    .map(
-                        (name, index) =>
-                            `<div class="mx_AccessibleButton mx_SpotlightDialog_option" role="option" ` +
-                            `aria-selected="${index === 0}"><div class="mx_DecoratedRoomAvatar">` +
-                            `<span class="mx_BaseAvatar" style="display: block; width: 32px; height: 32px"></span>` +
-                            `</div>${name}</div>`,
-                    )
-                    .join("")}</div>
+                <div>${["Design", "Random"].map((name, index) => recentlyViewedTile(name, index === 0)).join("")}</div>
             </div>`;
         const dialog = element(".mx_Dialog").getBoundingClientRect();
         const tiles = [...document.querySelectorAll(".mx_SpotlightDialog_recentlyViewed .mx_SpotlightDialog_option")];
@@ -553,11 +520,6 @@ describe("SpotlightDialog styles", () => {
     });
 
     describe("the strip of recently viewed rooms", () => {
-        const TILE =
-            `<div class="mx_AccessibleButton mx_SpotlightDialog_option" role="option" aria-selected="false" tabindex="-1">` +
-            `<div class="mx_DecoratedRoomAvatar">` +
-            `<span class="mx_BaseAvatar" style="display: block; width: 32px; height: 32px"></span></div>Room</div>`;
-
         /** The strip as SpotlightDialog draws it, with more rooms than fit, in a dialog taller than its window. */
         function renderStrip(dir = "ltr"): HTMLElement {
             document.body.innerHTML = spotlightDialog(["↓", "↑"]);
@@ -565,7 +527,7 @@ describe("SpotlightDialog styles", () => {
             element("#mx_SpotlightDialog_content").innerHTML = `
                 <div class="mx_SpotlightDialog_section mx_SpotlightDialog_recentlyViewed" role="group">
                     <h4>Recently viewed</h4>
-                    <div tabindex="-1">${TILE.repeat(20)}</div>
+                    <div tabindex="-1">${recentlyViewedTile("Room", false).repeat(20)}</div>
                 </div>
                 <div class="mx_SpotlightDialog_section" style="height: 1000px"></div>`;
             return element(".mx_SpotlightDialog_recentlyViewed > div") as HTMLElement;
@@ -576,7 +538,7 @@ describe("SpotlightDialog styles", () => {
             const frame = window.frameElement!.getBoundingClientRect();
             const scale = frame.width / document.documentElement.clientWidth;
             const box = target.getBoundingClientRect();
-            await cdp().send("Input.dispatchMouseEvent", {
+            await sendCdp("Input.dispatchMouseEvent", {
                 type: "mouseWheel",
                 x: frame.left + (box.left + box.width / 2) * scale,
                 y: frame.top + (box.top + box.height / 2) * scale,
@@ -715,7 +677,7 @@ describe("SpotlightDialog styles", () => {
         // The name's 24px line and the details' 20px one, centered with 4px above and below
         expect([details.height, details.top - row.top]).toEqual([44, 4]);
         for (const selector of [".mx_AccessibleButton_kind_primary_outline", ".mx_SpotlightDialog_enterPrompt"]) {
-            expect(centre(element(selector).getBoundingClientRect())).toBeCloseTo(centre(row), 0);
+            expect(middleY(element(selector).getBoundingClientRect())).toBeCloseTo(middleY(row), 0);
         }
         for (const selector of [
             ".mx_SpotlightDialog_result_publicRoomAlias",

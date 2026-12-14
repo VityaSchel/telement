@@ -10,10 +10,11 @@ Please see LICENSE files in the repository root for full details.
 import { describe, expect, it, vi } from "vitest";
 import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 
-import { type PreparedStickerImage, StickerImageError } from "./prepareStickerImage";
+import { type PreparedStickerImage } from "./prepareStickerImage";
+import { StickerImageErrorReason } from "./stickerImageError";
 import { uploadStickerImage } from "./uploadStickerImage";
 
-const problem = (reason: StickerImageError): object => expect.objectContaining({ reason });
+const problem = (reason: StickerImageErrorReason): object => expect.objectContaining({ reason });
 
 describe("uploadStickerImage", () => {
     const client = (): MatrixClient =>
@@ -26,7 +27,6 @@ describe("uploadStickerImage", () => {
         width: 512,
         height: 300,
         animated: false,
-        large: false,
     };
 
     const animated: PreparedStickerImage = {
@@ -35,7 +35,6 @@ describe("uploadStickerImage", () => {
         height: 400,
         animated: true,
         still: { file: new Blob([new Uint8Array(200)], { type: "image/webp" }), width: 256, height: 256 },
-        large: false,
     };
 
     it("uploads a still sticker unencrypted, without a file name, as its own thumbnail", async () => {
@@ -91,7 +90,7 @@ describe("uploadStickerImage", () => {
         const matrixClient = client();
 
         await expect(uploadStickerImage(matrixClient, animated, { uploadLimit: 2000 })).rejects.toEqual(
-            problem(StickerImageError.TooLarge),
+            problem(StickerImageErrorReason.TooLarge),
         );
         expect(matrixClient.uploadContent).not.toHaveBeenCalled();
     });

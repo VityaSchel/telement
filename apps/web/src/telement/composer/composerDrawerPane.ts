@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import SettingsStore from "../../settings/SettingsStore";
 import { SettingLevel } from "../../settings/SettingLevel";
@@ -43,13 +43,14 @@ export async function undockComposerDrawer(roomId: string): Promise<void> {
     await SettingsStore.setValue("ComposerDrawer.docked", null, SettingLevel.DEVICE, false);
 }
 
+function subscribeToRightPanel(onChange: () => void): () => void {
+    RightPanelStore.instance.on(UPDATE_EVENT, onChange);
+    return () => void RightPanelStore.instance.off(UPDATE_EVENT, onChange);
+}
+
 /**
  * Whether a room's right panel shows its composer's docked drawer, following the panel as it changes.
  */
 export function useComposerDrawerPaneOpen(roomId: string): boolean {
-    const subscribe = useCallback((onChange: () => void) => {
-        RightPanelStore.instance.on(UPDATE_EVENT, onChange);
-        return () => void RightPanelStore.instance.off(UPDATE_EVENT, onChange);
-    }, []);
-    return useSyncExternalStore(subscribe, () => RightPanelStore.instance.isComposerDrawerOpen(roomId));
+    return useSyncExternalStore(subscribeToRightPanel, () => RightPanelStore.instance.isComposerDrawerOpen(roomId));
 }

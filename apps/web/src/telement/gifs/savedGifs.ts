@@ -8,6 +8,14 @@ Please see LICENSE files in the repository root for full details.
 import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 import type { ImageInfo } from "matrix-js-sdk/src/types";
 
+import { isRecord } from "../json";
+import {
+    type MediaEntry,
+    readAccountDataList,
+    readMediaEntry,
+    writeAccountDataList,
+} from "../accountData/accountDataList";
+
 /**
  * The user's GIFs, newest first, synced to their other devices.
  */
@@ -23,10 +31,7 @@ export const MAX_SAVED_GIFS = 200;
  * One of the user's GIFs: an unencrypted copy on their homeserver with the info its `m.image` had, so that it shows and
  * is sent again without GIPHY. No GIPHY URL is kept, as GIPHY's terms forbid storing them.
  */
-export interface SavedGif {
-    url: string;
-    body: string;
-    info: ImageInfo;
+export interface SavedGif extends MediaEntry {
     /** For a GIF imported from Telegram, `telegram:` and the document's ID, which tells it on a later import. */
     source?: string;
 }
@@ -48,24 +53,15 @@ declare module "matrix-js-sdk/src/types" {
     }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function readGif(value: unknown): SavedGif | null {
-    if (!isRecord(value) || typeof value.url !== "string" || !value.url.startsWith("mxc://")) return null;
-    const gif: SavedGif = {
-        url: value.url,
-        body: typeof value.body === "string" ? value.body : "",
-        info: isRecord(value.info) ? value.info : {},
-    };
-    if (typeof value.source === "string") gif.source = value.source;
+    if (!isRecord(value)) return null;
+    const gif: SavedGif | null = readMediaEntry(value);
+    if (gif && typeof value.source === "string") gif.source = value.source;
     return gif;
 }
 
 function readList(client: MatrixClient): SavedGif[] {
-    const gifs = client.getAccountData(SAVED_GIFS_EVENT_TYPE)?.getContent().gifs;
-    return Array.isArray(gifs) ? gifs.map(readGif).filter((gif): gif is SavedGif => gif !== null) : [];
+    return readAccountDataList(client, SAVED_GIFS_EVENT_TYPE, "gifs", readGif);
 }
 
 /**
@@ -85,12 +81,8 @@ function isSameGif(gif: SavedGif, media: GifMedia): boolean {
     );
 }
 
-/**
- * Writes the list from the newest synced one, keeping the other keys of its account data.
- */
-async function writeList(client: MatrixClient, change: (gifs: SavedGif[]) => SavedGif[]): Promise<void> {
-    const content = client.getAccountData(SAVED_GIFS_EVENT_TYPE)?.getContent() ?? {};
-    await client.setAccountData(SAVED_GIFS_EVENT_TYPE, { ...content, gifs: change(readList(client)) });
+function writeList(client: MatrixClient, change: (gifs: SavedGif[]) => SavedGif[]): Promise<void> {
+    return writeAccountDataList(client, SAVED_GIFS_EVENT_TYPE, "gifs", readGif, change);
 }
 
 /**

@@ -5,7 +5,6 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-/* Fills the positioned container it is in. It is only a picture, which the pointer passes through. */
 .layer {
     position: absolute;
     inset: 0;
@@ -67,8 +66,6 @@ Please see LICENSE files in the repository root for full details.
     mask-size:
         auto var(--wallpaper-pattern-size),
         100% 100%;
-    mask-repeat: repeat, no-repeat;
-    mask-position: center, center;
     mask-composite: exclude;
 }
 

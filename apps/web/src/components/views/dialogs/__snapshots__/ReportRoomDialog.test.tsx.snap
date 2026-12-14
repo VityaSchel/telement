@@ -63,7 +63,7 @@ exports[`ReportRoomDialog > displays admin message 1`] = `
 
       </p>
       <div
-        class="_inline-field mx_ReportRoomDialog_leaveRoom"
+        class="_inline-field"
       >
         <div
           class="_inline-field-control"

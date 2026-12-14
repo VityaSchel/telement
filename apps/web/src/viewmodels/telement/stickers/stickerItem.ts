@@ -10,28 +10,26 @@ import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 
 import { _t } from "../../../languageHandler";
 import { mediaFromMxc } from "../../../customisations/Media";
-import {
-    type ImagePack,
-    ImagePackSource,
-    isAnimatedSticker,
-    isVideoSticker,
-    readStickerEmoji,
-    type StickerEntry,
-} from "../../../telement/stickers";
+import { type ImagePack, ImagePackSource } from "../../../telement/stickers/ImagePackStore";
+import { isAnimatedSticker, isVideoSticker } from "../../../telement/stickers/stickerAnimation";
+import { readStickerEmoji } from "../../../telement/stickers/stickerEmoji";
+import { type StickerEntry } from "../../../telement/stickers/stickerCollections";
 
-/** The size of the server's still of an animated sticker without one of its own: the picker's cells, at 2×. */
+/**
+ * The size, in CSS pixels, of the server's still of an animated sticker without one of its own: room for the largest
+ * sticker tiles, such as the editor's 112px; the media helper scales it by the device pixel ratio.
+ */
 const STILL_SIZE = 128;
 
 /**
- * A sticker as the sticker views show it: its image or video, its first frame when it is animated (the still it
- * carries as its thumbnail, else the server's thumbnail, which doesn't move, though for a video, which the server
- * can't make one of, none), and its emoji, else its text, as its name.
+ * A sticker as the sticker views show it: its image or video, its still when animated (the thumbnail it carries, else
+ * the server's; none for a video, which the server can't thumbnail), and its emoji, else its text, as its label.
  */
 export function stickerItem(client: MatrixClient, id: string, sticker: StickerEntry): StickerItem {
     const media = mediaFromMxc(sticker.url, client);
     const video = isVideoSticker(sticker.info);
     let stillSrc: string | null | undefined;
-    if (video || isAnimatedSticker(sticker.info)) {
+    if (isAnimatedSticker(sticker.info)) {
         // A thumbnail that is the sticker itself, as some clients send, isn't a still
         const still = sticker.info.thumbnail_url;
         if (still && still !== sticker.url) stillSrc = mediaFromMxc(still, client).srcHttp;

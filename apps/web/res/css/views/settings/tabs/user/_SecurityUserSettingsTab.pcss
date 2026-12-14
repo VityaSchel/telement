@@ -5,8 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-/* Telement: the ignored users are rows one after another on their card, as the addresses are (_AddRemoveThreepids.pcss):
-   44px, the Matrix ID on the card's content edge, drawn as typed, and Unignore as accent text at the row's end */
+/* Telement: the ignored users are rows one after another on their card: 44px, the Matrix ID on the card's content edge,
+   drawn as typed, and Unignore as accent text at the row's end */
 .mx_SecurityUserSettingsTab_ignoredUsers {
     display: flex;
     flex-direction: column;
@@ -17,18 +17,11 @@ Please see LICENSE files in the repository root for full details.
 }
 
 .mx_SecurityUserSettingsTab_ignoredUser {
-    display: flex;
-    align-items: center;
-    gap: var(--cpd-space-3x);
-    box-sizing: border-box;
-    min-block-size: calc(var(--tl-control-size) + var(--cpd-space-2x));
-    padding-block: var(--cpd-space-1x);
+    @mixin settingsRow;
 }
 
 .mx_SecurityUserSettingsTab_ignoredUser_id {
-    flex: 1;
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
+    @mixin settingsRowText;
     font-feature-settings: var(--tl-font-feature-settings-identifier);
 }
 

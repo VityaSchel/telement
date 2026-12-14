@@ -356,7 +356,7 @@ const OfflineDevice: React.FC<OfflineDeviceProps> = ({ dehydrationSupported, deh
             subHeading={_t("settings|encryption|offline_device|offline_device_description")}
             data-testid="offlineDevice"
         >
-            {status && <div className="mx_SettingsFlag_label">{status}</div>}
+            {status && <div className="mx_EncryptionUserSettingsTab_offlineDeviceStatus">{status}</div>}
         </SettingsSection>
     );
 };

@@ -9,12 +9,7 @@ Please see LICENSE files in the repository root for full details.
    (SettingsRow.module.css): 44px, its label on the card's content edge and the value in secondary text at its end, 12px
    after the label at least. An identifier is drawn as typed and cut short before its copy button, 4px after it */
 .mx_SettingsInfoRow {
-    display: flex;
-    align-items: center;
-    gap: var(--cpd-space-3x);
-    box-sizing: border-box;
-    min-block-size: calc(var(--tl-control-size) + var(--cpd-space-2x));
-    padding-block: var(--cpd-space-1x);
+    @mixin settingsRow;
     font: var(--cpd-font-body-md-regular);
     letter-spacing: var(--cpd-font-letter-spacing-body-md);
     color: var(--cpd-color-text-primary);

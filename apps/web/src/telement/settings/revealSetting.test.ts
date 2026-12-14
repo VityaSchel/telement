@@ -159,12 +159,21 @@ describe("revealSetting", () => {
         expect(document.activeElement).toBe(document.getElementById("edit"));
     });
 
-    it("gives up after a few seconds, and stops when asked", () => {
+    it("stops when asked", () => {
         const stop = revealSetting("USER_PREFERENCES_TAB", "Composer", "Enable Markdown");
         stop();
         vi.advanceTimersByTime(100);
         document.body.innerHTML = PANEL;
         vi.advanceTimersByTime(5000);
+
+        expect(document.querySelector(`.${FOUND_CLASS}`)).toBeNull();
+    });
+
+    it("gives up after three seconds", () => {
+        revealSetting("USER_PREFERENCES_TAB", "Composer", "Enable Markdown");
+        vi.advanceTimersByTime(3100);
+        document.body.innerHTML = PANEL;
+        vi.advanceTimersByTime(200);
 
         expect(document.querySelector(`.${FOUND_CLASS}`)).toBeNull();
     });

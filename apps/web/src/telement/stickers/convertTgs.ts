@@ -6,22 +6,20 @@ Please see LICENSE files in the repository root for full details.
 */
 
 /*
- * Converts Telegram's animated stickers (TGS, see `tgs.ts`) to WebM with transparency, as Telement keeps them: their
- * frames drawn by lottie-web's light canvas player, which has no expressions and so never runs code from the file,
- * then encoded with the browser's own VP9 encoder through WebCodecs. Chromium's encoder refuses to keep alpha
- * (`alpha: "keep"` throws "Alpha encoding is not currently supported."), so the alpha channel is encoded by a second
- * encoder as a picture of its own, its luma, and written beside each frame (`webmWriter.ts`), which is how libvpx
- * keeps VP9's alpha and how Chromium plays it. This module is loaded only when a sticker is converted.
+ * Converts TGS to WebM with alpha, loaded only when a sticker is converted. lottie-web's light canvas player draws the
+ * frames (it has no expression engine, so no code from the file runs) and WebCodecs encodes them as VP9. Chromium's
+ * encoder refuses `alpha: "keep"`, so a second encoder encodes the alpha as luma, written beside each frame as
+ * BlockAdditional (`webmWriter.ts`).
  */
 
 import lottie from "lottie-web/build/player/lottie_light_canvas";
 import type { AnimationConfigWithData, AnimationItem } from "lottie-web";
 import { logger } from "matrix-js-sdk/src/logger";
 
-import { readTgs, type TgsAnimation, TgsError, TgsProblem } from "./tgs";
+import { readTgs, type TgsAnimation, TgsErrorReason, TgsError } from "./tgs";
 import { writeWebm, type WebmFrame } from "./webmWriter";
-import { fitWithin, STICKER_FILE_SIDE, stickerFileSize } from "./stickerSize";
-import { StickerImageError, StickerImageProblem } from "./prepareStickerImage";
+import { STICKER_FILE_SIDE, stickerFileSize } from "./stickerSize";
+import { StickerImageErrorReason, StickerImageError } from "./stickerImageError";
 
 /** The most frames a second of a converted sticker: Telegram's animations often play at 60, and half is lighter. */
 export const CONVERTED_FRAME_RATE = 30;
@@ -37,10 +35,8 @@ const CODEC = "vp09.00.31.08";
 const WEBM_CODEC = "V_VP9";
 
 /**
- * The bitrates tried, in bits a second, for the picture and its alpha channel, until the file is within
- * {@link TARGET_VIDEO_BYTES}. The alpha channel gets more than the picture: Chromium's encoder works in real time, and
- * below that it leaves trails of moving shapes and blocks of haze in the transparent background, which show on a light
- * chat. A fixed quantizer would avoid them but makes files several times larger.
+ * Picture and alpha bitrates in bits a second, tried in order until the file fits {@link TARGET_VIDEO_BYTES}. The alpha
+ * gets more: with less, Chromium's real-time encoder leaves trails in the transparent background.
  */
 const BITRATES: ReadonlyArray<{ picture: number; alpha: number }> = [
     { picture: 500_000, alpha: 600_000 },
@@ -84,14 +80,11 @@ function nextTask(): Promise<void> {
 
 /** The size the sticker is drawn at: 512px on its longest side, or its own when smaller and not to be scaled up. */
 function outputSize(animation: TgsAnimation, upscale: boolean): { width: number; height: number } {
-    const size = upscale
-        ? stickerFileSize(animation.width, animation.height)
-        : fitWithin(animation.width, animation.height, STICKER_FILE_SIDE);
+    const size = stickerFileSize(animation.width, animation.height, upscale);
     // Even sides, as the encoder's 4:2:0 pictures halve them
     return { width: Math.max(2, size.width & ~1), height: Math.max(2, size.height & ~1) };
 }
 
-/** Draws the animation's frames, one at a time, into a canvas of the output size. */
 class FrameDrawer {
     private readonly canvas: HTMLCanvasElement;
     private readonly context: CanvasRenderingContext2D;
@@ -104,7 +97,7 @@ class FrameDrawer {
     ) {
         this.canvas = Object.assign(document.createElement("canvas"), { width, height });
         const context = this.canvas.getContext("2d", { willReadFrequently: true });
-        if (!context) throw new StickerImageProblem(StickerImageError.Unconvertible);
+        if (!context) throw new StickerImageError(StickerImageErrorReason.Unconvertible);
         this.context = context;
         // Without a container, lottie-web draws into the given context, scaled to its canvas, rather than making a
         // canvas of its own in the page; its types require a container all the same.
@@ -190,25 +183,27 @@ async function encode(
             const pixels = drawer.draw(index / frameRate);
             const timestamp = index * frameDuration;
             const keyFrame = keyFrames.has(index);
-            const frames = [
-                new VideoFrame(pixels.data, {
-                    format: "RGBX",
-                    codedWidth: width,
-                    codedHeight: height,
-                    timestamp,
-                    duration: frameDuration,
-                }),
-                new VideoFrame(alphaPicture(pixels), {
-                    format: "I420",
-                    codedWidth: width,
-                    codedHeight: height,
-                    timestamp,
-                    duration: frameDuration,
-                }),
-            ];
-            picture.encoder.encode(frames[0], { keyFrame });
-            alpha.encoder.encode(frames[1], { keyFrame });
-            for (const frame of frames) frame.close();
+            const pictureFrame = new VideoFrame(pixels.data, {
+                format: "RGBX",
+                codedWidth: width,
+                codedHeight: height,
+                timestamp,
+                duration: frameDuration,
+            });
+            const alphaFrame = new VideoFrame(alphaPicture(pixels), {
+                format: "I420",
+                codedWidth: width,
+                codedHeight: height,
+                timestamp,
+                duration: frameDuration,
+            });
+            try {
+                picture.encoder.encode(pictureFrame, { keyFrame });
+                alpha.encoder.encode(alphaFrame, { keyFrame });
+            } finally {
+                pictureFrame.close();
+                alphaFrame.close();
+            }
             await nextTask();
             while (picture.encoder.encodeQueueSize + alpha.encoder.encodeQueueSize > MAX_QUEUED_FRAMES) {
                 signal.throwIfAborted();
@@ -281,14 +276,14 @@ async function canEncode(width: number, height: number): Promise<boolean> {
 }
 
 /** What a TGS file that can't be rendered is, as a sticker that can't be made. */
-function tgsProblem(error: TgsProblem): StickerImageProblem {
+function tgsProblem(error: TgsError): StickerImageError {
     switch (error.reason) {
-        case TgsError.TooBig:
-            return new StickerImageProblem(StickerImageError.VideoTooBig);
-        case TgsError.TooLong:
-            return new StickerImageProblem(StickerImageError.VideoTooLong);
+        case TgsErrorReason.TooBig:
+            return new StickerImageError(StickerImageErrorReason.VideoTooBig);
+        case TgsErrorReason.TooLong:
+            return new StickerImageError(StickerImageErrorReason.VideoTooLong);
         default:
-            return new StickerImageProblem(StickerImageError.Unconvertible);
+            return new StickerImageError(StickerImageErrorReason.Unconvertible);
     }
 }
 
@@ -308,7 +303,7 @@ export interface ConvertTgsOptions {
  * animation (3 seconds at most), at the best of a few qualities that keeps it within {@link TARGET_VIDEO_BYTES}, else
  * at the lowest. Conversions run one at a time, each for {@link CONVERSION_TIMEOUT_MS} at most.
  *
- * @throws StickerImageProblem when the file can't be rendered, the browser can't encode VP9, or the conversion fails or
+ * @throws StickerImageError when the file can't be rendered, the browser can't encode VP9, or the conversion fails or
  *     takes too long
  */
 export function convertTgsToWebm(file: Blob, { upscale, signal }: ConvertTgsOptions): Promise<Blob> {
@@ -318,11 +313,11 @@ export function convertTgsToWebm(file: Blob, { upscale, signal }: ConvertTgsOpti
         try {
             tgs = await readTgs(file);
         } catch (e) {
-            if (e instanceof TgsProblem) throw tgsProblem(e);
+            if (e instanceof TgsError) throw tgsProblem(e);
             throw e;
         }
         const { width, height } = outputSize(tgs, upscale);
-        if (!(await canEncode(width, height))) throw new StickerImageProblem(StickerImageError.NoEncoder);
+        if (!(await canEncode(width, height))) throw new StickerImageError(StickerImageErrorReason.NoEncoder);
 
         const timeout = AbortSignal.timeout(CONVERSION_TIMEOUT_MS);
         const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
@@ -339,9 +334,9 @@ export function convertTgsToWebm(file: Blob, { upscale, signal }: ConvertTgsOpti
             return new Blob([webm!], { type: "video/webm" });
         } catch (e) {
             if (signal?.aborted) throw signal.reason;
-            if (e instanceof StickerImageProblem) throw e;
+            if (e instanceof StickerImageError) throw e;
             logger.warn("Failed to convert an animated sticker", e);
-            throw new StickerImageProblem(StickerImageError.Unconvertible);
+            throw new StickerImageError(StickerImageErrorReason.Unconvertible);
         } finally {
             drawer?.destroy();
         }

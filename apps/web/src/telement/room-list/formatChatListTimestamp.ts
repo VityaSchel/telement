@@ -43,24 +43,30 @@ function formatter(
     return format;
 }
 
+/** Formats `time` in the time zone and reads its parts as numbers. */
+function numericParts(
+    time: number,
+    timeZone: string | undefined,
+    options: Intl.DateTimeFormatOptions,
+): (type: Intl.DateTimeFormatPartTypes) => number {
+    const parts = formatter("en-US", timeZone, options).formatToParts(time);
+    return (type) => Number(parts.find((p) => p.type === type)!.value);
+}
+
 /** The calendar day of `time` in the time zone, as a number of days that grows by one from one day to the next. */
 function dayNumber(time: number, timeZone: string | undefined): number {
-    const parts = formatter("en-US", timeZone, { year: "numeric", month: "numeric", day: "numeric" }).formatToParts(
-        time,
-    );
-    const part = (type: Intl.DateTimeFormatPartTypes): number => Number(parts.find((p) => p.type === type)!.value);
+    const part = numericParts(time, timeZone, { year: "numeric", month: "numeric", day: "numeric" });
     return Date.UTC(part("year"), part("month") - 1, part("day")) / DAY_MS;
 }
 
 /** How far into its day `time` is in the time zone, in milliseconds. */
 function timeOfDay(time: number, timeZone: string | undefined): number {
-    const parts = formatter("en-US", timeZone, {
+    const part = numericParts(time, timeZone, {
         hourCycle: "h23",
         hour: "numeric",
         minute: "numeric",
         second: "numeric",
-    }).formatToParts(time);
-    const part = (type: Intl.DateTimeFormatPartTypes): number => Number(parts.find((p) => p.type === type)!.value);
+    });
     return ((part("hour") * 60 + part("minute")) * 60 + part("second")) * 1000 + (time % 1000);
 }
 

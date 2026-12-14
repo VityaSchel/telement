@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "test-utils-rtl";
 
 import NonUrgentToastStore from "../../stores/NonUrgentToastStore";
-import { STICKER_TOAST_DURATION_MS } from "../stickers/stickerToast";
+import { SHORT_TOAST_DURATION_MS } from "../toast/showShortToast";
 import { showHoldLongerToast } from "./holdLongerToast";
 
 describe("showHoldLongerToast", () => {
@@ -30,7 +30,7 @@ describe("showHoldLongerToast", () => {
 
         const [Toast] = NonUrgentToastStore.instance.components as React.FC[];
         expect(render(<Toast />).container).toHaveTextContent("Hold longer to record");
-        vi.advanceTimersByTime(STICKER_TOAST_DURATION_MS);
+        vi.advanceTimersByTime(SHORT_TOAST_DURATION_MS);
         expect(NonUrgentToastStore.instance.components).toEqual([]);
     });
 
@@ -41,7 +41,7 @@ describe("showHoldLongerToast", () => {
         showHoldLongerToast();
 
         expect(NonUrgentToastStore.instance.components).toHaveLength(1);
-        vi.advanceTimersByTime(STICKER_TOAST_DURATION_MS - 1);
+        vi.advanceTimersByTime(SHORT_TOAST_DURATION_MS - 1);
         expect(NonUrgentToastStore.instance.components).toHaveLength(1);
         vi.advanceTimersByTime(1);
         expect(NonUrgentToastStore.instance.components).toEqual([]);

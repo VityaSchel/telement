@@ -28,6 +28,7 @@ import AdvancedRoomSettingsTab from "../settings/tabs/room/AdvancedRoomSettingsT
 import RolesRoomSettingsTab from "../settings/tabs/room/RolesRoomSettingsTab";
 import { Action } from "../../../dispatcher/actions";
 import { type NonEmptyArray } from "../../../@types/common";
+import { settingsDialogTitle } from "../../../telement/settings/settingsDialogTitle";
 
 export enum SpaceSettingsTab {
     General = "SPACE_GENERAL_TAB",
@@ -91,16 +92,10 @@ const SpaceSettingsDialog: React.FC<IProps> = ({ matrixClient: cli, space, onFin
 
     const [activeTabId, setActiveTabId] = React.useState(SpaceSettingsTab.General);
 
-    // "<space name>: <tab>", as the room settings dialog titles itself, the space's name in the stronger weight
-    const activeTab = tabs.find((tab) => tab.id === activeTabId);
-    const spaceName = space.name || _t("common|unnamed_space");
-    const title = activeTab
-        ? _t(
-              "room_settings|dialog_title",
-              { roomName: spaceName, tabName: _t(activeTab.label) },
-              { strong: (sub) => <span className="mx_RoomSettingsDialog_title_strong">{sub}</span> },
-          )
-        : spaceName;
+    const title = settingsDialogTitle(
+        space.name || _t("common|unnamed_space"),
+        tabs.find((tab) => tab.id === activeTabId),
+    );
 
     return (
         <BaseDialog

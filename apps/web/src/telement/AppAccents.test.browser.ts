@@ -11,16 +11,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Button, Field, InlineField, Label, RadioControl, RadioInput, Root } from "@vector-im/compound-web";
 import { ChevronDownIcon, TakePhotoIcon, TakePhotoSolidIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
-import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
-import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
-import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
-import compoundLightSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-semantic.css?raw";
-import compoundDarkTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-base.css?raw";
-import compoundDarkSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-semantic.css?raw";
-import compoundLightHcTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-hc-base.css?raw";
-import compoundLightHcSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-hc-semantic.css?raw";
-import compoundDarkHcTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-base.css?raw";
-import compoundDarkHcSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-semantic.css?raw";
 import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 
 // The package doesn't export its token stylesheet on its own
@@ -39,24 +29,11 @@ import avatarSettingStyles from "../../res/css/views/settings/_AvatarSetting.pcs
 import imageSizePanelStyles from "../../res/css/views/settings/_ImageSizePanel.pcss?raw";
 import layoutSwitcherStyles from "../../res/css/views/settings/_LayoutSwitcher.pcss?raw";
 import themeChoicePanelStyles from "../../res/css/views/settings/_ThemeChoicePanel.pcss?raw";
-import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
-import darkTheme from "../../res/themes/dark/css/_dark.pcss?raw";
-import lightHighContrastTheme from "../../res/themes/light-high-contrast/css/_light-high-contrast.pcss?raw";
 import imageSizeNormal from "../../res/img/element-icons/settings/img-size-normal.svg?raw";
 import imageSizeLarge from "../../res/img/element-icons/settings/img-size-large.svg?raw";
 import { toBrowserCss } from "../test/telement/browserCss";
-import { settledStyle, tokenColor } from "../test/telement/computedStyle";
-
-/**
- * Each theme's class with the theme stylesheets it is built from, in the order its entry point imports them. Dark high
- * contrast is the dark theme on a system that asks for more contrast.
- */
-const THEMES: [string, string[]][] = [
-    ["cpd-theme-light", [lightTheme]],
-    ["cpd-theme-dark", [lightTheme, darkTheme]],
-    ["cpd-theme-light-hc", [lightTheme, lightHighContrastTheme]],
-    ["cpd-theme-dark-hc", [lightTheme, darkTheme]],
-];
+import { colorChannels, contrastOver, settledStyle, tokenColor } from "../test/telement/computedStyle";
+import { COMPOUND_TOKENS, THEMES } from "../test/telement/themes";
 
 const APP_STYLES = [
     themeChoicePanelStyles,
@@ -91,9 +68,7 @@ beforeAll(() => {
     stylesheet.textContent = `
         @layer compound-tokens, compound-web, shared-components, app-web;
         @layer compound-tokens {
-            ${compoundBase} ${compoundSemantic}
-            ${compoundLightTheme} ${compoundLightSemantic} ${compoundDarkTheme} ${compoundDarkSemantic}
-            ${compoundLightHcTheme} ${compoundLightHcSemantic} ${compoundDarkHcTheme} ${compoundDarkHcSemantic}
+            ${COMPOUND_TOKENS}
         }
         @layer compound-web { ${compoundStyles} }
         @layer shared-components { ${telementTokens} }
@@ -200,9 +175,7 @@ function imageSizeCards(): string {
     const option = (name: string, drawing: string, checked: boolean): string => `
         <label class="mx_ImageSizePanel_choice">
             <span class="mx_ImageSizePanel_header">
-                ${renderToStaticMarkup(
-                    createElement(RadioInput, { name: "image_size", value: name, defaultChecked: checked }),
-                )}
+                ${markup(h(RadioInput, { name: "image_size", value: name, defaultChecked: checked }))}
                 ${name}
             </span>
             ${drawing.replace("<svg ", '<svg class="mx_ImageSizePanel_size" ')}
@@ -221,32 +194,6 @@ function legacyRadios(): string {
             <div class="mx_StyledRadioButton_content">${name}</div>
         </label>`;
     return option("Everyone", true) + option("Members", false);
-}
-
-/** The parts of a color in `rgb()`, `rgba()` or `color(srgb …)` form, its channels from 0 to 255. */
-function colorParts(color: string): { rgb: number[]; alpha: number } {
-    const srgb = color.match(/^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)$/);
-    if (srgb) {
-        return {
-            rgb: srgb.slice(1, 4).map((channel) => Math.round(Number(channel) * 255)),
-            alpha: srgb[4] === undefined ? 1 : Number(srgb[4]),
-        };
-    }
-    const [r, g, b, alpha = 1] = color.match(/[\d.]+/g)!.map(Number);
-    return { rgb: [r, g, b], alpha };
-}
-
-/** WCAG's contrast ratio between two opaque colors. */
-function contrast(a: string, b: string): number {
-    const luminance = (color: string): number => {
-        const [r, g, b] = colorParts(color).rgb.map((channel) => {
-            const c = channel / 255;
-            return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const [lighter, darker] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-    return (lighter + 0.05) / (darker + 0.05);
 }
 
 /** The color of a choice's radio ring: Compound's radio's ring, which is its fill once checked. */
@@ -318,8 +265,8 @@ describe.each(THEMES.map(([theme]) => theme))("Telement's accents in %s", (theme
                 for (const chip of document.querySelectorAll<HTMLElement>(
                     ".mx_ThemeChoicePanel_themeSelector:not(.mx_ThemeChoicePanel_themeSelector_enabled)",
                 )) {
-                    expect(contrast(getComputedStyle(chip).borderTopColor, card)).toBeGreaterThanOrEqual(3);
-                    expect(contrast(radioEdge(chip), chipFill(chip, card))).toBeGreaterThanOrEqual(3);
+                    expect(contrastOver(getComputedStyle(chip).borderTopColor, card)).toBeGreaterThanOrEqual(3);
+                    expect(contrastOver(radioEdge(chip), chipFill(chip, card))).toBeGreaterThanOrEqual(3);
                 }
             });
 
@@ -327,8 +274,8 @@ describe.each(THEMES.map(([theme]) => theme))("Telement's accents in %s", (theme
                 const card = renderOnCard(themeChips(selectedChip));
                 const chip = document.querySelector<HTMLElement>(".mx_ThemeChoicePanel_themeSelector_enabled")!;
 
-                expect(contrast(getComputedStyle(chip).outlineColor, card)).toBeGreaterThanOrEqual(3);
-                expect(contrast(radioEdge(chip), chipFill(chip, card))).toBeGreaterThanOrEqual(3);
+                expect(contrastOver(getComputedStyle(chip).outlineColor, card)).toBeGreaterThanOrEqual(3);
+                expect(contrastOver(radioEdge(chip), chipFill(chip, card))).toBeGreaterThanOrEqual(3);
             });
 
             it("edge and ring the layout cards 3:1 or more against the card", () => {
@@ -337,16 +284,16 @@ describe.each(THEMES.map(([theme]) => theme))("Telement's accents in %s", (theme
                     ...document.querySelectorAll<HTMLElement>(".mxLayoutSwitcher_LayoutSelector_LayoutRadio"),
                 ];
 
-                expect(contrast(getComputedStyle(modern).borderTopColor, card)).toBeGreaterThanOrEqual(3);
-                expect(contrast(getComputedStyle(bubbles).outlineColor, card)).toBeGreaterThanOrEqual(3);
+                expect(contrastOver(getComputedStyle(modern).borderTopColor, card)).toBeGreaterThanOrEqual(3);
+                expect(contrastOver(getComputedStyle(bubbles).outlineColor, card)).toBeGreaterThanOrEqual(3);
             });
 
             it("edge and ring the image size cards 3:1 or more against the card", () => {
                 const card = renderOnCard(imageSizeCards());
                 const [normal, large] = [...document.querySelectorAll<HTMLElement>(".mx_ImageSizePanel_choice")];
 
-                expect(contrast(getComputedStyle(large).borderTopColor, card)).toBeGreaterThanOrEqual(3);
-                expect(contrast(getComputedStyle(normal).outlineColor, card)).toBeGreaterThanOrEqual(3);
+                expect(contrastOver(getComputedStyle(large).borderTopColor, card)).toBeGreaterThanOrEqual(3);
+                expect(contrastOver(getComputedStyle(normal).outlineColor, card)).toBeGreaterThanOrEqual(3);
             });
 
             it("ring Compound's and the legacy radios 3:1 or more against the card, checked or not", () => {
@@ -358,7 +305,7 @@ describe.each(THEMES.map(([theme]) => theme))("Telement's accents in %s", (theme
 
                 expect(rings).toHaveLength(6);
                 for (const ring of rings) {
-                    expect(contrast(getComputedStyle(ring).borderTopColor, card)).toBeGreaterThanOrEqual(3);
+                    expect(contrastOver(getComputedStyle(ring).borderTopColor, card)).toBeGreaterThanOrEqual(3);
                 }
             });
         });
@@ -565,10 +512,9 @@ describe.each(THEMES.map(([theme]) => theme))("Telement's accents in %s", (theme
         );
         const glow = getComputedStyle(document.querySelector(".mx_EmptyState")!, "::before").backgroundImage;
         const [center] = glow.match(/(?:rgba?|color)\([^()]*\)/g)!;
+        const rgb = (color: string): number[] => colorChannels(color).slice(0, 3).map(Math.round);
 
-        expect(colorParts(center)).toEqual({
-            rgb: colorParts(tokenColor("--cpd-color-icon-accent-primary", container)).rgb,
-            alpha: 0.12,
-        });
+        expect(rgb(center)).toEqual(rgb(tokenColor("--cpd-color-icon-accent-primary", container)));
+        expect(colorChannels(center)[3]).toBe(0.12);
     });
 });

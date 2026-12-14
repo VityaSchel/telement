@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::api::{ApiError, Document, Favorites, SetDetail, SetSummary};
+use super::api::{ApiError, Document, SetDetail, SetSummary};
 
 #[derive(Debug, Deserialize, PartialEq)]
 #[serde(tag = "cmd", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -167,12 +167,8 @@ impl FileInfo {
         }
     }
 
-    pub fn of_favorites(favorites: &Favorites) -> Vec<Self> {
-        Self::of_stickers(&favorites.documents, &favorites.emoji)
-    }
-
     /// Stickers with the emoji Telegram lists for each, or else the one on its document.
-    fn of_stickers(documents: &[Document], emoji: &[(i64, Vec<String>)]) -> Vec<Self> {
+    pub fn of_stickers(documents: &[Document], emoji: &[(i64, Vec<String>)]) -> Vec<Self> {
         documents
             .iter()
             .map(|document| {

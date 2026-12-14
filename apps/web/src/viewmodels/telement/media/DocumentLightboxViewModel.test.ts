@@ -14,7 +14,6 @@ import { stubClient } from "test-utils";
 
 import dis from "../../../dispatcher/dispatcher";
 import { Action } from "../../../dispatcher/actions";
-import { type RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks";
 import { checkMediaSavingAllowed, saveAs, saveMediaAs } from "../../../telement/media/saveMediaAs";
 import { type DocumentViewerControls } from "../../../telement/media/DocumentViewerControls";
 import { DocumentLightboxViewModel, type DocumentLightboxViewModelProps } from "./DocumentLightboxViewModel";
@@ -78,33 +77,28 @@ describe("DocumentLightboxViewModel", () => {
 
     describe("top bar", () => {
         it("shows the sender, the date, a link to the message and the file's name and size", () => {
-            const forEvent = vi.fn().mockReturnValue("https://matrix.to/#/!room:server/$pdf:server");
             const mxEvent = createEvent();
             mxEvent.sender = {
                 name: "Alice",
                 getMxcAvatarUrl: () => undefined,
             } as unknown as RoomMember;
 
-            const current = createVm({
-                mxEvent,
-                permalinkCreator: { forEvent } as unknown as RoomPermalinkCreator,
-            }).getSnapshot();
+            const current = createVm({ mxEvent }).getSnapshot();
 
             expect(current).toMatchObject({
                 senderName: "Alice",
                 senderId: "@alice:server",
                 canViewSender: true,
-                dateHref: "https://matrix.to/#/!room:server/$pdf:server",
                 title: "report.pdf (64.8 KB)",
                 canSave: true,
                 hasOptions: true,
                 optionsOpen: false,
             });
             expect(current.dateLabel).toContain("2026");
-            expect(forEvent).toHaveBeenCalledWith("$pdf:server");
+            expect(current.dateHref).toContain("$pdf:server");
         });
 
-        it("makes the links to the message itself when it isn't given any", () => {
+        it("makes the links to the message itself", () => {
             createVm();
 
             expect(vm!.permalinkCreator).toBeDefined();

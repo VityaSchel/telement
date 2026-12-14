@@ -121,11 +121,11 @@ export const RoomListItemContent = memo(function RoomListItemContent({
                         />
                     )}
                     <div className={styles.timeSlot}>
-                        {/* A class that the app's screenshot tests can hide, as the time changes from run to run */}
                         {item.timestamp && (
                             <span className={styles.timestamp}>
                                 {item.lastMessageState && <LastMessageStateIcon state={item.lastMessageState} />}
                                 <time
+                                    // mx_RoomListItemView_time: hidden by the app's screenshot tests
                                     className={classNames(styles.time, "mx_RoomListItemView_time")}
                                     dateTime={item.timestampIso}
                                     title={item.timestampFull}
@@ -139,9 +139,7 @@ export const RoomListItemContent = memo(function RoomListItemContent({
                         )}
                     </div>
                 </div>
-                {/* Like Telegram's, the decorations float at the end of both preview lines, centered on the second, so
-                    both lines make room for them; the lines that the clamp hides start below them */}
-                <div className={styles.preview} title={preview ? previewTitle : undefined}>
+                <div className={styles.preview} title={previewTitle || undefined}>
                     {/* aria-hidden because we summarise the unread count/notification status in a11yLabel */}
                     <div className={styles.notificationDecoration} aria-hidden={true}>
                         <NotificationDecoration {...item.notification} />

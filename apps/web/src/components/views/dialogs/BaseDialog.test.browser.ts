@@ -6,7 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { page } from "vitest/browser";
+import { page, server } from "vitest/browser";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Glass } from "@vector-im/compound-web";
@@ -100,9 +100,6 @@ const BEACON_VIEW = `
     </div>
 `;
 
-/** The browser project's own viewport (vitest.config.ts), restored for the files after this one. */
-const TEST_VIEWPORT = { width: 960, height: 720 };
-
 /**
  * CompleteSecurity on AuthPage: the page with its card and the auth footer, AuthPage's inline styles, and Compound's
  * Glass frame around the card's body, which holds a step that ends in the shared dialog footer.
@@ -167,7 +164,7 @@ describe("Dialog frame", () => {
                 ${toBrowserCss(authFooterStyles, fontSizes, lightTheme)}
                 ${toBrowserCss(authPageStyles, fontSizes, lightTheme)}
                 ${toBrowserCss(completeSecurityBodyStyles, fontSizes, lightTheme)}
-                ${toBrowserCss(spotlightStyles, fontSizes, lightTheme)}
+                ${toBrowserCss(spotlightStyles, commonStyles, fontSizes, lightTheme)}
                 ${toBrowserCss(verifyEmailStyles, fontSizes, lightTheme)}
             }
         `;
@@ -208,13 +205,8 @@ describe("Dialog frame", () => {
 
     it("rounds the close button as a control", () => {
         render(modal(baseDialog()));
-        const probe = document.createElement("div");
-        probe.style.borderRadius = "var(--tl-radius-control)";
-        document.body.append(probe);
 
-        expect(getComputedStyle(element(".mx_Dialog_cancelButton")).borderTopLeftRadius).toBe(
-            getComputedStyle(probe).borderTopLeftRadius,
-        );
+        expect(cornerRadii(element(".mx_Dialog_cancelButton"))).toEqual({ x: 14, y: 14 });
     });
 
     it("clips scrolled content to the body's corners", () => {
@@ -330,7 +322,9 @@ describe("Dialog frame", () => {
         });
 
         afterAll(async () => {
-            await page.viewport(TEST_VIEWPORT.width, TEST_VIEWPORT.height);
+            // The browser project's own viewport, for the files after this one
+            const { viewport } = server.config.browser;
+            await page.viewport(viewport.width, viewport.height);
         });
 
         it("keeps a dialog taller than the window 12px from its top and bottom, its body scrolling", () => {

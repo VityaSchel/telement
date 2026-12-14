@@ -72,6 +72,15 @@ function loadImagesAtOnce(): void {
     vi.stubGlobal("OffscreenCanvas", undefined);
 }
 
+/** Makes the room encrypted, with attachments encrypted under a made-up key. */
+function encryptedRoom(client: MatrixClient): void {
+    vi.mocked(client.getCrypto()!.isEncryptionEnabledInRoom).mockResolvedValue(true);
+    vi.mocked(encrypt.encryptAttachment).mockImplementation(async () => ({
+        data: new ArrayBuffer(16),
+        info: { key: { k: "key" }, iv: "iv", hashes: { sha256: "hash" }, v: "v2" } as unknown as IEncryptedFile,
+    }));
+}
+
 describe("sendGif", () => {
     const fetchMock = vi.fn<typeof fetch>();
     let client: MatrixClient;
@@ -152,11 +161,7 @@ describe("sendGif", () => {
     });
 
     it("sends an encrypted copy into an encrypted room, with its thumbnail encrypted too", async () => {
-        vi.mocked(client.getCrypto()!.isEncryptionEnabledInRoom).mockResolvedValue(true);
-        vi.mocked(encrypt.encryptAttachment).mockImplementation(async () => ({
-            data: new ArrayBuffer(16),
-            info: { key: { k: "key" }, iv: "iv", hashes: { sha256: "hash" }, v: "v2" } as unknown as IEncryptedFile,
-        }));
+        encryptedRoom(client);
 
         await sendGif(room, gif);
 
@@ -180,11 +185,7 @@ describe("sendGif", () => {
     });
 
     it("keeps an unencrypted copy of a GIF sent into an encrypted room for the user's GIFs", async () => {
-        vi.mocked(client.getCrypto()!.isEncryptionEnabledInRoom).mockResolvedValue(true);
-        vi.mocked(encrypt.encryptAttachment).mockImplementation(async () => ({
-            data: new ArrayBuffer(16),
-            info: { key: { k: "key" }, iv: "iv", hashes: { sha256: "hash" }, v: "v2" } as unknown as IEncryptedFile,
-        }));
+        encryptedRoom(client);
         vi.mocked(client.uploadContent).mockResolvedValueOnce({ content_uri: "mxc://example.org/copy" });
 
         await sendGif(room, gif);
@@ -456,11 +457,7 @@ describe("sendSavedGif", () => {
     });
 
     it("uploads a copy encrypted for an encrypted room, saying Preparing GIF… while it downloads", async () => {
-        vi.mocked(client.getCrypto()!.isEncryptionEnabledInRoom).mockResolvedValue(true);
-        vi.mocked(encrypt.encryptAttachment).mockImplementation(async () => ({
-            data: new ArrayBuffer(16),
-            info: { key: { k: "key" }, iv: "iv", hashes: { sha256: "hash" }, v: "v2" } as unknown as IEncryptedFile,
-        }));
+        encryptedRoom(client);
         vi.mocked(client.uploadContent).mockResolvedValue({ content_uri: "mxc://example.org/encrypted" });
         const download = Promise.withResolvers<Response>();
         vi.mocked(mediaFromMxc).mockReturnValue({ downloadSource: () => download.promise } as unknown as Media);

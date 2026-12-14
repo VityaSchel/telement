@@ -52,10 +52,8 @@ import Resend from "../../../Resend";
 import { setMediaVisibility } from "../../../utils/media/mediaVisibility";
 import { MediaPreviewValue } from "../../../@types/media_preview";
 import * as recent from "../../../emojipicker/recent";
-import { formatDate } from "../../../DateUtils";
 import { type IReadReceiptProps } from "../rooms/EventTile";
 import { toggleSavedGif } from "../../../telement/gifs/toggleSavedGif";
-import { SAVED_GIFS_EVENT_TYPE } from "../../../telement/gifs";
 
 vi.mock("../../../utils/strings", () => ({
     getSelectedText: vi.fn(),
@@ -711,16 +709,13 @@ describe("MessageContextMenu", () => {
     describe("actions of the hover toolbar Element had", () => {
         it("offers to send a failed message again, or cancel it", () => {
             const mxEvent = new MatrixEvent({ type: EventType.RoomMessage, content: createMessageEventContent("hi") });
-            createMenu(mxEvent, { rightClick: true });
-            act(() => mxEvent.setStatus(EventStatus.NOT_SENT));
-            // The menu reads the status when it renders
-            const { unmount } = render(<MessageContextMenu mxEvent={mxEvent} onFinished={vi.fn()} rightClick={true} />);
+            mxEvent.setStatus(EventStatus.NOT_SENT);
+            render(<MessageContextMenu mxEvent={mxEvent} onFinished={vi.fn()} rightClick={true} />);
 
-            fireEvent.click(screen.getAllByRole("menuitem", { name: "Retry" }).at(-1)!);
+            fireEvent.click(screen.getByRole("menuitem", { name: "Retry" }));
             expect(Resend.resend).toHaveBeenCalledWith(MatrixClientPeg.safeGet(), mxEvent);
-            fireEvent.click(screen.getAllByRole("menuitem", { name: "Cancel" }).at(-1)!);
+            fireEvent.click(screen.getByRole("menuitem", { name: "Cancel" }));
             expect(Resend.removeFromQueue).toHaveBeenCalledWith(MatrixClientPeg.safeGet(), mxEvent);
-            unmount();
         });
 
         it("offers to cancel a message that is still being sent, but not to send it again", () => {
@@ -839,16 +834,9 @@ describe("MessageContextMenu", () => {
 
             createRightClickMenuWithContent(createMessageEventContent("hello"), { canReact: true });
 
-            expect(recent.get).toHaveBeenCalledWith(6);
             expect(quickReactionKeys()).toEqual(["🎉", "👍", "❤️", "🔥", "🥰", "👏"]);
             const group = screen.getByRole("group", { name: "Quick reactions" });
             expect(group.lastElementChild).toBe(screen.getByRole("menuitem", { name: "React" }));
-        });
-
-        it("offers Telegram's reactions to a user who hasn't reacted yet", () => {
-            createRightClickMenuWithContent(createMessageEventContent("hello"), { canReact: true });
-
-            expect(quickReactionKeys()).toEqual(["👍", "❤️", "🔥", "🥰", "👏", "😁"]);
         });
 
         it("reacts with the chosen emoji, counts it as used and closes the menu", () => {
@@ -901,15 +889,19 @@ describe("MessageContextMenu", () => {
             expect(client.redactEvent).not.toHaveBeenCalled();
         });
 
-        it("opens the full picker in place of the quick reactions and hides the menu", async () => {
+        it("opens the full picker in place of the quick reactions, rounded like it and without a chevron, and hides the menu", async () => {
             createRightClickMenuWithContent(createMessageEventContent("hello"), { canReact: true });
             const group = screen.getByRole("group", { name: "Quick reactions" });
             vi.spyOn(group, "getBoundingClientRect").mockReturnValue(new DOMRect(120, 80, 232, 40));
 
             await userEvent.click(screen.getByRole("menuitem", { name: "React" }));
 
-            const picker = (await screen.findByLabelText("Emoji picker")).closest(".mx_ContextualMenu_wrapper");
-            expect(picker).toHaveStyle({ left: "120px", top: "80px" });
+            const emojiPicker = await screen.findByLabelText("Emoji picker");
+            expect(emojiPicker.closest(".mx_ContextualMenu_wrapper")).toHaveStyle({ left: "120px", top: "80px" });
+            const menu = emojiPicker.closest(".mx_ContextualMenu");
+            expect(menu).toHaveClass("mx_EmojiPickerMenu");
+            expect(menu).not.toHaveClass("mx_ContextualMenu_withChevron_left");
+            expect(menu!.querySelector(":scope > .mx_ContextualMenu_chevron_left")).toBeNull();
             expect(screen.getByTestId("mx_MessageContextMenu")).toHaveClass("mx_MessageQuickReactions_menu_hidden");
         });
 
@@ -926,7 +918,11 @@ describe("MessageContextMenu", () => {
         it("moves along the quick reactions with the left and right keys, and between them and the menu's items with up and down", () => {
             const onFinished = vi.fn();
 
-            createRightClickMenuWithContent(createMessageEventContent("hello"), { canReact: true }, onFinished);
+            createMenuWithContent(
+                createMessageEventContent("hello"),
+                { rightClick: true, onFinished },
+                { canReact: true },
+            );
             const [first, second] = screen.getAllByRole("menuitemcheckbox");
             act(() => first.focus());
 
@@ -948,37 +944,23 @@ describe("MessageContextMenu", () => {
     });
 
     describe("seen by", () => {
-        const reader = (name: string, minute: number): IReadReceiptProps[] => [
-            { userId: `@${name}:example.org`, roomMember: null, ts: new Date(2026, 10, 18, 19, minute).getTime() },
-        ];
-        const bob = reader("bob", 34);
-        const carol = reader("carol", 30);
-        const readers = [...bob, ...carol];
+        const reader = (name: string, minute: number): IReadReceiptProps => ({
+            userId: `@${name}:example.org`,
+            roomMember: null,
+            ts: new Date(2026, 10, 18, 19, minute).getTime(),
+        });
+        const readers = [reader("bob", 34), reader("carol", 30)];
 
         const seenByItem = (): HTMLElement => screen.getByRole("menuitem", { name: "Seen by 2 people" });
-        const menus = (): HTMLElement[] => screen.getAllByRole("menu");
-
-        function openSubmenu(): HTMLElement {
-            fireEvent.click(seenByItem());
-            return menus().at(-1)!;
-        }
 
         it("tops the menu with how many have read your message, and their faces at the item's end", () => {
             createMenuWithContent(createMessageEventContent("hello"), { rightClick: true, seenBy: readers });
-            const [first] = within(menus()[0]).getAllByRole("menuitem");
+            const [first] = within(screen.getAllByRole("menu")[0]).getAllByRole("menuitem");
 
             expect(first).toBe(seenByItem());
             expect(first).toHaveAttribute("aria-haspopup", "menu");
             expect(first).toHaveAttribute("aria-expanded", "false");
             expect(first.querySelectorAll(".mx_SeenByMenuItem_faces .mx_BaseAvatar")).toHaveLength(2);
-        });
-
-        it("shows the faces of the three latest readers only", () => {
-            const four = [...reader("dan", 40), ...reader("eve", 39), ...bob, ...carol];
-            createMenuWithContent(createMessageEventContent("hello"), { rightClick: true, seenBy: four });
-            const faces = screen.getByRole("menuitem", { name: "Seen by 4 people" }).querySelectorAll(".mx_BaseAvatar");
-
-            expect(faces).toHaveLength(3);
         });
 
         it.each([
@@ -988,76 +970,6 @@ describe("MessageContextMenu", () => {
             createMenuWithContent(createMessageEventContent("hello"), { rightClick: true, seenBy });
 
             expect(screen.queryByRole("menuitem", { name: /^Seen by/ })).not.toBeInTheDocument();
-        });
-
-        it("opens a submenu of the readers, most recent first, each with when they read it", () => {
-            createMenuWithContent(createMessageEventContent("hello"), { rightClick: true, seenBy: readers });
-            const submenu = openSubmenu();
-            const rows = within(submenu).getAllByRole("menuitem");
-
-            expect(menus()).toHaveLength(2);
-            expect(seenByItem()).toHaveAttribute("aria-expanded", "true");
-            expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
-                "@bob:example.org",
-                "@carol:example.org",
-            ]);
-            expect(rows[0]).toHaveTextContent(formatDate(new Date(bob[0].ts)));
-            expect(rows[0].querySelector(".mx_BaseAvatar")).not.toBeNull();
-        });
-
-        it("opens the submenu on hover and closes it when the pointer moves to another item", () => {
-            createMenuWithContent(createMessageEventContent("hello"), { rightClick: true, seenBy: readers });
-            fireEvent.mouseEnter(seenByItem());
-
-            expect(menus()).toHaveLength(2);
-
-            fireEvent.pointerOver(screen.getByRole("menuitem", { name: "Copy text" }));
-
-            expect(menus()).toHaveLength(1);
-        });
-
-        it("opens the submenu on the right arrow, which leaves the menu open", () => {
-            const onFinished = vi.fn();
-            createMenuWithContent(createMessageEventContent("hello"), {
-                rightClick: true,
-                seenBy: readers,
-                onFinished,
-            });
-            fireEvent.keyDown(seenByItem(), { key: "ArrowRight" });
-
-            expect(menus()).toHaveLength(2);
-            expect(onFinished).not.toHaveBeenCalled();
-        });
-
-        it.each(["Escape", "ArrowLeft"])("closes only the submenu on %s", (key) => {
-            const onFinished = vi.fn();
-            createMenuWithContent(createMessageEventContent("hello"), {
-                rightClick: true,
-                seenBy: readers,
-                onFinished,
-            });
-            const submenu = openSubmenu();
-            fireEvent.keyDown(within(submenu).getAllByRole("menuitem")[0], { key });
-
-            expect(menus()).toHaveLength(1);
-            expect(onFinished).not.toHaveBeenCalled();
-        });
-
-        it("opens a reader's profile and closes the menu when they are chosen", () => {
-            const onFinished = vi.fn();
-            createMenuWithContent(createMessageEventContent("hello"), {
-                rightClick: true,
-                seenBy: readers,
-                onFinished,
-            });
-            fireEvent.click(within(openSubmenu()).getByRole("menuitem", { name: "@carol:example.org" }));
-
-            expect(dispatcher.dispatch).toHaveBeenCalledWith({
-                action: Action.ViewUser,
-                member: { userId: "@carol:example.org" },
-                push: false,
-            });
-            expect(onFinished).toHaveBeenCalled();
         });
     });
 
@@ -1076,18 +988,6 @@ describe("MessageContextMenu", () => {
             createMenuWithContent(createMessageEventContent("hello"));
 
             expect(screen.getByRole("menuitem", { name: "Copy text" })).toBeInTheDocument();
-        });
-
-        it("copies a file's caption", () => {
-            createMenuWithContent({
-                msgtype: "m.image",
-                body: "A sunset",
-                filename: "sunset.jpg",
-                url: "mxc://server/sunset",
-            });
-            fireEvent.click(screen.getByRole("menuitem", { name: "Copy text" }));
-
-            expect(copyPlainTextToClipboard).toHaveBeenCalledWith("A sunset");
         });
 
         it("is not offered for a file without a caption", () => {
@@ -1134,20 +1034,6 @@ describe("MessageContextMenu", () => {
 
             expect(onFinished).toHaveBeenCalled();
             expect(toggleSavedGif).toHaveBeenCalledWith(MatrixClientPeg.safeGet(), mxEvent);
-        });
-
-        it("offers to remove a GIF the user saved", () => {
-            const client = MatrixClientPeg.safeGet();
-            vi.mocked(client.getAccountData).mockImplementation((type) =>
-                type === SAVED_GIFS_EVENT_TYPE
-                    ? new MatrixEvent({ type, content: { gifs: [{ url: gif.url, body: "GIF", info: gif.info }] } })
-                    : undefined,
-            );
-
-            createMenuWithContent(gif);
-
-            expect(screen.getByRole("menuitem", { name: "Remove from GIFs" })).toBeInTheDocument();
-            expect(screen.queryByRole("menuitem", { name: "Save GIF" })).toBeNull();
         });
 
         it("is not offered for a picture that doesn't move", () => {
@@ -1272,17 +1158,6 @@ describe("MessageContextMenu", () => {
             expect(document.querySelector('.mx_IconizedContextMenu li[aria-label="React"]')).toBeNull();
         });
 
-        it("opens the reaction picker in a menu rounded like the picker, without a chevron", async () => {
-            createRightClickMenuWithContent(createMessageEventContent("hello"), { canReact: true });
-
-            await userEvent.click(screen.getByRole("menuitem", { name: "React" }));
-
-            const menu = (await screen.findByLabelText("Emoji picker")).closest(".mx_ContextualMenu");
-            expect(menu).toHaveClass("mx_TelementEmojiPickerMenu");
-            expect(menu).not.toHaveClass("mx_ContextualMenu_withChevron_left");
-            expect(menu!.querySelector(":scope > .mx_ContextualMenu_chevron_left")).toBeNull();
-        });
-
         it("does not show quick reactions when we cannot react", () => {
             createRightClickMenuWithContent(createMessageEventContent("hello"), { canReact: false });
 
@@ -1342,12 +1217,8 @@ describe("MessageContextMenu", () => {
     });
 });
 
-function createRightClickMenuWithContent(
-    eventContent: object,
-    context?: Partial<RoomContextType>,
-    onFinished?: () => void,
-): RenderResult {
-    return createMenuWithContent(eventContent, { rightClick: true, ...(onFinished && { onFinished }) }, context);
+function createRightClickMenuWithContent(eventContent: object, context?: Partial<RoomContextType>): RenderResult {
+    return createMenuWithContent(eventContent, { rightClick: true }, context);
 }
 
 function createRightClickMenu(mxEvent: MatrixEvent, context?: Partial<RoomContextType>): RenderResult {

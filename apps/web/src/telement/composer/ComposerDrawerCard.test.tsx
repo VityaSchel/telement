@@ -20,7 +20,10 @@ import { TimelineRenderingType } from "../../contexts/RoomContext";
 import SettingsStore from "../../settings/SettingsStore";
 import { SettingLevel } from "../../settings/SettingLevel";
 import RightPanelStore from "../../stores/right-panel/RightPanelStore";
-import { ComposerDrawerTab, ComposerDrawerViewModel } from "../../viewmodels/telement/composer/ComposerDrawerViewModel";
+import {
+    ComposerDrawerTabId,
+    ComposerDrawerViewModel,
+} from "../../viewmodels/telement/composer/ComposerDrawerViewModel";
 import { ComposerDrawerCard } from "./ComposerDrawerCard";
 import type { StickersTabProps } from "./StickersTab";
 
@@ -59,7 +62,7 @@ describe("ComposerDrawerCard", () => {
     });
 
     afterEach(() => {
-        new ComposerDrawerViewModel().onTabSelected(ComposerDrawerTab.Emoji);
+        new ComposerDrawerViewModel().onTabSelected(ComposerDrawerTabId.Emoji);
         vi.restoreAllMocks();
         SettingsStore.reset();
     });
@@ -70,8 +73,8 @@ describe("ComposerDrawerCard", () => {
         expect(screen.getByRole("heading", { name: "Emoji" })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Keep on the side" })).toBeNull();
         const drawer = screen.getByRole("tabpanel").parentElement!;
-        expect(drawer).toHaveClass("mx_TelementComposerDrawer", "mx_TelementComposerDrawer_docked");
-        expect(drawer.closest(".mx_BaseCard")).toHaveClass("mx_TelementComposerDrawerCard");
+        expect(drawer).toHaveClass("mx_ComposerDrawer", "mx_ComposerDrawer_docked");
+        expect(drawer.closest(".mx_BaseCard")).toHaveClass("mx_ComposerDrawerCard");
 
         await userEvent.click(screen.getByRole("tab", { name: "Stickers" }));
 

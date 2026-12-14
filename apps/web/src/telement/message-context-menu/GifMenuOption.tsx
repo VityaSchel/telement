@@ -11,7 +11,7 @@ import { SaveIcon, UnsaveIcon } from "@vector-im/compound-design-tokens/assets/w
 
 import { _t } from "../../languageHandler";
 import { IconizedContextMenuOption } from "../../components/views/context_menus/IconizedContextMenu";
-import { findSavedGifOfMessage } from "../gifs";
+import { findSavedGifOfMessage } from "../gifs/gifLibrary";
 import { toggleSavedGif } from "../gifs/toggleSavedGif";
 
 interface Props {

@@ -188,7 +188,6 @@ function RoomHeaderButtons({
         [voiceCallDisabledReason],
     );
 
-    // Tooltips anchored on the call buttons rather than their icons keep a gap below the buttons' hover circles
     const startVideoCallButton = (
         <>
             {/* Can be either a menu or just a button depending on the number of call options.*/}
@@ -363,7 +362,7 @@ function RoomHeaderButtons({
                     aria-expanded={isThreadsOpen}
                     aria-controls={RIGHT_PANEL_ID}
                 >
-                    <ToggleableIcon Icon={ThreadsIcon} phases={THREADS_PANE} />
+                    <ToggleableIcon Icon={ThreadsIcon} toggled={isThreadsOpen} />
                 </IconButton>
             </Tooltip>
             {notificationsEnabled && (
@@ -378,7 +377,7 @@ function RoomHeaderButtons({
                         aria-expanded={isNotificationsOpen}
                         aria-controls={RIGHT_PANEL_ID}
                     >
-                        <ToggleableIcon Icon={NotificationsIcon} phases={NOTIFICATIONS_PANE} />
+                        <ToggleableIcon Icon={NotificationsIcon} toggled={isNotificationsOpen} />
                     </IconButton>
                 </Tooltip>
             )}
@@ -393,7 +392,7 @@ function RoomHeaderButtons({
                     aria-expanded={isRoomInfoOpen}
                     aria-controls={RIGHT_PANEL_ID}
                 >
-                    <ToggleableIcon Icon={RoomInfoIcon} phases={roomInfoPane} />
+                    <ToggleableIcon Icon={RoomInfoIcon} toggled={isRoomInfoOpen} />
                 </IconButton>
             </Tooltip>
 

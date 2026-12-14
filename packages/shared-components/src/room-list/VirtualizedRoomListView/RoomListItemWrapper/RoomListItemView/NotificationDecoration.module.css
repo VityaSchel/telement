@@ -9,10 +9,11 @@ Please see LICENSE files in the repository root for full details.
  * The unread counter and the @ are 20px tall at the default font size and grow with the font, as their digits do. The
  * digits' cap height is padded by a whole number of pixels on every side (6px by default), so one digit makes a circle
  * and more make a pill with even sides. They are white on the accent fill, which is deeper in dark themes
- * (telement/tokens.css).
+ * (telement/tokens.css). UnreadMentionsButtonView.module.css (.counter) and _JumpToBottomButton.pcss
+ * (.mx_JumpToBottomButton_badge) copy this counter, so change them together.
  */
 .decoration > [data-badge] {
-    --badge-inset: round(calc((1.25rem - 1cap) / 2), 1px);
+    --badge-inset: var(--tl-counter-inset);
 
     flex-shrink: 0;
     box-sizing: content-box;

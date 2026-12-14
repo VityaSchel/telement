@@ -6,8 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 /**
- * The minisign public key that signs Telement's releases, key ID 3CA35A5A2B6C2ACC, the second line of
- * `telement/release/minisign.pub`. The updater installs nothing it didn't sign. Its secret key stays offline with whoever
- * makes the releases.
+ * The minisign public key (ID 3CA35A5A2B6C2ACC, the second line of `telement/release/minisign.pub`) that an update's
+ * signature must match.
  */
 export const UPDATE_PUBLIC_KEY = "RWTMKmwrWlqjPD4/IFkym2rXNdY5Nf0Q6xHQAIZTUMV86N0My59MNsHr";

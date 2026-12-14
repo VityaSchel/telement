@@ -24,6 +24,7 @@ import { type MenuProps } from "../../components/structures/ContextMenu";
 import { useMatrixClientContext } from "../../contexts/MatrixClientContext";
 import { useRoomUploadViewModel } from "../../viewmodels/room/RoomUploadViewModel";
 import { AttachMenuViewModel } from "../../viewmodels/telement/composer/AttachMenuViewModel";
+import { chromeFileInputFix } from "../../utils/BrowserWorkarounds";
 
 interface AttachButtonProps {
     room: Room;
@@ -103,10 +104,7 @@ export function AttachButton({
     }, [vm, pollsAvailable, locationAvailable]);
 
     const onPhotosOrVideosChosen = (event: ChangeEvent<HTMLInputElement>): void => {
-        const files = Array.from(event.currentTarget.files ?? []);
-        // Clear the input so picking the same file again still fires a change.
-        event.currentTarget.value = "";
-        void roomUpload.initiateViaInputFiles(files);
+        void roomUpload.initiateViaInputFiles(Array.from(event.currentTarget.files ?? []));
     };
 
     return (
@@ -115,10 +113,10 @@ export function AttachButton({
                 room list. The class lifts the menu off the composer's border (_TelegramComposer.pcss). */}
             <UploadButton
                 vm={vm}
-                className="mx_TelementAttachButton"
+                className="mx_AttachButton"
                 size="36px"
                 menuAlign="start"
-                menuClassName="mx_TelementAttachMenu"
+                menuClassName="mx_AttachMenu"
             />
             <input
                 ref={photoOrVideoInput}
@@ -127,6 +125,7 @@ export function AttachButton({
                 multiple
                 hidden
                 data-testid="telement-photo-or-video-input"
+                onClick={chromeFileInputFix}
                 onChange={onPhotosOrVideosChosen}
             />
             {locationMenuOpen && sender && (

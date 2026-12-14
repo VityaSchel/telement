@@ -8,7 +8,6 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { type JSX, useEffect } from "react";
 import { logger } from "matrix-js-sdk/src/logger";
-import { type IContent } from "matrix-js-sdk/src/matrix";
 import { type MediaEventContent } from "matrix-js-sdk/src/types";
 import { AudioPlayerView, useCreateAutoDisposedViewModel } from "@element-hq/web-shared-components";
 
@@ -20,6 +19,7 @@ import MediaProcessingError from "./shared/MediaProcessingError";
 import { AudioPlayerViewModel } from "../../../viewmodels/room/timeline/event-tile/body/AudioPlayerViewModel";
 import { presentableTextForFile } from "../../../utils/FileUtils";
 import { AudioPlaceholder } from "../../../telement/media/AudioPlaceholder";
+import { createClipPlayback } from "../../../telement/player/clipPlayback";
 
 interface IState {
     error?: boolean;
@@ -84,15 +84,7 @@ export default class MAudioBody extends React.PureComponent<IBodyProps, IState> 
         // We should have a buffer to work with now: let's set it up
 
         // Note: we don't actually need a waveform to render an audio event, but voice messages do.
-        const content = this.props.mxEvent.getContent<MediaEventContent & IContent>();
-        const waveform = content?.["org.matrix.msc1767.audio"]?.waveform?.map((p: number) => p / 1024);
-
-        // We should have a buffer to work with now: let's set it up
-        const playback = eventId
-            ? PlaybackManager.instance.createEventPlayback(eventId, buffer, waveform)
-            : PlaybackManager.instance.createPlaybackInstance(buffer, waveform);
-        playback.clockInfo.populatePlaceholdersFrom(this.props.mxEvent);
-        this.showPlayback(playback);
+        this.showPlayback(createClipPlayback(this.props.mxEvent, buffer));
         // Note: the components later on will handle preparing the Playback class for us
     }
 

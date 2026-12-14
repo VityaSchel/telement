@@ -9,6 +9,7 @@ import { omit } from "lodash";
 import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 
 import { mediaFromMxc } from "../../customisations/Media";
+import { isRecord, stringList } from "../json";
 import { type ImagePackContent, PACK_SNAPSHOT_FIELD } from "./imagePackEvents";
 import { parseImagePackContent } from "./parseImagePack";
 
@@ -16,7 +17,7 @@ import { parseImagePackContent } from "./parseImagePack";
 export const PACK_SNAPSHOT_TYPE = "dev.hloth.telement.image_pack_snapshot";
 
 /** The snapshot format Telement writes and reads. */
-export const PACK_SNAPSHOT_VERSION = 1;
+const PACK_SNAPSHOT_VERSION = 1;
 
 /** Twice the largest pack Telement writes, so that a snapshot of a pack another client made larger still loads. */
 const MAX_SNAPSHOT_BYTES = 128 * 1024;
@@ -60,8 +61,8 @@ export function serializePackSnapshot(snapshot: PackSnapshot): string {
  * Reads a snapshot's JSON, or null if it isn't a snapshot of this version with a readable pack.
  */
 export function parsePackSnapshot(json: unknown): PackSnapshot | null {
-    if (typeof json !== "object" || json === null) return null;
-    const { type, version, room_id: roomId, state_key: stateKey, via, content } = json as Record<string, unknown>;
+    if (!isRecord(json)) return null;
+    const { type, version, room_id: roomId, state_key: stateKey, via, content } = json;
     if (type !== PACK_SNAPSHOT_TYPE || version !== PACK_SNAPSHOT_VERSION) return null;
     if (typeof roomId !== "string" || typeof stateKey !== "string") return null;
     const parsed = parseImagePackContent(content);
@@ -69,7 +70,7 @@ export function parsePackSnapshot(json: unknown): PackSnapshot | null {
     return {
         roomId,
         stateKey,
-        via: Array.isArray(via) ? via.filter((server): server is string => typeof server === "string") : [],
+        via: stringList(via),
         content: parsed.content,
     };
 }

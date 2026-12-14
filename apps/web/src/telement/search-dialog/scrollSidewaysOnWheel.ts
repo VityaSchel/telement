@@ -26,6 +26,9 @@ function getPixelsDown({ deltaY, deltaMode }: WheelEvent, strip: HTMLElement): n
 /**
  * Lets a mouse wheel scroll a one-line strip towards its end and back, as a ref callback for it. What the strip is in
  * scrolls instead once the strip is at its end, and while a trackpad is in use, which scrolls the strip by itself.
+ * Element's `IndicatorScrollbar` with `verticalScrollsHorizontally` does much the same, but it is a whole scrollbar
+ * component, never hands the wheel back at the strip's end, and ignores right-to-left strips and wheels that count in
+ * lines.
  * @param strip - The strip, which the browser can scroll sideways.
  * @returns Stops following the wheel.
  */

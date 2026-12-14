@@ -292,7 +292,7 @@ export function ReactionsRowAdapter({
         contextMenu = (
             <ContextMenu
                 {...aboveLeftOf(menuAnchorRect)}
-                menuClassName="mx_TelementEmojiPickerMenu"
+                menuClassName="mx_EmojiPickerMenu"
                 onFinished={closeReactionMenu}
                 managed={false}
                 focusLock

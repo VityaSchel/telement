@@ -13,7 +13,7 @@ exports[`DeviceContextMenu > renders a menu with the selected device checked 1`]
       role="menu"
     >
       <ul
-        class="mx_IconizedContextMenu mx_DeviceContextMenu mx_IconizedContextMenu_compact"
+        class="mx_IconizedContextMenu mx_DeviceContextMenu"
         role="none"
       >
         <div
@@ -55,7 +55,7 @@ exports[`DeviceContextMenu > renders a menu with the selected device checked 1`]
           <div
             aria-checked="true"
             aria-label="Camera 2"
-            class="mx_AccessibleButton mx_IconizedContextMenu_item mx_IconizedContextMenu_active"
+            class="mx_AccessibleButton mx_IconizedContextMenu_item"
             role="menuitemradio"
             tabindex="-1"
           >

@@ -50,6 +50,7 @@ import { ScopedRoomContextProvider } from "../../contexts/ScopedRoomContext.tsx"
 import { RoomUploadContextProvider } from "../../viewmodels/room/RoomUploadViewModel.tsx";
 import { EventPresentationContextProvider } from "../../utils/EventPresentationContextProvider";
 import { ChatWallpaper } from "../../telement/wallpaper/ChatWallpaper";
+import { SWITCH_RECORD_MODE, type SwitchRecordModePayload } from "../../telement/composer/switchRecordMode";
 
 interface IProps {
     room: Room;
@@ -317,7 +318,10 @@ export default class ThreadView extends React.Component<IProps, IState> {
             }
             // Telement: the composer's record button switches between voice and video
             case KeyBindingAction.SwitchRecordMode:
-                dis.dispatch({ action: "switch_record_mode", context: TimelineRenderingType.Thread }, true);
+                dis.dispatch<SwitchRecordModePayload>(
+                    { action: SWITCH_RECORD_MODE, context: TimelineRenderingType.Thread },
+                    true,
+                );
                 handled = true;
                 break;
         }

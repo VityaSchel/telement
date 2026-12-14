@@ -15,6 +15,10 @@ import { EventType, MatrixEvent } from "matrix-js-sdk/src/matrix";
 import { type Media, mediaFromContent } from "../../customisations/Media";
 import SettingsStore from "../../settings/SettingsStore";
 import { useMediaVisible } from "../../hooks/useMediaVisible";
+import { VideoNoteBodyViewModel } from "../../viewmodels/telement/message-body/VideoNoteBodyViewModel";
+import { MessagePlayer } from "../player/MessagePlayer";
+import { getVideoNoteAnchor } from "../player/videoNoteAnchor";
+import { VideoNoteTrack } from "../player/VideoNoteTrack";
 import { VideoNoteBodyFactory } from "./VideoNoteBodyFactory";
 
 vi.mock("../../customisations/Media", () => ({
@@ -83,5 +87,29 @@ describe("VideoNoteBodyFactory", () => {
         fireEvent.click(getByRole("button", { name: "Show video" }));
 
         expect(setMediaVisible).toHaveBeenCalledWith(true);
+    });
+
+    it("shows the slot of the note the player plays with the player's view model, and leaves it to the player", () => {
+        vi.mocked(useMediaVisible).mockReturnValue([true, vi.fn()]);
+        const playing = new VideoNoteBodyViewModel({ mxEvent: event, mediaVisible: true });
+        const setEvent = vi.spyOn(playing, "setEvent");
+        vi.spyOn(MessagePlayer.instance, "videoNoteFor").mockReturnValue(playing);
+        const track = new VideoNoteTrack(playing, { onTrackChange: vi.fn(), onTrackEnd: vi.fn() });
+
+        try {
+            const { container, unmount } = render(<VideoNoteBodyFactory mxEvent={event} />);
+
+            expect(container.querySelector("video")).toBeNull();
+            expect(getVideoNoteAnchor()).toBe(container.querySelector(".mx_VideoNoteBody"));
+            expect(setEvent).toHaveBeenCalledWith(event, undefined);
+
+            unmount();
+            expect(playing.isDisposed).toBe(false);
+            track.release();
+            expect(playing.isDisposed).toBe(true);
+        } finally {
+            // Releasing the track disposes it; this covers a failure before that
+            playing.dispose();
+        }
     });
 });

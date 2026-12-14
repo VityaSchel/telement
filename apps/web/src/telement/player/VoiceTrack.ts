@@ -36,10 +36,6 @@ export class VoiceTrack implements PlayerTrack {
         this.lastState = playback.currentState;
         this.holding = PlaybackManager.instance.holdPlayback(playback);
         playback.on(UPDATE_EVENT, this.onState);
-        // The clock's listeners can't be taken off one by one, so a released track ignores it
-        playback.clockInfo.liveData.onUpdate(() => {
-            if (!this.released) this.listener.onTrackChange(this);
-        });
     }
 
     public get playing(): boolean {
@@ -60,7 +56,6 @@ export class VoiceTrack implements PlayerTrack {
     }
 
     public async play(): Promise<void> {
-        PlaybackManager.instance.pauseAllExcept(this.playback);
         const state = this.playback.currentState;
         if (state === PlaybackState.Decoding || state === PlaybackState.Preparing) await this.playback.prepare();
         await this.playback.play();

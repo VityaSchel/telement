@@ -54,7 +54,7 @@ function render(lines: number, expanded = false): HTMLElement {
     return document.querySelector("pre")!;
 }
 
-const isCollapsible = (pre: HTMLElement): boolean => pre.dataset.collapsible === "true";
+const markedCollapsible = (pre: HTMLElement): boolean => pre.dataset.collapsible === "true";
 
 describe("useCollapsible", () => {
     beforeAll(() => {
@@ -88,7 +88,7 @@ describe("useCollapsible", () => {
     ])("says whether a collapsed block of %i lines hides any: %s", async (lines, collapsible) => {
         const pre = render(lines);
 
-        await vi.waitFor(() => expect(isCollapsible(pre)).toBe(collapsible));
+        await vi.waitFor(() => expect(markedCollapsible(pre)).toBe(collapsible));
         // What the stylesheet really hides
         expect(pre.scrollHeight > pre.clientHeight).toBe(collapsible);
     });
@@ -99,7 +99,7 @@ describe("useCollapsible", () => {
     ])("says whether an expanded block of %i lines would hide any if collapsed: %s", async (lines, collapsible) => {
         const pre = render(lines, true);
 
-        await vi.waitFor(() => expect(isCollapsible(pre)).toBe(collapsible));
+        await vi.waitFor(() => expect(markedCollapsible(pre)).toBe(collapsible));
         expect(pre.scrollHeight).toBe(pre.clientHeight);
     });
 
@@ -108,22 +108,22 @@ describe("useCollapsible", () => {
         ["expanded", true],
     ])("follows the window's height in a %s block, as it decides how many lines a block shows", async (_, expanded) => {
         const pre = render(6, expanded);
-        await vi.waitFor(() => expect(isCollapsible(pre)).toBe(false));
+        await vi.waitFor(() => expect(markedCollapsible(pre)).toBe(false));
 
         // 30% of 400px, 120px, shows 5 of the 6 lines
         await page.viewport(VIEWPORT[0], 400);
-        await vi.waitFor(() => expect(isCollapsible(pre)).toBe(true));
+        await vi.waitFor(() => expect(markedCollapsible(pre)).toBe(true));
 
         await page.viewport(...VIEWPORT);
-        await vi.waitFor(() => expect(isCollapsible(pre)).toBe(false));
+        await vi.waitFor(() => expect(markedCollapsible(pre)).toBe(false));
     });
 
     it("follows the code, as when the message is edited", async () => {
         const pre = render(4);
-        await vi.waitFor(() => expect(isCollapsible(pre)).toBe(false));
+        await vi.waitFor(() => expect(markedCollapsible(pre)).toBe(false));
 
         flushSync(() => root!.render(<Block lines={12} expanded={false} />));
 
-        await vi.waitFor(() => expect(isCollapsible(pre)).toBe(true));
+        await vi.waitFor(() => expect(markedCollapsible(pre)).toBe(true));
     });
 });

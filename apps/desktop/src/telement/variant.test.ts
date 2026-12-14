@@ -16,7 +16,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { TARGETS } from "../../telement/native.ts";
-import { MEDIA_HELPER_CRATE, rustPackages } from "../../telement/notices/rustPackages.ts";
 import { configureTelementPackaging, NATIVE_BIN_DIR_VARIABLE } from "../../telement/packaging.ts";
 import { lastCabinet, WINDOWS_RUNTIME_FILE } from "../../telement/windowsRuntime.ts";
 import { helperBinFolder, helperFileName } from "./mediaHelper.ts";
@@ -43,7 +42,7 @@ interface PackagingConfig {
     mac: { extendInfo: Record<string, unknown> };
     dmg: { format: string };
     toolsets: { nsis: string };
-    win: { publish: { provider: string; url: string; channel: string } };
+    win?: { publish?: unknown };
     linux: { executableName: string; extraFiles: { from: string; to: string }[] };
     deb: { depends: string[]; recommends: string[]; synopsis: string; fpm: string[] };
 }
@@ -51,7 +50,7 @@ interface PackagingConfig {
 /** The least configuration that Telement's packaging changes, shaped like upstream's. */
 function minimalPackagingConfig(): Parameters<typeof configureTelementPackaging>[0] {
     return {
-        extraMetadata: { name: "name", productName: "Name", description: "Description" },
+        extraMetadata: { name: "name", productName: "Name" },
         linux: {},
         deb: { fpm: [] },
     };
@@ -108,6 +107,30 @@ function makeNativeBinDir(): string {
     }
     fs.writeFileSync(path.join(binDir, helperBinFolder("win32", "x64"), WINDOWS_RUNTIME_FILE), "runtime");
     return binDir;
+}
+
+/**
+ * Runs the variant's afterPack on an app in a new folder, which `prepare` fills first, and returns what `inspect` finds
+ * in the folder once packed. The folder is removed afterwards, also when packing fails.
+ */
+async function runAfterPack<T>(
+    platform: NodeJS.Platform,
+    arch: Arch,
+    inspect: (appOutDir: string) => T,
+    prepare?: (appOutDir: string) => void,
+): Promise<T> {
+    const appOutDir = fs.mkdtempSync(path.join(os.tmpdir(), "packed-"));
+    try {
+        prepare?.(appOutDir);
+        const config = minimalPackagingConfig();
+        configureTelementPackaging(config);
+        const afterPack = config.afterPack as (context: AfterPackContext) => Promise<void>;
+        const packager = { platform: {}, packagerOptions: {}, getResourcesDir: (dir: string) => dir };
+        await afterPack({ electronPlatformName: platform, arch, appOutDir, packager } as unknown as AfterPackContext);
+        return inspect(appOutDir);
+    } finally {
+        fs.rmSync(appOutDir, { recursive: true });
+    }
 }
 
 /** An app that electron-builder has packed, as it describes it to `afterPack`. */
@@ -474,9 +497,7 @@ describe("Telement desktop variant", () => {
             expect(packaging.toolsets.nsis).toBe("1.2.1");
         });
 
-        // electron-updater finds its cache directory in the app-update.yml that the publish configuration makes
-        // electron-builder write. The feed it names is the one updater.ts sets.
-        // Telement's own updater finds releases through Forgejo's API, so electron-updater's app-update.yml goes
+        // Telement's updater reads Forgejo's API, so the Windows app needs no app-update.yml
         it("writes no electron-updater configuration into the Windows app", () => {
             expect(packaging.win?.publish).toBeUndefined();
         });
@@ -526,27 +547,22 @@ describe("Telement desktop variant", () => {
                 "keeps its binary only in apps for the platform of the system packing them: %s",
                 async (host) => {
                     vi.spyOn(os, "platform").mockReturnValue(host);
-                    const config = minimalPackagingConfig();
-                    configureTelementPackaging(config);
-                    const afterPack = config.afterPack as (context: AfterPackContext) => Promise<void>;
+                    const unpackedDir = (appOutDir: string): string =>
+                        path.join(appOutDir, "app.asar.unpacked", "node_modules");
 
                     const appsWithPkcs11: string[] = [];
                     for (const platform of platforms) {
-                        const appOutDir = fs.mkdtempSync(path.join(os.tmpdir(), "packed-"));
-                        const unpackedDir = path.join(appOutDir, "app.asar.unpacked", "node_modules");
-                        const binary = path.join(unpackedDir, "pkcs11js", "build", "Release", "pkcs11.node");
-                        fs.mkdirSync(path.dirname(binary), { recursive: true });
-                        fs.writeFileSync(binary, "");
-                        const packager = { platform: {}, packagerOptions: {}, getResourcesDir: (dir: string) => dir };
-                        await afterPack({
-                            electronPlatformName: platform,
-                            arch: Arch.x64,
-                            appOutDir,
-                            packager,
-                        } as unknown as AfterPackContext);
-
-                        if (fs.readdirSync(unpackedDir).includes("pkcs11js")) appsWithPkcs11.push(platform);
-                        fs.rmSync(appOutDir, { recursive: true });
+                        const hasPkcs11 = await runAfterPack(
+                            platform,
+                            Arch.x64,
+                            (appOutDir) => fs.readdirSync(unpackedDir(appOutDir)).includes("pkcs11js"),
+                            (appOutDir) => {
+                                const releaseDir = path.join(unpackedDir(appOutDir), "pkcs11js", "build", "Release");
+                                fs.mkdirSync(releaseDir, { recursive: true });
+                                fs.writeFileSync(path.join(releaseDir, "pkcs11.node"), "");
+                            },
+                        );
+                        if (hasPkcs11) appsWithPkcs11.push(platform);
                     }
                     expect(appsWithPkcs11).toEqual([host]);
                 },
@@ -565,35 +581,17 @@ describe("Telement desktop variant", () => {
                 fs.rmSync(binDir, { recursive: true });
             });
 
-            async function pack(platform: NodeJS.Platform, arch: Arch): Promise<string> {
-                const config = minimalPackagingConfig();
-                configureTelementPackaging(config);
-                const afterPack = config.afterPack as (context: AfterPackContext) => Promise<void>;
-                const appOutDir = fs.mkdtempSync(path.join(os.tmpdir(), "packed-"));
-                const packager = { platform: {}, packagerOptions: {}, getResourcesDir: (dir: string) => dir };
-                await afterPack({
-                    electronPlatformName: platform,
-                    arch,
-                    appOutDir,
-                    packager,
-                } as unknown as AfterPackContext);
-                return appOutDir;
-            }
-
             it.each(BUILT_PLATFORMS)("puts the %s %s build in the resources, runnable", async (platform, arch) => {
                 vi.stubEnv(NATIVE_BIN_DIR_VARIABLE, binDir);
-                const appOutDir = await pack(platform, Arch[arch]);
 
-                const helper = path.join(appOutDir, helperFileName(platform));
-                expect(fs.readFileSync(helper, "utf8")).toBe(`helper for ${platform}-${arch}`);
-                expect(fs.statSync(helper).mode & 0o111).toBe(0o111);
-                fs.rmSync(appOutDir, { recursive: true });
+                await runAfterPack(platform, Arch[arch], (appOutDir) => {
+                    const helper = path.join(appOutDir, helperFileName(platform));
+                    expect(fs.readFileSync(helper, "utf8")).toBe(`helper for ${platform}-${arch}`);
+                    expect(fs.statSync(helper).mode & 0o111).toBe(0o111);
+                });
             });
 
-            it("is built for the targets whose crates the notices list, into the folders packing takes it from", () => {
-                expect(Object.values(TARGETS).map(({ triple }) => triple)).toEqual(
-                    rustPackages[MEDIA_HELPER_CRATE].targets,
-                );
+            it("is built into the folders packing takes it from", () => {
                 expect(Object.keys(TARGETS)).toEqual(
                     BUILT_PLATFORMS.map(([platform, arch]) => helperBinFolder(platform, arch)),
                 );
@@ -602,7 +600,9 @@ describe("Telement desktop variant", () => {
             it("stops packing an app whose helper wasn't built, naming the command that builds it", async () => {
                 vi.stubEnv(NATIVE_BIN_DIR_VARIABLE, path.join(binDir, "nothing"));
 
-                await expect(pack("linux", Arch.arm64)).rejects.toThrow("Run telement/native.ts linux-arm64");
+                await expect(runAfterPack("linux", Arch.arm64, () => {})).rejects.toThrow(
+                    "Run telement/native.ts linux-arm64",
+                );
             });
         });
 
@@ -620,26 +620,18 @@ describe("Telement desktop variant", () => {
             });
 
             /** Packs an app with its platform's search module, and lists the files next to the module's. */
-            async function packSearchModule(platform: NodeJS.Platform, folder: string): Promise<string[]> {
-                const config = minimalPackagingConfig();
-                configureTelementPackaging(config);
-                const afterPack = config.afterPack as (context: AfterPackContext) => Promise<void>;
-                const appOutDir = fs.mkdtempSync(path.join(os.tmpdir(), "packed-"));
-                const moduleDir = path.join(appOutDir, "app.asar.unpacked", "node_modules", "@matrix-org", folder);
-                fs.mkdirSync(moduleDir, { recursive: true });
-                fs.writeFileSync(path.join(moduleDir, "index.node"), "");
-                const packager = { platform: {}, packagerOptions: {}, getResourcesDir: (dir: string) => dir };
-                try {
-                    await afterPack({
-                        electronPlatformName: platform,
-                        arch: Arch.x64,
-                        appOutDir,
-                        packager,
-                    } as unknown as AfterPackContext);
-                    return fs.readdirSync(moduleDir).sort();
-                } finally {
-                    fs.rmSync(appOutDir, { recursive: true });
-                }
+            function packSearchModule(platform: NodeJS.Platform, folder: string): Promise<string[]> {
+                const moduleDir = (appOutDir: string): string =>
+                    path.join(appOutDir, "app.asar.unpacked", "node_modules", "@matrix-org", folder);
+                return runAfterPack(
+                    platform,
+                    Arch.x64,
+                    (appOutDir) => fs.readdirSync(moduleDir(appOutDir)).sort(),
+                    (appOutDir) => {
+                        fs.mkdirSync(moduleDir(appOutDir), { recursive: true });
+                        fs.writeFileSync(path.join(moduleDir(appOutDir), "index.node"), "");
+                    },
+                );
             }
 
             it("is next to the search module on Windows only, where a clean system lacks it", async () => {

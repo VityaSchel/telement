@@ -16,15 +16,16 @@ import "../../tokens.css";
 
 import * as stories from "./SliderRowView.stories";
 import { SliderRowView, type SliderRowViewActions, type SliderRowViewSnapshot } from "./SliderRowView";
-import { BaseViewModel } from "../../../core/viewmodel/BaseViewModel";
 import { SettingsStoryCard as Card } from "../SettingsStoryCard";
+import { textBox, tokenColor } from "../../../test/utils/styles";
+import { TestViewModel } from "../../../test/utils/TestViewModel";
 
 const { Default, WithEnds, AtTheStart, AtTheEnd } = composeStories(stories);
 
 /** A view model of the row that shows the steps it is asked to preview, with actions to assert on. */
-class TestSliderViewModel extends BaseViewModel<SliderRowViewSnapshot, object> implements SliderRowViewActions {
+class TestSliderViewModel extends TestViewModel<SliderRowViewSnapshot> implements SliderRowViewActions {
     public constructor() {
-        super({}, { label: "Font size", value: "16 (default)", position: 7, lastPosition: 18 });
+        super({ label: "Font size", value: "16 (default)", position: 7, lastPosition: 18 });
     }
 
     public moveTo(position: number): void {
@@ -33,22 +34,6 @@ class TestSliderViewModel extends BaseViewModel<SliderRowViewSnapshot, object> i
 
     public preview = vi.fn((position: number) => this.moveTo(position));
     public commit = vi.fn();
-}
-
-/** What a color token resolves to in the document. */
-function tokenColor(token: string): string {
-    const probe = document.createElement("div");
-    probe.style.color = `var(${token})`;
-    document.body.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
-}
-
-function textBox(element: Element): DOMRect {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    return range.getBoundingClientRect();
 }
 
 const card = (): DOMRect => screen.getByTestId("card").getBoundingClientRect();

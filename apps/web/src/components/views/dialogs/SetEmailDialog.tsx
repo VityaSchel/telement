@@ -161,7 +161,7 @@ export default class SetEmailDialog extends React.Component<IProps, IState> {
                 {/* Telement: the shared dialog footer, Skip before the action */}
                 <DialogFooterView className="mx_Dialog_buttons">
                     <DialogFooterButton onClick={this.onCancelled}>{_t("action|skip")}</DialogFooterButton>
-                    <DialogFooterButton className="mx_Dialog_primary" type="submit" onClick={this.onSubmit}>
+                    <DialogFooterButton className="mx_Dialog_primary" onClick={this.onSubmit}>
                         {_t("action|continue")}
                     </DialogFooterButton>
                 </DialogFooterView>

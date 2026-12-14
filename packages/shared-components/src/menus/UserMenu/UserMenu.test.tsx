@@ -16,6 +16,7 @@ import userEvent from "@testing-library/user-event";
 import * as stories from "./UserMenu.stories.tsx";
 import { loadAvatarPhotos } from "../../telement/core/Avatar/loadAvatarPhotos";
 import avatarUrl from "../../../static/element.png";
+import { tokenColor } from "../../test/utils/styles";
 
 const { Default, LongerName, Condensed, Guest, Open, NoAvatar, WithStatus, WithStatusOpen } = composeStories(stories);
 
@@ -63,13 +64,8 @@ describe("UserMenu", () => {
     });
     it("draws the button in the primary text color", () => {
         const { getByRole } = render(<Default />);
-        const primaryText = document.createElement("div");
-        primaryText.style.color = "var(--cpd-color-text-primary)";
-        document.body.append(primaryText);
-
         expect(getComputedStyle(getByRole("button", { name: "User menu" })).color).toBe(
-            getComputedStyle(primaryText).color,
+            tokenColor("--cpd-color-text-primary"),
         );
-        primaryText.remove();
     });
 });

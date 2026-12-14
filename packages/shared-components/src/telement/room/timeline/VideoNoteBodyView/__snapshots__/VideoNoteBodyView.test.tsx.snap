@@ -121,15 +121,11 @@ exports[`VideoNoteBodyView > matches snapshot for looping story 1`] = `
           </svg>
         </span>
       </div>
-      <div
-        class="VideoNoteBodyView-module_badges"
+      <span
+        class="VideoNoteBodyView-module_duration"
       >
-        <span
-          class="VideoNoteBodyView-module_duration"
-        >
-          0:05
-        </span>
-      </div>
+        0:05
+      </span>
     </div>
   </div>
 </div>
@@ -190,15 +186,11 @@ exports[`VideoNoteBodyView > matches snapshot for paused story 1`] = `
           type="button"
         />
       </div>
-      <div
-        class="VideoNoteBodyView-module_badges"
+      <span
+        class="VideoNoteBodyView-module_duration"
       >
-        <span
-          class="VideoNoteBodyView-module_duration"
-        >
-          0:02
-        </span>
-      </div>
+        0:02
+      </span>
     </div>
   </div>
 </div>
@@ -246,15 +238,11 @@ exports[`VideoNoteBodyView > matches snapshot for playing story 1`] = `
           type="button"
         />
       </div>
-      <div
-        class="VideoNoteBodyView-module_badges"
+      <span
+        class="VideoNoteBodyView-module_duration"
       >
-        <span
-          class="VideoNoteBodyView-module_duration"
-        >
-          0:02
-        </span>
-      </div>
+        0:02
+      </span>
     </div>
   </div>
 </div>
@@ -288,15 +276,11 @@ exports[`VideoNoteBodyView > matches snapshot for preview story 1`] = `
           type="button"
         />
       </div>
-      <div
-        class="VideoNoteBodyView-module_badges"
+      <span
+        class="VideoNoteBodyView-module_duration"
       >
-        <span
-          class="VideoNoteBodyView-module_duration"
-        >
-          0:05
-        </span>
-      </div>
+        0:05
+      </span>
     </div>
   </div>
 </div>
@@ -345,15 +329,11 @@ exports[`VideoNoteBodyView > matches snapshot for small story 1`] = `
           </svg>
         </span>
       </div>
-      <div
-        class="VideoNoteBodyView-module_badges"
+      <span
+        class="VideoNoteBodyView-module_duration"
       >
-        <span
-          class="VideoNoteBodyView-module_duration"
-        >
-          0:05
-        </span>
-      </div>
+        0:05
+      </span>
     </div>
   </div>
 </div>
@@ -418,15 +398,11 @@ exports[`VideoNoteBodyView > matches snapshot for uploading story 1`] = `
           </svg>
         </button>
       </div>
-      <div
-        class="VideoNoteBodyView-module_badges"
+      <span
+        class="VideoNoteBodyView-module_duration"
       >
-        <span
-          class="VideoNoteBodyView-module_duration"
-        >
-          0:05
-        </span>
-      </div>
+        0:05
+      </span>
     </div>
   </div>
 </div>

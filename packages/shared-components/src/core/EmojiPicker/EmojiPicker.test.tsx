@@ -12,22 +12,17 @@ import userEvent from "@testing-library/user-event";
 import type { CDPSession } from "@vitest/browser-playwright";
 import { cdp, userEvent as realKeyboard } from "vitest/browser";
 import { render, waitFor, screen, within } from "@test-utils";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 // The layout assertions need the real spacing tokens and Compound's pill radius
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
-import compoundWebStyles from "@vector-im/compound-web/dist/style.css?inline";
 import "../../telement/tokens.css";
 
-import { EMOJIS_PER_ROW, EmojiPicker, filterEmojis } from "./EmojiPicker";
+import { EMOJIS_PER_ROW, EmojiPicker, type EmojiPickerProps, filterEmojis } from "./EmojiPicker";
+import { tokenColor } from "../../test/utils/styles";
+import { installCompoundWebLayer } from "../../test/utils/compoundWebLayer";
 
 describe("EmojiPicker", function () {
-    // As in the app, Compound's component styles sit in a layer below the picker's, so its headings keep their size
-    const compoundWebLayer = document.createElement("style");
-    beforeAll(() => {
-        compoundWebLayer.textContent = `@layer compound-web { ${compoundWebStyles} }`;
-        document.head.append(compoundWebLayer);
-    });
-    afterAll(() => compoundWebLayer.remove());
+    installCompoundWebLayer();
 
     // Recent emojis as they would be provided by the app, most used first
     const RECENT_EMOJIS = ["😀", "🎉", "❤️"];
@@ -35,6 +30,20 @@ describe("EmojiPicker", function () {
     // Helper to get the currently active emoji's text content from the grid
     const getActiveEmojiText = (container: HTMLElement): string =>
         container.querySelector('[role="gridcell"] [tabindex="0"]')?.textContent || "";
+
+    // Renders the picker, inside a wrapper with the given style if any, and waits for its emoji
+    const renderPicker = async (
+        props: Partial<EmojiPickerProps> = {},
+        wrapperStyle?: React.CSSProperties,
+    ): Promise<{ container: HTMLElement; scroller: HTMLElement; input: HTMLElement; tablist: HTMLElement }> => {
+        const picker = <EmojiPicker onChoose={vi.fn()} onFinished={vi.fn()} {...props} />;
+        const { container } = render(wrapperStyle ? <div style={wrapperStyle}>{picker}</div> : picker);
+        await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBeGreaterThan(0));
+        const input = screen.getByRole("textbox", { name: "Search" });
+        // The scroll container holds the search field and the emoji
+        const scroller = input.closest<HTMLElement>("section > div")!;
+        return { container, scroller, input, tablist: screen.getByRole("tablist") };
+    };
 
     it("draws the lines under its tabs and over its footer in the divider color, which menus step up in dark themes", () => {
         const { container } = render(
@@ -376,19 +385,11 @@ describe("EmojiPicker", function () {
     });
 
     describe("when it opens", () => {
-        const renderAndWait = async (recentEmojis?: string[]): Promise<HTMLElement> => {
-            const { container } = render(
-                <EmojiPicker onChoose={vi.fn()} onFinished={vi.fn()} recentEmojis={recentEmojis} />,
-            );
-            await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBeGreaterThan(0));
-            return container;
-        };
-
         const getAutofocusedTabs = (): HTMLElement[] =>
             screen.getAllByRole("tab").filter((tab) => tab.hasAttribute("data-autofocus"));
 
         it("leaves the search field at rest", async () => {
-            await renderAndWait();
+            await renderPicker();
 
             expect(screen.getByRole("textbox", { name: "Search" })).not.toHaveFocus();
             expect(screen.queryByRole("button", { name: "Clear search" })).toBeNull();
@@ -413,7 +414,7 @@ describe("EmojiPicker", function () {
         });
 
         it("asks the focus lock of the menu it opens in to focus the selected category", async () => {
-            await renderAndWait(RECENT_EMOJIS);
+            await renderPicker({ recentEmojis: RECENT_EMOJIS });
 
             expect(getAutofocusedTabs()).toEqual([screen.getByRole("tab", { name: "Frequently Used" })]);
             expect(screen.getByRole("tab", { name: "Frequently Used" })).toHaveAttribute("data-autofocus", "true");
@@ -421,12 +422,13 @@ describe("EmojiPicker", function () {
             await userEvent.click(screen.getByRole("tab", { name: "🐕" }));
             await waitFor(() => expect(getAutofocusedTabs()).toEqual([screen.getByRole("tab", { name: "🐕" })]));
         });
+    });
 
+    describe("keyboard", () => {
         it("moves from the selected category to the first emoji with the down arrow", async () => {
             const onChoose = vi.fn();
             const onFinished = vi.fn();
-            const { container } = render(<EmojiPicker onChoose={onChoose} onFinished={onFinished} />);
-            await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBeGreaterThan(0));
+            const { container } = await renderPicker({ onChoose, onFinished });
             screen.getByRole("tab", { name: "😀" }).focus();
 
             await userEvent.keyboard("[ArrowDown]");
@@ -441,7 +443,7 @@ describe("EmojiPicker", function () {
         });
 
         it("still moves between categories with the left and right arrows", async () => {
-            await renderAndWait();
+            await renderPicker();
             screen.getByRole("tab", { name: "😀" }).focus();
 
             await userEvent.keyboard("[ArrowRight]");
@@ -450,7 +452,7 @@ describe("EmojiPicker", function () {
         });
 
         it("moves down into the category whose tab has focus", async () => {
-            await renderAndWait();
+            await renderPicker();
             const firstAnimal = DATA_BY_CATEGORY.nature[0].unicode;
             screen.getByRole("tab", { name: "😀" }).focus();
 
@@ -463,7 +465,7 @@ describe("EmojiPicker", function () {
         });
 
         it("moves down to the emoji the user left in that category", async () => {
-            await renderAndWait();
+            await renderPicker();
             const [firstSmiley, secondSmiley] = DATA_BY_CATEGORY.people.map((emoji) => emoji.unicode);
             screen.getByRole("tab", { name: "😀" }).focus();
 
@@ -484,14 +486,7 @@ describe("EmojiPicker", function () {
 
         it("moves down to an emoji the user can't choose, as the arrows in the grid do", async () => {
             const firstSmiley = DATA_BY_CATEGORY.people[0].unicode;
-            render(
-                <EmojiPicker
-                    onChoose={vi.fn()}
-                    onFinished={vi.fn()}
-                    isEmojiDisabled={(unicode) => unicode === firstSmiley}
-                />,
-            );
-            await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBeGreaterThan(0));
+            await renderPicker({ isEmojiDisabled: (unicode) => unicode === firstSmiley });
             screen.getByRole("tab", { name: "😀" }).focus();
 
             await userEvent.keyboard("[ArrowDown]");
@@ -501,7 +496,7 @@ describe("EmojiPicker", function () {
         });
 
         it("takes the up arrow from the category bar to the search field, which Tab can't reach in a menu", async () => {
-            const container = await renderAndWait();
+            const { container } = await renderPicker();
             screen.getByRole("tab", { name: "😀" }).focus();
             const activeEmoji = container.querySelector('[role="gridcell"] [tabindex="0"]');
 
@@ -512,7 +507,7 @@ describe("EmojiPicker", function () {
         });
 
         it("types into the search field from the category that has focus, which the field then takes", async () => {
-            await renderAndWait();
+            await renderPicker();
             const search = screen.getByRole("textbox", { name: "Search" });
             screen.getByRole("tab", { name: "😀" }).focus();
 
@@ -523,7 +518,7 @@ describe("EmojiPicker", function () {
         });
 
         it("types into the search field from an emoji too, after the query there is", async () => {
-            const container = await renderAndWait();
+            const { container } = await renderPicker();
             const search = screen.getByRole("textbox", { name: "Search" });
             await realKeyboard.type(search, "he");
             container.querySelector<HTMLElement>('[role="gridcell"] [tabindex="0"]')!.focus();
@@ -537,7 +532,7 @@ describe("EmojiPicker", function () {
         });
 
         it("takes Backspace to the search field only while it has a query", async () => {
-            await renderAndWait();
+            await renderPicker();
             const search = screen.getByRole("textbox", { name: "Search" });
             const tab = screen.getByRole("tab", { name: "😀" });
             tab.focus();
@@ -554,7 +549,7 @@ describe("EmojiPicker", function () {
         });
 
         it("leaves shortcuts and Space to the category that has focus", async () => {
-            await renderAndWait();
+            await renderPicker();
             const search = screen.getByRole("textbox", { name: "Search" });
             const tab = screen.getByRole("tab", { name: "🐕" });
             tab.focus();
@@ -568,7 +563,7 @@ describe("EmojiPicker", function () {
         });
 
         it("reaches the search field below the category bar with Tab, and goes back with Shift+Tab", async () => {
-            await renderAndWait();
+            await renderPicker();
             screen.getByRole("tab", { name: "😀" }).focus();
 
             await userEvent.tab();
@@ -580,32 +575,6 @@ describe("EmojiPicker", function () {
     });
 
     describe("layout", () => {
-        const renderAndWait = async (
-            recentEmojis?: string[],
-        ): Promise<{
-            scroller: HTMLElement;
-            input: HTMLElement;
-            tablist: HTMLElement;
-        }> => {
-            render(<EmojiPicker onChoose={vi.fn()} onFinished={vi.fn()} recentEmojis={recentEmojis} />);
-            const input = screen.getByRole("textbox", { name: "Search" });
-            await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBeGreaterThan(0));
-            const tablist = screen.getByRole("tablist");
-            // The scroll container holds the search field and the emoji
-            const scroller = input.closest<HTMLElement>("section > div")!;
-            return { scroller, input, tablist };
-        };
-
-        // The color a CSS color value resolves to here, such as a token or a system color in forced colors
-        const colorOf = (value: string): string => {
-            const probe = document.createElement("div");
-            probe.style.color = value;
-            document.body.append(probe);
-            const color = getComputedStyle(probe).color;
-            probe.remove();
-            return color;
-        };
-
         // How thick a line drawn as a box with a top border, or a background, is
         const lineThickness = (style: CSSStyleDeclaration): number =>
             style.boxSizing === "border-box"
@@ -622,8 +591,15 @@ describe("EmojiPicker", function () {
             return top;
         };
 
+        // The box the text of an element takes up
+        const glyphBox = (element: Element): DOMRect => {
+            const glyph = document.createRange();
+            glyph.selectNodeContents(element);
+            return glyph.getBoundingClientRect();
+        };
+
         it("keeps the category bar above the search field, which scrolls away with the emoji", async () => {
-            const { scroller, input, tablist } = await renderAndWait();
+            const { scroller, input, tablist } = await renderPicker();
             expect(scroller).toContainElement(input);
             expect(scroller).not.toContainElement(tablist);
             expect(tablist.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -640,18 +616,9 @@ describe("EmojiPicker", function () {
 
         it("lines the category tabs, the search field, the headers and the emoji up 8px from the edges", async () => {
             // A full row of recently used emoji and a short one below it
-            const { scroller, input, tablist } = await renderAndWait([
-                "👍",
-                "❤️",
-                "😂",
-                "😮",
-                "😢",
-                "🎉",
-                "🙏",
-                "👀",
-                "🔥",
-                "✅",
-            ]);
+            const { scroller, input, tablist } = await renderPicker({
+                recentEmojis: ["👍", "❤️", "😂", "😮", "😢", "🎉", "🙏", "👀", "🔥", "✅"],
+            });
             const scrollerBox = scroller.getBoundingClientRect();
             // Leave out the scrollbar, whose width depends on the platform
             const contentRight = scrollerBox.left + scroller.clientWidth;
@@ -675,7 +642,7 @@ describe("EmojiPicker", function () {
         });
 
         it("rounds its top corners concentric with the category tabs", async () => {
-            const { tablist } = await renderAndWait();
+            const { tablist } = await renderPicker();
 
             const picker = screen.getByRole("region", { name: "Emoji picker" });
             const pickerBox = picker.getBoundingClientRect();
@@ -694,7 +661,7 @@ describe("EmojiPicker", function () {
             ["while there are no recent emoji, in the disabled icon color", undefined, "--cpd-color-icon-disabled"],
             ["with recent emoji, in the secondary icon color", RECENT_EMOJIS, "--cpd-color-icon-secondary"],
         ])("draws Frequently Used as Compound's history icon %s, centered in its circle", async (_, recent, color) => {
-            await renderAndWait(recent);
+            await renderPicker({ recentEmojis: recent });
             const tab = screen.getByRole("tab", { name: "Frequently Used" });
             const icon = tab.querySelector("svg")!;
             const tabBox = tab.getBoundingClientRect();
@@ -702,7 +669,7 @@ describe("EmojiPicker", function () {
 
             expect(tab.textContent).toBe("");
             expect(icon).toHaveAttribute("aria-hidden", "true");
-            expect(getComputedStyle(icon).color).toBe(colorOf(`var(${color})`));
+            expect(getComputedStyle(icon).color).toBe(tokenColor(color));
             // Not faded, unlike a disabled emoji
             expect(getComputedStyle(tab).filter).toBe("none");
             expect([iconBox.width, iconBox.height]).toEqual([24, 24]);
@@ -711,7 +678,7 @@ describe("EmojiPicker", function () {
         });
 
         it("fades the emoji of a category that has nothing matching the search", async () => {
-            const { input } = await renderAndWait();
+            const { input } = await renderPicker();
             await userEvent.type(input, "pizza");
 
             await waitFor(() => expect(screen.getByRole("tab", { name: "🐕" })).toBeDisabled());
@@ -719,17 +686,15 @@ describe("EmojiPicker", function () {
         });
 
         it("highlights a category tab as a circle on hover and keyboard focus", async () => {
-            await renderAndWait();
+            await renderPicker();
             const tab = screen.getByRole("tab", { name: "😀" });
             const tabBox = tab.getBoundingClientRect();
             expect([tabBox.width, tabBox.height]).toEqual([36, 36]);
             expect(parseFloat(getComputedStyle(tab).borderTopLeftRadius)).toBeGreaterThanOrEqual(tabBox.height / 2);
             // The emoji sits in the middle of the circle
-            const glyph = document.createRange();
-            glyph.selectNodeContents(tab);
-            const glyphBox = glyph.getBoundingClientRect();
-            expect(Math.abs(glyphBox.top - tabBox.top - (tabBox.bottom - glyphBox.bottom))).toBeLessThanOrEqual(0.5);
-            expect(Math.abs(glyphBox.left - tabBox.left - (tabBox.right - glyphBox.right))).toBeLessThanOrEqual(0.5);
+            const glyph = glyphBox(tab);
+            expect(Math.abs(glyph.top - tabBox.top - (tabBox.bottom - glyph.bottom))).toBeLessThanOrEqual(0.5);
+            expect(Math.abs(glyph.left - tabBox.left - (tabBox.right - glyph.right))).toBeLessThanOrEqual(0.5);
 
             tab.focus();
             await userEvent.keyboard("[ArrowRight]");
@@ -745,14 +710,14 @@ describe("EmojiPicker", function () {
         });
 
         it("marks the selected category with a line with round ends, as wide as its emoji, on the bar's border", async () => {
-            const { tablist } = await renderAndWait();
+            const { tablist } = await renderPicker();
             const selected = screen.getByRole("tab", { name: "😀" });
             const indicator = getComputedStyle(selected, "::after");
             const tabBox = selected.getBoundingClientRect();
 
             expect(indicator.content).toBe('""');
             expect([lineThickness(indicator), indicator.width]).toEqual([2, "20px"]);
-            expect(indicator.borderTopColor).toBe(colorOf("var(--cpd-color-text-action-accent)"));
+            expect(indicator.borderTopColor).toBe(tokenColor("--cpd-color-text-action-accent"));
             expect(parseFloat(indicator.borderTopLeftRadius)).toBeGreaterThanOrEqual(1);
             // Below the circle and resting on the bar's bottom border
             const barStyle = getComputedStyle(tablist);
@@ -762,7 +727,7 @@ describe("EmojiPicker", function () {
         });
 
         it("keeps the selected category's line in forced colors", async () => {
-            await renderAndWait();
+            await renderPicker();
             const selected = screen.getByRole("tab", { name: "😀" });
             const session = cdp() as CDPSession;
             await session.send("Emulation.setEmulatedMedia", {
@@ -774,15 +739,14 @@ describe("EmojiPicker", function () {
                 const indicator = getComputedStyle(selected, "::after");
                 expect(lineThickness(indicator)).toBe(2);
                 expect(indicator.borderTopWidth).toBe("2px");
-                expect(indicator.borderTopColor).toBe(colorOf("CanvasText"));
+                expect(indicator.borderTopColor).toBe(tokenColor("CanvasText"));
             } finally {
                 await session.send("Emulation.setEmulatedMedia", { features: [] });
             }
         });
 
         it("pads the quick reactions as evenly as the list's sections, and keeps them in place on hover", async () => {
-            render(<EmojiPicker onChoose={vi.fn()} onFinished={vi.fn()} />);
-            await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBeGreaterThan(0));
+            await renderPicker();
             const picker = screen.getByRole("region", { name: "Emoji picker" });
             const toolbar = screen.getByRole("toolbar", { name: "Quick Reactions" });
             const section = toolbar.parentElement!;
@@ -825,13 +789,8 @@ describe("EmojiPicker", function () {
             const fontSize = root.style.fontSize;
             root.style.fontSize = "20px";
             try {
-                render(
-                    // The app's body font, whose line height sets the height of the emoji
-                    <div style={{ font: "var(--cpd-font-body-md-regular)" }}>
-                        <EmojiPicker onChoose={vi.fn()} onFinished={vi.fn()} />
-                    </div>,
-                );
-                await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBeGreaterThan(0));
+                // The app's body font, whose line height sets the height of the emoji
+                await renderPicker({}, { font: "var(--cpd-font-body-md-regular)" });
                 const picker = screen.getByRole("region", { name: "Emoji picker" });
                 const toolbar = screen.getByRole("toolbar", { name: "Quick Reactions" });
                 const section = toolbar.parentElement!;
@@ -863,8 +822,7 @@ describe("EmojiPicker", function () {
         });
 
         it("rings an emoji focused with the keyboard inside its rounded cell, like the category tabs", async () => {
-            render(<EmojiPicker onChoose={vi.fn()} onFinished={vi.fn()} />);
-            await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBeGreaterThan(0));
+            await renderPicker();
             const expectRing = (focused: Element): void => {
                 const style = getComputedStyle(focused);
                 expect([style.outlineStyle, style.outlineWidth, style.outlineOffset, style.borderRadius]).toEqual([
@@ -882,32 +840,22 @@ describe("EmojiPicker", function () {
             expectRing(inGrid);
             // The cell's highlight behind it is rounded like the emoji's own
             const cell = inGrid.closest('[role="gridcell"]')!;
-            expect(getComputedStyle(cell).backgroundColor).toBe(colorOf("var(--cpd-color-bg-subtle-primary)"));
+            expect(getComputedStyle(cell).backgroundColor).toBe(tokenColor("--cpd-color-bg-subtle-primary"));
             expect(getComputedStyle(cell).borderRadius).toBe("4px");
 
             const quick = within(screen.getByRole("toolbar", { name: "Quick Reactions" })).getAllByRole("button")[0];
             quick.focus();
             expect(quick).toHaveFocus();
             expectRing(quick);
-            expect(getComputedStyle(quick).backgroundColor).toBe(colorOf("var(--cpd-color-bg-subtle-primary)"));
+            expect(getComputedStyle(quick).backgroundColor).toBe(tokenColor("--cpd-color-bg-subtle-primary"));
         });
 
         it("takes the tabs' size and the radii from Telement's tokens", async () => {
-            render(
-                <div
-                    style={
-                        {
-                            "--tl-control-size": "40px",
-                            "--tl-radius-inline": "6px",
-                            "--tl-radius-control": "7px",
-                        } as React.CSSProperties
-                    }
-                >
-                    <EmojiPicker onChoose={vi.fn()} onFinished={vi.fn()} />
-                </div>,
-            );
-            const input = screen.getByRole("textbox", { name: "Search" });
-            await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBeGreaterThan(0));
+            const { input } = await renderPicker({}, {
+                "--tl-control-size": "40px",
+                "--tl-radius-inline": "6px",
+                "--tl-radius-control": "7px",
+            } as React.CSSProperties);
 
             const picker = screen.getByRole("region", { name: "Emoji picker" });
             const pickerStyle = getComputedStyle(picker);
@@ -926,26 +874,17 @@ describe("EmojiPicker", function () {
         });
 
         it("draws each emoji in a 38px square rounded by 4px, keeping a selected one's border inside it", async () => {
-            render(
-                // The app's body font, whose line height sets the height of the emoji
-                <div style={{ font: "var(--cpd-font-body-md-regular)" }}>
-                    <EmojiPicker
-                        onChoose={vi.fn()}
-                        onFinished={vi.fn()}
-                        recentEmojis={RECENT_EMOJIS}
-                        selectedEmojis={new Set(["🎉"])}
-                    />
-                </div>,
+            // The app's body font, whose line height sets the height of the emoji
+            await renderPicker(
+                { recentEmojis: RECENT_EMOJIS, selectedEmojis: new Set(["🎉"]) },
+                { font: "var(--cpd-font-body-md-regular)" },
             );
-            await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBeGreaterThan(0));
             const cell = (name: string): HTMLElement =>
                 screen.getAllByRole("checkbox", { name })[0].firstElementChild as HTMLElement;
             const glyphOffset = (item: HTMLElement): number[] => {
-                const glyph = document.createRange();
-                glyph.selectNodeContents(item);
-                const glyphBox = glyph.getBoundingClientRect();
+                const glyph = glyphBox(item);
                 const itemBox = item.getBoundingClientRect();
-                return [glyphBox.left - itemBox.left, glyphBox.top - itemBox.top];
+                return [glyph.left - itemBox.left, glyph.top - itemBox.top];
             };
             const plain = cell("😀");
             const selected = cell("🎉");
@@ -961,8 +900,17 @@ describe("EmojiPicker", function () {
             expect(plain.closest('[role="row"]')!.getBoundingClientRect().height).toBe(38);
         });
 
+        it("only lets the user select text in the search field", async () => {
+            const { input } = await renderPicker();
+
+            expect(getComputedStyle(screen.getByRole("region", { name: "Emoji picker" })).userSelect).toBe("none");
+            expect(getComputedStyle(input).userSelect).toBe("text");
+        });
+    });
+
+    describe("search and selection", () => {
         it("selects the category whose emoji show below the category bar", async () => {
-            await renderAndWait();
+            await renderPicker();
 
             await userEvent.click(screen.getByRole("tab", { name: "🐕" }));
 
@@ -973,7 +921,7 @@ describe("EmojiPicker", function () {
         });
 
         it("scrolls back to the search field and the best matches when the query changes", async () => {
-            const { scroller, input } = await renderAndWait();
+            const { scroller, input } = await renderPicker();
             scroller.scrollTop = 500;
             await waitFor(() => expect(scroller.scrollTop).toBe(500));
 
@@ -984,7 +932,7 @@ describe("EmojiPicker", function () {
         });
 
         it("selects the first category left by a query that doesn't scroll the picker", async () => {
-            const { scroller, input } = await renderAndWait(RECENT_EMOJIS);
+            const { scroller, input } = await renderPicker({ recentEmojis: RECENT_EMOJIS });
             expect(scroller.scrollTop).toBe(0);
             expect(screen.getByRole("tab", { name: "Frequently Used" })).toHaveAttribute("aria-selected", "true");
 
@@ -1004,7 +952,7 @@ describe("EmojiPicker", function () {
         });
 
         it("clears the query with the clear button and gives the focus back to the categories", async () => {
-            const { input } = await renderAndWait();
+            const { input } = await renderPicker();
             await userEvent.click(input);
 
             await userEvent.type(input, "wave");
@@ -1025,7 +973,7 @@ describe("EmojiPicker", function () {
         });
 
         it("gives the focus to the first category again when its emoji didn't match the query", async () => {
-            const { input } = await renderAndWait(RECENT_EMOJIS);
+            const { input } = await renderPicker({ recentEmojis: RECENT_EMOJIS });
             await userEvent.click(input);
             await userEvent.type(input, "flag");
             await waitFor(() => expect(screen.getByRole("tab", { name: "Frequently Used" })).toBeDisabled());
@@ -1039,19 +987,12 @@ describe("EmojiPicker", function () {
         });
 
         it("gives the focus back to the categories when the empty field is cleared", async () => {
-            const { input } = await renderAndWait();
+            const { input } = await renderPicker();
 
             await userEvent.click(input);
             await userEvent.click(screen.getByRole("button", { name: "Clear search" }));
 
             expect(screen.getByRole("tab", { selected: true })).toHaveFocus();
-        });
-
-        it("only lets the user select text in the search field", async () => {
-            const { input } = await renderAndWait();
-
-            expect(getComputedStyle(screen.getByRole("region", { name: "Emoji picker" })).userSelect).toBe("none");
-            expect(getComputedStyle(input).userSelect).toBe("text");
         });
     });
 

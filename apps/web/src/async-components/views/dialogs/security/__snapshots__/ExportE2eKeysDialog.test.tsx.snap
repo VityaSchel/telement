@@ -89,12 +89,14 @@ exports[`ExportE2eKeysDialog > renders 1`] = `
       >
         <button
           class="_button cancel"
+          data-testid="dialog-cancel-button"
           type="button"
         >
           Cancel
         </button>
         <button
           class="_button mx_Dialog_primary"
+          data-testid="dialog-primary-button"
           type="submit"
         >
           Export

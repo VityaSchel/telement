@@ -17,6 +17,7 @@ import "../../tokens.css";
 
 import * as stories from "./EmptyStateView.stories";
 import { EmptyStateView } from "./EmptyStateView";
+import { tokenColor } from "../../../test/utils/styles";
 
 const { Panel, PanelWithActions, Compact, CompactWithAction } = composeStories(stories);
 
@@ -35,16 +36,6 @@ function block(): DOMRect {
     const left = Math.min(...parts.map((part) => part.left));
     const right = Math.max(...parts.map((part) => part.right));
     return new DOMRect(left, top, right - left, bottom - top);
-}
-
-/** What a color token resolves to, as a computed color */
-function tokenColor(token: string): string {
-    const probe = document.createElement("div");
-    probe.style.color = `var(${token})`;
-    document.body.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
 }
 
 function tile(): HTMLElement {

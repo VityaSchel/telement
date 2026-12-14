@@ -51,8 +51,8 @@ import eventTileStyles from "../../res/css/views/rooms/_EventTile.pcss?raw";
 import newRoomIntroStyles from "../../res/css/views/rooms/_NewRoomIntro.pcss?raw";
 import whoIsTypingTileStyles from "../../res/css/views/rooms/_WhoIsTypingTile.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
-import { toBrowserCss } from "../test/telement/browserCss";
-import { colorChannels, composite, contrastOver, sendCdp, tokenColor } from "../test/telement/computedStyle";
+import { moduleCss, toBrowserCss, unglobal } from "../test/telement/browserCss";
+import { colorChannels, compositeColor, contrastOver, sendCdp, tokenColor } from "../test/telement/computedStyle";
 import { loadInter } from "../test/telement/fonts";
 
 type Theme = "cpd-theme-light" | "cpd-theme-dark" | "cpd-theme-light-hc" | "cpd-theme-dark-hc";
@@ -88,9 +88,7 @@ const MEDIA = `
         "note",
         `<div class="mx_VideoNoteBody VideoNoteBodyView_root" style="width: 280px">
             <div class="VideoNoteBodyView_circle"></div>
-            <div class="VideoNoteBodyView_badges">
-                <span class="VideoNoteBodyView_duration" data-testid="length">0:03</span>
-            </div>
+            <span class="VideoNoteBodyView_duration" data-testid="length">0:03</span>
         </div>`,
     )}
     ${mediaTile(
@@ -206,6 +204,15 @@ function eachPill<T>(measure: (pill: HTMLElement, name: string) => T, of = pills
     return Object.fromEntries(of.map(([name, pill]) => [name, measure(pill, name)]));
 }
 
+/** A pill's height, corner radius and paddings. */
+const pillGeometry = (pill: HTMLElement): (number | string)[] => {
+    const { borderTopLeftRadius, paddingTop, paddingRight, paddingBottom, paddingLeft } = style(pill);
+    return [box(pill).height, borderTopLeftRadius, paddingTop, paddingRight, paddingBottom, paddingLeft];
+};
+
+/** The height of a pill, by its name: the intro's text is a size larger than the timeline's informational text. */
+const pillHeight = (name: string): number => (name === "intro" ? 27 : 24);
+
 /** The text of each pill. */
 function pillTexts(): [string, HTMLElement][] {
     return [
@@ -226,34 +233,19 @@ function pillTexts(): [string, HTMLElement][] {
  */
 function hardestBackdrop(look: ChatWallpaperLook): string {
     const channels = (color: string): number[] => [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16) / 255);
-    const luminance = (rgb: number[]): number => 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+    const luma = (rgb: number[]): number => 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
     if (look.mode === "ink") throw new Error("A pattern on the page has no pills");
     const colors = look.colors.map(channels);
     let rgb: number[];
     if (look.mode === "blend") {
         // Soft light with black at the pattern's strength turns a channel c into c - strength × c × (1 - c)
-        const darkest = colors.reduce((a, b) => (luminance(a) < luminance(b) ? a : b));
+        const darkest = colors.reduce((a, b) => (luma(a) < luma(b) ? a : b));
         rgb = darkest.map((channel) => channel - look.strength * channel * (1 - channel));
     } else {
-        const brightest = colors.reduce((a, b) => (luminance(a) > luminance(b) ? a : b));
+        const brightest = colors.reduce((a, b) => (luma(a) > luma(b) ? a : b));
         rgb = brightest.map((channel) => channel * look.strength);
     }
     return `rgb(${rgb.map((channel) => Math.round(channel * 255)).join(", ")})`;
-}
-
-/** A CSS module's stylesheet as it applies outside the module: its `:global()` selectors as written. */
-const unglobal = (css: string): string => css.replace(/:global\(([^)]*)\)/g, "$1");
-
-/**
- * A CSS module with its local class names prefixed by the module's name, as the library build names them, so that its
- * `.root` doesn't collide with EventTileView's, whose names stay unprefixed.
- */
-function moduleCss(source: string, name: string): string {
-    const globals: string[] = [];
-    return source
-        .replace(/:global\(([^)]*)\)/g, (_match, selector: string) => `@global${globals.push(selector) - 1}@`)
-        .replace(/\.(-?[_a-zA-Z][\w-]*)/g, `.${name}_$1`)
-        .replace(/@global(\d+)@/g, (_match, index: string) => globals[Number(index)]);
 }
 
 /** The marks that sit on the wallpaper, by name: the times of a video note, a sticker and large emoji, and the note's
@@ -388,24 +380,17 @@ describe("Chat wallpapers in the timeline", () => {
         it("makes each pill as tall as a date pill, with its corners and its 8px end", () => {
             render(themeClass, "gradient");
 
-            // The intro's text is a size larger than the timeline's informational text
-            const height = (name: string): number => (name === "intro" ? 27 : 24);
             const startInset = (name: string): string =>
                 ["informational row", "summary"].includes(name) ? "5px" : "8px";
-            expect(
-                eachPill((pill) => {
-                    const { borderTopLeftRadius, paddingTop, paddingRight, paddingBottom, paddingLeft } = style(pill);
-                    return [
-                        box(pill).height,
-                        borderTopLeftRadius,
-                        paddingTop,
-                        paddingRight,
-                        paddingBottom,
-                        paddingLeft,
-                    ];
-                }),
-            ).toEqual(
-                eachPill((_, name) => [height(name), `${height(name) / 2}px`, "4px", "8px", "4px", startInset(name)]),
+            expect(eachPill(pillGeometry)).toEqual(
+                eachPill((_, name) => [
+                    pillHeight(name),
+                    `${pillHeight(name) / 2}px`,
+                    "4px",
+                    "8px",
+                    "4px",
+                    startInset(name),
+                ]),
             );
         });
 
@@ -413,10 +398,10 @@ describe("Chat wallpapers in the timeline", () => {
             render(themeClass, "gradient");
 
             for (const pill of [rows()[0], element("summary").querySelector(".mx_EventTile_line")!]) {
-                const avatar = box(pill.querySelector(".mx_BaseAvatar")!);
-                expect(avatar.left - box(pill).left).toBe(5);
-                expect(avatar.top - box(pill).top).toBe(5);
-                expect(box(pill).bottom - avatar.bottom).toBe(5);
+                const avatarBox = box(pill.querySelector(".mx_BaseAvatar")!);
+                expect(avatarBox.left - box(pill).left).toBe(5);
+                expect(avatarBox.top - box(pill).top).toBe(5);
+                expect(box(pill).bottom - avatarBox.bottom).toBe(5);
             }
         });
 
@@ -428,8 +413,8 @@ describe("Chat wallpapers in the timeline", () => {
             expect(box(element("summary").querySelector(".mx_EventTile_line")!).left).toBe(bubbleColumn);
             expect(box(element("typing").querySelector(".mx_WhoIsTypingTile_label")!).left).toBe(bubbleColumn);
             // The typing person's avatar stays centered on the avatar column, where the 32px avatars of messages are
-            const avatar = box(element("typing").querySelector(".mx_BaseAvatar")!);
-            expect(avatar.left + avatar.width / 2).toBe(contentStart() + 16);
+            const avatarBox = box(element("typing").querySelector(".mx_BaseAvatar")!);
+            expect(avatarBox.left + avatarBox.width / 2).toBe(contentStart() + 16);
             // Pills are as wide as what they hold, and the end of search results is centered as the date is
             expect(box(rows()[0]).width).toBeLessThan(300);
             const end = box(element("end"));
@@ -460,15 +445,17 @@ describe("Chat wallpapers in the timeline", () => {
             };
 
             expect(texts.time).toBe(tokenColor("--tl-color-text-wallpaper-pill-secondary", theme()));
+            const gradients = Object.values(CHAT_WALLPAPER_PRESETS).filter(({ kind }) => kind === "gradient");
             const contrasts: Record<string, number> = {};
-            for (const preset of Object.values(CHAT_WALLPAPER_PRESETS).filter(({ kind }) => kind === "gradient")) {
-                const backdrop = `rgb(${composite(pill, hardestBackdrop(preset[scheme])).join(", ")})`;
+            for (const preset of gradients) {
+                const backdrop = compositeColor(hardestBackdrop(preset[scheme]), pill);
                 for (const [name, text] of Object.entries(texts)) {
                     contrasts[`${name} on ${preset.id}`] = contrastOver(text, backdrop);
                 }
             }
             expect(Object.entries(contrasts).filter(([, contrast]) => contrast < 4.5)).toEqual([]);
-            expect(Object.keys(contrasts)).toHaveLength(12);
+            expect(gradients.length).toBeGreaterThan(0);
+            expect(Object.keys(contrasts)).toHaveLength(Object.keys(texts).length * gradients.length);
         });
 
         it("draws the times of video notes, stickers and large emoji, and a note's length, as frosted pills", () => {
@@ -488,19 +475,9 @@ describe("Chat wallpapers in the timeline", () => {
         it("makes each mark as tall as a date pill, with its corners and the date's paddings", () => {
             render(themeClass, "gradient");
 
-            expect(
-                eachPill((mark) => {
-                    const { borderTopLeftRadius, paddingTop, paddingRight, paddingBottom, paddingLeft } = style(mark);
-                    return [
-                        box(mark).height,
-                        borderTopLeftRadius,
-                        paddingTop,
-                        paddingRight,
-                        paddingBottom,
-                        paddingLeft,
-                    ];
-                }, marks()),
-            ).toEqual(eachPill(() => [24, "12px", "4px", "8px", "4px", "8px"], marks()));
+            expect(eachPill(pillGeometry, marks())).toEqual(
+                eachPill(() => [24, "12px", "4px", "8px", "4px", "8px"], marks()),
+            );
             // Still in the note's bottom corners, 8px in
             const note = box(element("note").querySelector(".mx_VideoNoteBody")!);
             const [time, length] = [box(marks()[0][1]), box(element("length"))];
@@ -585,7 +562,7 @@ describe("Chat wallpapers in the timeline", () => {
                 eachPill(() => [tokenColor(opaque, theme()), "none"]),
             );
             expect(colorChannels(tokenColor(opaque, theme()))[3]).toBe(1);
-            expect(eachPill((pill) => box(pill).height)).toEqual(eachPill((_, name) => (name === "intro" ? 27 : 24)));
+            expect(eachPill((pill) => box(pill).height)).toEqual(eachPill((_, name) => pillHeight(name)));
             expect(eachPill((mark) => [style(mark).backgroundColor, style(mark).backdropFilter], marks())).toEqual(
                 eachPill(() => [tokenColor(opaque, theme()), "none"], marks()),
             );

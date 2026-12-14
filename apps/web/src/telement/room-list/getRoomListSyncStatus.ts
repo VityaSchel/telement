@@ -9,17 +9,11 @@ import { SyncState } from "matrix-js-sdk/src/matrix";
 import { type RoomListSyncStatus } from "@element-hq/web-shared-components";
 
 /**
- * What the room list header says in place of its title for a sync state, as Telegram's chat list does: "Updating…"
- * while the client catches up with the server, and "Waiting for network…" while it can't reach it.
- *
- * - Prepared: the rooms come from the last session's cache and no sync with the server has finished yet (Element
- *   showed a spinner under the timeline until then).
- * - Reconnecting: a sync failed and the client is checking whether the server is reachable.
- * - Catchup: the server is reachable again after an error, and the client is catching up.
- * - Error: syncs keep failing, or the server can't be reached.
- *
- * @param syncState - The client's sync state
- * @returns The status to show, or undefined once the room list is up to date
+ * What the room list header says in place of its title, as Telegram's chat list does: "Updating…" while the rooms come
+ * from the last session's cache before the first sync finishes (Prepared), while the client checks whether the server
+ * is reachable after a failed sync (Reconnecting) and while it catches up once the server is reachable again
+ * (Catchup); "Waiting for network…" while syncs keep failing or the server can't be reached (Error).
+ * @returns undefined once the room list is up to date
  */
 export function getRoomListSyncStatus(syncState: SyncState | null): RoomListSyncStatus | undefined {
     switch (syncState) {

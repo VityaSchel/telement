@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { type JSX, type MouseEvent } from "react";
 import { EventType, type Room } from "matrix-js-sdk/src/matrix";
-import { ActionRowView, ValueRowList } from "@element-hq/web-shared-components";
+import { ActionRowView, SettingsRowList } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../../../languageHandler";
 import RoomUpgradeDialog from "../../../dialogs/RoomUpgradeDialog";
@@ -160,7 +160,7 @@ export default class AdvancedRoomSettingsTab extends React.Component<IProps, ISt
                             )
                         }
                     >
-                        <ValueRowList>
+                        <SettingsRowList>
                             <SettingsInfoRow
                                 label={_t("room_settings|advanced|room_id")}
                                 value={this.props.room.roomId}
@@ -172,7 +172,7 @@ export default class AdvancedRoomSettingsTab extends React.Component<IProps, ISt
                             />
                             {oldRoomLink}
                             {roomUpgradeButton}
-                        </ValueRowList>
+                        </SettingsRowList>
                     </SettingsSubsection>
                 </SettingsSection>
             </SettingsTab>

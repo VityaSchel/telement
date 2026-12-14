@@ -17,14 +17,14 @@ interface SettingsSearchEntry {
     tab: UserTab;
     /** The label of its group, as the tab shows it above the group's card. */
     group?: TranslationKey;
-    /** The setting's label, or nothing for the group itself. */
+    /** The setting's label; none for a group, or when `setting` gives it. */
     label?: TranslationKey;
     /** A setting whose display name is its label. */
     setting?: SettingKey;
 }
 
 /** Entries for each of a group's settings named by their display names. */
-function settings(tab: UserTab, group: TranslationKey | undefined, names: SettingKey[]): SettingsSearchEntry[] {
+function settingEntries(tab: UserTab, group: TranslationKey | undefined, names: SettingKey[]): SettingsSearchEntry[] {
     return names.map((setting) => ({ tab, group, setting }));
 }
 
@@ -43,7 +43,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     { tab: UserTab.Account, label: "settings|general|deactivate_section" },
 
     { tab: UserTab.Notifications, label: "settings|notifications|enable_notifications_account" },
-    ...settings(UserTab.Notifications, undefined, [
+    ...settingEntries(UserTab.Notifications, undefined, [
         "deviceNotificationsEnabled",
         "notificationsEnabled",
         "notificationBodyEnabled",
@@ -61,8 +61,8 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     { tab: UserTab.Appearance, label: "settings|appearance|font_size" },
     { tab: UserTab.Appearance, group: "settings|appearance|timeline_image_size" },
 
-    ...settings(UserTab.Stickers, "telement|stickers|suggestions", ["Stickers.suggestByEmoji"]),
-    ...settings(UserTab.Stickers, "telement|stickers|animation", ["Stickers.loopAnimated"]),
+    ...settingEntries(UserTab.Stickers, "telement|stickers|suggestions", ["Stickers.suggestByEmoji"]),
+    ...settingEntries(UserTab.Stickers, "telement|stickers|animation", ["Stickers.loopAnimated"]),
     { tab: UserTab.Stickers, group: "telement|stickers|packs" },
     { tab: UserTab.Stickers, group: "telement|stickers|packs", label: "telement|stickers|create_pack" },
 
@@ -85,31 +85,33 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
         group: "settings|general|language_section",
         label: "settings|general|application_language",
     },
-    ...settings(UserTab.Preferences, "settings|preferences|keyboard_heading", ["MessageComposerInput.ctrlEnterToSend"]),
+    ...settingEntries(UserTab.Preferences, "settings|preferences|keyboard_heading", [
+        "MessageComposerInput.ctrlEnterToSend",
+    ]),
     {
         tab: UserTab.Preferences,
         group: "settings|preferences|time_heading",
         label: "settings|preferences|user_timezone",
     },
-    ...settings(UserTab.Preferences, "settings|preferences|time_heading", ["showTwelveHourTimestamps"]),
-    ...settings(UserTab.Preferences, "settings|preferences|composer_heading", [
+    ...settingEntries(UserTab.Preferences, "settings|preferences|time_heading", ["showTwelveHourTimestamps"]),
+    ...settingEntries(UserTab.Preferences, "settings|preferences|composer_heading", [
         "MessageComposerInput.autoReplaceEmoji",
         "MessageComposerInput.useMarkdown",
         "MessageComposerInput.suggestEmoji",
         "MessageComposerInput.surroundWith",
         "MessageComposerInput.insertTrailingColon",
     ]),
-    ...settings(UserTab.Preferences, "settings|preferences|code_blocks_heading", [
+    ...settingEntries(UserTab.Preferences, "settings|preferences|code_blocks_heading", [
         "enableSyntaxHighlightLanguageDetection",
         "expandCodeByDefault",
         "showCodeLineNumbers",
     ]),
-    ...settings(UserTab.Preferences, "settings|preferences|link_previews_heading", [
+    ...settingEntries(UserTab.Preferences, "settings|preferences|link_previews_heading", [
         "urlPreviewsEnabled",
         "urlPreviewsEnabled_e2ee",
     ]),
-    ...settings(UserTab.Preferences, "settings|preferences|media_heading", ["autoplayGifs", "autoplayVideo"]),
-    ...settings(UserTab.Preferences, "common|timeline", [
+    ...settingEntries(UserTab.Preferences, "settings|preferences|media_heading", ["autoplayGifs", "autoplayVideo"]),
+    ...settingEntries(UserTab.Preferences, "common|timeline", [
         "showTypingNotifications",
         "showRedactions",
         "showReadReceipts",
@@ -122,10 +124,10 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
         "scrollToBottomOnMessageSent",
         "useOnlyCurrentProfiles",
     ]),
-    ...settings(UserTab.Preferences, "settings|preferences|room_directory_heading", [
+    ...settingEntries(UserTab.Preferences, "settings|preferences|room_directory_heading", [
         "SpotlightSearch.showNsfwPublicRooms",
     ]),
-    ...settings(UserTab.Preferences, "common|advanced", ["promptBeforeInviteUnknownUsers"]),
+    ...settingEntries(UserTab.Preferences, "common|advanced", ["promptBeforeInviteUnknownUsers"]),
     { tab: UserTab.Preferences, group: "common|advanced", label: "settings|preferences|autocomplete_delay" },
 
     { tab: UserTab.Voice, group: "common|microphone" },
@@ -134,12 +136,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     { tab: UserTab.Voice, group: "common|microphone", label: "settings|voip|echo_cancellation" },
     { tab: UserTab.Voice, group: "settings|voip|audio_output" },
     { tab: UserTab.Voice, group: "common|camera" },
-    ...settings(UserTab.Voice, "common|camera", ["VideoView.flipVideoHorizontally"]),
+    ...settingEntries(UserTab.Voice, "common|camera", ["VideoView.flipVideoHorizontally"]),
     { tab: UserTab.Voice, group: "keyboard|category_calls" },
-    ...settings(UserTab.Voice, "keyboard|category_calls", ["enableLegacyCallsVoip", "webRtcAllowPeerToPeer"]),
+    ...settingEntries(UserTab.Voice, "keyboard|category_calls", ["enableLegacyCallsVoip", "webRtcAllowPeerToPeer"]),
 
     { tab: UserTab.Security, group: "common|presence" },
-    ...settings(UserTab.Security, "common|presence", [
+    ...settingEntries(UserTab.Security, "common|presence", [
         "sendReadReceipts",
         "sendTypingNotifications",
         "userTimezonePublish",

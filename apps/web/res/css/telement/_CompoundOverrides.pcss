@@ -28,12 +28,8 @@ Please see LICENSE files in the repository root for full details.
 }
 
 /*
- * Menus of items, separators and titles only get the geometry of the message menu (_IconizedContextMenu.pcss) and the
- * room menus: the item highlights are inset 4px from the menu's edge and rounded by 8, concentric with its 12px
- * corners, and follow each other as 32px rows with 16px icons and regular text, the label 10px after the icon. What an
- * item holds stays 16px from the menu's edge. Separators span the highlights with 2px above and below. A group of items
- * under something else, such as the search pill of a menu with many options (ValueRowView), is laid out the same way.
- * Menus with a layout of their own (the user menu, threads, jump to date, the room menus) style themselves. Compound
+ * Menus of only items, separators and titles, or such a group under something else (ValueRowView's search pill), get
+ * the shared menu geometry (TELEMENT.md, "Radius and spacing"). Menus with their own layout style themselves. Compound
  * puts its class after the caller's on menus and items.
  */
 :is([class^="_menu_"], [class*=" _menu_"])[role="menu"]
@@ -59,7 +55,7 @@ Please see LICENSE files in the repository root for full details.
         grid-template-rows: minmax(calc(var(--cpd-font-size-body-md) * var(--cpd-font-line-height-regular)), auto) auto;
         align-content: center;
 
-        /* Compound makes an icon's box at least 24px, and gray until the item is hovered */
+        /* Compound makes an icon's box at least 24px */
         > svg:first-child {
             min-inline-size: 0;
             min-block-size: 0;
@@ -71,6 +67,7 @@ Please see LICENSE files in the repository root for full details.
             margin-inline-end: var(--tl-menu-icon-gap);
         }
 
+        /* Compound grays the icon until the item is hovered */
         &[data-kind="primary"] > [class*="_icon_"] {
             color: var(--cpd-color-icon-primary);
         }
@@ -125,12 +122,10 @@ Please see LICENSE files in the repository root for full details.
 }
 
 /* Every Compound menu is a floating surface with the floating shadow, like the app's menus (_common.pcss), and its
-   title's line a separator. Destructive items take the menus' red hover and pressed fills (telement/tokens.css). */
+   title's line a separator. */
 :is([class^="_menu_"], [class*=" _menu_"])[role="menu"] {
     @mixin floatingSurface;
 
-    --cpd-color-bg-critical-subtle: var(--tl-color-bg-menu-critical-hovered);
-    --cpd-color-bg-critical-subtle-hovered: var(--tl-color-bg-menu-critical-pressed);
     box-shadow: var(--tl-shadow-floating);
 
     [class*="_menu-title_"] {
@@ -138,8 +133,8 @@ Please see LICENSE files in the repository root for full details.
     }
 }
 
-/* Destructive rows of Compound's lists outside menus, such as Leave room in the right panel, take the same red hover and
-   pressed fills, so they show the pointer as clearly as the gray rows around them. */
+/* Destructive items of Compound's menus and lists, such as Leave room in the right panel, take the menus' red hover and
+   pressed fills (telement/tokens.css), so they show the pointer as clearly as the gray rows around them. */
 :is([class^="_item_"], [class*=" _item_"])[data-kind="critical"] {
     --cpd-color-bg-critical-subtle: var(--tl-color-bg-menu-critical-hovered);
     --cpd-color-bg-critical-subtle-hovered: var(--tl-color-bg-menu-critical-pressed);
@@ -297,50 +292,47 @@ input[class*="_control_"] + button[class*="_action_"] {
 }
 
 /*
- * Letter avatars are Telegram's: a gradient from its avatar palette with white initials, in both themes, so they stand
- * out on hovered and selected rows as well as on the page. Compound's six colors take the Telegram gradient of the
- * nearest hue (Telegram for macOS's day palette: lime to green, cyan, fuchsia to pink, purple to violet, pink to red,
- * orange). The border Compound draws for high contrast mode would be a solid ring around the gradient. The gradient
- * spans the border too: sized to the box inside the 1px transparent border, it would repeat under it, and the top and
- * bottom rows of pixels would show the other end's color. An avatar whose photo is still loading is the letter avatar
- * too (below).
+ * Telegram's letter avatars: a gradient from its palette (Compound's six colors take the nearest hue) with white
+ * initials. Compound's border, which would ring the gradient, is transparent, and the gradient spans it, as one sized
+ * inside it would repeat under it and show the other end's color along the edge. A loading photo shows the letter
+ * avatar too (below).
  */
 [class*="_avatar-imageless_"],
 [class*="_avatar_"][data-initial] {
     --cpd-avatar-color: #ffffff;
 
-    background: linear-gradient(var(--tl-avatar-top), var(--tl-avatar-bottom));
+    background: linear-gradient(var(--avatar-top), var(--avatar-bottom));
     background-origin: border-box;
     border-color: transparent;
 
     &[data-color="1"] {
-        --tl-avatar-top: #a0de7e;
-        --tl-avatar-bottom: #54cb68;
+        --avatar-top: #a0de7e;
+        --avatar-bottom: #54cb68;
     }
 
     &[data-color="2"] {
-        --tl-avatar-top: #53edd6;
-        --tl-avatar-bottom: #28c9b7;
+        --avatar-top: #53edd6;
+        --avatar-bottom: #28c9b7;
     }
 
     &[data-color="3"] {
-        --tl-avatar-top: #e0a2f3;
-        --tl-avatar-bottom: #d669ed;
+        --avatar-top: #e0a2f3;
+        --avatar-bottom: #d669ed;
     }
 
     &[data-color="4"] {
-        --tl-avatar-top: #82b1ff;
-        --tl-avatar-bottom: #665fff;
+        --avatar-top: #82b1ff;
+        --avatar-bottom: #665fff;
     }
 
     &[data-color="5"] {
-        --tl-avatar-top: #ff885e;
-        --tl-avatar-bottom: #ff516a;
+        --avatar-top: #ff885e;
+        --avatar-bottom: #ff516a;
     }
 
     &[data-color="6"] {
-        --tl-avatar-top: #ffcd6a;
-        --tl-avatar-bottom: #ffa85c;
+        --avatar-top: #ffcd6a;
+        --avatar-bottom: #ffa85c;
     }
 }
 

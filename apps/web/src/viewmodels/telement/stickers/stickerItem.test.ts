@@ -8,22 +8,28 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { MatrixClient } from "matrix-js-sdk/src/matrix";
+import { EventType, type MatrixClient, MatrixEvent } from "matrix-js-sdk/src/matrix";
 
-import { setUpStickerTestClient } from "../../../telement/stickers/__mocks__/stickerTestClient";
-import { stickerItem } from "./stickerItem";
+import { type ImagePack, ImagePackSource } from "../../../telement/stickers/ImagePackStore";
+import {
+    makeRoom,
+    setUpStickerTestClient,
+    stateEvent,
+    type StickerTestClient,
+} from "../../../telement/stickers/__mocks__/stickerTestClient";
+import { packIcon, stickerItem } from "./stickerItem";
+
+let test: StickerTestClient;
+let client: MatrixClient;
+
+beforeEach(() => {
+    test = setUpStickerTestClient();
+    client = test.client;
+    // oxlint-disable-next-line no-restricted-properties -- the stub client's media URLs, named after what they show
+    vi.mocked(client.mxcUrlToHttp).mockImplementation((mxc) => mxc.replace("mxc://", "https://"));
+});
 
 describe("stickerItem", () => {
-    let client: MatrixClient;
-
-    beforeEach(() => {
-        client = setUpStickerTestClient().client;
-        // oxlint-disable-next-line no-restricted-properties -- the stub client's media URLs, named after what they show
-        vi.mocked(client.mxcUrlToHttp).mockImplementation((mxc, width) =>
-            width ? `${mxc.replace("mxc://", "https://")}?thumb=${width}` : mxc.replace("mxc://", "https://"),
-        );
-    });
-
     it("shows a still sticker as its image, named by its emoji", () => {
         const item = stickerItem(client, "cat", {
             url: "mxc://example.org/cat",
@@ -32,6 +38,14 @@ describe("stickerItem", () => {
         });
 
         expect(item).toEqual({ id: "cat", src: "https://example.org/cat", stillSrc: undefined, label: "😺 👋" });
+        // A GIF that MSC4230's flag says doesn't move is still too
+        expect(
+            stickerItem(client, "gift", {
+                url: "mxc://example.org/gift",
+                body: "🎁",
+                info: { "org.matrix.msc4230.is_animated": false, "mimetype": "image/gif" },
+            }).stillSrc,
+        ).toBeUndefined();
     });
 
     it("gives an animated image the still it carries, else the server's thumbnail of it", () => {
@@ -65,5 +79,40 @@ describe("stickerItem", () => {
         expect(
             stickerItem(client, "v", { ...video, info: { ...video.info, thumbnail_url: video.url } }).stillSrc,
         ).toBeUndefined();
+    });
+});
+
+describe("packIcon", () => {
+    const ROOM = "!pets:example.org";
+
+    const pack = (avatarUrl: string, ownIcon?: string): ImagePack => ({
+        key: "pets",
+        source: ImagePackSource.Room,
+        roomId: ROOM,
+        stateKey: "",
+        own: false,
+        name: "Pets",
+        avatarUrl,
+        stickers: [],
+        content: { images: {}, pack: ownIcon ? { avatar_url: ownIcon } : {} },
+        event: new MatrixEvent(),
+    });
+
+    beforeEach(() => {
+        makeRoom(test, ROOM, {
+            state: [stateEvent(ROOM, EventType.RoomAvatar, "", { url: "mxc://example.org/pets" })],
+        });
+    });
+
+    it("draws the room's avatar that a pack without an icon of its own takes round, as avatars are", () => {
+        expect(packIcon(client, pack("mxc://example.org/pets"))).toEqual({
+            src: "https://example.org/pets",
+            round: true,
+        });
+    });
+
+    it("draws a pack's own icon and its first sticker square, even when the icon is its room's avatar", () => {
+        expect(packIcon(client, pack("mxc://example.org/pets", "mxc://example.org/pets")).round).toBe(false);
+        expect(packIcon(client, pack("mxc://example.org/cat")).round).toBe(false);
     });
 });

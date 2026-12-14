@@ -6,8 +6,8 @@ Please see LICENSE files in the repository root for full details.
 */
 
 /*
- * Records the Rust crates that packages were built from, which the packages don't tell, in crates.json, in place of
- * what it had for those packages. Needs cargo, and downloads the sources of the packages and crates.
+ * Records in crates.json the Rust crates that the given packages are built from, replacing what it had for them. Needs
+ * cargo, and downloads the sources of the packages and crates.
  * Usage: node crates.ts <name>@<version>...
  */
 
@@ -18,6 +18,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { cratesWithoutLicenseFile, type RustPackage, rustPackages } from "./rustPackages.ts";
+import { parsePackageKey } from "./store.ts";
 import { type Crates } from "./types.ts";
 
 interface Crate {
@@ -43,7 +44,7 @@ export interface CargoMetadata {
 const LICENSE_FILE = /^(licen[sc]e|copying|copyright|notice|unlicense)/i;
 const APACHE = "texts/Apache-2.0.txt";
 
-/** Lists the crates that end up in the build of a package, which those that only build it don't. */
+/** Lists the third-party crates compiled into a package, leaving out build and dev dependencies and proc macros. */
 export function listBuiltInCrates({ packages, resolve }: CargoMetadata): Crate[] {
     const crates = new Map(packages.map((crate) => [crate.id, crate]));
     const dependencies = new Map(resolve.nodes.map(({ id, deps }) => [id, deps]));
@@ -85,7 +86,7 @@ function readMetadata({ manifest, features = [], targets }: RustPackage, directo
     const options = ["--format-version", "1", "--manifest-path", path.join(directory, manifest)];
     return targets.map((target) => {
         const args = [...options, "--features", features.join(","), "--filter-platform", target];
-        // Where it runs, so the sources can't bring a configuration of cargo or rustup
+        // Outside the sources, so their cargo or rustup config doesn't apply
         const cwd = path.dirname(directory);
         const output = execFileSync("cargo", ["metadata", ...args], { cwd, maxBuffer: 2 ** 30, encoding: "utf8" });
         return JSON.parse(output);
@@ -128,8 +129,10 @@ async function main(keys: string[]): Promise<void> {
     }
 
     for (const key of keys.toSorted()) {
-        const [, name, version] = /^(.+)@(.+)$/.exec(key)!;
-        const { local } = rustPackages[name];
+        const { name, version } = parsePackageKey(key);
+        const rustPackage = rustPackages[name];
+        if (!version || !rustPackage) throw new Error(`${key}: give a package of rustPackages.ts as <name>@<version>`);
+        const { local } = rustPackage;
         for (const recorded of Object.keys(result.packages).filter((other) => other.startsWith(`${name}@`))) {
             delete result.packages[recorded];
         }
@@ -139,10 +142,10 @@ async function main(keys: string[]): Promise<void> {
             directory = path.join(repositoryDir, local);
         } else {
             directory = path.join(temporaryDir, key.replaceAll("/", "+"));
-            await downloadSources(rustPackages[name], version, directory);
+            await downloadSources(rustPackage, version, directory);
         }
 
-        const crates = readMetadata(rustPackages[name], directory).flatMap(listBuiltInCrates);
+        const crates = readMetadata(rustPackage, directory).flatMap(listBuiltInCrates);
         const crateKeys = new Set(crates.map((crate) => `${crate.name}@${crate.version}`));
         result.packages[key] = [...crateKeys].sort();
         for (const crate of crates) {

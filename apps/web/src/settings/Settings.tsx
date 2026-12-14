@@ -838,9 +838,8 @@ export const SETTINGS: Settings = {
     },
     "autoplayVideo": {
         supportedLevels: LEVELS_ACCOUNT_SETTINGS,
-        // Telement: "Autoplay video messages" (English overrides), as regular videos never play in the timeline.
-        // Video messages loop silently while on screen, as in Telegram; reduced motion keeps them on their first
-        // frame, where they play while hovered.
+        // Telement: "Autoplay video messages" (English overrides), as regular videos never play in the timeline. Video
+        // messages loop silently on screen, as in Telegram; reduced motion keeps them still until hovered
         displayName: _td("settings|autoplay_videos"),
         default: true,
         controller: new ReducedMotionController(),
@@ -1060,8 +1059,8 @@ export const SETTINGS: Settings = {
         default: "none",
     },
     "Media.compress": {
-        // Telement: whether Desktop's media helper compresses pictures and GIFs before they are sent, which then go
-        // as they are when that isn't smaller, as in Telegram. Nothing shows it yet: the send dialog will set it
+        // Telement: whether Desktop's media helper compresses pictures and GIFs before sending, as in Telegram, keeping
+        // the original when the copy isn't smaller; the upload dialog's "Compress images" checkbox sets it
         supportedLevels: LEVELS_DEVICE_ONLY_SETTINGS,
         default: true,
     },

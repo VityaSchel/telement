@@ -16,6 +16,7 @@ function streamingResponse(headers: Record<string, string> = {}): {
     response: Response;
     push: (bytes: number) => void;
     end: () => void;
+    fail: (error: Error) => void;
 } {
     let controller!: ReadableStreamDefaultController<Uint8Array>;
     const body = new ReadableStream<Uint8Array>({
@@ -27,6 +28,7 @@ function streamingResponse(headers: Record<string, string> = {}): {
         response: new Response(body, { status: 200, headers }),
         push: (bytes) => controller.enqueue(new Uint8Array(bytes)),
         end: () => controller.close(),
+        fail: (error) => controller.error(error),
     };
 }
 
@@ -70,6 +72,28 @@ describe("mediaDownloads", () => {
 
         expect(getMediaDownload(MXC)).toEqual({ loaded: 0 });
         cancelMediaDownload(MXC);
+        expect(getMediaDownload(MXC)).toBeUndefined();
+    });
+
+    it("forgets a download the server refuses, and hands on its response", async () => {
+        const refused = new Response("nope", { status: 404 });
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(refused));
+
+        await expect(fetchMedia(MXC, "https://server/file")).resolves.toBe(refused);
+        expect(getMediaDownload(MXC)).toBeUndefined();
+    });
+
+    it("forgets a download whose body breaks off, which then fails", async () => {
+        const { response, push, fail } = streamingResponse({ "Content-Length": "10" });
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+
+        const download = await fetchMedia(MXC, "https://server/file");
+        const reading = download.arrayBuffer();
+        push(4);
+        await vi.waitFor(() => expect(getMediaDownload(MXC)).toEqual({ loaded: 4, total: 10 }));
+        fail(new Error("reset"));
+
+        await expect(reading).rejects.toThrow("reset");
         expect(getMediaDownload(MXC)).toBeUndefined();
     });
 

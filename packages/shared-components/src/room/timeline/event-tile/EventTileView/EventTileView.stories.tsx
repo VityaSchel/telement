@@ -285,28 +285,8 @@ const StoryLinkedTimestamp = (): React.ReactElement => <StoryTimestamp linked />
 /* Text bodies carry the application's classes, which the bubble layout uses to fit the timestamp into the last line. */
 const storyTextContentClassName = "mx_EventTile_content";
 const storyTextBodySnapshot = { className: "mx_EventTile_body", dir: "auto" } as const;
-const StoryBody = (): React.ReactElement => {
-    const contentSnapshot: EventContentBodyViewSnapshot = {
-        ...storyTextBodySnapshot,
-        body: "Here is a realistic event tile body with enough text to show the available width.\nThis second line makes wrapping and vertical rhythm visible in Storybook.",
-    };
-    const contentVm = useMockedViewModel(contentSnapshot, {});
-    const bodySnapshot: TextualBodyViewSnapshot = { kind: TextualBodyViewKind.TEXT };
-    const bodyVm = useMockedViewModel(bodySnapshot, {});
-
-    return (
-        <TextualBodyView
-            vm={bodyVm}
-            className={storyTextContentClassName}
-            body={<EventContentBodyView vm={contentVm} as="div" />}
-        />
-    );
-};
-const StoryShortBody = (): React.ReactElement => {
-    const contentVm = useMockedViewModel(
-        { ...storyTextBodySnapshot, body: "Short text message." } satisfies EventContentBodyViewSnapshot,
-        {},
-    );
+const StoryTextBody = ({ body }: { body: string }): React.ReactElement => {
+    const contentVm = useMockedViewModel({ ...storyTextBodySnapshot, body } satisfies EventContentBodyViewSnapshot, {});
     const bodyVm = useMockedViewModel({ kind: TextualBodyViewKind.TEXT } satisfies TextualBodyViewSnapshot, {});
 
     return (
@@ -317,24 +297,17 @@ const StoryShortBody = (): React.ReactElement => {
         />
     );
 };
-const StoryRightToLeftBody = (): React.ReactElement => {
-    const contentVm = useMockedViewModel(
-        {
-            ...storyTextBodySnapshot,
-            body: "هذه رسالة طويلة باللغة العربية تحتوي على نص كاف لكي تلتف على سطرين داخل الفقاعة في الجدول الزمني.",
-        } satisfies EventContentBodyViewSnapshot,
-        {},
-    );
-    const bodyVm = useMockedViewModel({ kind: TextualBodyViewKind.TEXT } satisfies TextualBodyViewSnapshot, {});
-
-    return (
-        <TextualBodyView
-            vm={bodyVm}
-            className={storyTextContentClassName}
-            body={<EventContentBodyView vm={contentVm} as="div" />}
-        />
-    );
-};
+const StoryBody = (): React.ReactElement => (
+    <StoryTextBody
+        body={
+            "Here is a realistic event tile body with enough text to show the available width.\nThis second line makes wrapping and vertical rhythm visible in Storybook."
+        }
+    />
+);
+const StoryShortBody = (): React.ReactElement => <StoryTextBody body="Short text message." />;
+const StoryRightToLeftBody = (): React.ReactElement => (
+    <StoryTextBody body="هذه رسالة طويلة باللغة العربية تحتوي على نص كاف لكي تلتف على سطرين داخل الفقاعة في الجدول الزمني." />
+);
 const StoryPreviewBody = (): React.ReactElement => {
     const snapshot: EventPreviewViewSnapshot = {
         isVisible: true,
@@ -364,7 +337,6 @@ const StorySearchContextBody = ({ body }: { body: string }): React.ReactElement 
 const StoryFileBody = (): React.ReactElement => {
     const snapshot: FileBodyViewSnapshot = {
         state: FileBodyViewState.UNENCRYPTED,
-        showInfo: true,
         infoLabel: "spec.pdf",
         infoTooltip: "spec.pdf (22 KB)",
         infoIcon: FileBodyViewInfoIcon.ATTACHMENT,

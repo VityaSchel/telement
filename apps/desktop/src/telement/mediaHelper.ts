@@ -31,6 +31,7 @@ export const MAX_INPUT_BYTES = 200 * 1024 * 1024;
 /** The helper's exit code for an input it leaves as it is, such as an animated PNG. */
 const EXIT_UNSUPPORTED = 3;
 
+/** Whether the web app asked for a kind the helper compresses. */
 export function isMediaKind(kind: unknown): kind is MediaKind {
     return kind === "gif" || kind === "image";
 }
@@ -46,6 +47,9 @@ export function helperBinFolder(platform: NodeJS.Platform = process.platform, ar
     return `${system}-${arch}`;
 }
 
+/** The checkout's `native/bin`, where the build puts each target's helper in its {@link helperBinFolder}. */
+export const NATIVE_BIN_DIR = path.join(__dirname, "..", "..", "native", "bin");
+
 /**
  * Where the helper can be: in the resources of a packaged app, else where the build or cargo puts it in the
  * checkout, for running Desktop from its sources.
@@ -55,11 +59,12 @@ export function helperCandidates(resourcesPath: string | undefined, isPackaged: 
     if (isPackaged) return resourcesPath ? [path.join(resourcesPath, name)] : [];
     const desktopDir = path.join(__dirname, "..", "..");
     return [
-        path.join(desktopDir, "native", "bin", helperBinFolder(), name),
+        path.join(NATIVE_BIN_DIR, helperBinFolder(), name),
         path.join(desktopDir, "native", "telement-media", "target", "release", name),
     ];
 }
 
+/** The helper's path, or null when this build or checkout has none. */
 export function findMediaHelper(resourcesPath: string | undefined, isPackaged: boolean): string | null {
     return helperCandidates(resourcesPath, isPackaged).find((candidate) => existsSync(candidate)) ?? null;
 }
@@ -148,7 +153,7 @@ const FRAMES_MAGIC = [0x54, 0x4d, 0x46, 0x31]; // "TMF1"
 const FRAME_DURATION_BYTES = 8;
 /** The most raw frames kept on disk for one GIF: about 40 seconds of 480 × 270 at 30 frames a second. */
 export const MAX_FRAMES_BYTES = 640 * 1024 * 1024;
-/** The largest side of the frames, which the web app scales its frames within. */
+/** The largest width or height the helper accepts, a check on what the web app sends, which scales to far less. */
 export const MAX_FRAME_SIDE = 4096;
 const FRAMES_TIMEOUT_MS = 180_000;
 /** A session the web app stops feeding, as when its window closes, is dropped after this. */
@@ -209,7 +214,8 @@ export class FrameSessions {
      * the frames larger than {@link MAX_FRAMES_BYTES}.
      */
     public append(id: unknown, records: unknown): Promise<boolean> {
-        const session = typeof id === "string" ? this.sessions.get(id) : undefined;
+        if (typeof id !== "string") return Promise.resolve(false);
+        const session = this.sessions.get(id);
         if (!session || !(records instanceof Uint8Array)) return Promise.resolve(false);
         const appended = session.queue.then(async () => {
             if (records.byteLength === 0 || records.byteLength % session.recordLength !== 0) return false;
@@ -238,10 +244,10 @@ export class FrameSessions {
 
     /** Makes a GIF of the session's frames with the helper and ends the session. Null when it fails. */
     public async finish(id: unknown): Promise<CompressedMedia | null> {
-        const session = typeof id === "string" ? this.sessions.get(id) : undefined;
+        if (typeof id !== "string") return null;
+        const session = this.sessions.get(id);
         if (!session) return null;
-        this.sessions.delete(id as string);
-        clearTimeout(session.idle);
+        this.remove(id, session);
         try {
             await session.queue;
             await session.handle.close();
@@ -261,10 +267,10 @@ export class FrameSessions {
 
     /** Ends a session without a GIF. */
     public async cancel(id: unknown): Promise<void> {
-        const session = typeof id === "string" ? this.sessions.get(id) : undefined;
+        if (typeof id !== "string") return;
+        const session = this.sessions.get(id);
         if (!session) return;
-        this.sessions.delete(id as string);
-        clearTimeout(session.idle);
+        this.remove(id, session);
         await session.queue;
         await session.handle.close().catch(() => {});
         await fs.rm(session.directory, { recursive: true, force: true });
@@ -277,8 +283,13 @@ export class FrameSessions {
 
     private idleTimer(id: string): NodeJS.Timeout {
         const timer = setTimeout(() => void this.cancel(id), FRAMES_IDLE_MS);
-        timer.unref?.();
+        timer.unref();
         return timer;
+    }
+
+    private remove(id: string, session: FramesSession): void {
+        this.sessions.delete(id);
+        clearTimeout(session.idle);
     }
 }
 

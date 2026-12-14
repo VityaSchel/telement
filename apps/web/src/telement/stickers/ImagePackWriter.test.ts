@@ -34,6 +34,7 @@ import {
     makeRoom,
     ME,
     packEvent,
+    persistAccountData,
     setAccountData,
     setUpStickerTestClient,
     stateEvent,
@@ -65,10 +66,7 @@ describe("ImagePackWriter", () => {
     beforeEach(() => {
         test = setUpStickerTestClient();
         writer = ImagePackWriter.of(test.client);
-        vi.mocked(test.client.setAccountData).mockImplementation(async (type, content) => {
-            setAccountData(test, type, content);
-            return {};
-        });
+        persistAccountData(test);
     });
 
     it("is one writer per client", () => {
@@ -348,30 +346,20 @@ describe("ImagePackWriter", () => {
                 }),
             );
 
-        it("adds stickers at the end, numbering every image and keeping what it doesn't know", async () => {
+        it("numbers every image in order, keeping what it doesn't know", async () => {
             roomWithCats();
 
-            await writer.addStickers(PACK_ROOM, "cats", [
-                { url: "mxc://example.org/b", info: {}, emoji: ["😺"] },
-                { url: "mxc://example.org/c", info: {}, emoji: [] },
-            ]);
+            await writer.updatePack(PACK_ROOM, "cats", (content) => content);
 
-            const [, , content] = sent()[0];
-            expect(content).toMatchObject({
+            expect(sent()[0][2]).toMatchObject({
                 "images": {
                     zzz: { "url": "mxc://example.org/z", "fi.mau.msc4389.order": 0 },
                     smiley_cat: { "fi.mau.msc4389.order": 1, "org.example.image": "kept" },
-                    smiley_cat_2: { "url": "mxc://example.org/b", "body": "😺", "fi.mau.msc4389.order": 2 },
                     broken: { url: "https://example.org/broken.png" },
                 },
                 "pack": { "display_name": "Cats", "org.example.pack": "kept" },
                 "org.example.top": "kept",
             });
-            const added = Object.entries((content as { images: Record<string, object> }).images).find(
-                ([, image]) => (image as { url: string }).url === "mxc://example.org/c",
-            )!;
-            expect(added[0]).toMatch(/^sticker_[a-z0-9]{6}$/);
-            expect(added[1]).toEqual({ "url": "mxc://example.org/c", "info": {}, "fi.mau.msc4389.order": 3 });
         });
 
         it("writes a new pack over one, keeping its state key and the pack part's other fields, and enables it", async () => {
@@ -420,25 +408,6 @@ describe("ImagePackWriter", () => {
             expect((sent()[0][2] as { pack: object }).pack).toEqual({ display_name: "Cats", usage: ["sticker"] });
         });
 
-        it("renames a pack, keeping the rest of it", async () => {
-            roomWithCats();
-
-            await writer.renamePack(PACK_ROOM, "cats", "Kittens");
-
-            expect(sent()[0][2]).toMatchObject({
-                pack: { "display_name": "Kittens", "usage": ["sticker"], "org.example.pack": "kept" },
-                images: { smiley_cat: { url: "mxc://example.org/a" } },
-            });
-        });
-
-        it("removes stickers", async () => {
-            roomWithCats();
-
-            await writer.removeStickers(PACK_ROOM, "cats", ["smiley_cat"]);
-
-            expect(Object.keys((sent()[0][2] as { images: object }).images)).toEqual(["zzz", "broken"]);
-        });
-
         it("deletes a pack under both names and disables it", async () => {
             roomWithCats();
             await writer.enablePack(PACK_ROOM, "cats");
@@ -468,7 +437,7 @@ describe("ImagePackWriter", () => {
                 ),
             ]);
 
-            await writer.addStickers(PACK_ROOM, "cats", [{ url: "mxc://example.org/new", info: {}, emoji: ["🐱"] }]);
+            await writer.updatePack(PACK_ROOM, "cats", (content) => content);
 
             const content = sent()[0][2] as {
                 images: Record<string, { "url": string; "fi.mau.msc4389.order": number }>;
@@ -476,11 +445,7 @@ describe("ImagePackWriter", () => {
             const inOrder = Object.values(content.images).sort(
                 (a, b) => a["fi.mau.msc4389.order"] - b["fi.mau.msc4389.order"],
             );
-            expect(inOrder.map((image) => image.url)).toEqual([
-                "mxc://example.org/dog",
-                "mxc://example.org/a",
-                "mxc://example.org/new",
-            ]);
+            expect(inOrder.map((image) => image.url)).toEqual(["mxc://example.org/dog", "mxc://example.org/a"]);
         });
 
         it("refuses content larger than an event may carry, sending nothing", async () => {
@@ -786,7 +751,10 @@ describe("ImagePackWriter", () => {
         it("uploads a new snapshot whenever a shared pack changes", async () => {
             sharedRoom("public", packEvent(SHARED, "moods", naming("mxc://example.org/old")));
 
-            await writer.renamePack(SHARED, "moods", "Moods");
+            await writer.updatePack(SHARED, "moods", (content) => ({
+                ...content,
+                pack: { ...content.pack, display_name: "Moods" },
+            }));
 
             const renamed = { ...moods, pack: { ...moods.pack, display_name: "Moods" } };
             expect(sent()[0]).toEqual([SHARED, ImagePackEventType.Stable, naming(SNAPSHOT, renamed), "moods"]);
@@ -796,7 +764,10 @@ describe("ImagePackWriter", () => {
         it("writes a pack in a room made to share it but no longer shared without a snapshot", async () => {
             sharedRoom("invite", packEvent(SHARED, "moods", moods));
 
-            await writer.renamePack(SHARED, "moods", "Moods");
+            await writer.updatePack(SHARED, "moods", (content) => ({
+                ...content,
+                pack: { ...content.pack, display_name: "Moods" },
+            }));
 
             expect(sent()[0][2]).toEqual({ ...moods, pack: { ...moods.pack, display_name: "Moods" } });
             expect(test.client.uploadContent).not.toHaveBeenCalled();

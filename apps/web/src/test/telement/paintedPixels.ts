@@ -21,12 +21,22 @@ export async function resetPixelRatio(): Promise<void> {
     await sendCdp("Emulation.clearDeviceMetricsOverride", {});
 }
 
-/** The pixels the screen shows in the given area of the page, at the current device pixel ratio. */
-async function screenPixels(area: { x: number; y: number; width: number; height: number }): Promise<ImageData> {
+/**
+ * The pixels the screen shows in the given area of the page, at the current device pixel ratio. The test runs in an
+ * iframe of the page CDP captures, which may scale it.
+ */
+export async function screenPixels(area: { x: number; y: number; width: number; height: number }): Promise<ImageData> {
     const frame = window.frameElement!.getBoundingClientRect();
+    const scale = frame.width / document.documentElement.clientWidth;
     const { data } = (await sendCdp("Page.captureScreenshot", {
         format: "png",
-        clip: { ...area, x: frame.x + area.x, y: frame.y + area.y, scale: 1 },
+        clip: {
+            x: frame.x + area.x * scale,
+            y: frame.y + area.y * scale,
+            width: area.width * scale,
+            height: area.height * scale,
+            scale: 1,
+        },
     })) as { data: string };
     const image = new Image();
     image.src = `data:image/png;base64,${data}`;

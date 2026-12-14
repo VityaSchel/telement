@@ -11,10 +11,10 @@ import { _t } from "../../languageHandler";
 import Modal from "../../Modal";
 import PlatformPeg from "../../PlatformPeg";
 import SdkConfig from "../../SdkConfig";
-import QuestionDialog from "../../components/views/dialogs/QuestionDialog";
 import ErrorDialog from "../../components/views/dialogs/ErrorDialog";
 import { type MediaAccessKind } from "../../BasePlatform";
 import { type VideoNoteRecorderErrorReason } from "./VideoNoteRecorder";
+import { askQuestion } from "../dialogs/askQuestion";
 
 /** Where to allow the camera and microphone, from where Telement runs. */
 function deniedDescription(brand: string): string {
@@ -37,34 +37,33 @@ async function deniedKind(): Promise<{ kind: MediaAccessKind; restricted: boolea
     return null;
 }
 
+function showError(title: string, description: string): void {
+    Modal.createDialog(ErrorDialog, { title, description: <p>{description}</p> });
+}
+
 async function showAccessDenied(): Promise<void> {
     const brand = SdkConfig.get().brand;
     const platform = PlatformPeg.get();
     const denied = await deniedKind();
     if (denied?.restricted) {
-        Modal.createDialog(ErrorDialog, {
-            title: _t("telement|video_note|access_title"),
-            description: <p>{_t("telement|video_note|access_restricted", { brand })}</p>,
-        });
-        return;
+        return showError(
+            _t("telement|video_note|access_title"),
+            _t("telement|video_note|access_restricted", { brand }),
+        );
     }
 
     // Only System Settings can allow them again once macOS has asked and been told no
     if (platform?.canOpenMediaPrivacySettings()) {
-        const { finished } = Modal.createDialog(QuestionDialog, {
+        const open = await askQuestion({
             title: _t("telement|video_note|access_title"),
             description: <p>{deniedDescription(brand)}</p>,
             button: _t("telement|video_note|open_system_settings"),
         });
-        const [open] = await finished;
         if (open) await platform.openMediaPrivacySettings(denied?.kind ?? "camera");
         return;
     }
 
-    Modal.createDialog(ErrorDialog, {
-        title: _t("telement|video_note|access_title"),
-        description: <p>{deniedDescription(brand)}</p>,
-    });
+    showError(_t("telement|video_note|access_title"), deniedDescription(brand));
 }
 
 /**
@@ -76,21 +75,16 @@ export async function showRecorderError(reason: VideoNoteRecorderErrorReason): P
         case "permission-denied":
             return showAccessDenied();
         case "no-device":
-            Modal.createDialog(ErrorDialog, {
-                title: _t("telement|video_note|no_device_title"),
-                description: <p>{_t("telement|video_note|no_device_description", { brand })}</p>,
-            });
-            return;
+            return showError(
+                _t("telement|video_note|no_device_title"),
+                _t("telement|video_note|no_device_description", { brand }),
+            );
         case "unsupported":
-            Modal.createDialog(ErrorDialog, {
-                title: _t("telement|video_note|unsupported_title"),
-                description: <p>{_t("telement|video_note|unsupported_description", { brand })}</p>,
-            });
-            return;
+            return showError(
+                _t("telement|video_note|unsupported_title"),
+                _t("telement|video_note|unsupported_description", { brand }),
+            );
         case "failed":
-            Modal.createDialog(ErrorDialog, {
-                title: _t("telement|video_note|failed_title"),
-                description: <p>{_t("telement|video_note|failed_description")}</p>,
-            });
+            return showError(_t("telement|video_note|failed_title"), _t("telement|video_note|failed_description"));
     }
 }

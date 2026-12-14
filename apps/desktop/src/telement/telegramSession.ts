@@ -12,11 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 
-/** The app's own credentials for Telegram's API, from my.telegram.org, which builds take from config.local.json. */
-export interface TelegramCredentials {
-    apiId: number;
-    apiHash: string;
-}
+import { type TelegramCredentials } from "./telegramCredentials.js";
 
 /** What the web app gets from the helper: the helper's events, without the paths of the files it downloaded. */
 export type TelegramEvent = { event: string } & Record<string, unknown>;
@@ -26,16 +22,6 @@ export type TelegramAvailability = "available" | "noHelper" | "notConfigured";
 
 /** The helper's own logout takes up to 10 seconds; after this it is stopped anyway. */
 const END_TIMEOUT_MS = 12_000;
-
-/** Reads `telegram_api_id` and `telegram_api_hash` from the app's config. */
-export function telegramCredentials(config: unknown): TelegramCredentials | null {
-    if (!config || typeof config !== "object") return null;
-    const { telegram_api_id: rawId, telegram_api_hash: apiHash } = config as Record<string, unknown>;
-    const apiId = typeof rawId === "string" ? Number(rawId) : rawId;
-    if (typeof apiId !== "number" || !Number.isSafeInteger(apiId) || apiId <= 0) return null;
-    if (typeof apiHash !== "string" || !/^[0-9a-f]{32}$/i.test(apiHash)) return null;
-    return { apiId, apiHash };
-}
 
 const ID = /^-?\d{1,20}$/;
 const MAX_IDS = 5000;

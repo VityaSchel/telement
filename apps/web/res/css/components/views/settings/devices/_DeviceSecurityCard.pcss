@@ -15,9 +15,8 @@ Please see LICENSE files in the repository root for full details.
 
     padding: var(--cpd-space-4x);
 
-    /* Telement: Compound's separator, which a dark theme's raised dialogs (_common.pcss) move a step further, as they
-       do their other lines; the fixed gray stayed at the dialog's own color. Rounded as a row, like the other boxes
-       inside a settings card (the microphone alert, the versions box, the layout and image size choices) */
+    /* Telement: Compound's separator, which raised dark dialogs shift a step; rounded as a row like the other boxes in
+       a settings card */
     border: 1px solid var(--cpd-color-separator-primary);
     border-radius: var(--tl-radius-row);
 }
@@ -28,7 +27,7 @@ Please see LICENSE files in the repository root for full details.
     align-items: center;
     justify-content: center;
     margin-right: var(--cpd-space-4x);
-    /* A card pushes its radius inward: 12 less the 17px from its corner is below the floor of 4 */
+    /* The card's 8 less the 17px from its corner is below the floor of 4 */
     border-radius: var(--tl-radius-inline);
 
     height: 40px;

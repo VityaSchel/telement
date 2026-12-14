@@ -12,20 +12,21 @@ import { mockPlatformPeg, unmockPlatformPeg } from "test-utils";
 import { EventType } from "matrix-js-sdk/src/matrix";
 
 import Modal from "../../../Modal";
-import NonUrgentToastStore from "../../../stores/NonUrgentToastStore";
 import SettingsStore from "../../../settings/SettingsStore";
-import { imagePackKey, ImagePackStore } from "../../../telement/stickers";
+import { imagePackKey, ImagePackStore } from "../../../telement/stickers/ImagePackStore";
 import { ImagePackRoomType } from "../../../telement/stickers/imagePackRoom";
 import { ImagePackRoomsEventType, LEGACY_USER_PACK_EVENT_TYPE } from "../../../telement/stickers/imagePackEvents";
 import { moveLegacyPack, removeStickerPack } from "../../../telement/stickers/stickerPackActions";
 import { openPackEditor } from "../../../telement/stickers/openPackEditor";
 import { importStickerZip } from "../../../telement/stickers/importStickerZip";
 import { openStickerPackSheet } from "../../../telement/stickers/StickerPackSheet";
-import { openTelegramImportDialog } from "../../../telement/telegramImport/TelegramImportDialog";
+import { showShortToast } from "../../../telement/toast/showShortToast";
+import { openTelegramImportDialog } from "../../../telement/telegram-import/TelegramImportDialog";
 import {
     makeRoom,
     ME,
     packEvent,
+    persistAccountData,
     setAccountData,
     setUpStickerTestClient,
     stateEvent,
@@ -39,7 +40,8 @@ vi.mock("../../../telement/stickers/importStickerZip", async (importOriginal) =>
     importStickerZip: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("../../../telement/stickers/StickerPackSheet", () => ({ openStickerPackSheet: vi.fn() }));
-vi.mock("../../../telement/telegramImport/TelegramImportDialog", () => ({ openTelegramImportDialog: vi.fn() }));
+vi.mock("../../../telement/toast/showShortToast");
+vi.mock("../../../telement/telegram-import/TelegramImportDialog", () => ({ openTelegramImportDialog: vi.fn() }));
 vi.mock("../../../telement/stickers/stickerPackActions", async (importOriginal) => ({
     ...(await importOriginal<object>()),
     removeStickerPack: vi.fn(() => Promise.resolve()),
@@ -69,20 +71,12 @@ describe("StickerPacksSettingsViewModel", () => {
     const ids = (): string[] => vm.getSnapshot().packs.map((item) => item.id);
     const item = (name: string) => vm.getSnapshot().packs.find((candidate) => candidate.name === name)!;
 
-    const toasts = (): string[] =>
-        vi.mocked(NonUrgentToastStore.instance.addToast).mock.calls.map(([toast]) => {
-            // The toast is a function component rendering its text
-            const renderToast = toast as unknown as () => { props: { children: string } };
-            return renderToast().props.children;
-        });
+    const toasts = (): string[] => vi.mocked(showShortToast).mock.calls.map(([text]) => text);
 
     beforeEach(() => {
         test = setUpStickerTestClient();
-        vi.mocked(test.client.setAccountData).mockImplementation(async (type, content) => {
-            setAccountData(test, type, content);
-            return {};
-        });
-        vi.spyOn(NonUrgentToastStore.instance, "addToast");
+        persistAccountData(test);
+        vi.mocked(showShortToast).mockClear();
         makeRoom(test, DESIGN, { name: "Ana", state: [packEvent(DESIGN, "party", pack("Party time", 10))] });
         makeRoom(test, MINE, {
             type: ImagePackRoomType.Unstable,
@@ -154,11 +148,7 @@ describe("StickerPacksSettingsViewModel", () => {
 
         vm.runAction("legacy");
         await vi.waitFor(() => expect(toasts()).toEqual(["Stickers moved to Telement's packs"]));
-        expect(moveLegacyPack).toHaveBeenCalledWith(
-            test.client,
-            expect.objectContaining({ key: "legacy" }),
-            "My stickers",
-        );
+        expect(moveLegacyPack).toHaveBeenCalledWith(test.client, expect.objectContaining({ key: "legacy" }));
 
         vi.spyOn(SettingsStore, "getValue").mockImplementation((name) => name === "Stickers.legacyPackMoved");
         setAccountData(test, LEGACY_USER_PACK_EVENT_TYPE, { images: { fox: { url: "mxc://example.org/fox" } } });
@@ -234,7 +224,7 @@ describe("StickerPacksSettingsViewModel", () => {
             .mockReturnValue({ finished: Promise.resolve([false]) } as never);
 
         vm.runAction(item("Daily moods").id);
-        await Promise.resolve();
+        await new Promise((resolve) => setTimeout(resolve));
         expect(createDialog.mock.lastCall?.[1]).toMatchObject({ title: "Delete Daily moods?", button: "Delete pack" });
         expect(removeStickerPack).not.toHaveBeenCalled();
 

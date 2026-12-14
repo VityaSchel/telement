@@ -9,7 +9,6 @@ Please see LICENSE files in the repository root for full details.
 import React, { useState } from "react";
 import { type MatrixClient, type MatrixEvent, type Poll, type Room } from "matrix-js-sdk/src/matrix";
 
-import { _t } from "../../../../languageHandler";
 import { PollHistoryList } from "./PollHistoryList";
 import { type PollHistoryFilter } from "./types";
 import { PollDetailHeader } from "./PollDetailHeader";
@@ -24,11 +23,6 @@ type PollHistoryProps = {
     matrixClient: MatrixClient;
     permalinkCreator: RoomPermalinkCreator;
     onFinished(this: void): void;
-    /**
-     * Whether the list of polls has its own "Polls" heading, true by default. The poll history dialog leaves it to its
-     * title. A poll's details always keep the heading, which holds the way back to the list.
-     */
-    showListHeading?: boolean;
 };
 
 const sortEventsByLatest = (left: MatrixEvent, right: MatrixEvent): number => right.getTs() - left.getTs();
@@ -46,13 +40,7 @@ const filterAndSortPolls = (polls: Map<string, Poll>, filter: PollHistoryFilter)
         .sort(sortEventsByLatest);
 };
 
-export const PollHistory: React.FC<PollHistoryProps> = ({
-    room,
-    matrixClient,
-    permalinkCreator,
-    onFinished,
-    showListHeading = true,
-}) => {
+export const PollHistory: React.FC<PollHistoryProps> = ({ room, matrixClient, permalinkCreator, onFinished }) => {
     const { polls } = usePollsWithRelations(room.roomId, matrixClient);
     const { isLoading, loadMorePolls, oldestEventTimestamp } = useFetchPastPolls(room, matrixClient);
     const [filter, setFilter] = useState<PollHistoryFilter>("ACTIVE");
@@ -62,18 +50,12 @@ export const PollHistory: React.FC<PollHistoryProps> = ({
     const isLoadingPollResponses = [...polls.values()].some((poll) => poll.isFetchingResponses);
 
     const focusedPoll = focusedPollId ? polls.get(focusedPollId) : undefined;
-    const title = focusedPoll ? (
-        <PollDetailHeader filter={filter} onNavigateBack={() => setFocusedPollId(null)} />
-    ) : (
-        _t("right_panel|polls_button")
-    );
-
     return (
         <div className="mx_PollHistory_content">
             {/* @TODO this probably needs some style */}
-            {(focusedPoll || showListHeading) && (
+            {focusedPoll && (
                 <Heading className="mx_PollHistory_header" size="2">
-                    {title}
+                    <PollDetailHeader filter={filter} onNavigateBack={() => setFocusedPollId(null)} />
                 </Heading>
             )}
             {focusedPoll ? (

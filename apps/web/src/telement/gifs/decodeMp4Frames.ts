@@ -6,14 +6,19 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import type { GifFrame } from "../../BasePlatform";
-import { readMp4Video } from "./mp4Samples";
+import { fitWithin } from "../media/fitWithin";
+import { type Mp4Video, readMp4Video } from "./mp4Samples";
 
 /** GIFs are made at most this many pixels on their longer side, as GIPHY's and Telegram's are. */
 export const GIF_MAX_SIDE = 480;
 /** GIFs show at most this many frames a second; frames in between are dropped. */
-export const GIF_MAX_FPS = 30;
+const GIF_MAX_FPS = 30;
 /** The most decoded pixels a GIF may have, frames times their size: about 40 seconds of 480 × 270 at 30 a second. */
-export const GIF_MAX_PIXELS = 160 * 1024 * 1024;
+const GIF_MAX_PIXELS = 160 * 1024 * 1024;
+/** How much sooner than {@link GIF_MAX_FPS} allows a frame may follow the last one kept, as timestamps are rounded. */
+const TIMESTAMP_JITTER_US = 500;
+/** How long the last frame shows, in seconds, when the video doesn't say. */
+const FALLBACK_LAST_FRAME_S = 0.1;
 
 /** Decoded frames wait for the media helper in a queue at most this long. */
 const QUEUE_LENGTH = 8;
@@ -23,12 +28,6 @@ export interface DecodedFrames {
     width: number;
     height: number;
     frames: AsyncIterable<GifFrame>;
-}
-
-/** The size within {@link GIF_MAX_SIDE}, keeping the shape. */
-export function gifSize(width: number, height: number): { width: number; height: number } {
-    const scale = Math.min(1, GIF_MAX_SIDE / Math.max(width, height));
-    return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
 /** Promises to wait on until something changes, any number of them at once. */
@@ -63,7 +62,7 @@ export async function decodeMp4Frames(file: Blob): Promise<DecodedFrames> {
         codedHeight: video.height,
     };
     if (!(await VideoDecoder.isConfigSupported(config)).supported) throw new Error(`Can't decode ${video.codec}`);
-    const { width, height } = gifSize(video.width, video.height);
+    const { width, height } = fitWithin(video.width, video.height, GIF_MAX_SIDE);
     if (width * height * video.samples.length > GIF_MAX_PIXELS) throw new Error("Too long for a GIF");
 
     return { width, height, frames: decodeFrames(data, video, config, width, height) };
@@ -71,7 +70,7 @@ export async function decodeMp4Frames(file: Blob): Promise<DecodedFrames> {
 
 async function* decodeFrames(
     data: Uint8Array,
-    video: ReturnType<typeof readMp4Video>,
+    video: Mp4Video,
     config: VideoDecoderConfig,
     width: number,
     height: number,
@@ -85,7 +84,7 @@ async function* decodeFrames(
     const changed = new Signal();
     let failure: Error | undefined;
     let lastKept = -Infinity;
-    const minGap = 1_000_000 / GIF_MAX_FPS - 500;
+    const minGap = 1_000_000 / GIF_MAX_FPS - TIMESTAMP_JITTER_US;
 
     const decoder = new VideoDecoder({
         output: (frame) => {
@@ -148,7 +147,6 @@ async function* decodeFrames(
 
     try {
         let previous: (typeof queue)[number] | undefined;
-        let shown = 0;
         for (;;) {
             if (failure) throw failure;
             const next = queue.shift();
@@ -157,10 +155,7 @@ async function* decodeFrames(
                 if (previous) {
                     // Frames come in the order they show; a frame shows until the next one
                     const duration = (next.timestamp - previous.timestamp) / 1_000_000;
-                    if (duration > 0) {
-                        shown++;
-                        yield { rgba: previous.rgba, duration };
-                    }
+                    if (duration > 0) yield { rgba: previous.rgba, duration };
                 }
                 previous = next;
                 continue;
@@ -168,14 +163,11 @@ async function* decodeFrames(
             if (decoded) break;
             await changed.wait();
         }
-        if (previous) {
-            // The last frame kept shows until the video ends, over any dropped after it
-            const end = Math.max(videoEnd, previous.timestamp + previous.duration);
-            const duration = (end - previous.timestamp) / 1_000_000 || 0.1;
-            shown++;
-            yield { rgba: previous.rgba, duration };
-        }
-        if (shown === 0) throw new Error("The video has no frames");
+        if (!previous) throw new Error("The video has no frames");
+        // The last frame kept shows until the video ends, over any dropped after it
+        const end = Math.max(videoEnd, previous.timestamp + previous.duration);
+        const duration = (end - previous.timestamp) / 1_000_000 || FALLBACK_LAST_FRAME_S;
+        yield { rgba: previous.rgba, duration };
     } finally {
         stopped = true;
         if (decoder.state !== "closed") decoder.close();

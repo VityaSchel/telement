@@ -47,5 +47,5 @@ export const WithValue: Story = {
 };
 
 export const CustomPlaceholder: Story = {
-    args: { placeholder: "Search KLIPY" },
+    args: { placeholder: "Search GIFs" },
 };

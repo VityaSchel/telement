@@ -16,7 +16,7 @@ import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css
 import compoundLightSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-semantic.css?raw";
 import sharedComponentsStyles from "@element-hq/web-shared-components/dist/element-web-shared-components.css?raw";
 
-import type ScrollPanelType from "./ScrollPanel";
+import ScrollPanel from "./ScrollPanel";
 import fontSizes from "../../../res/css/_font-sizes.pcss?raw";
 import roomViewStyles from "../../../res/css/structures/_RoomView.pcss?raw";
 import focusRing from "../../../res/css/telement/FocusRing.pcss?raw";
@@ -24,7 +24,6 @@ import editHistoryStyles from "../../../res/css/views/dialogs/_MessageEditHistor
 import lightTheme from "../../../res/themes/light/css/_light.pcss?raw";
 import { toBrowserCss } from "../../test/telement/browserCss";
 
-let ScrollPanel: typeof ScrollPanelType;
 let stylesheet: HTMLStyleElement;
 let root: Root | undefined;
 
@@ -52,9 +51,6 @@ function renderScrollPanel(className: string): HTMLElement {
 
 describe("ScrollPanel", () => {
     beforeAll(async () => {
-        // The shared components' emoji dependency reads Node's `process`, which only their own tests polyfill
-        Object.assign(globalThis, { process: { env: {} } });
-        ({ default: ScrollPanel } = await import("./ScrollPanel"));
         stylesheet = document.createElement("style");
         stylesheet.textContent = `
             @layer compound-tokens, shared-components, app-web;

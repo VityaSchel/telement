@@ -5,17 +5,20 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import type { MatrixEvent } from "matrix-js-sdk/src/matrix";
+import type { MatrixEvent, Room } from "matrix-js-sdk/src/matrix";
 import type { ImageInfo } from "matrix-js-sdk/src/types";
 
+import { isRecord, mxcUrl, stringList } from "../json";
 import {
     IMAGE_ORDER_FIELD,
     type ImagePackContent,
+    ImagePackEventType,
     type ImagePackImage,
     type ImagePackMeta,
     type ImagePackUsage,
     PACK_SNAPSHOT_FIELD,
     PACK_SOURCE_FIELD,
+    type PackSnapshotReference,
 } from "./imagePackEvents";
 import { readStickerEmoji } from "./stickerEmoji";
 
@@ -51,7 +54,7 @@ export interface ParsedImagePack {
     /** For a copy of a pack from elsewhere, the pack it was copied from, with a shared pack's servers and snapshot. */
     copiedFrom?: { roomId: string; stateKey: string; via?: string[]; snapshot?: string };
     /** For a shared pack, its latest snapshot and the servers to join its room through. */
-    snapshot?: { url: string; via: string[] };
+    snapshot?: PackSnapshotReference;
     /** Every image whatever its usage, by order and then shortcode. */
     images: PackImage[];
     /** The content as stored, with any keys Telement doesn't know. */
@@ -67,31 +70,19 @@ export function isValidShortcode(shortcode: string): boolean {
     return SHORTCODE.test(shortcode);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function stringOrUndefined(value: unknown): string | undefined {
     return typeof value === "string" && value !== "" ? value : undefined;
-}
-
-function mxcOrUndefined(value: unknown): string | undefined {
-    return typeof value === "string" && value.startsWith("mxc://") ? value : undefined;
-}
-
-function usageList(value: unknown): ImagePackUsage[] {
-    return Array.isArray(value) ? value.filter((usage): usage is string => typeof usage === "string") : [];
 }
 
 function parseImage(shortcode: string, value: unknown): PackImage | null {
     if (!isRecord(value)) return null;
     // Only mxc URLs: the spec forbids fetching images from other schemes
-    const url = mxcOrUndefined(value.url);
+    const url = mxcUrl(value.url);
     if (!url) return null;
 
     const content = value as ImagePackImage;
     const order = value[IMAGE_ORDER_FIELD];
-    const usage = Array.isArray(value.usage) ? usageList(value.usage) : undefined;
+    const usage = Array.isArray(value.usage) ? stringList(value.usage) : undefined;
     return {
         shortcode,
         url,
@@ -104,32 +95,25 @@ function parseImage(shortcode: string, value: unknown): PackImage | null {
     };
 }
 
-function serverList(value: unknown): string[] {
-    return Array.isArray(value) ? value.filter((server): server is string => typeof server === "string") : [];
-}
-
-function isMxc(value: unknown): value is string {
-    return typeof value === "string" && value.startsWith("mxc://");
-}
-
 function readCopiedFrom(meta: ImagePackMeta): ParsedImagePack["copiedFrom"] {
     const source = meta[PACK_SOURCE_FIELD];
     if (!isRecord(source) || typeof source.room_id !== "string" || typeof source.state_key !== "string") {
         return undefined;
     }
-    const snapshot = source[PACK_SNAPSHOT_FIELD];
+    const snapshot = mxcUrl(source[PACK_SNAPSHOT_FIELD]);
     return {
         roomId: source.room_id,
         stateKey: source.state_key,
-        ...(source.via !== undefined && { via: serverList(source.via) }),
-        ...(isMxc(snapshot) && { snapshot }),
+        ...(source.via !== undefined && { via: stringList(source.via) }),
+        ...(snapshot !== undefined && { snapshot }),
     };
 }
 
 function readSnapshot(meta: ImagePackMeta): ParsedImagePack["snapshot"] {
     const snapshot = meta[PACK_SNAPSHOT_FIELD];
-    if (!isRecord(snapshot) || !isMxc(snapshot.url)) return undefined;
-    return { url: snapshot.url, via: serverList(snapshot.via) };
+    if (!isRecord(snapshot)) return undefined;
+    const url = mxcUrl(snapshot.url);
+    return url === undefined ? undefined : { url, via: stringList(snapshot.via) };
 }
 
 function compareImages(a: PackImage, b: PackImage): number {
@@ -153,8 +137,8 @@ export function parseImagePackContent(content: unknown): ParsedImagePack | null 
 
     return {
         displayName: stringOrUndefined(meta.display_name),
-        avatarUrl: mxcOrUndefined(meta.avatar_url),
-        usage: usageList(meta.usage),
+        avatarUrl: mxcUrl(meta.avatar_url),
+        usage: stringList(meta.usage),
         attribution: stringOrUndefined(meta.attribution),
         copiedFrom: readCopiedFrom(meta),
         snapshot: readSnapshot(meta),
@@ -195,4 +179,12 @@ export function pickPackCopy(stable?: MatrixEvent | null, unstable?: MatrixEvent
     if (!stable) return unstable ?? undefined;
     if (!unstable) return stable;
     return unstable.getTs() > stable.getTs() ? unstable : stable;
+}
+
+/** The copy of a room's pack to read, from the room's current state. */
+export function currentPackEvent(room: Room, stateKey: string): MatrixEvent | undefined {
+    return pickPackCopy(
+        room.currentState.getStateEvents(ImagePackEventType.Stable, stateKey),
+        room.currentState.getStateEvents(ImagePackEventType.Unstable, stateKey),
+    );
 }

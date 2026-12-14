@@ -5,12 +5,12 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX, type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
-import classNames from "classnames";
+import React, { type JSX } from "react";
 import { HistoryIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import { _t } from "../../../core/i18n/i18n";
 import { TrendingIcon } from "../../core/icons/TrendingIcon";
+import { PickerTabStrip, type PickerTab } from "../../core/PickerTabStrip";
 import styles from "./GifPickerView.module.css";
 
 /**
@@ -34,77 +34,31 @@ interface GifStripProps {
     controlsId?: string;
 }
 
-const TAB_KEYS: Record<string, (index: number, count: number) => number> = {
-    ArrowLeft: (index, count) => (index - 1 + count) % count,
-    ArrowRight: (index, count) => (index + 1) % count,
-    Home: () => 0,
-    End: (_index, count) => count - 1,
-};
+function pickerTab({ id, kind, label, emoji }: GifPickerTab): PickerTab {
+    if (kind === "emoji") {
+        const icon = (
+            <span aria-hidden className={styles.tabEmoji}>
+                {emoji}
+            </span>
+        );
+        return { id, label, icon, showTitle: false };
+    }
+    const Icon = kind === "saved" ? HistoryIcon : TrendingIcon;
+    return { id, label, icon: <Icon aria-hidden />, glyph: true };
+}
 
 /**
  * The strip at the top of the GIFs tab, as in Telegram: the user's GIFs (a clock), Trending, then emoji, scrolling
- * sideways when they don't fit. Each is its own list; the selected one is marked with the sticker strip's line, and
- * arrow keys, Home and End move between them.
+ * sideways when they don't fit. Each is its own list.
  */
 export function GifStrip({ tabs, selectedTab, onTabSelected, controlsId }: Readonly<GifStripProps>): JSX.Element {
-    const tabRefs = useRef(new Map<string, HTMLButtonElement>());
-    // Only one tab takes the focus from Tab and the drawer's focus lock: the selected one, else the first
-    const focusableTab = tabs.some((tab) => tab.id === selectedTab) ? selectedTab : tabs[0]?.id;
-
-    useEffect(() => {
-        tabRefs.current.get(selectedTab)?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    }, [selectedTab]);
-
-    const onKeyDown = (event: KeyboardEvent): void => {
-        const move = TAB_KEYS[event.key];
-        if (!move || tabs.length === 0) return;
-        event.preventDefault();
-        event.stopPropagation();
-        const index = tabs.findIndex((tab) => tab.id === focusableTab);
-        const next = tabs[move(Math.max(index, 0), tabs.length)];
-        onTabSelected(next.id);
-        tabRefs.current.get(next.id)?.focus();
-    };
-
     return (
-        <nav className={styles.strip} role="tablist" aria-label={_t("telement|gifs|lists")} onKeyDown={onKeyDown}>
-            {tabs.map((tab) => {
-                let icon: ReactNode;
-                if (tab.kind === "saved") icon = <HistoryIcon aria-hidden className={styles.tabGlyph} />;
-                else if (tab.kind === "trending") icon = <TrendingIcon aria-hidden className={styles.tabGlyph} />;
-                else {
-                    icon = (
-                        <span aria-hidden className={styles.tabEmoji}>
-                            {tab.emoji}
-                        </span>
-                    );
-                }
-                return (
-                    <button
-                        key={tab.id}
-                        ref={(element) => {
-                            if (element) tabRefs.current.set(tab.id, element);
-                            else tabRefs.current.delete(tab.id);
-                        }}
-                        type="button"
-                        role="tab"
-                        className={classNames(styles.tab, {
-                            [styles.tabSelected]: tab.id === selectedTab,
-                            [styles.tabWithGlyph]: tab.kind !== "emoji",
-                        })}
-                        title={tab.kind === "emoji" ? undefined : tab.label}
-                        aria-label={tab.label}
-                        aria-selected={tab.id === selectedTab}
-                        aria-controls={controlsId}
-                        tabIndex={tab.id === focusableTab ? 0 : -1}
-                        // The drawer's focus lock focuses this, leaving the search field at rest
-                        data-autofocus={tab.id === focusableTab || undefined}
-                        onClick={() => onTabSelected(tab.id)}
-                    >
-                        {icon}
-                    </button>
-                );
-            })}
-        </nav>
+        <PickerTabStrip
+            tabs={tabs.map(pickerTab)}
+            selectedTab={selectedTab}
+            onTabSelected={onTabSelected}
+            controlsId={controlsId}
+            ariaLabel={_t("telement|gifs|lists")}
+        />
     );
 }

@@ -16,24 +16,22 @@ import {
 
 import { _t } from "../../../languageHandler";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
-import SettingsStore from "../../../settings/SettingsStore";
-import dis from "../../../dispatcher/dispatcher";
-import { Action } from "../../../dispatcher/actions";
-import { type ViewRoomPayload } from "../../../dispatcher/payloads/ViewRoomPayload";
-import { type ViewUserPayload } from "../../../dispatcher/payloads/ViewUserPayload";
-import { formatFullDate } from "../../../DateUtils";
-import { mediaFromMxc } from "../../../customisations/Media";
 import { MediaEventHelper } from "../../../utils/MediaEventHelper";
 import { presentableTextForFile } from "../../../utils/FileUtils";
 import { RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks";
 import { documentMediaForEvent, documentMediaForFile } from "../../../utils/documentViewer";
 import { type DocumentFile, type DocumentMedia } from "../../../@types/document-viewer";
 import { type DocumentViewerControls } from "../../../telement/media/DocumentViewerControls";
-import { checkMediaSavingAllowed, saveAs, saveMediaAs } from "../../../telement/media/saveMediaAs";
+import {
+    checkCanSave,
+    getLightboxSender,
+    showMessageInRoom,
+    showSenderProfile,
+} from "../../../telement/media/lightboxMessage";
+import { saveAs, saveMediaAs } from "../../../telement/media/saveMediaAs";
 import { isHighContrast } from "../../../telement/media/isHighContrast";
 
-const AVATAR_SIZE = 64;
-
+/** Props for {@link DocumentLightboxViewModel}. */
 export interface DocumentLightboxViewModelProps {
     /**
      * The message whose file to show. Takes precedence over `file`.
@@ -44,11 +42,6 @@ export interface DocumentLightboxViewModelProps {
      */
     file?: DocumentFile;
     /**
-     * Creates the link to the message that the date opens and the message menu shares. One is made for the message's
-     * room without it.
-     */
-    permalinkCreator?: RoomPermalinkCreator;
-    /**
      * Closes the viewer.
      */
     onFinished: () => void;
@@ -58,8 +51,8 @@ export interface DocumentLightboxViewModelProps {
  * View model of the full-window document viewer ({@link DocumentLightboxView}): the picture viewer's top bar for a
  * document, which the document viewer under it, such as {@link PdfViewer}, fills in with its controls.
  *
- * The page field follows the document as it scrolls, except while it holds a page the user typed: Enter goes to that
- * page, leaving the field goes there if it differs from the current one, and Escape abandons it.
+ * The page field follows the document as it scrolls, except while it holds a page the user typed: Enter or leaving the
+ * field goes to that page, and Escape abandons it.
  */
 export class DocumentLightboxViewModel
     extends BaseViewModel<DocumentLightboxViewSnapshot, DocumentLightboxViewModelProps>
@@ -79,7 +72,7 @@ export class DocumentLightboxViewModel
     private optionsButtonRect?: DOMRect;
 
     public constructor(props: DocumentLightboxViewModelProps) {
-        const permalinkCreator = props.permalinkCreator ?? DocumentLightboxViewModel.createPermalinkCreator(props);
+        const permalinkCreator = DocumentLightboxViewModel.createPermalinkCreator(props);
         super(props, DocumentLightboxViewModel.computeInitialSnapshot(props, permalinkCreator));
         this.permalinkCreator = permalinkCreator;
 
@@ -130,25 +123,9 @@ export class DocumentLightboxViewModel
             };
         }
 
-        const sender = mxEvent.sender;
-        const senderId = mxEvent.getSender() ?? "";
-        const avatarMxc = sender?.getMxcAvatarUrl();
-        const eventId = mxEvent.getId();
-
         return {
             ...common,
-            senderName: sender?.name ?? senderId,
-            senderId,
-            canViewSender: !!sender,
-            senderAvatarUrl: avatarMxc
-                ? (mediaFromMxc(avatarMxc).getThumbnailOfSourceHttp(AVATAR_SIZE, AVATAR_SIZE, "crop") ?? undefined)
-                : undefined,
-            dateLabel: formatFullDate(
-                new Date(mxEvent.getTs()),
-                SettingsStore.getValue("showTwelveHourTimestamps"),
-                false,
-            ),
-            dateHref: (eventId && permalinkCreator?.forEvent(eventId)) || "#",
+            ...getLightboxSender(mxEvent, permalinkCreator),
             title: presentableTextForFile(mxEvent.getContent<MediaEventContent>(), _t("document_viewer|title"), true),
             canSave: MediaEventHelper.isEligible(mxEvent),
             hasOptions: true,
@@ -156,11 +133,11 @@ export class DocumentLightboxViewModel
     }
 
     private async checkSaving(): Promise<void> {
-        const check = this.props.mxEvent && checkMediaSavingAllowed(this.props.mxEvent);
+        const check = this.props.mxEvent && checkCanSave(this.props.mxEvent);
         if (!check) return;
         this.snapshot.merge({ canSave: false });
-        const allowed = await check;
-        if (!this.isDisposed) this.snapshot.merge({ canSave: allowed && !!this.mediaEventHelper });
+        const canSave = await check;
+        if (!this.isDisposed) this.snapshot.merge({ canSave });
     }
 
     /**
@@ -212,21 +189,14 @@ export class DocumentLightboxViewModel
     };
 
     public onSenderClick = (): void => {
-        const member = this.props.mxEvent?.sender;
-        if (!member) return;
-        dis.dispatch<ViewUserPayload>({ action: Action.ViewUser, member });
-        this.props.onFinished();
+        if (this.props.mxEvent && showSenderProfile(this.props.mxEvent)) this.props.onFinished();
     };
 
     public onDateClick = (event: MouseEvent<HTMLAnchorElement>): void => {
         // The link can still be opened in a new tab or copied, but a plain click shows the message in Telement.
         event.preventDefault();
-        dis.dispatch<ViewRoomPayload>({
-            action: Action.ViewRoom,
-            event_id: this.props.mxEvent?.getId(),
-            highlighted: true,
-            room_id: this.props.mxEvent?.getRoomId(),
-        });
+        // Only a message's viewer shows the date.
+        if (this.props.mxEvent) showMessageInRoom(this.props.mxEvent);
         this.props.onFinished();
     };
 

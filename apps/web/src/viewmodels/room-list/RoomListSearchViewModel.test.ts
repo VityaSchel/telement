@@ -11,7 +11,7 @@ import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import { stubClient, TestSDKContext, tearDownAfterTest } from "test-utils";
 
 import { RoomListSearchViewModel } from "./RoomListSearchViewModel";
-import { ChatListSearchViewModel } from "./ChatListSearchViewModel";
+import { ChatListSearchViewModel } from "../telement/room-list/ChatListSearchViewModel";
 import { MetaSpace } from "../../stores/spaces";
 import { shouldShowComponent } from "../../customisations/helpers/UIComponents";
 import defaultDispatcher from "../../dispatcher/dispatcher";
@@ -189,7 +189,7 @@ describe("RoomListSearchViewModel", () => {
             expect(fireSpy).toHaveBeenCalledWith(Action.OpenDialPad);
         });
 
-        it("should fire ViewRoomDirectory action and track interaction when onExploreClick is called", () => {
+        it("should fire ViewRoomDirectory action when onExploreClick is called", () => {
             const fireSpy = vi.spyOn(defaultDispatcher, "fire");
             const vm = new RoomListSearchViewModel({
                 activeSpace: MetaSpace.Home,
@@ -198,8 +198,7 @@ describe("RoomListSearchViewModel", () => {
             });
             tearDownAfterTest(vm);
 
-            const mockEvent = {} as React.MouseEvent<HTMLButtonElement>;
-            vm.onExploreClick(mockEvent);
+            vm.onExploreClick();
 
             expect(fireSpy).toHaveBeenCalledWith(Action.ViewRoomDirectory);
         });

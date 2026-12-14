@@ -6,9 +6,9 @@ Please see LICENSE files in the repository root for full details.
 */
 
 /*
- * Builds telement-media, the native helper that compresses media, for the targets Telement Desktop is released for, into
- * native/bin/<os>-<arch>, where packaging takes it from. Windows and Linux builds are cross-compiled with
- * cargo-zigbuild, which needs zig.
+ * Builds telement-media, the native helper (media compression, the Telegram import and update signature checks), for
+ * the targets Telement Desktop is released for, into native/bin/<os>-<arch>, where packaging takes it from. Windows and
+ * Linux builds are cross-compiled with cargo-zigbuild, which needs zig.
  * Usage: node native.ts [mac-arm64] [mac-x64] [win-x64] [linux-x64]   (all of them without arguments)
  */
 
@@ -16,7 +16,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { helperFileName } from "../src/telement/mediaHelper.ts";
+import { helperFileName, NATIVE_BIN_DIR } from "../src/telement/mediaHelper.ts";
 
 interface Target {
     triple: string;
@@ -35,12 +35,6 @@ export const TARGETS: Record<string, Target> = {
 
 const desktopDir = path.join(import.meta.dirname, "..");
 const CRATE_DIR = path.join(desktopDir, "native", "telement-media");
-const BIN_DIR = path.join(desktopDir, "native", "bin");
-
-/** Where a target's build of the helper goes for packaging. */
-function builtHelperPath(folder: string): string {
-    return path.join(BIN_DIR, folder, helperFileName(TARGETS[folder].platform));
-}
 
 function build(folder: string): void {
     const { triple, platform, cargo } = TARGETS[folder];
@@ -53,9 +47,10 @@ function build(folder: string): void {
         env: { ...process.env, MACOSX_DEPLOYMENT_TARGET: "12.0" },
     });
     const built = path.join(CRATE_DIR, "target", triple, "release", helperFileName(platform));
-    fs.mkdirSync(path.dirname(builtHelperPath(folder)), { recursive: true });
-    fs.copyFileSync(built, builtHelperPath(folder));
-    fs.chmodSync(builtHelperPath(folder), 0o755);
+    const destination = path.join(NATIVE_BIN_DIR, folder, helperFileName(platform));
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.copyFileSync(built, destination);
+    fs.chmodSync(destination, 0o755);
 }
 
 // Whether this is run, rather than imported

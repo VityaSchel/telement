@@ -167,8 +167,8 @@
 /*
  * Pressed and while its menu is open, the "…" button is tinted with the accent and its dots take the accent, as the
  * header's buttons mark their open menus. The menu opens as the mouse button goes down, and from then on the pointer no
- * longer hovers the button it presses. The row's class outranks Compound's pressed gray where its stylesheet comes later,
- * as in unit tests.
+ * longer hovers the button it presses. The row's class outranks Compound's pressed gray where its stylesheet comes
+ * later, as in unit tests.
  */
 .roomListItem:not(.selected) .hoverMenu button:is(:active, [data-state="open"]) {
     background-color: var(--cpd-color-bg-badge-accent);
@@ -259,7 +259,7 @@
 .roomListItem.keyboardActive,
 /* When the context menu is opened */
 .roomListItem[data-state="open"],
-/* When the options and notifications menu are opened */
+/* While the more options menu is open */
 .roomListItem:has(.hoverMenu > button[data-state="open"]) {
     .container {
         background-color: var(--plate-color);
@@ -315,7 +315,7 @@
         color: var(--tl-color-on-selection);
     }
 
-    :is(.roomName, .sender, .typing, .draftLabel, .lastMessageState) {
+    :is(.roomName, .sender, .typing, .lastMessageState) {
         color: inherit;
     }
 
@@ -367,8 +367,8 @@
 /*
  * The room menus (more options, right-click and the notifications submenu) have the size of the message menu
  * (_IconizedContextMenu.pcss): 16px icons and regular body text in 32px items, with what they hold 12px from their
- * sides and the label 10px after the icon. The items are inset by the menu padding, and the menu's corner radius is an item highlight's radius plus that
- * padding, so the corners are concentric.
+ * sides and the label 10px after the icon. The items are inset by the menu padding, and the menu's corner radius is an
+ * item highlight's radius plus that padding, so the corners are concentric.
  */
 [role="menu"]:has(> [role="none"] > .menuContent) {
     border-radius: var(--tl-radius-menu);

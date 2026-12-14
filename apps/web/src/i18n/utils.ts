@@ -11,7 +11,7 @@ async function getAllLanguagesFromJson(): Promise<string[]> {
     return Object.keys(await getLangsJson());
 }
 
-type Language = {
+export type Language = {
     value: string;
     label: string; // translated
     labelInTargetLanguage: string; // translated
@@ -30,6 +30,16 @@ export function getLanguageWithLabels(langKey: string): Language {
 export async function getAllLanguagesWithLabels(): Promise<Language[]> {
     const languages = await getAllLanguagesFromJson();
     return languages.map(getLanguageWithLabels);
+}
+
+/** Every language with its labels, sorted by its own name, or English alone when the list can't be loaded. */
+export async function getSortedLanguagesWithLabels(): Promise<Language[]> {
+    try {
+        const languages = await getAllLanguagesWithLabels();
+        return languages.sort((a, b) => a.labelInTargetLanguage.localeCompare(b.labelInTargetLanguage));
+    } catch {
+        return [{ value: "en", label: "English", labelInTargetLanguage: "English" }];
+    }
 }
 
 /**

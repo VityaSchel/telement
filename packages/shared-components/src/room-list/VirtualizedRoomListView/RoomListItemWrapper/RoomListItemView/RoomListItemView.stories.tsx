@@ -370,17 +370,7 @@ export const Muted: Story = {
 
 export const MutedWithNotification: Story = {
     args: {
-        notification: {
-            hasAnyNotificationOrActivity: true,
-            isUnsentMessage: false,
-            invited: false,
-            isMention: false,
-            isActivityNotification: false,
-            isNotification: true,
-            hasUnreadCount: true,
-            count: 3,
-            muted: true,
-        },
+        notification: { ...WithNotification.args!.notification!, muted: true },
         roomNotifState: RoomNotifState.Mute,
     },
 };
@@ -400,38 +390,11 @@ export const Pinned: Story = {
 };
 
 export const PinnedWithNotification: Story = {
-    args: {
-        isFavourite: true,
-        notification: {
-            hasAnyNotificationOrActivity: true,
-            isUnsentMessage: false,
-            invited: false,
-            isMention: false,
-            isActivityNotification: false,
-            isNotification: true,
-            hasUnreadCount: true,
-            count: 3,
-            muted: false,
-        },
-    },
+    args: { ...WithNotification.args, isFavourite: true },
 };
 
 export const PinnedAndMuted: Story = {
-    args: {
-        isFavourite: true,
-        notification: {
-            hasAnyNotificationOrActivity: false,
-            isUnsentMessage: false,
-            invited: false,
-            isMention: false,
-            isActivityNotification: false,
-            isNotification: false,
-            hasUnreadCount: false,
-            count: 0,
-            muted: true,
-        },
-        roomNotifState: RoomNotifState.Mute,
-    },
+    args: { ...Muted.args, isFavourite: true },
 };
 
 export const WithUserStatus: Story = {

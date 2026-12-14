@@ -13,8 +13,7 @@ import { copyPlainTextToClipboard } from "@element-hq/element-web-shared-utils";
 
 import Modal from "../../../Modal";
 import { TimelineRenderingType } from "../../../contexts/RoomContext";
-import NonUrgentToastStore from "../../../stores/NonUrgentToastStore";
-import { ImagePackStore, type ImagePack, type StickerEntry } from "../../../telement/stickers";
+import { ImagePackStore, type ImagePack } from "../../../telement/stickers/ImagePackStore";
 import { ImagePackRoomType } from "../../../telement/stickers/imagePackRoom";
 import {
     type ImagePackContent,
@@ -24,7 +23,7 @@ import {
 } from "../../../telement/stickers/imagePackEvents";
 import { loadPackSnapshot, type PackSnapshot, PackSnapshotError } from "../../../telement/stickers/packSnapshot";
 import { PackTooLargeError } from "../../../telement/stickers/ImagePackWriter";
-import { FAVORITE_STICKERS_EVENT_TYPE } from "../../../telement/stickers/stickerCollections";
+import { FAVORITE_STICKERS_EVENT_TYPE, type StickerEntry } from "../../../telement/stickers/stickerCollections";
 import { sendSticker } from "../../../telement/stickers/sendSticker";
 import {
     addStickerPack,
@@ -34,10 +33,12 @@ import {
     stopSharingPack,
 } from "../../../telement/stickers/stickerPackActions";
 import { openPackEditor } from "../../../telement/stickers/openPackEditor";
+import { showShortToast } from "../../../telement/toast/showShortToast";
 import {
     makeRoom,
     ME,
     packEvent,
+    persistAccountData,
     setAccountData,
     setUpStickerTestClient,
     type StickerTestClient,
@@ -51,6 +52,7 @@ import {
 
 vi.mock("../../../telement/stickers/sendSticker", () => ({ sendSticker: vi.fn(() => Promise.resolve({})) }));
 vi.mock("../../../telement/stickers/openPackEditor", () => ({ openPackEditor: vi.fn() }));
+vi.mock("../../../telement/toast/showShortToast");
 vi.mock("../../../telement/stickers/stickerPackActions", () => ({
     addStickerPack: vi.fn(() => Promise.resolve({ roomId: "!mine:example.org", stateKey: "copy" })),
     removeStickerPack: vi.fn(() => Promise.resolve()),
@@ -99,20 +101,12 @@ describe("StickerPackSheetViewModel", () => {
         return vm;
     };
 
-    const toasts = (): string[] =>
-        vi.mocked(NonUrgentToastStore.instance.addToast).mock.calls.map(([toast]) => {
-            // The toast is a function component rendering its text
-            const renderToast = toast as unknown as () => { props: { children: string } };
-            return renderToast().props.children;
-        });
+    const toasts = (): string[] => vi.mocked(showShortToast).mock.calls.map(([text]) => text);
 
     beforeEach(() => {
         test = setUpStickerTestClient();
-        vi.mocked(test.client.setAccountData).mockImplementation(async (type, content) => {
-            setAccountData(test, type, content);
-            return {};
-        });
-        vi.spyOn(NonUrgentToastStore.instance, "addToast");
+        persistAccountData(test);
+        vi.mocked(showShortToast).mockClear();
         hikes = makeRoom(test, HIKES, {
             name: "Weekend hikes",
             state: [
@@ -233,7 +227,7 @@ describe("StickerPackSheetViewModel", () => {
         createVm({ pack: packIn(MINE, "moods") });
 
         vm.deletePack();
-        await Promise.resolve();
+        await new Promise((resolve) => setTimeout(resolve));
 
         expect(removeStickerPack).not.toHaveBeenCalled();
     });
@@ -249,7 +243,7 @@ describe("StickerPackSheetViewModel", () => {
         vm.runAction();
 
         await vi.waitFor(() => expect(moveLegacyPack).toHaveBeenCalled());
-        expect(moveLegacyPack).toHaveBeenCalledWith(test.client, expect.anything(), "My stickers");
+        expect(moveLegacyPack).toHaveBeenCalledWith(test.client, expect.anything());
     });
 
     it("follows the pack as it changes: added elsewhere, it offers Remove", () => {
@@ -439,7 +433,7 @@ describe("StickerPackSheetViewModel", () => {
             createVm({ pack: packIn(MINE, "moods") });
 
             vm.sharePack();
-            await Promise.resolve();
+            await new Promise((resolve) => setTimeout(resolve));
 
             expect(sharePack).not.toHaveBeenCalled();
         });

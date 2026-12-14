@@ -6,12 +6,8 @@ Please see LICENSE files in the repository root for full details.
 */
 
 /*
- * A setting search opened (revealSetting.ts): its row flashes a tint of the accent for two seconds, as the message a
- * jump lands on does, reaching 4px from its card's sides and at least a row tall, rounded like a row. Under the row's
- * content, over its card. The gray hover fill wouldn't do: in light themes it is the color of the pane around the cards,
- * so a group's card would vanish rather than flash. The tint is 1.4:1 or more against the cards and 1.25:1 or more
- * against the pane in every theme; text on it is a step or two deeper, so that it stays 4.5:1. With reduced motion the
- * fill shows for the two seconds without flashing.
+ * A found setting's row flashes the accent tint for two seconds (revealSetting.ts), as a jumped-to message does. The
+ * gray hover fill would match the pane in light themes. Text on it takes deeper colors to keep 4.5:1.
  */
 .mx_SettingsSearch_found {
     position: relative;
@@ -24,9 +20,9 @@ Please see LICENSE files in the repository root for full details.
     &::before {
         content: "";
         position: absolute;
-        inset-block: calc(-1 * var(--mx-settings-found-block, 0px));
-        inset-inline-start: calc(-1 * var(--mx-settings-found-start, 0px));
-        inset-inline-end: calc(-1 * var(--mx-settings-found-end, 0px));
+        inset-block: min(0px, calc((100% - var(--tl-control-size) - var(--cpd-space-2x)) / 2));
+        inset-inline-start: calc(var(--tl-inset-menu) - var(--mx-settings-found-start, var(--tl-inset-menu)));
+        inset-inline-end: calc(var(--tl-inset-menu) - var(--mx-settings-found-end, var(--tl-inset-menu)));
         z-index: -1;
         border-radius: var(--tl-radius-row);
         background-color: var(--tl-accent-500);
@@ -43,6 +39,7 @@ Please see LICENSE files in the repository root for full details.
         .mx_SettingsSection_content,
         .mx_SettingsSection_subSections
     ).mx_SettingsSearch_found::before {
+    inset-block: 0;
     border-radius: inherit;
 }
 

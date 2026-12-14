@@ -90,22 +90,9 @@ interface IProps {
     creatorUserId: string;
     waitForIframeLoad: boolean;
     showMenubar?: boolean;
-    // Optional onEditClickHandler (overrides default behaviour)
-    onEditClick?: () => void;
-    // Optional onDeleteClickHandler (overrides default behaviour)
-    onDeleteClick?: () => void;
-    // Optionally hide the tile title
-    showTitle?: boolean;
-    // Optionally handle minimise button pointer events (default false)
-    handleMinimisePointerEvents?: boolean;
-    // Optionally hide the popout widget icon
-    showPopout?: boolean;
-    // Is this an instance of a user widget
-    userWidget: boolean;
     // sets the pointer-events property on the iframe
     pointerEvents?: CSSProperties["pointerEvents"];
     widgetPageTitle?: string;
-    showLayoutButtons?: boolean;
     // Handle to manually notify the PersistedElement that it needs to move
     movePersistedElement?: RefObject<(() => void) | null>;
     // An element to render after the iframe as an overlay
@@ -138,13 +125,8 @@ export default class AppTile extends React.Component<IProps, IState> {
     public static defaultProps: Partial<IProps> = {
         waitForIframeLoad: true,
         showMenubar: true,
-        showTitle: true,
-        showPopout: true,
-        handleMinimisePointerEvents: false,
-        userWidget: false,
         miniMode: false,
         threadId: null,
-        showLayoutButtons: true,
     };
 
     private readonly widget: ElementWidget;
@@ -168,7 +150,7 @@ export default class AppTile extends React.Component<IProps, IState> {
         this.messaging = WidgetMessagingStore.instance.getMessaging(this.widget, props.room?.roomId);
         if (this.messaging === undefined) {
             try {
-                this.messaging = new WidgetMessaging(this.widget, props);
+                this.messaging = new WidgetMessaging(this.widget, { ...props, userWidget: false });
                 WidgetMessagingStore.instance.storeMessaging(this.widget, props.room?.roomId, this.messaging);
             } catch (e) {
                 logger.error("Failed to construct widget", e);
@@ -460,7 +442,7 @@ export default class AppTile extends React.Component<IProps, IState> {
 
         try {
             WidgetMessagingStore.instance.stopMessaging(this.widget, this.props.room?.roomId);
-            this.messaging = new WidgetMessaging(this.widget, newProps);
+            this.messaging = new WidgetMessaging(this.widget, { ...newProps, userWidget: false });
             WidgetMessagingStore.instance.storeMessaging(this.widget, this.props.room?.roomId, this.messaging);
             this.setupMessagingListeners();
             this.startWidget();
@@ -776,33 +758,31 @@ export default class AppTile extends React.Component<IProps, IState> {
                     </>
                 );
 
-                if (!this.props.userWidget) {
-                    // All room widgets can theoretically be allowed to remain on screen, so we
-                    // wrap them all in a PersistedElement from the get-go. If we wait, the iframe
-                    // will be re-mounted later, which means the widget has to start over, which is
-                    // bad.
+                // All room widgets can theoretically be allowed to remain on screen, so we
+                // wrap them all in a PersistedElement from the get-go. If we wait, the iframe
+                // will be re-mounted later, which means the widget has to start over, which is
+                // bad.
 
-                    // Also wrap the PersistedElement in a div to fix the height, otherwise
-                    // AppTile's border is in the wrong place
+                // Also wrap the PersistedElement in a div to fix the height, otherwise
+                // AppTile's border is in the wrong place
 
-                    // For persisted apps in PiP we want the zIndex to be higher then for other persisted apps (100)
-                    // otherwise there are issues that the PiP view is drawn UNDER another widget (Persistent app) when dragged around.
-                    const zIndexAboveOtherPersistentElements = 101;
+                // For persisted apps in PiP we want the zIndex to be higher then for other persisted apps (100)
+                // otherwise there are issues that the PiP view is drawn UNDER another widget (Persistent app) when dragged around.
+                const zIndexAboveOtherPersistentElements = 101;
 
-                    appTileBody = (
-                        <div className="mx_AppTile_persistedWrapper">
-                            <PersistedElement
-                                zIndex={
-                                    this.props.miniMode ? zIndexAboveOtherPersistentElements : DEFAULT_PERSISTED_Z_INDEX
-                                }
-                                persistKey={this.persistKey}
-                                moveRef={this.props.movePersistedElement}
-                            >
-                                {appTileBody}
-                            </PersistedElement>
-                        </div>
-                    );
-                }
+                appTileBody = (
+                    <div className="mx_AppTile_persistedWrapper">
+                        <PersistedElement
+                            zIndex={
+                                this.props.miniMode ? zIndexAboveOtherPersistentElements : DEFAULT_PERSISTED_Z_INDEX
+                            }
+                            persistKey={this.persistKey}
+                            moveRef={this.props.movePersistedElement}
+                        >
+                            {appTileBody}
+                        </PersistedElement>
+                    </div>
+                );
             }
         }
 
@@ -816,52 +796,41 @@ export default class AppTile extends React.Component<IProps, IState> {
         }
         appTileClasses = classNames(appTileClasses);
 
-        const layoutButtons: ReactNode[] = [];
-        if (this.props.showLayoutButtons) {
-            const isMaximised =
-                this.props.room &&
-                this.context.widgetLayoutStore.isInContainer(this.props.room, this.props.app, "center");
-
-            layoutButtons.push(
-                <AccessibleButton
-                    key="toggleMaximised"
-                    className="mx_AppTileMenuBar_widgets_button"
-                    title={isMaximised ? _t("widget|unmaximise") : _t("action|maximise")}
-                    onClick={this.onToggleMaximisedClick}
-                >
-                    {isMaximised ? (
-                        <CollapseIcon className="mx_Icon mx_Icon_12" />
-                    ) : (
-                        <ExpandIcon className="mx_Icon mx_Icon_12" />
-                    )}
-                </AccessibleButton>,
-            );
-
-            layoutButtons.push(
-                <AccessibleButton
-                    key="minimise"
-                    className="mx_AppTileMenuBar_widgets_button"
-                    title={_t("action|minimise")}
-                    onClick={this.onMinimiseClicked}
-                >
-                    <MinusIcon className="mx_Icon mx_Icon_16" />
-                </AccessibleButton>,
-            );
-        }
+        const isMaximised =
+            this.props.room && this.context.widgetLayoutStore.isInContainer(this.props.room, this.props.app, "center");
+        const layoutButtons: ReactNode[] = [
+            <AccessibleButton
+                key="toggleMaximised"
+                className="mx_AppTileMenuBar_widgets_button"
+                title={isMaximised ? _t("widget|unmaximise") : _t("action|maximise")}
+                onClick={this.onToggleMaximisedClick}
+            >
+                {isMaximised ? (
+                    <CollapseIcon className="mx_Icon mx_Icon_12" />
+                ) : (
+                    <ExpandIcon className="mx_Icon mx_Icon_12" />
+                )}
+            </AccessibleButton>,
+            <AccessibleButton
+                key="minimise"
+                className="mx_AppTileMenuBar_widgets_button"
+                title={_t("action|minimise")}
+                onClick={this.onMinimiseClicked}
+            >
+                <MinusIcon className="mx_Icon mx_Icon_16" />
+            </AccessibleButton>,
+        ];
 
         return (
             <div className={appTileClasses} id={this.props.app.id}>
                 {this.props.showMenubar && (
                     <div className="mx_AppTileMenuBar">
-                        <span
-                            className="mx_AppTileMenuBar_title"
-                            style={{ pointerEvents: this.props.handleMinimisePointerEvents ? "all" : "none" }}
-                        >
-                            {this.props.showTitle && this.getTileTitle()}
+                        <span className="mx_AppTileMenuBar_title" style={{ pointerEvents: "none" }}>
+                            {this.getTileTitle()}
                         </span>
                         <span className="mx_AppTileMenuBar_widgets">
                             {layoutButtons}
-                            {this.props.showPopout && !this.state.requiresClient && (
+                            {!this.state.requiresClient && (
                                 <AccessibleButton
                                     className="mx_AppTileMenuBar_widgets_button"
                                     title={_t("widget|popout")}
@@ -885,10 +854,7 @@ export default class AppTile extends React.Component<IProps, IState> {
                                     }
                                     app={this.props.app}
                                     onFinished={this.closeContextMenu}
-                                    showUnpin={!this.props.userWidget}
-                                    userWidget={this.props.userWidget}
-                                    onEditClick={this.props.onEditClick}
-                                    onDeleteClick={this.props.onDeleteClick}
+                                    showUnpin={true}
                                     menuDisplayed={this.state.menuDisplayed}
                                 />
                             </I18nContext.Provider>

@@ -15,7 +15,7 @@ import { waitFor } from "test-utils-rtl";
 import { stubClient, tearDownAfterTest } from "test-utils";
 import "vitest-canvas-mock";
 
-import { UpdateCheckStatus } from "../../BasePlatform";
+import { type GifFrame, type TelegramImportConnection, UpdateCheckStatus } from "../../BasePlatform";
 import { Action } from "../../dispatcher/actions";
 import dispatcher from "../../dispatcher/dispatcher";
 import { BreadcrumbsStore } from "../../stores/BreadcrumbsStore";
@@ -61,6 +61,12 @@ describe("ElectronPlatform", () => {
         eventType: string,
     ): [type: string, handler: (...args: any) => void] | undefined =>
         mockElectron.on.mock.calls.find(([type]) => type === eventType);
+
+    function replyToIpcCall(reply: { reply?: unknown; error?: string }): void {
+        const [, { id }] = mockElectron.send.mock.calls[0];
+        const [, onIpcReply] = getElectronEventHandlerCall("ipcReply")!;
+        onIpcReply({}, { id, ...reply });
+    }
 
     it("logs before quitting", () => {
         tearDownAfterTest(new ElectronPlatform());
@@ -361,12 +367,6 @@ describe("ElectronPlatform", () => {
             vi.mocked(logger.warn).mockRestore();
         });
 
-        function replyToIpcCall(reply: { reply?: unknown; error?: string }): void {
-            const [, { id }] = mockElectron.send.mock.calls[0];
-            const [, onIpcReply] = getElectronEventHandlerCall("ipcReply")!;
-            onIpcReply({}, { id, ...reply });
-        }
-
         it("gets whether the system allows the camera over ipc", async () => {
             const platform = tearDownAfterTest(new ElectronPlatform());
             mockElectron.send.mockClear();
@@ -452,6 +452,85 @@ describe("ElectronPlatform", () => {
 
             await expect(promise).resolves.toBeNull();
             expect(logger.warn).toHaveBeenCalled();
+        });
+    });
+
+    describe("GIF making and Telegram import", () => {
+        /** Waits for the IPC call `name`, replies to it and returns its arguments. */
+        async function answerIpcCall(name: string, reply: { reply?: unknown; error?: string }): Promise<unknown[]> {
+            await vi.waitFor(() => expect(mockElectron.send.mock.calls[0]?.[1]).toMatchObject({ name }));
+            const [, { args }] = mockElectron.send.mock.calls[0];
+            replyToIpcCall(reply);
+            mockElectron.send.mockClear();
+            return args;
+        }
+
+        async function* frames(): AsyncGenerator<GifFrame> {
+            yield { rgba: new Uint8Array(4), duration: 0.1 };
+            yield { rgba: new Uint8Array(4), duration: 0.2 };
+        }
+
+        it("makes a GIF in the desktop app's media helper, sending it the frames", async () => {
+            const platform = tearDownAfterTest(new ElectronPlatform());
+            mockElectron.send.mockClear();
+            const promise = platform.makeGifFromFrames(1, 1, frames());
+
+            expect(await answerIpcCall("beginGifFrames", { reply: "session" })).toEqual([1, 1]);
+            const [session, part] = await answerIpcCall("appendGifFrames", { reply: true });
+            expect(session).toEqual("session");
+            // Each frame is its duration's 8 bytes and its pixels
+            expect(part).toHaveLength(2 * (8 + 4));
+            const gif = { data: new Uint8Array([1]), mimetype: "image/gif", width: 1, height: 1 };
+            expect(await answerIpcCall("finishGifFrames", { reply: gif })).toEqual(["session"]);
+
+            await expect(promise).resolves.toEqual(gif);
+            expect(mockElectron.send).not.toHaveBeenCalled();
+        });
+
+        it("cancels the GIF when the media helper doesn't take the frames", async () => {
+            const platform = tearDownAfterTest(new ElectronPlatform());
+            mockElectron.send.mockClear();
+            const promise = platform.makeGifFromFrames(1, 1, frames());
+
+            await answerIpcCall("beginGifFrames", { reply: "session" });
+            await answerIpcCall("appendGifFrames", { reply: false });
+            expect(await answerIpcCall("cancelGifFrames", { reply: true })).toEqual(["session"]);
+
+            await expect(promise).resolves.toBeNull();
+        });
+
+        it("hands the desktop app's Telegram events to the import until it ends", async () => {
+            const platform = tearDownAfterTest(new ElectronPlatform());
+            mockElectron.send.mockClear();
+            const [, onTelegramEvent] = getElectronEventHandlerCall("telegramEvent")!;
+            const onEvent = vi.fn();
+            const promise = platform.startTelegramImport(onEvent);
+
+            await answerIpcCall("telegramStart", { reply: "available" });
+            const connection = (await promise) as TelegramImportConnection;
+            onTelegramEvent({}, { event: "library" });
+            expect(onEvent).toHaveBeenCalledWith({ event: "library" });
+
+            const ended = connection.end();
+            await answerIpcCall("telegramEnd", { reply: true });
+            await ended;
+            onTelegramEvent({}, { event: "set" });
+
+            expect(onEvent).toHaveBeenCalledTimes(1);
+        });
+
+        it("hands no Telegram events over when the desktop app can't import", async () => {
+            const platform = tearDownAfterTest(new ElectronPlatform());
+            mockElectron.send.mockClear();
+            const [, onTelegramEvent] = getElectronEventHandlerCall("telegramEvent")!;
+            const onEvent = vi.fn();
+            const promise = platform.startTelegramImport(onEvent);
+
+            await answerIpcCall("telegramStart", { reply: "notConfigured" });
+            await expect(promise).resolves.toEqual("notConfigured");
+            onTelegramEvent({}, { event: "library" });
+
+            expect(onEvent).not.toHaveBeenCalled();
         });
     });
 

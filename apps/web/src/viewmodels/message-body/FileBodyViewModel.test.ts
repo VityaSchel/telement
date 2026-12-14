@@ -52,20 +52,8 @@ describe("FileBodyViewModel", () => {
             },
         });
 
-    const mkMediaEventHelper = ({
-        encrypted,
-        blob = new Blob(["content"], { type: "text/plain" }),
-        fileName = "file.txt",
-    }: {
-        encrypted: boolean;
-        blob?: Blob;
-        fileName?: string;
-    }): MediaEventHelper =>
-        ({
-            media: { isEncrypted: encrypted },
-            sourceBlob: { value: Promise.resolve(blob) },
-            fileName,
-        }) as unknown as MediaEventHelper;
+    const mkMediaEventHelper = ({ encrypted }: { encrypted: boolean }): MediaEventHelper =>
+        ({ media: { isEncrypted: encrypted } }) as unknown as MediaEventHelper;
 
     const createVm = (overrides: Partial<ConstructorParameters<typeof FileBodyViewModel>[0]> = {}): FileBodyViewModel =>
         new FileBodyViewModel({
@@ -84,7 +72,6 @@ describe("FileBodyViewModel", () => {
 
         expect(vm.getSnapshot()).toEqual({
             state: FileBodyViewState.UNENCRYPTED,
-            showInfo: true,
             infoLabel: "alt",
             infoTooltip: "alt",
             infoIcon: FileBodyViewInfoIcon.ATTACHMENT,
@@ -103,7 +90,6 @@ describe("FileBodyViewModel", () => {
 
         expect(vm.getSnapshot()).toMatchObject({
             state: FileBodyViewState.ENCRYPTED,
-            showInfo: true,
             infoLabel: "my-file.pdf",
         });
     });
@@ -117,7 +103,6 @@ describe("FileBodyViewModel", () => {
 
         expect(vm.getSnapshot()).toMatchObject({
             state: FileBodyViewState.UNENCRYPTED,
-            showInfo: true,
             infoLabel: "alt",
             infoIcon: expectedIcon,
         });
@@ -131,7 +116,6 @@ describe("FileBodyViewModel", () => {
 
         expect(vm.getSnapshot()).toMatchObject({
             state: FileBodyViewState.EXPORT,
-            showInfo: true,
             infoLabel: "alt",
             infoHref: "https://server/export-file",
         });
@@ -141,7 +125,7 @@ describe("FileBodyViewModel", () => {
         "asks where to save the file on info click, as the message menu's Save as… does (encrypted: %s)",
         async (encrypted) => {
             const mxEvent = mkMediaEvent({});
-            const mediaEventHelper = mkMediaEventHelper({ encrypted, fileName: "placeholder.txt" });
+            const mediaEventHelper = mkMediaEventHelper({ encrypted });
             const vm = createVm({ mxEvent, mediaEventHelper });
 
             await vm.onInfoClick();
@@ -162,7 +146,6 @@ describe("FileBodyViewModel", () => {
 
         expect(vm.getSnapshot()).toMatchObject({
             state: FileBodyViewState.INVALID,
-            showInfo: true,
             infoLabel: "alt",
             infoIcon: FileBodyViewInfoIcon.ATTACHMENT,
         });
@@ -176,7 +159,7 @@ describe("FileBodyViewModel", () => {
         expect(vm.getSnapshot()).toMatchObject({ state: FileBodyViewState.UNENCRYPTED, infoLabel: "new.txt" });
     });
 
-    it("keeps the encrypted state when the media helper is unknown", () => {
+    it("treats the file as unencrypted when the media helper is unknown", () => {
         const vm = createVm({
             mediaEventHelper: undefined,
             mxEvent: mkMediaEvent({ file: { url: "mxc://server/file" } }),

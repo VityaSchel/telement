@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import { RightPanelPhases } from "../../stores/right-panel/RightPanelStorePhases";
 
-/** Where the room header's buttons say which element they open and close (`aria-controls`). */
+/** The right panel's element id, which the buttons that open and close it name in `aria-controls`. */
 export const RIGHT_PANEL_ID = "mx_RightPanel";
 
 /**

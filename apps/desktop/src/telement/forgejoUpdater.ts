@@ -14,6 +14,8 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
+import { updateFileName } from "./updateFeed.js";
+
 /**
  * Whether the app runs from where its installer put it, next to the uninstaller, rather than from the portable zip,
  * which an update by installer would turn into a second, installed copy.
@@ -80,14 +82,6 @@ export function parseRelease(value: unknown): LatestRelease | null {
     };
 }
 
-/** The release file that updates an app on this platform and architecture, or null where updates come otherwise. */
-export function updateFileName(version: string, platform: string, arch: string): string | null {
-    if (platform === "darwin" && arch === "arm64") return `telement-v${version}-macos-arm64.zip`;
-    if (platform === "darwin" && arch === "x64") return `telement-v${version}-macos-x86_64.zip`;
-    if (platform === "win32" && arch === "x64") return `telement-v${version}-windows-x86_64-setup.exe`;
-    return null;
-}
-
 /** Checks a downloaded file against its signature, resolving with the signature's trusted comment or rejecting. */
 export type VerifyFile = (file: string, signature: string, name: string) => Promise<string>;
 
@@ -108,6 +102,7 @@ export function helperVerifier(helper: string, publicKey: string): VerifyFile {
         });
 }
 
+/** What ForgejoUpdater needs from the app; `fetch` and `spawnInstaller` are for tests. */
 export interface ForgejoUpdaterOptions {
     /** The running app's version. */
     currentVersion: string;
@@ -138,7 +133,6 @@ export class ForgejoUpdater extends EventEmitter implements Electron.AutoUpdater
     private checking = false;
     /** The version downloaded and verified, ready to install. */
     private ready?: { version: string; file: string };
-    private server?: http.Server;
     private readonly fetch: typeof fetch;
 
     public constructor(private readonly options: ForgejoUpdaterOptions) {
@@ -175,7 +169,6 @@ export class ForgejoUpdater extends EventEmitter implements Electron.AutoUpdater
             "--force-run",
         ]);
         installer.unref();
-        this.emit("before-quit-for-update");
         this.options.quit();
     }
 
@@ -230,7 +223,6 @@ export class ForgejoUpdater extends EventEmitter implements Electron.AutoUpdater
     private async handToSquirrel(release: LatestRelease, zip: string): Promise<void> {
         const squirrel = this.options.squirrel;
         if (!squirrel) throw new Error("Squirrel.Mac isn't available");
-        this.server?.close();
         const server = http.createServer((request, response) => {
             const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
             if (request.url === "/feed.json") {
@@ -255,7 +247,6 @@ export class ForgejoUpdater extends EventEmitter implements Electron.AutoUpdater
                 response.writeHead(404).end();
             }
         });
-        this.server = server;
         await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
         try {
             await new Promise<void>((resolve, reject) => {
@@ -277,7 +268,6 @@ export class ForgejoUpdater extends EventEmitter implements Electron.AutoUpdater
             });
         } finally {
             server.close();
-            this.server = undefined;
         }
     }
 }

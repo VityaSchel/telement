@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import React, { type JSX, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import classNames from "classnames";
 import { Menu } from "@vector-im/compound-web";
 import ChevronDownIcon from "@vector-im/compound-design-tokens/assets/web/icons/chevron-down";
@@ -95,12 +95,9 @@ export interface ValueRowViewProps {
 }
 
 /**
- * A setting with a value, as Telegram for macOS draws one: its label at the start and its value at the end in
- * secondary text, followed by a chevron. The whole row opens the shared menu of the choices, the chosen one checked at
- * the item's end; a menu of more than 20 options starts with a search pill that filters them. A row sits on a settings
- * card's content edge like a menu row: its hover fill reaches 4px from the card's sides, and rows one under another
- * follow each other without gaps (see {@link ValueRowList}). A card puts a row at its top or bottom 4px from its edge
- * there too, which `data-settings-row` tells it.
+ * A setting with a value, as Telegram for macOS draws one: the label at the start, the value and a chevron at the end.
+ * The row opens a menu of the choices with the chosen one checked; a long menu starts with a search pill. Stack rows in
+ * a {@link SettingsRowList}.
  *
  * @example
  * ```tsx
@@ -174,7 +171,7 @@ export function ValueRowView({ vm, className }: Readonly<ValueRowViewProps>): JS
             onOpenChange={setOpen}
             title={label}
             showTitle={false}
-            // Under the value it changes, ending with the row
+            // Aligned with the value at the row's end
             align="end"
             trigger={
                 <button type="button" className={classNames(rowClassName, rowStyles.interactive)} data-settings-row="">
@@ -203,8 +200,7 @@ function CustomValueField({ vm, label, value }: { vm: ValueRowViewModel; label: 
     // Set when Escape left the field, so that losing focus then doesn't apply what it held
     const cancelled = useRef(false);
 
-    // The menu that offered the custom item gives focus back to the row it opened from as it closes, after this field
-    // has replaced it, so the field takes focus once the menu is gone
+    // Radix returns focus to the replaced trigger as the menu closes, so focus the field after it
     useEffect(() => {
         const timer = setTimeout(() => inputRef.current?.focus());
         return () => clearTimeout(timer);
@@ -236,25 +232,5 @@ function CustomValueField({ vm, label, value }: { vm: ValueRowViewModel; label: 
                 if (!cancelled.current) vm.commitCustom();
             }}
         />
-    );
-}
-
-/** Props for {@link ValueRowList}. */
-export interface ValueRowListProps {
-    /** The rows, one under another without gaps. */
-    children?: ReactNode;
-    /** Extra class name for the list. */
-    className?: string;
-}
-
-/**
- * Rows of a settings card one under another, as Telegram lists them: without the gaps the card leaves between its
- * other content. A card puts the list, like a single row, 4px from its edge when it is at the card's top or bottom.
- */
-export function ValueRowList({ children, className }: Readonly<ValueRowListProps>): JSX.Element {
-    return (
-        <div className={classNames(rowStyles.list, className)} data-settings-row="">
-            {children}
-        </div>
     );
 }

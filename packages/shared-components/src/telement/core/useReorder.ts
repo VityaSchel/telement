@@ -5,7 +5,9 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { type DragEvent, type KeyboardEvent, useCallback, useState } from "react";
+import { type DragEvent, type KeyboardEvent, useState } from "react";
+
+import { clamp } from "../../core/utils/numbers";
 
 /** The drag data type of an item being moved, so that other drags, such as files, are told apart. */
 const REORDER_DATA_TYPE = "application/x-telement-reorder";
@@ -56,16 +58,14 @@ export interface ReorderItemProps {
  */
 export function useReorder({ ids, onMove, columns = 1 }: ReorderOptions): {
     getItemProps: (id: string) => ReorderItemProps;
-    /** The item being dragged, if any. */
-    draggingId?: string;
 } {
     const [draggingId, setDraggingId] = useState<string>();
     const [drop, setDrop] = useState<{ id: string; position: ReorderDropPosition }>();
 
-    const reset = useCallback((): void => {
+    const reset = (): void => {
         setDraggingId(undefined);
         setDrop(undefined);
-    }, []);
+    };
 
     const getItemProps = (id: string): ReorderItemProps => {
         const index = ids.indexOf(id);
@@ -118,7 +118,7 @@ export function useReorder({ ids, onMove, columns = 1 }: ReorderOptions): {
                 }[event.key];
                 if (!step) return;
                 event.preventDefault();
-                const to = Math.min(ids.length - 1, Math.max(0, index + step));
+                const to = clamp(index + step, 0, ids.length - 1);
                 if (to !== index) onMove(id, to);
             },
             "aria-keyshortcuts": ["Alt+ArrowUp", "Alt+ArrowDown", ...keys].join(" "),
@@ -127,5 +127,5 @@ export function useReorder({ ids, onMove, columns = 1 }: ReorderOptions): {
         };
     };
 
-    return { getItemProps, draggingId };
+    return { getItemProps };
 }

@@ -24,12 +24,6 @@ function installUpdate(): void {
     autoUpdater.quitAndInstall();
 }
 
-// Telement: the updater checks the latest release itself and hands Squirrel.Mac only a verified update, once, which
-// avoids the wedged restart that Element worked around here by reading its feed first
-async function safeCheckForUpdate(): Promise<void> {
-    autoUpdater.checkForUpdates();
-}
-
 async function pollForUpdates(): Promise<void> {
     try {
         // If we've already got a new update downloaded, then stop trying to check for new ones, as according to the doc
@@ -38,7 +32,7 @@ async function pollForUpdates(): Promise<void> {
         // As a hunch, this might also be causing https://github.com/vector-im/element-web/issues/12433
         // due to the update checks colliding with the pending install somehow
         if (!latestUpdateDownloaded) {
-            await safeCheckForUpdate();
+            autoUpdater.checkForUpdates();
         } else {
             console.log("Skipping update check as download already present");
             global.mainWindow?.webContents.send("update-downloaded", latestUpdateDownloaded);
@@ -52,24 +46,14 @@ export async function start(updateBaseUrl: string): Promise<void> {
     if (!(await available())) return;
     console.log(`Starting auto update with base URL: ${updateBaseUrl}`);
 
-    try {
-        // Telement: the Forgejo API's latest release, see telement/forgejoUpdater.ts
-        {
-            autoUpdater.setFeedURL({ url: updateBaseUrl });
-            // We check for updates ourselves rather than using 'updater' because we need to
-            // do it in the main process (and we don't really need to check every 10 minutes:
-            // every hour should be just fine for a desktop app)
-            // However, we still let the main window listen for the update events.
-            // We also wait a short time before checking for updates the first time because
-            // of squirrel on windows and it taking a small amount of time to release a
-            // lock file.
-            setTimeout(pollForUpdates, INITIAL_UPDATE_DELAY_MS);
-            setInterval(pollForUpdates, UPDATE_POLL_INTERVAL_MS);
-        }
-    } catch (err) {
-        // will fail if running in debug mode
-        console.log("Couldn't enable update checking", err);
-    }
+    // Telement: the Forgejo API's latest release, see telement/forgejoUpdater.ts
+    autoUpdater.setFeedURL({ url: updateBaseUrl });
+    // We check for updates ourselves rather than using 'updater' because we need to
+    // do it in the main process (and we don't really need to check every 10 minutes:
+    // every hour should be just fine for a desktop app)
+    // However, we still let the main window listen for the update events.
+    setTimeout(pollForUpdates, INITIAL_UPDATE_DELAY_MS);
+    setInterval(pollForUpdates, UPDATE_POLL_INTERVAL_MS);
 }
 
 /**

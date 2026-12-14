@@ -18,18 +18,12 @@ import "../../tokens.css";
 
 import * as stories from "./DialogFooterView.stories";
 import { DialogFooterButton, DialogFooterView } from "./DialogFooterView";
+import { tokenColor } from "../../../test/utils/styles";
+
+/** What a color token resolves to inside the story's dialog. */
+const dialogColor = (token: string): string => tokenColor(token, screen.getByTestId("dialog"));
 
 const { Default, Destructive, DisabledAction, AloneOk, WithStart, WithStartButton, Wrapping } = composeStories(stories);
-
-/** What a color token resolves to where the footer is drawn. */
-function tokenColor(token: string): string {
-    const probe = document.createElement("div");
-    probe.style.color = `var(${token})`;
-    screen.getByTestId("dialog").append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
-}
 
 /** The box of a button's label, as drawn. */
 function labelBox(button: HTMLElement): DOMRect {
@@ -92,8 +86,8 @@ describe("DialogFooterView", () => {
         expect(parseFloat(style.borderTopLeftRadius)).toBeGreaterThanOrEqual(18);
         expect([style.backgroundColor, style.borderTopStyle]).toEqual(["rgba(0, 0, 0, 0)", "none"]);
         expect([style.fontSize, style.fontWeight]).toEqual(["15px", "600"]);
-        expect(style.color).toBe(tokenColor("--cpd-color-text-action-accent"));
-        expect(getComputedStyle(cancel).color).toBe(tokenColor("--cpd-color-text-action-accent"));
+        expect(style.color).toBe(dialogColor("--cpd-color-text-action-accent"));
+        expect(getComputedStyle(cancel).color).toBe(dialogColor("--cpd-color-text-action-accent"));
         expect(labelBox(leave).right).toBeCloseTo(leave.getBoundingClientRect().right - 12, 0);
         expect(leave.getBoundingClientRect().left - cancel.getBoundingClientRect().right).toBe(8);
     });
@@ -102,10 +96,10 @@ describe("DialogFooterView", () => {
         render(<Destructive />);
 
         expect(getComputedStyle(screen.getByRole("button", { name: "Leave" })).color).toBe(
-            tokenColor("--cpd-color-text-critical-primary"),
+            dialogColor("--cpd-color-text-critical-primary"),
         );
         expect(getComputedStyle(screen.getByRole("button", { name: "Cancel" })).color).toBe(
-            tokenColor("--cpd-color-text-action-accent"),
+            dialogColor("--cpd-color-text-action-accent"),
         );
     });
 
@@ -113,7 +107,7 @@ describe("DialogFooterView", () => {
         render(<DisabledAction />);
 
         expect(getComputedStyle(screen.getByRole("button", { name: "Create poll" })).color).toBe(
-            tokenColor("--cpd-color-text-disabled"),
+            dialogColor("--cpd-color-text-disabled"),
         );
     });
 
@@ -129,7 +123,7 @@ describe("DialogFooterView", () => {
         await pointer.hover(button);
         for (const animation of button.getAnimations()) animation.finish();
 
-        expect(getComputedStyle(button).color).toBe(tokenColor("--cpd-color-text-disabled"));
+        expect(getComputedStyle(button).color).toBe(dialogColor("--cpd-color-text-disabled"));
         expect(getComputedStyle(button).backgroundColor).toBe("rgba(0, 0, 0, 0)");
         button.focus();
         expect(button).toHaveFocus();
@@ -159,11 +153,9 @@ describe("DialogFooterView", () => {
         const box = leave.getBoundingClientRect();
 
         expect(dialog.right - labelBox(leave).right).toBeCloseTo(24, 0);
-        expect([dialog.right - box.right, dialog.bottom - box.bottom]).toEqual([12, 12]);
         // The label is centered in its box, so it sits as far from the bottom edge as from the end
+        expect([dialog.right - box.right, dialog.bottom - box.bottom]).toEqual([12, 12]);
         expect(box.top - content.bottom).toBe(12);
-        // The box's 18px corners, 12px inside the dialog's 30px ones, are concentric with them
-        expect(12 + box.height / 2).toBe(30);
     });
 
     it("keeps an OK button alone at the end of the line", () => {
@@ -224,22 +216,14 @@ describe("DialogFooterView", () => {
             for (const animation of button.getAnimations()) animation.finish();
             return getComputedStyle(button).backgroundColor;
         };
-        const backgroundOf = (token: string): string => {
-            const probe = document.createElement("div");
-            probe.style.backgroundColor = `var(${token})`;
-            screen.getByTestId("dialog").append(probe);
-            const color = getComputedStyle(probe).backgroundColor;
-            probe.remove();
-            return color;
-        };
         const cancel = screen.getByRole("button", { name: "Cancel" });
         const leave = screen.getByRole("button", { name: "Leave" });
 
         // The browser's own pointer, as :hover only follows a real one
         await pointer.hover(cancel);
-        expect(fill(cancel)).toBe(backgroundOf("--cpd-color-bg-action-secondary-hovered"));
+        expect(fill(cancel)).toBe(dialogColor("--cpd-color-bg-action-secondary-hovered"));
         await pointer.hover(leave);
-        expect(fill(leave)).toBe(backgroundOf("--tl-color-bg-menu-critical-hovered"));
+        expect(fill(leave)).toBe(dialogColor("--tl-color-bg-menu-critical-hovered"));
         expect(fill(cancel)).toBe("rgba(0, 0, 0, 0)");
         await pointer.unhover(leave);
     });

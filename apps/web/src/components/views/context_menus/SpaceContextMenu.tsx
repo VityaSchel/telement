@@ -170,7 +170,7 @@ const SpaceContextMenu: React.FC<IProps> = ({ space, hideHeader, onFinished, ...
             onFinished();
         };
 
-        // Its own group under a separator, titled like Compound's menus title theirs
+        // Telement: a titled group of its own, as in Compound's menus
         newRoomSection = (
             <IconizedContextMenuOptionList>
                 <div data-testid="add-to-space-header" className="mx_SpacePanel_contextMenu_separatorLabel">
@@ -227,15 +227,7 @@ const SpaceContextMenu: React.FC<IProps> = ({ space, hideHeader, onFinished, ...
         onFinished();
     };
 
-    const onExploreRoomsClick = (ev: ButtonEvent): void => {
-        openSpace(ev);
-    };
-
-    const onHomeClick = (ev: ButtonEvent): void => {
-        openSpace(ev);
-    };
-
-    // Telement: the space's own room info, in the right panel beside its home
+    // Telement: Space info
     const onInfoClick = (ev: ButtonEvent): void => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -245,13 +237,13 @@ const SpaceContextMenu: React.FC<IProps> = ({ space, hideHeader, onFinished, ...
     };
 
     return (
-        <IconizedContextMenu {...props} onFinished={onFinished} className="mx_SpacePanel_contextMenu" compact>
+        <IconizedContextMenu {...props} onFinished={onFinished} className="mx_SpacePanel_contextMenu">
             {!hideHeader && <div className="mx_SpacePanel_contextMenu_header">{space.name}</div>}
             <IconizedContextMenuOptionList first>
                 <IconizedContextMenuOption
                     icon={<HomeIcon />}
                     label={_t("space|context_menu|home")}
-                    onClick={onHomeClick}
+                    onClick={openSpace}
                 />
                 <IconizedContextMenuOption
                     icon={<InfoIcon />}
@@ -262,7 +254,7 @@ const SpaceContextMenu: React.FC<IProps> = ({ space, hideHeader, onFinished, ...
                 <IconizedContextMenuOption
                     icon={<SearchIcon />}
                     label={canAddRooms ? _t("space|context_menu|manage_and_explore") : _t("space|context_menu|explore")}
-                    onClick={onExploreRoomsClick}
+                    onClick={openSpace}
                 />
                 <IconizedContextMenuOption
                     icon={<PreferencesIcon />}

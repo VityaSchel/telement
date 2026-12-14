@@ -20,6 +20,7 @@ import {
     makeRoom,
     ME,
     packEvent,
+    persistAccountData,
     setAccountData,
     setUpStickerTestClient,
     stateEvent,
@@ -53,10 +54,7 @@ describe("sticker pack actions", () => {
     beforeEach(() => {
         test = setUpStickerTestClient();
         store = ImagePackStore.of(test.client);
-        vi.mocked(test.client.setAccountData).mockImplementation(async (type, content) => {
-            setAccountData(test, type, content);
-            return {};
-        });
+        persistAccountData(test);
         makeRoom(test, MINE, {
             type: ImagePackRoomType.Unstable,
             state: [
@@ -96,7 +94,12 @@ describe("sticker pack actions", () => {
     it("deletes a pack the user made and a copy, and deletes the copy of an added pack", async () => {
         await removeStickerPack(test.client, offered(MINE, "Moods"));
         await removeStickerPack(test.client, offered(MINE, "Trail"));
-        const original = store.findPackForSticker({ url: "mxc://example.org/trail" }, HIKES);
+        expect(sentTo()).toEqual([
+            [MINE, `${ImagePackEventType.Stable} {}`, "moods"],
+            [MINE, `${ImagePackEventType.Unstable} {}`, "moods"],
+            [MINE, `${ImagePackEventType.Stable} {}`, "trail-copy"],
+            [MINE, `${ImagePackEventType.Unstable} {}`, "trail-copy"],
+        ]);
         // The copy comes first, so look the original up by the pack it names
         const named = store.findPackForSticker(
             {
@@ -107,7 +110,6 @@ describe("sticker pack actions", () => {
             },
             HIKES,
         );
-        expect(original.kind).toBe("pack");
         if (named.kind !== "pack") throw new Error("No pack");
         vi.mocked(test.client.sendStateEvent).mockClear();
 
@@ -133,7 +135,7 @@ describe("sticker pack actions", () => {
         setAccountData(test, LEGACY_USER_PACK_EVENT_TYPE, { images: { party: { url: "mxc://example.org/party" } } });
         const setValue = vi.spyOn(SettingsStore, "setValue").mockResolvedValue();
 
-        await moveLegacyPack(test.client, store.getLegacyPack()!, "My stickers");
+        await moveLegacyPack(test.client, store.getLegacyPack()!);
 
         expect(sentTo()[0][1]).toContain(`"display_name":"My stickers"`);
         expect(setValue).toHaveBeenCalledWith("Stickers.legacyPackMoved", null, SettingLevel.ACCOUNT, true);

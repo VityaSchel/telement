@@ -11,6 +11,7 @@ import {
     EventType,
     GuestAccess,
     HistoryVisibility,
+    type ICreateRoomOpts,
     JoinRule,
     KnownMembership,
     type MatrixClient,
@@ -24,6 +25,7 @@ import type { ImageInfo } from "matrix-js-sdk/src/types";
 import { getEmojiFromUnicode } from "@matrix-org/emojibase-bindings";
 
 import { DefaultTagID } from "../../stores/room-list-v3/skip-list/tag";
+import { calculateRoomVia } from "../../utils/permalinks/Permalinks";
 import {
     IMAGE_ORDER_FIELD,
     type ImagePackContent,
@@ -39,10 +41,9 @@ import {
 } from "./imagePackEvents";
 import { type EnabledRooms, readEnabledRooms } from "./enabledPacks";
 import { findOwnPackRooms, ImagePackRoomType, isReferenceablePackRoom, isSharedPackRoom } from "./imagePackRoom";
-import { isValidShortcode, parseImagePackContent, parseImagePackEvent, pickPackCopy } from "./parseImagePack";
+import { currentPackEvent, isValidShortcode, parseImagePackContent, parseImagePackEvent } from "./parseImagePack";
 import { normalizeEmoji, withStickerEmoji } from "./stickerEmoji";
 import { type ImagePack, ImagePackSource } from "./ImagePackStore";
-import { packRoomVia } from "./packRoomVia";
 import { uploadPackSnapshot } from "./packSnapshot";
 import { moveStickerSources } from "./stickerCollections";
 
@@ -284,10 +285,8 @@ export class ImagePackWriter {
     }
 
     /**
-     * The user's pack room, created when they make or add their first pack. It is private, its encryption is left to
-     * the server (state events, which hold the packs, aren't encrypted either way), and only its creator may send
-     * anything in it. Being invite-only with one member, it can't be joined again once left, as its topic says. It has
-     * no avatar, and is low priority, so that clients that show it as a chat put it out of the way.
+     * The user's private pack room, created with the first pack they make or add; calls at the same time share one
+     * creation.
      */
     public async getOrCreatePackRoom(): Promise<Room> {
         const existing = findOwnPackRooms(this.client).find((room) => !isSharedPackRoom(room));
@@ -298,12 +297,12 @@ export class ImagePackWriter {
         return this.creatingRoom;
     }
 
-    private async createPackRoom(): Promise<Room> {
-        const { room_id: roomId } = await this.client.createRoom({
+    private createPackRoom(): Promise<Room> {
+        // No encryption setting: packs are state events, which aren't encrypted anyway
+        return this.createOwnRoom({
             name: PACK_ROOM_NAME,
             topic: PACK_ROOM_TOPIC,
             preset: Preset.PrivateChat,
-            visibility: Visibility.Private,
             creation_content: { type: ImagePackRoomType.Unstable },
             initial_state: [
                 { type: EventType.RoomGuestAccess, state_key: "", content: { guest_access: GuestAccess.Forbidden } },
@@ -313,6 +312,31 @@ export class ImagePackWriter {
                     content: { history_visibility: HistoryVisibility.Joined },
                 },
             ],
+        });
+    }
+
+    private createSharedPackRoom(pack: ImagePack): Promise<Room> {
+        const avatarUrl = pack.content.pack?.avatar_url;
+        return this.createOwnRoom({
+            name: pack.name,
+            topic: SHARED_PACK_ROOM_TOPIC,
+            // Public to join, guests forbidden, but not listed in the server's room directory
+            preset: Preset.PublicChat,
+            creation_content: { type: ImagePackRoomType.Unstable, [SHARED_PACK_ROOM_FIELD]: true },
+            initial_state: avatarUrl
+                ? [{ type: EventType.RoomAvatar, state_key: "", content: { url: avatarUrl } }]
+                : [],
+        });
+    }
+
+    /**
+     * Creates a pack room, unlisted and low priority, where only the user may send anything, and waits for it to come
+     * down the sync.
+     */
+    private async createOwnRoom(options: ICreateRoomOpts): Promise<Room> {
+        const { room_id: roomId } = await this.client.createRoom({
+            ...options,
+            visibility: Visibility.Private,
             // No messages, as in spaces (MSC4476). The creator's own level is the server's to set, as room version 12
             // doesn't let creators be listed.
             power_level_content_override: { events_default: 100, state_default: 100, invite: 100 },
@@ -320,27 +344,7 @@ export class ImagePackWriter {
         // Only other clients show the room, and the packs work without the tag, so a failure is no reason to stop
         this.client
             .setRoomTag(roomId, DefaultTagID.LowPriority, {})
-            .catch((e) => logger.warn("Failed to make the sticker pack room low priority", e));
-        return waitForRoom(this.client, roomId);
-    }
-
-    private async createSharedPackRoom(pack: ImagePack): Promise<Room> {
-        const avatarUrl = pack.content.pack?.avatar_url;
-        const { room_id: roomId } = await this.client.createRoom({
-            name: pack.name,
-            topic: SHARED_PACK_ROOM_TOPIC,
-            // Public to join, guests forbidden, but not listed in the server's room directory
-            preset: Preset.PublicChat,
-            visibility: Visibility.Private,
-            creation_content: { type: ImagePackRoomType.Unstable, [SHARED_PACK_ROOM_FIELD]: true },
-            initial_state: avatarUrl
-                ? [{ type: EventType.RoomAvatar, state_key: "", content: { url: avatarUrl } }]
-                : [],
-            power_level_content_override: { events_default: 100, state_default: 100, invite: 100 },
-        });
-        this.client
-            .setRoomTag(roomId, DefaultTagID.LowPriority, {})
-            .catch((e) => logger.warn("Failed to make a shared sticker pack's room low priority", e));
+            .catch((e) => logger.warn("Failed to make a sticker pack room low priority", e));
         return waitForRoom(this.client, roomId);
     }
 
@@ -412,7 +416,7 @@ export class ImagePackWriter {
         if (!room || !isSharedPackRoom(room) || content.images === undefined) return content;
         const meta = omit(content.pack, PACK_SNAPSHOT_FIELD);
         if (!shared) return { ...content, pack: meta };
-        const via = packRoomVia(room);
+        const via = calculateRoomVia(room);
         if (via.length === 0) via.push(this.client.getDomain()!);
         const url = await uploadPackSnapshot(this.client, { roomId: room.roomId, stateKey, via, content });
         return { ...content, pack: { ...meta, [PACK_SNAPSHOT_FIELD]: { url, via } } };
@@ -428,7 +432,7 @@ export class ImagePackWriter {
         }
         const room = pack.roomId === undefined ? null : this.client.getRoom(pack.roomId);
         if (room?.getMyMembership() !== KnownMembership.Join || !isReferenceablePackRoom(room)) return {};
-        return { via: packRoomVia(room), ...(pack.snapshot && { [PACK_SNAPSHOT_FIELD]: pack.snapshot.url }) };
+        return { via: calculateRoomVia(room), ...(pack.snapshot && { [PACK_SNAPSHOT_FIELD]: pack.snapshot.url }) };
     }
 
     /**
@@ -534,12 +538,7 @@ export class ImagePackWriter {
         options?: PackWriteOptions,
     ): Promise<PackWriteResult> {
         const room = this.client.getRoom(roomId);
-        const event =
-            room &&
-            pickPackCopy(
-                room.currentState.getStateEvents(ImagePackEventType.Stable, stateKey),
-                room.currentState.getStateEvents(ImagePackEventType.Unstable, stateKey),
-            );
+        const event = room && currentPackEvent(room, stateKey);
         const current = (event && parseImagePackEvent(event)?.content) ?? { images: {} };
         return this.writePack(roomId, stateKey, numberImages(edit(structuredClone(current))), options);
     }
@@ -559,34 +558,6 @@ export class ImagePackWriter {
         );
         await this.enablePack(roomId, stateKey);
         return result;
-    }
-
-    /**
-     * Adds stickers at the end of a pack.
-     */
-    public addStickers(roomId: string, stateKey: string, stickers: NewSticker[]): Promise<PackWriteResult> {
-        return this.updatePack(roomId, stateKey, (content) => withNewStickers(content, stickers));
-    }
-
-    /**
-     * Removes stickers from a pack by shortcode.
-     */
-    public removeStickers(roomId: string, stateKey: string, shortcodes: string[]): Promise<PackWriteResult> {
-        return this.updatePack(roomId, stateKey, (content) => {
-            const images = { ...content.images };
-            for (const shortcode of shortcodes) delete images[shortcode];
-            return { ...content, images };
-        });
-    }
-
-    /**
-     * Renames a pack, keeping the rest of its `pack` part.
-     */
-    public renamePack(roomId: string, stateKey: string, name: string): Promise<PackWriteResult> {
-        return this.updatePack(roomId, stateKey, (content) => ({
-            ...content,
-            pack: { ...content.pack, display_name: name },
-        }));
     }
 
     /**

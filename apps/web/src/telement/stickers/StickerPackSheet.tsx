@@ -60,25 +60,27 @@ export function StickerPackSheet({ vm, onFinished }: Readonly<StickerPackSheetPr
 export function openStickerPackSheet(props: Omit<StickerPackSheetViewModelProps, "onFinished">): void {
     let close = (): void => {};
     const vm = new StickerPackSheetViewModel({ ...props, onFinished: () => close() });
-    const dialog = Modal.createDialog(StickerPackSheet, { vm }, "mx_TelementStickerPackSheet");
+    const dialog = Modal.createDialog(StickerPackSheet, { vm }, "mx_StickerPackSheet");
     close = dialog.close;
     void dialog.finished.then(() => vm.dispose());
 }
 
 /**
- * Opens the preview of the pack a sticker in a chat came from, or the sticker alone when its pack can't be read.
- * Stickers clicked in it go to the chat the sticker is in: the thread it was sent in, if any, as a reply to the message
- * that chat's composer is replying to, as the Stickers tab sends them.
+ * What the preview of a sticker in a chat shows, or nothing for a sticker without an image: the pack it came from, or
+ * the sticker alone when its pack can't be read. Stickers clicked in it go to the chat the sticker is in: the thread it
+ * was sent in, if any, as a reply to the message that chat's composer is replying to, as the Stickers tab sends them.
  */
-export function openStickerSheetForEvent(client: MatrixClient, event: MatrixEvent): void {
+export function stickerSheetForEvent(
+    client: MatrixClient,
+    event: MatrixEvent,
+): Pick<StickerPackSheetViewModelProps, "target" | "sendTo"> | undefined {
     const content = event.getContent();
     const sticker = stickerEntryFromContent(content);
     const room = client.getRoom(event.getRoomId());
-    if (!sticker) return;
+    if (!sticker) return undefined;
     const relation = event.getRelation();
     const threadId = relation?.rel_type === THREAD_RELATION_TYPE.name ? relation.event_id : undefined;
-    openStickerPackSheet({
-        client,
+    return {
         target: {
             sticker,
             lookup: ImagePackStore.of(client).findPackForSticker(content, room?.roomId),
@@ -92,7 +94,15 @@ export function openStickerSheetForEvent(client: MatrixClient, event: MatrixEven
                   context: threadId ? TimelineRenderingType.Thread : TimelineRenderingType.Room,
               }
             : undefined,
-    });
+    };
+}
+
+/**
+ * Opens the preview of a sticker in a chat, as {@link stickerSheetForEvent} describes it.
+ */
+export function openStickerSheetForEvent(client: MatrixClient, event: MatrixEvent): void {
+    const sheet = stickerSheetForEvent(client, event);
+    if (sheet) openStickerPackSheet({ client, ...sheet });
 }
 
 /**

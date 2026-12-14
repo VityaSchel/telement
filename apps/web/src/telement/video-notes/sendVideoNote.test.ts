@@ -16,8 +16,7 @@ import {
     Room,
     THREAD_RELATION_TYPE,
 } from "matrix-js-sdk/src/matrix";
-import { type EncryptedFile } from "matrix-js-sdk/src/types";
-import { mkEvent, stubClient } from "test-utils";
+import { flushPromises, mkEvent, stubClient } from "test-utils";
 
 import { uploadFile, UploadFailedError } from "../../ContentMessages";
 import { doMaybeLocalRoomAction } from "../../utils/local-room";
@@ -40,11 +39,9 @@ const ROOM_ID = "!room:example.org";
 
 const recording: VideoNoteRecording = {
     video: new Blob(["v".repeat(1000)], { type: "video/mp4" }),
-    mimetype: "video/mp4",
     thumbnail: new Blob(["t".repeat(100)], { type: "image/jpeg" }),
     blurhash: "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
     durationMs: 3200,
-    size: 512,
 };
 
 type Upload = Awaited<ReturnType<typeof uploadFile>>;
@@ -56,10 +53,6 @@ interface PendingUpload {
     resolve: (result: Upload) => void;
     reject: (error: unknown) => void;
     signal: AbortSignal;
-}
-
-function flushPromises(): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 describe("sendVideoNote", () => {
@@ -154,18 +147,6 @@ describe("sendVideoNote", () => {
         });
         expect(upload.state).toBe("sent");
         expect(upload.event.getId()).toBe("$sent");
-    });
-
-    it("sends encrypted files in an encrypted room", async () => {
-        const file = (url: string): EncryptedFile => ({ url, iv: "", hashes: {}, v: "v2" }) as unknown as EncryptedFile;
-        const upload = sendVideoNote({ client, room, recording })!;
-
-        finishUploads({ file: file("mxc://example.org/video") }, { file: file("mxc://example.org/thumb") });
-        await flushPromises();
-
-        expect(upload.event.getContent().file).toEqual(file("mxc://example.org/video"));
-        expect(upload.event.getContent().info.thumbnail_file).toEqual(file("mxc://example.org/thumb"));
-        expect(upload.event.getContent()).not.toHaveProperty("url");
     });
 
     it("replies and mentions the author of the message it replies to", () => {

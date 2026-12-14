@@ -21,7 +21,7 @@ import { SettingsSection } from "../../shared/SettingsSection";
 import { SettingsSubsection } from "../../shared/SettingsSubsection";
 import SdkConfig from "../../../../../SdkConfig";
 
-export const onMetaSpaceChangeFactory = (metaSpace: MetaSpace) => async (e: ChangeEvent<HTMLInputElement>) => {
+const onMetaSpaceChangeFactory = (metaSpace: MetaSpace) => async (e: ChangeEvent<HTMLInputElement>) => {
     const currentValue = SettingsStore.getValue("Spaces.enabledMetaSpaces");
     await SettingsStore.setValue("Spaces.enabledMetaSpaces", null, SettingLevel.ACCOUNT, {
         ...currentValue,

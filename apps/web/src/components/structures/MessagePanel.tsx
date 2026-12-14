@@ -54,7 +54,7 @@ import { _t } from "../../languageHandler";
 import { getLateEventInfo } from "./grouper/LateEventGrouper";
 import { findLastSuccessfulWeSent } from "../../viewmodels/room/timeline/event-tile/EventTileReceiptState";
 import { getReadReceiptsByShownEvent, getReadReceiptsForEvent, type ShownReadReceipt } from "../../utils/read-receipts";
-import { getSeenByOwnEvents } from "../../viewmodels/room/timeline/event-tile/EventTileSeenBy";
+import { getSeenByOwnEvents } from "../../telement/timeline/seenBy";
 import { DateSeparatorWrapper } from "./DateSeparatorWrapper";
 
 const CONTINUATION_MAX_INTERVAL = 5 * 60 * 1000; // 5 minutes
@@ -313,7 +313,8 @@ export default class MessagePanel extends React.Component<IProps, IState> {
     }
 
     /**
-     * Telement: whether the read marker's line is drawn, as it isn't after the last message, however visible the marker.
+     * Telement: whether the read marker's line is drawn (it isn't after the last message), as only a drawn line
+     * leaves a ghost.
      */
     public getSnapshotBeforeUpdate(): boolean {
         return !!this.readMarkerNode?.childElementCount;
@@ -674,7 +675,7 @@ export default class MessagePanel extends React.Component<IProps, IState> {
             this.seenByEvent = getSeenByOwnEvents(
                 shownEvents.map((event) => ({ eventId: event.getId()!, isOwn: event.getSender() === userId })),
                 this.readReceiptsByEvent,
-                this.getReadReceiptsAfter(shownEvents.at(-1)),
+                this.getReadReceiptsAfter(lastShownEvent),
             );
         }
 
@@ -947,8 +948,7 @@ export default class MessagePanel extends React.Component<IProps, IState> {
 
     private resizeObserver = new ResizeObserver(this.onHeightChanged);
 
-    // The timeline grows and shrinks with the typing notice under its last message, so that the notice, and the last
-    // message once it hides, sit just above the composer. Holding the notice's space after it hid left a gap there.
+    // The timeline follows the typing notice's height, so the last message stays just above the composer.
     private onTypingShownOrHidden = (): void => {
         this.scrollPanel.current?.checkScroll();
     };

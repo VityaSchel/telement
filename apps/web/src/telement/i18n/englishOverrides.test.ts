@@ -73,8 +73,7 @@ function findProblems(key: string, { upstream: recorded, telement }: EnglishOver
 }
 
 describe("ENGLISH_OVERRIDES", () => {
-    // An upstream merge that renames, rewords or removes a string makes its override stale
-    it("only overrides strings upstream still writes as they were when the override was written", () => {
+    it("keeps every override valid against upstream's English", () => {
         const problems = Object.entries(ENGLISH_OVERRIDES).flatMap(([key, override]) => findProblems(key, override));
         expect(problems).toEqual([]);
     });
@@ -186,7 +185,7 @@ describe("registerEnglishOverrides", () => {
         );
         // A value row is named after what it sets, so its label doesn't say to set it
         expect(_t("settings|preferences|user_timezone")).toBe("Time zone");
-        // Spelled as that row is
+        // Spelled like the Time zone row
         expect(_t("settings|preferences|publish_timezone")).toBe("Publish time zone on public profile");
     });
 

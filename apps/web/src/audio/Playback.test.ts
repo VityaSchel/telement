@@ -77,12 +77,7 @@ const mockAudioElement = () => {
 };
 
 describe("Playback", () => {
-    const mockAudioContext = {
-        decodeAudioData: vi.fn(),
-        suspend: vi.fn(),
-        resume: vi.fn(),
-        currentTime: 1337,
-    };
+    const mockAudioContext = { decodeAudioData: vi.fn(), close: vi.fn().mockResolvedValue(undefined) };
 
     const mockAudioBuffer = {
         duration: 99,
@@ -97,8 +92,8 @@ describe("Playback", () => {
         vi.spyOn(logger, "error").mockRestore();
         mockAudioBuffer.getChannelData.mockClear().mockReturnValue(mockChannelData);
         mockAudioContext.decodeAudioData.mockReset().mockResolvedValue(mockAudioBuffer);
-        mockAudioContext.resume.mockClear().mockResolvedValue(undefined);
-        mockAudioContext.suspend.mockClear().mockResolvedValue(undefined);
+        mockAudioContext.close.mockClear();
+        vi.mocked(createAudioContext).mockClear();
         vi.mocked(decodeOgg).mockClear().mockResolvedValue(new ArrayBuffer(1));
         vi.mocked(createAudioContext).mockReturnValue(mockAudioContext as unknown as AudioContext);
 
@@ -235,6 +230,7 @@ describe("Playback", () => {
             await playback.prepare();
 
             expect(mockAudioContext.decodeAudioData).toHaveBeenCalledTimes(1);
+            expect(mockAudioContext.close).toHaveBeenCalledTimes(1);
             expect(mockAudioBuffer.getChannelData).toHaveBeenCalledWith(0);
 
             // clock was updated
@@ -257,6 +253,18 @@ describe("Playback", () => {
             expect(document.createElement).toHaveBeenCalledWith("audio");
             const blob = vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob;
             expect([...new Uint8Array(await blob.arrayBuffer())]).toEqual([1, 2, 3, 4]);
+        });
+
+        it("closes its audio context when neither the clip nor its WAV decodes", async () => {
+            // stub logger to keep console clean from expected error
+            vi.spyOn(logger, "error").mockReturnValue(undefined);
+            vi.spyOn(logger, "warn").mockReturnValue(undefined);
+            mockAudioContext.decodeAudioData.mockRejectedValue(new Error("not audio"));
+            vi.mocked(decodeOgg).mockRejectedValueOnce(new Error("not ogg"));
+
+            await expect(new Playback(new ArrayBuffer(8)).prepare()).rejects.toThrow("not ogg");
+
+            expect(mockAudioContext.close).toHaveBeenCalledTimes(1);
         });
 
         it("tries to decode ogg when decodeAudioData fails, and plays the WAV it makes", async () => {
@@ -428,7 +436,7 @@ describe("Playback", () => {
             const playback = new Playback(new ArrayBuffer(8));
             await playback.prepare();
             const states: PlaybackState[] = [];
-            playback.on("update", (state) => states.push(state));
+            playback.on(UPDATE_EVENT, (state) => states.push(state));
 
             // The events of a play and a pause right after it arrive once both happened
             await playback.play();
@@ -448,6 +456,7 @@ describe("Playback", () => {
             const playback = new Playback(largeBuffer());
             await playback.prepare();
 
+            expect(createAudioContext).not.toHaveBeenCalled();
             expect(mockAudioContext.decodeAudioData).not.toHaveBeenCalled();
             expect(playback.durationSeconds).toBe(42);
         });

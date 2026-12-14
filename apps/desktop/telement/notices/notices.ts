@@ -22,17 +22,19 @@ import { type InstalledPackage, isInSameRange, type PackageReference, PackageSto
 import { MEDIA_HELPER_CRATE } from "./rustPackages.ts";
 import { type Crates, type Notice, type Override, type Overrides } from "./types.ts";
 
+/** What collectNotices reads. */
 export interface NoticesInput {
     /** Build of the web app. */
     webappDir: string;
     /** Workspace of the desktop app. */
     desktopDir: string;
-    /** Directory that the files of license texts in the overrides are relative to. */
-    textsDir: string;
+    /** Directory of the notices scripts, which the text files of the overrides and of crates.json are relative to. */
+    noticesDir: string;
     overrides: Overrides;
     crates: Crates;
 }
 
+/** What collectNotices finds. */
 export interface NoticesResult {
     notices: Notice[];
     /** Reasons why something would ship without a notice. */
@@ -63,15 +65,15 @@ function readOwnTexts({ directory }: InstalledPackage): string[] {
         .map((section) => section.replace(/^.*\n/, ""));
 }
 
-/** Leaves each version of a work once, and the works without a version only if no version of them is known. */
 /** Desktop's native helper, which Desktop's builds contain with its crates, if the checkout has it. */
-function listNativeHelpers(desktopDir: string): ShippedWork[] {
+function listMediaHelper(desktopDir: string): ShippedWork[] {
     const manifest = path.join(desktopDir, "native", MEDIA_HELPER_CRATE, "Cargo.toml");
     if (!fs.existsSync(manifest)) return [];
     const version = /^version\s*=\s*"([^"]+)"/m.exec(fs.readFileSync(manifest, "utf8"))?.[1];
     return [{ name: MEDIA_HELPER_CRATE, version, foundIn: "desktop" }];
 }
 
+/** Leaves each version of a work once, and the works without a version only if no version of them is known. */
 function mergeWorks(works: ShippedWork[]): ShippedWork[] {
     const withVersion = new Set(works.filter(({ version }) => version).map(({ name }) => name));
     const merged = new Map<string, ShippedWork>();
@@ -82,7 +84,6 @@ function mergeWorks(works: ShippedWork[]): ShippedWork[] {
     return [...merged.values()];
 }
 
-/** Collects the notices of all that Telement ships. */
 class NoticeCollector {
     private readonly problems: string[] = [];
     private readonly appliedOverrides = new Set<string>();
@@ -107,16 +108,14 @@ class NoticeCollector {
             ...listDesktopPackages(this.input.desktopDir),
         ];
         const works = [...outer, ...this.listContents(mergeWorks(outer))];
+        const merged = mergeWorks(works);
 
-        const notices = mergeWorks(works).flatMap((work) => {
+        const notices = merged.flatMap((work) => {
             const notice = this.findNotice(work);
             return notice ? { ...notice, within: this.describeContainers(work, works) } : [];
         });
         return {
-            notices: [
-                ...notices,
-                ...this.listCrates([...mergeWorks(works), ...listNativeHelpers(this.input.desktopDir)]),
-            ],
+            notices: [...notices, ...this.listCrates([...merged, ...listMediaHelper(this.input.desktopDir)])],
             problems: this.problems,
             unusedOverrides: this.listOverrides().filter((override) => !this.appliedOverrides.has(override)),
         };
@@ -142,7 +141,8 @@ class NoticeCollector {
     private listOrigins(): ShippedWork[] {
         const paths = [...this.webapp.files, ...this.webapp.modules.keys()];
         const matches = Object.entries(this.input.overrides.origins).flatMap(([pattern, name]) => {
-            const matching = paths.filter((file) => new RegExp(pattern).test(file));
+            const regex = new RegExp(pattern);
+            const matching = paths.filter((file) => regex.test(file));
             if (matching.length) this.appliedOverrides.add(`origin ${pattern}`);
             return matching.map((file) => ({ name, file }));
         });
@@ -210,14 +210,17 @@ class NoticeCollector {
         return this.store.listSimilar(reference).find((installed) => readOwnTexts(installed).length);
     }
 
-    /** Reads the texts of a package, followed by others if it has any or isn't given. */
+    /**
+     * Reads the given package's license texts, then the given files. Reads nothing if a package is given but has no
+     * texts of its own.
+     */
     private readTexts(installed: InstalledPackage | undefined, files: string[] = []): string[] {
         const ownTexts = installed ? readOwnTexts(installed) : [];
         return installed && !ownTexts.length ? [] : [...ownTexts, ...files.map((file) => this.readText(file))];
     }
 
     private readText(file: string): string {
-        return fs.readFileSync(path.join(this.input.textsDir, file), "utf8");
+        return fs.readFileSync(path.join(this.input.noticesDir, file), "utf8");
     }
 
     /** Names what contains a work, unless it has a version to tell it by or is a file of its own. */
@@ -229,13 +232,13 @@ class NoticeCollector {
     }
 
     private listCrates(works: ShippedWork[]): Notice[] {
-        const { crates, overrides, textsDir } = this.input;
+        const { crates, overrides, noticesDir } = this.input;
         const packages = works
             .filter(({ name }) => overrides.rustPackages.includes(name))
             .map(({ name, version }) => `${name}@${version}`);
         const unknown = packages.filter((key) => !crates.packages[key]);
         if (unknown.length) {
-            const command = `node ${path.join(textsDir, "crates.ts")} ${packages.join(" ")}`;
+            const command = `node ${path.join(noticesDir, "crates.ts")} ${packages.join(" ")}`;
             this.problems.push(`The crates in ${unknown.join(", ")} are unknown. Run ${command}`);
         }
 

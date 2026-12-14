@@ -91,9 +91,10 @@ describe("<SpaceCreateMenu />", () => {
         vi.spyOn(panel, "getBoundingClientRect").mockReturnValue({ top: 32, right: 68 } as DOMRect);
         const buttonBox = vi.spyOn(button, "getBoundingClientRect").mockReturnValue({ top: 200 } as DOMRect);
 
-        render(<SpaceCreateMenu anchor={{ current: button }} onFinished={vi.fn()} />, {
-            ...withClientContextRenderOptions(client),
-        });
+        render(
+            <SpaceCreateMenu anchor={{ current: button }} onFinished={vi.fn()} />,
+            withClientContextRenderOptions(client),
+        );
         const { style } = document.querySelector<HTMLElement>(".mx_SpaceCreateMenu_wrapper")!;
         const placement = (): string[] =>
             ["--space-panel-end", "--space-panel-top", "--space-panel-button-top"].map((name) =>

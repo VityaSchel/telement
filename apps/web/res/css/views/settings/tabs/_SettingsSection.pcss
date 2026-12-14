@@ -22,9 +22,8 @@ Please see LICENSE files in the repository root for full details.
         @mixin settingsGroupLabel;
     }
 
-    /* Telement: one label per group, as in Telegram. When the section's first group has a label of its own (a
-       subsection's heading or a fieldset's legend, a form around it included), the section's heading isn't drawn, so
-       that two labels don't stack; it still names the section, a group labelled by it (SettingsSection) */
+    /* Telement: one label per group: the heading hides when the first group has its own, and still labels the
+       section for assistive technologies */
     &:has(> .mx_SettingsSection_subSections > :first-child > .mx_SettingsSubsectionHeading),
     &:has(> .mx_SettingsSection_subSections > form:first-child > :first-child > .mx_SettingsSubsectionHeading),
     &:has(> .mx_SettingsSection_subSections > .mx_SettingsFieldset:first-child),
@@ -61,11 +60,8 @@ Please see LICENSE files in the repository root for full details.
     gap: var(--cpd-space-6x);
     margin: 0;
 
-    /* Telement: what a section holds outside groups of its own (subsections, fieldsets, nested sections and beta
-       cards) sits on a card too. Without such groups, as in a list of toggles, the whole content is one card, its rows
-       as far apart as a subsection's; otherwise each piece is a card of its own, such as a toggle above subsections.
-       Only as specific as a class, so that a piece drawing its card itself, such as the room's notification options,
-       can change it */
+    /* Telement: content outside groups (subsections, fieldsets, sections, beta cards) sits on a card: one for all of
+       it without groups, one per piece otherwise. :where keeps it overridable */
     &:where(:not(:empty, :has(.mx_SettingsSubsection, .mx_SettingsFieldset, .mx_SettingsSection, .mx_BetaCard))) {
         @mixin settingsGroupCard;
         gap: var(--cpd-space-4x);

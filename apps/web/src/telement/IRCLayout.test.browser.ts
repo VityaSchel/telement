@@ -31,16 +31,8 @@ import accessibleButtonStyles from "../../res/css/views/elements/_AccessibleButt
 import genericEventListSummaryStyles from "../../res/css/views/elements/_GenericEventListSummary.pcss?raw";
 import ircLayoutStyles from "../../res/css/views/rooms/_IRCLayout.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
-import { toBrowserCss } from "../test/telement/browserCss";
+import { moduleCss, toBrowserCss, unglobal } from "../test/telement/browserCss";
 import { loadInter } from "../test/telement/fonts";
-
-/** A CSS module's stylesheet with its class names prefixed by the module's name, so that two modules' `.root`s differ. */
-function moduleStyles(css: string, name: string): string {
-    return css.replace(
-        /:global\(([^)]*)\)|\.(?=[a-z_])([\w-]+)/gi,
-        (_, global, local) => global ?? `.${name}_${local}`,
-    );
-}
 
 /** A text message as TextualBody renders it, without whitespace between the tags, which its pre-wrap would show. */
 const text = (body: string): string =>
@@ -123,11 +115,11 @@ describe("IRC layout", () => {
             @layer compound-tokens { ${compoundBase} ${compoundSemantic} ${compoundLightTheme} }
             @layer shared-components {
                 ${telementTokens}
-                ${eventTileViewStyles.replace(/:global\(([^)]*)\)/g, "$1")}
-                ${moduleStyles(textualBodyStyles, "TextualBody")}
-                ${moduleStyles(imageBodyStyles, "ImageBodyView")}
-                ${moduleStyles(profileStyles, "DisambiguatedProfile")}
-                ${moduleStyles(timestampStyles, "MessageTimestampView")}
+                ${unglobal(eventTileViewStyles)}
+                ${moduleCss(textualBodyStyles, "TextualBody")}
+                ${moduleCss(imageBodyStyles, "ImageBodyView")}
+                ${moduleCss(profileStyles, "DisambiguatedProfile")}
+                ${moduleCss(timestampStyles, "MessageTimestampView")}
             }
             @layer app-web {
                 ${toBrowserCss(commonStyles, commonStyles, fontSizes, lightTheme)}

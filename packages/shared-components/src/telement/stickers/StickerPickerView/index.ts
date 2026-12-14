@@ -7,7 +7,6 @@ Please see LICENSE files in the repository root for full details.
 
 export {
     StickerPickerView,
-    STICKERS_PER_ROW,
     type StickerPickerSection,
     type StickerPickerSticker,
     type StickerPickerTab,

@@ -26,9 +26,11 @@ import {
     type PackLocation,
 } from "./ImagePackWriter";
 import type { ParsedStickerZip, ZipSticker } from "./parseStickerZip";
-import { type PreparedStickerImage, prepareStickerImage, StickerImageProblem } from "./prepareStickerImage";
+import { type PreparedStickerImage, prepareStickerImage } from "./prepareStickerImage";
+import { StickerImageError } from "./stickerImageError";
 import { stickerDisplaySize } from "./stickerSize";
 import { uploadStickerImage } from "./uploadStickerImage";
+import { animatedFlags } from "../media/animatedFlags";
 
 /** What a pack imported from Telegram names as its source in {@link PACK_IMPORT_FIELD}. */
 const TELEGRAM = "telegram";
@@ -48,7 +50,10 @@ const MAX_RETRY_DELAY_MS = 30_000;
  */
 const EXPECTED_MEDIA_ID_LENGTH = 32;
 
-/** The file size a set is split for, as its stickers' `info` will hold it: Telegram's files are 512 KB at most. */
+/**
+ * The file size a set is split for, as its stickers' `info` will hold it: seven digits, more than any sticker takes
+ * (Telegram's files are 512 KB at most).
+ */
 const EXPECTED_FILE_SIZE = 1024 * 1024;
 
 /**
@@ -154,19 +159,18 @@ function expectedSticker(url: string, sticker: ZipSticker): NewSticker {
     // more: its type is as long, its still is another upload's URL of the same length, and its flags are shorter.
     const info: ImageInfo = {
         ...display,
-        "mimetype": "image/webp",
-        "size": EXPECTED_FILE_SIZE,
-        "is_animated": false,
-        "org.matrix.msc4230.is_animated": false,
-        "thumbnail_url": url,
-        "thumbnail_info": { ...display, mimetype: "image/webp", size: EXPECTED_FILE_SIZE },
+        mimetype: "image/webp",
+        size: EXPECTED_FILE_SIZE,
+        ...animatedFlags(false),
+        thumbnail_url: url,
+        thumbnail_info: { ...display, mimetype: "image/webp", size: EXPECTED_FILE_SIZE },
     };
     return { url, info, emoji: sticker.emoji };
 }
 
 /**
  * Makes a Telegram set read from the bot's zip into the packs to review in the editor, without uploading or saving
- * anything. Its still stickers go in one pack named after the set when they fit, else in as many as they fill in
+ * anything. Its stickers go in one pack named after the set when they fit, else in as many as they fill in
  * order, each up to {@link MAX_STICKERS_PER_PACK} stickers and {@link MAX_PACK_CONTENT_BYTES} once uploaded (as
  * expected, since nothing is uploaded yet), named "Title (1)", "Title (2)" and so on. Only the first keeps the set's
  * icon and says which stickers were left out. Each names the set as its source, with the import's ID and its part, so
@@ -280,13 +284,11 @@ function delay(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /**
- * Makes an imported sticker ready and uploads it, as the editor does with a file added (`prepareStickerImage`, then
- * `uploadStickerImage`), which converts an animated one to video, but keeps it at its own size when smaller than
- * 512px, as a custom emoji set's 100px images are made, and, as an import uploads many stickers, tries a failed upload
- * once more, after the time a rate-limiting server asks for.
+ * Makes an imported sticker ready and uploads it as the editor does, without scaling it up (a custom emoji set's 100px
+ * images stay 100px), and retries a failed upload once, after the delay a rate-limiting server asks for.
  *
  * @param onPrepared - Called once the sticker is ready to upload, such as an animated one once converted.
- * @throws StickerImageProblem when its file can't become a sticker
+ * @throws StickerImageError when its file can't become a sticker
  * @throws the upload's error when it fails twice, or the signal's reason once it fires
  */
 export async function uploadImportedSticker(
@@ -307,7 +309,7 @@ export async function uploadImportedSticker(
     const upload = (): ReturnType<typeof uploadStickerImage> =>
         uploadStickerImage(client, prepared, { abortController, progressHandler });
     return upload().catch(async (e) => {
-        if (abortController.signal.aborted || e instanceof StickerImageProblem) throw e;
+        if (abortController.signal.aborted || e instanceof StickerImageError) throw e;
         logger.warn("Failed to upload an imported sticker, trying again", e);
         await delay(Math.min(safeGetRetryAfterMs(e, RETRY_DELAY_MS), MAX_RETRY_DELAY_MS), abortController.signal);
         return upload();

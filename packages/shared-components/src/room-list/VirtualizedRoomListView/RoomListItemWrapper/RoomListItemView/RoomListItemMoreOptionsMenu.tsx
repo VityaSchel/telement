@@ -109,11 +109,7 @@ export function MoreOptionContent({ vm, inContextMenu }: MoreOptionContentProps)
                     {/* Like Telegram, an action whose label says what it does rather than a checkbox */}
                     <MenuItem
                         Icon={snapshot.isFavourite ? UnpinIcon : PinIcon}
-                        label={
-                            snapshot.isFavourite
-                                ? _t("telement|room_list|more_options|unpin")
-                                : _t("telement|room_list|more_options|pin")
-                        }
+                        label={snapshot.isFavourite ? _t("action|unpin") : _t("action|pin")}
                         onSelect={vm.onToggleFavorite}
                         onClick={(evt) => evt.stopPropagation()}
                         hideChevron={true}

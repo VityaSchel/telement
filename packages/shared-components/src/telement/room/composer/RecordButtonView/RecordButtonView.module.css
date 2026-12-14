@@ -6,6 +6,12 @@ Please see LICENSE files in the repository root for full details.
 */
 
 .root {
+    /*
+     * Telegram's round button: an 80px accent disc in a 120px area over the composer's corner, its center 43px from
+     * the window's right and bottom edges, which is 18px up and left of the record button's center
+     */
+    --record-disc-shift: -18px;
+
     position: relative;
     display: inline-flex;
 }
@@ -26,14 +32,6 @@ Please see LICENSE files in the repository root for full details.
     opacity: 0;
 }
 
-/*
- * Telegram's round button: an 80px accent disc in a 120px area over the composer's corner, its centre 43px from the
- * window's right and bottom edges, which is 18px up and left of the record button's centre
- */
-.root {
-    --record-disc-shift: -18px;
-}
-
 .discArea {
     position: absolute;
     top: 50%;
@@ -51,7 +49,7 @@ Please see LICENSE files in the repository root for full details.
     border-radius: 50%;
     background-color: var(--cpd-color-bg-accent-rest);
     opacity: 0.2;
-    transform: scale(0.6667);
+    transform: scale(calc((80 + 40 * var(--level, 0)) / 120));
     transition: transform 0.1s linear;
 }
 
@@ -65,8 +63,7 @@ Please see LICENSE files in the repository root for full details.
     border: none;
     border-radius: 50%;
     background-color: var(--cpd-color-bg-accent-rest);
-    /* White in both themes, as on the accent's other solid fills */
-    color: #fff;
+    color: var(--tl-color-on-accent);
     box-shadow: 0 2px 8px rgb(0 0 0 / 16%);
     pointer-events: auto;
 }
@@ -75,13 +72,8 @@ button.disc {
     cursor: pointer;
 }
 
-button.disc:focus-visible {
-    outline: 2px solid var(--cpd-color-border-focused);
-    outline-offset: 2px;
-}
-
 /*
- * The lock capsule, its bottom 135px above the round button's centre. It is placed by its top, so that the lock, 6px
+ * The lock capsule, its bottom 135px above the round button's center. It is placed by its top, so that the lock, 6px
  * from every edge it can reach, keeps its place in the capsule while that follows the pointer and closes from below.
  */
 .lock {
@@ -95,9 +87,10 @@ button.disc:focus-visible {
     gap: var(--cpd-space-0-5x);
     box-sizing: border-box;
     width: 32px;
+    height: calc(56px - (56px - 32px) * var(--lock-progress, 0));
     padding: 5px 0 0;
     border: 1px solid var(--cpd-color-border-interactive-secondary);
-    border-radius: 16px;
+    border-radius: var(--tl-radius-control);
     overflow: hidden;
     background-color: var(--cpd-color-bg-canvas-default);
     color: var(--cpd-color-icon-accent-primary);
@@ -115,15 +108,16 @@ button.disc:focus-visible {
 
 /* Where the capsule's bottom was before it followed the pointer */
 .stop {
-    top: calc(50% + var(--record-disc-shift) - 135px - 36px);
+    top: calc(50% + var(--record-disc-shift) - 135px - var(--tl-control-size));
     justify-content: center;
-    width: 36px;
-    height: 36px;
+    width: var(--tl-control-size);
+    height: var(--tl-control-size);
     padding: 0;
     border-radius: 50%;
     cursor: pointer;
 }
 
+button.disc:focus-visible,
 .stop:focus-visible {
     outline: 2px solid var(--cpd-color-border-focused);
     outline-offset: 2px;
@@ -150,18 +144,9 @@ button.disc:focus-visible {
     from {
         scale: 0.1;
     }
-
-    to {
-        scale: 1;
-    }
 }
 
 /* Read by screen readers only */
 .announcement {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    composes: announcement from "../RecordingRowView/RecordingRowView.module.css";
 }

@@ -5,13 +5,15 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { copyFileSync, readFileSync } from "node:fs";
+import { copyFileSync } from "node:fs";
 import { type Locator, type Page } from "@playwright/test";
-import { populateLocalStorageWithCredentials, routeConfigJson } from "@element-hq/element-web-playwright-common";
+import { createNewInstance } from "@element-hq/element-web-playwright-common";
 
-import { test, expect } from "../../element-web-test";
-import { getSampleFilePath, readSampleFile } from "../../sample-files";
+import { SettingLevel } from "../../../src/settings/SettingLevel";
+import { test, expect, hideReleaseAnnouncements } from "../../element-web-test";
+import { getSampleFilePath } from "../../sample-files";
 import { getRoomList } from "../left-panel/room-list-panel/utils";
+import { pressRecordButton, sendPictureVideoNote, sendVideoNote } from "./utils";
 
 /**
  * Chromium's fake camera shows this still scene, so that screenshots don't move. It is copied to /tmp, which the
@@ -52,15 +54,6 @@ async function width(locator: Locator): Promise<number> {
     return locator.evaluate((element) => Math.round(element.getBoundingClientRect().width));
 }
 
-/** Presses the record button and keeps it down, where the pointer is still on the page when this returns. */
-async function pressRecordButton(page: Page, button: Locator): Promise<{ x: number; y: number }> {
-    const box = (await button.boundingBox())!;
-    const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    await page.mouse.move(centre.x, centre.y);
-    await page.mouse.down();
-    return centre;
-}
-
 test.describe("Video messages", () => {
     test(
         "records a note by holding the record button, which another user sees as a circle and plays",
@@ -99,10 +92,7 @@ test.describe("Video messages", () => {
             await expect(getRoomList(page).getByText("Video message")).toBeVisible();
 
             // Bob sees it as a circle and plays it, and it grows
-            const bobContext = await browser.newContext({ baseURL: new URL(page.url()).origin });
-            const bobPage = await bobContext.newPage();
-            await routeConfigJson(bobContext, homeserver.baseUrl, config);
-            await populateLocalStorageWithCredentials(bobPage, bob);
+            const bobPage = await createNewInstance(browser, bob, hideReleaseAnnouncements(config));
             await bobPage.goto(`/#/room/${roomId}`);
             // A fresh session takes a while to sync
             await expect(notes(bobPage)).toHaveCount(1, { timeout: 60_000 });
@@ -136,7 +126,7 @@ test.describe("Video messages", () => {
             await bobNote.getByRole("button", { name: "Play video message" }).click();
             await expect(bobNote.getByRole("button", { name: "Pause video message" })).toBeVisible();
             await expect.poll(() => width(bobNote)).toBe(360);
-            await bobContext.close();
+            await bobPage.context().close();
         },
     );
 
@@ -293,23 +283,7 @@ test.describe("Video messages", () => {
     test("shows a note in the pinned messages card at 150px, as pictures are there", async ({ page, app, user }) => {
         const roomId = await app.client.createRoom({ name: "Notes" });
         await app.viewRoomById(roomId);
-        const { content_uri: picture } = await app.client.uploadContent(readFileSync(getSampleFilePath("riot.png")), {
-            type: "image/png",
-        });
-        const { event_id: noteId } = await app.client.sendMessage(roomId, {
-            "msgtype": "m.video",
-            "body": "Video message.mp4",
-            "url": picture,
-            "org.interferolog.circle": true,
-            "info": {
-                mimetype: "video/mp4",
-                w: 512,
-                h: 512,
-                duration: 3000,
-                thumbnail_url: picture,
-                thumbnail_info: { mimetype: "image/png", w: 512, h: 512 },
-            },
-        });
+        const { eventId: noteId } = await sendPictureVideoNote(app.client, roomId);
         await app.client.sendStateEvent(roomId, "m.room.pinned_events", { pinned: [noteId] });
         await expect(notes(page)).toHaveCount(1);
         expect(await width(notes(page))).toBe(280);
@@ -325,21 +299,11 @@ test.describe("Video messages", () => {
     test("plays a note at the speed voice messages share, without a speed of its own", async ({ page, app, user }) => {
         const roomId = await app.client.createRoom({ name: "Notes" });
         await app.viewRoomById(roomId);
-        const file = await readSampleFile("5secvid.webm", null);
-        const upload = await app.client.uploadContent(file, { name: "Video message.webm", type: "video/webm" });
-        await app.client.sendEvent(roomId, null, "m.room.message", {
-            "msgtype": "m.video",
-            "body": "Video message.webm",
-            "url": upload.content_uri,
-            "info": { mimetype: "video/webm", w: 512, h: 512, duration: 5000, size: file.byteLength },
-            "org.interferolog.circle": true,
-        });
+        await sendVideoNote(app.client, roomId);
         const note = notes(page);
         await expect(note).toHaveCount(1);
         // As the player's speed menu sets it
-        await page.evaluate(() =>
-            window.mxSettingsStore.setValue("VoiceMessages.playbackSpeed", null, "device" as never, 1.5),
-        );
+        await app.settings.setValue("VoiceMessages.playbackSpeed", null, SettingLevel.DEVICE, 1.5);
 
         await note.getByRole("button", { name: "Play video message" }).click();
         await expect(note.getByRole("button", { name: "Pause video message" })).toBeVisible();

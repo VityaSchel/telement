@@ -20,12 +20,7 @@ export type ListboxContainerProps = {
  * @returns ARIA props for a `listbox` container.
  */
 export function getContainerAccessibleProps(pattern: Pattern): ListboxContainerProps {
-    switch (pattern) {
-        case "listbox":
-            return {
-                role: "listbox",
-            };
-    }
+    return { role: "listbox" };
 }
 
 /** ARIA props for an item rendered inside a `listbox`. */
@@ -47,12 +42,5 @@ export type ListboxItemProps = {
  * @returns ARIA props for a `listbox` option.
  */
 export function getItemAccessibleProps(pattern: Pattern, index: number, listSize: number): ListboxItemProps {
-    switch (pattern) {
-        case "listbox":
-            return {
-                "role": "option",
-                "aria-posinset": index + 1,
-                "aria-setsize": listSize,
-            };
-    }
+    return { "role": "option", "aria-posinset": index + 1, "aria-setsize": listSize };
 }

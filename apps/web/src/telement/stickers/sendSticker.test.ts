@@ -23,7 +23,7 @@ import {
     makeRoom,
     ME,
     packEvent,
-    setAccountData,
+    persistAccountData,
     setUpStickerTestClient,
     stateEvent,
     type StickerTestClient,
@@ -49,10 +49,7 @@ describe("sendSticker", () => {
     beforeEach(() => {
         test = setUpStickerTestClient();
         room = makeRoom(test, ROOM);
-        vi.mocked(test.client.setAccountData).mockImplementation(async (type, content) => {
-            setAccountData(test, type, content);
-            return {};
-        });
+        persistAccountData(test);
         vi.mocked(test.client.sendEvent).mockResolvedValue({ event_id: "$sent" });
         vi.spyOn(dis, "dispatch");
         vi.spyOn(SettingsStore, "getValue");
@@ -85,7 +82,6 @@ describe("sendSticker", () => {
 
     it("puts the sticker first among the recent ones", async () => {
         await sendSticker(room, sticker);
-        await Promise.resolve();
 
         expect(test.accountData.get(RECENT_STICKERS_EVENT_TYPE)?.getContent()).toEqual({ stickers: [sticker] });
     });
@@ -228,7 +224,6 @@ describe("sendSticker", () => {
         test.rooms.set(localRoom.roomId, localRoom);
 
         const sent = sendSticker(localRoom, sticker);
-        await Promise.resolve();
 
         expect(test.client.sendEvent).not.toHaveBeenCalled();
         expect(dis.dispatch).toHaveBeenCalledWith({ action: "local_room_event", roomId: localRoom.roomId });

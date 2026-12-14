@@ -23,5 +23,5 @@ export async function playDetachedVideoNote(event: MatrixEvent): Promise<void> {
         mediaVisible: true,
     });
     await note.playFromStart();
-    if (!note.playing && !note.isDisposed) note.dispose();
+    if (!note.playing) note.dispose();
 }

@@ -5,12 +5,11 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { readFileSync } from "node:fs";
-import { type Locator, type Page } from "@playwright/test";
+import { type Locator } from "@playwright/test";
 
 import { SettingLevel } from "../../../src/settings/SettingLevel";
 import { test, expect } from "../../element-web-test";
-import { getSampleFilePath } from "../../sample-files";
+import { sendPictureVideoNote } from "../video-notes/utils";
 
 /** A fingerprint of the gradient the wallpaper shows, read from the canvas of its version for the current theme. */
 function gradientFingerprint(wallpaper: Locator): Promise<number> {
@@ -24,14 +23,20 @@ function gradientFingerprint(wallpaper: Locator): Promise<number> {
 }
 
 /** Waits for the gradient to stop moving, and returns where it settled. */
-async function settledGradient(page: Page, wallpaper: Locator): Promise<number> {
-    let previous = await gradientFingerprint(wallpaper);
-    for (;;) {
-        await page.waitForTimeout(300);
-        const current = await gradientFingerprint(wallpaper);
-        if (current === previous) return current;
-        previous = current;
-    }
+async function settledGradient(wallpaper: Locator): Promise<number> {
+    let previous: number | undefined;
+    await expect
+        .poll(
+            async () => {
+                const current = await gradientFingerprint(wallpaper);
+                const settled = current === previous;
+                previous = current;
+                return settled;
+            },
+            { intervals: [300], message: "Expected the wallpaper's gradient to settle" },
+        )
+        .toBe(true);
+    return previous!;
 }
 
 test.describe("Chat wallpapers", () => {
@@ -90,13 +95,14 @@ test.describe("Chat wallpapers", () => {
         await app.settings.setValue("ChatWallpaper.preset", null, SettingLevel.DEVICE, "blue");
         const wallpaper = page.locator(".mx_RoomView_timeline > [data-tl-wallpaper]");
         await expect(wallpaper).toBeVisible();
-        const before = await settledGradient(page, wallpaper);
+        const before = await settledGradient(wallpaper);
 
-        await app.getComposer().getByRole("textbox").fill("Hello");
-        await app.getComposer().getByRole("textbox").press("Enter");
+        const field = app.getComposerField();
+        await field.fill("Hello");
+        await field.press("Enter");
         await expect(page.locator(".mx_RoomView_timeline").getByText("Hello")).toBeVisible();
 
-        const after = await settledGradient(page, wallpaper);
+        const after = await settledGradient(wallpaper);
         expect(after).not.toBe(before);
         // It is still between messages
         await page.waitForTimeout(1000);
@@ -110,25 +116,7 @@ test.describe("Chat wallpapers", () => {
             const roomId = await app.client.createRoom({ name: "Marks" });
             await page.goto(`/#/room/${roomId}`);
             await app.settings.setValue("ChatWallpaper.preset", null, SettingLevel.DEVICE, "blue");
-            const { content_uri: picture } = await app.client.uploadContent(
-                readFileSync(getSampleFilePath("riot.png")),
-                { type: "image/png" },
-            );
-            // The note's video is the picture, which doesn't play, so its first frame stays
-            await app.client.sendMessage(roomId, {
-                "msgtype": "m.video",
-                "body": "Video message.mp4",
-                "url": picture,
-                "org.interferolog.circle": true,
-                "info": {
-                    mimetype: "video/mp4",
-                    w: 512,
-                    h: 512,
-                    duration: 3000,
-                    thumbnail_url: picture,
-                    thumbnail_info: { mimetype: "image/png", w: 512, h: 512 },
-                },
-            });
+            const { picture } = await sendPictureVideoNote(app.client, roomId);
             await app.client.sendEvent(roomId, null, "m.sticker", {
                 body: "Riot",
                 url: picture,
@@ -151,7 +139,7 @@ test.describe("Chat wallpapers", () => {
             await timeline
                 .locator(".mx_RoomView_messagePanel")
                 .evaluate((panel) => panel.scrollTo({ top: panel.scrollHeight }));
-            await settledGradient(page, timeline.locator(":scope > [data-tl-wallpaper]"));
+            await settledGradient(timeline.locator(":scope > [data-tl-wallpaper]"));
             await expect(timeline).toMatchScreenshot("wallpaper-video-note-and-sticker.png", {
                 css: ".mx_MessageTimestamp { visibility: hidden; }",
                 mask: [timeline.locator(":is(.mx_BaseAvatar, [class*='_avatar-imageless_'])")],

@@ -6,9 +6,9 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX, type ReactNode } from "react";
+import React, { type ReactNode } from "react";
 import classNames from "classnames";
-import { CheckboxInput, RadioInput } from "@vector-im/compound-web";
+import { CheckboxInput } from "@vector-im/compound-web";
 
 import ContextMenu, {
     ChevronFace,
@@ -17,14 +17,13 @@ import ContextMenu, {
     MenuItemCheckbox,
     MenuItemRadio,
 } from "../../structures/ContextMenu";
-import { _t } from "../../../languageHandler";
+import { MenuRadioMark } from "../../../telement/menus/MenuRadioMark";
 
 const noop = (): void => {};
 
 interface IProps extends IContextMenuProps {
     className?: string;
-    compact?: boolean;
-    // Telement: shown above the menu's list, outside it, such as the message menu's quick reactions
+    /** Telement: shown above the menu's list, such as the message menu's quick reactions. */
     header?: ReactNode;
 }
 
@@ -43,7 +42,6 @@ interface IOptionProps extends React.ComponentProps<typeof MenuItem> {
 
 interface ICheckboxProps extends React.ComponentProps<typeof MenuItemCheckbox> {
     icon?: ReactNode;
-    words?: boolean;
 }
 
 interface IRadioProps extends React.ComponentProps<typeof MenuItemRadio> {
@@ -54,65 +52,35 @@ export const IconizedContextMenuRadio: React.FC<IRadioProps> = ({ label, icon, a
     return (
         <MenuItemRadio
             {...props}
-            className={classNames(className, {
-                mx_IconizedContextMenu_item: true,
-                mx_IconizedContextMenu_active: active,
-            })}
+            className={classNames(className, "mx_IconizedContextMenu_item")}
             active={active}
             label={label}
         >
-            {/* Telement: Compound's radio marks the selected option, as in Compound's menus */}
-            <RadioInput
-                className="mx_IconizedContextMenu_selection"
-                aria-hidden={true}
-                tabIndex={-1}
-                checked={!!active}
-                onChange={noop}
-            />
+            <MenuRadioMark className="mx_IconizedContextMenu_selection" checked={active} />
             {icon}
             <span className="mx_IconizedContextMenu_label">{label}</span>
         </MenuItemRadio>
     );
 };
 
-export const IconizedContextMenuCheckbox: React.FC<ICheckboxProps> = ({
-    label,
-    icon,
-    active,
-    className,
-    words,
-    ...props
-}) => {
-    let marker: JSX.Element | undefined;
-    if (words) {
-        marker = (
-            <span className="mx_IconizedContextMenu_activeText">{active ? _t("common|on") : _t("common|off")}</span>
-        );
-    }
-
+export const IconizedContextMenuCheckbox: React.FC<ICheckboxProps> = ({ label, icon, active, className, ...props }) => {
     return (
         <MenuItemCheckbox
             {...props}
-            className={classNames(className, {
-                mx_IconizedContextMenu_item: true,
-                mx_IconizedContextMenu_active: active,
-            })}
+            className={classNames(className, "mx_IconizedContextMenu_item")}
             active={active}
             label={label}
         >
-            {/* Telement: Compound's checkbox marks the option, as in Compound's menus */}
-            {!words && (
-                <CheckboxInput
-                    className="mx_IconizedContextMenu_selection"
-                    aria-hidden={true}
-                    tabIndex={-1}
-                    checked={!!active}
-                    onChange={noop}
-                />
-            )}
+            {/* Telement: marks the option as Compound's menus do */}
+            <CheckboxInput
+                className="mx_IconizedContextMenu_selection"
+                aria-hidden={true}
+                tabIndex={-1}
+                checked={active}
+                onChange={noop}
+            />
             {icon}
             <span className="mx_IconizedContextMenu_label">{label}</span>
-            {marker}
         </MenuItemCheckbox>
     );
 };
@@ -166,16 +134,8 @@ export const IconizedContextMenuOptionList: React.FC<IOptionListProps> = ({
     );
 };
 
-const IconizedContextMenu: React.FC<React.PropsWithChildren<IProps>> = ({
-    className,
-    children,
-    compact,
-    header,
-    ...props
-}) => {
-    const classes = classNames("mx_IconizedContextMenu", className, {
-        mx_IconizedContextMenu_compact: compact,
-    });
+const IconizedContextMenu: React.FC<React.PropsWithChildren<IProps>> = ({ className, children, header, ...props }) => {
+    const classes = classNames("mx_IconizedContextMenu", className);
 
     return (
         <ContextMenu chevronFace={ChevronFace.None} {...props}>

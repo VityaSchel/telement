@@ -11,25 +11,12 @@ import { composeStories } from "@storybook/react-vite";
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
 import "../../../tokens.css";
 
-import { act, render, screen } from "@test-utils";
-import { BaseViewModel } from "../../../../core/viewmodel/BaseViewModel";
-import { FloatingDateView, type FloatingDateViewModel, type FloatingDateViewSnapshot } from "./FloatingDateView";
+import { render, screen } from "@test-utils";
+import { FloatingDateView, type FloatingDateViewSnapshot } from "./FloatingDateView";
 import * as stories from "./FloatingDateView.stories";
+import { TestViewModel } from "../../../../test/utils/TestViewModel";
 
 const { Visible, Hidden } = composeStories(stories);
-
-class TestFloatingDateViewModel
-    extends BaseViewModel<FloatingDateViewSnapshot, undefined>
-    implements FloatingDateViewModel
-{
-    public constructor(snapshot: FloatingDateViewSnapshot) {
-        super(undefined, snapshot);
-    }
-
-    public update(snapshot: Partial<FloatingDateViewSnapshot>): void {
-        this.snapshot.merge(snapshot);
-    }
-}
 
 describe("FloatingDateView", () => {
     it("draws the timeline's date pill 8px under the top of the timeline, centered on its content", () => {
@@ -65,7 +52,7 @@ describe("FloatingDateView", () => {
     });
 
     it("centers the pill on the timeline's content, leaving out its scrollbar", () => {
-        const vm = new TestFloatingDateViewModel({ label: "Yesterday", visible: true, endInset: 40 });
+        const vm = new TestViewModel<FloatingDateViewSnapshot>({ label: "Yesterday", visible: true, endInset: 40 });
         const { container } = render(
             <div style={{ position: "relative", width: 480, height: 120 }}>
                 <FloatingDateView vm={vm} />
@@ -78,11 +65,11 @@ describe("FloatingDateView", () => {
     });
 
     it("follows its view model's date and visibility", () => {
-        const vm = new TestFloatingDateViewModel({ label: "Monday", visible: true, endInset: 0 });
+        const vm = new TestViewModel<FloatingDateViewSnapshot>({ label: "Monday", visible: true, endInset: 0 });
         render(<FloatingDateView vm={vm} />);
         expect(screen.getByText("Monday")).toBeInTheDocument();
 
-        act(() => vm.update({ label: "Today", visible: false }));
+        vm.update({ label: "Today", visible: false });
 
         expect(screen.getByText("Today")).toBeInTheDocument();
         expect(getComputedStyle(screen.getByTestId("floating-date")).opacity).toBe("0");

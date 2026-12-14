@@ -31,7 +31,7 @@ pub fn verify_file(file: &Path, signature: &Path, public_key: &str, name: &str) 
     verifier.finalize().map_err(|e| refused(e.to_string()))?;
 
     let comment = signature.trusted_comment().to_owned();
-    if !comment.split('\t').any(|field| field == format!("file:{name}")) {
+    if !comment.split('\t').any(|field| field.strip_prefix("file:") == Some(name)) {
         return Err(refused(format!("it was made for another file: {comment}")));
     }
     Ok(comment)

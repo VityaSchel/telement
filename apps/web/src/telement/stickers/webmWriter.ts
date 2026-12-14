@@ -6,13 +6,12 @@ Please see LICENSE files in the repository root for full details.
 */
 
 /*
- * Writes a WebM file of one video track, kept whole in memory, as Telement's converted stickers need: the frames of a
- * VP9 encoder and, for a video with transparency, the frames of a second encoder that encoded its alpha channel as a
- * picture of its own, which WebM keeps beside each frame as Matroska's alpha (`AlphaMode` 1 and a `BlockAdditional`
- * with the ID 1). This is how libvpx and FFmpeg write VP9 with alpha, and what Chromium plays as such. Every size is
- * known before it is written, so the file has no unknown sizes, no cues and no seek head, which a few seconds in one
- * cluster don't need.
+ * Writes a one-track WebM file in memory: VP9 frames and, for transparency, the frames of a second encoder that
+ * encoded the alpha channel, kept as Matroska's alpha (`AlphaMode` 1, `BlockAdditional` ID 1), as libvpx and FFmpeg
+ * write it and Chromium plays it. Every size is known up front, so the file has no unknown sizes, cues or seek head.
  */
+
+import { concatBytes } from "../../utils/media/bytes";
 
 /** One frame of the video. */
 export interface WebmFrame {
@@ -82,23 +81,14 @@ const ID = {
 const TIMESTAMP_SCALE = 1_000_000;
 /** The track's number, which every block names in one byte. */
 const TRACK_NUMBER = 1;
-const VIDEO_TRACK = 1;
+/** Matroska's track type for video. */
+const VIDEO_TRACK_TYPE = 1;
 /** The ID of the block additions that hold the alpha channel. */
 const ALPHA_ADDITION = 1;
 /** A block's timestamp is a signed 16-bit offset from its cluster's, so a cluster spans half a minute at most. */
 const MAX_CLUSTER_SPAN_MS = 30_000;
 const KEY_FRAME_FLAG = 0x80;
 const APP = "Telement";
-
-function concat(parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
-    const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-    let offset = 0;
-    for (const part of parts) {
-        out.set(part, offset);
-        offset += part.length;
-    }
-    return out;
-}
 
 /** An unsigned integer in as few big-endian bytes as it needs, at least one. */
 function uintBytes(value: number): Uint8Array {
@@ -133,8 +123,8 @@ export function ebmlSize(size: number): Uint8Array {
 }
 
 function element(id: number, ...children: Uint8Array[]): Uint8Array {
-    const body = concat(children);
-    return concat([uintBytes(id), ebmlSize(body.length), body]);
+    const body = concatBytes(...children);
+    return concatBytes(uintBytes(id), ebmlSize(body.length), body);
 }
 
 const uint = (id: number, value: number): Uint8Array => element(id, uintBytes(value));
@@ -154,7 +144,7 @@ function int16(value: number): Uint8Array {
 
 /** A block's header: its track as a one-byte size-like number, its offset from the cluster, and its flags. */
 function blockHeader(offset: number, flags: number): Uint8Array {
-    return concat([ebmlSize(TRACK_NUMBER), int16(offset), new Uint8Array([flags])]);
+    return concatBytes(ebmlSize(TRACK_NUMBER), int16(offset), new Uint8Array([flags]));
 }
 
 function header(): Uint8Array {
@@ -177,7 +167,7 @@ function tracks(video: WebmVideo, alpha: boolean): Uint8Array {
     const entry = [
         uint(ID.TrackNumber, TRACK_NUMBER),
         uint(ID.TrackUID, 1),
-        uint(ID.TrackType, VIDEO_TRACK),
+        uint(ID.TrackType, VIDEO_TRACK_TYPE),
         uint(ID.FlagLacing, 0),
         text(ID.CodecID, video.codec),
         uint(ID.DefaultDuration, Math.round(video.frameDuration * 1000)),
@@ -258,5 +248,5 @@ export function writeWebm(video: WebmVideo): Uint8Array<ArrayBuffer> {
         text(ID.MuxingApp, APP),
         text(ID.WritingApp, APP),
     );
-    return concat([header(), element(ID.Segment, info, tracks(video, alpha), ...clusters(frames))]);
+    return concatBytes(header(), element(ID.Segment, info, tracks(video, alpha), ...clusters(frames)));
 }

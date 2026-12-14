@@ -379,13 +379,7 @@ async function switchToTheme(theme?: string): Promise<void> {
                 if (a == styleSheet) return;
                 a.disabled = true;
             });
-            /**
-             * Adds the Compound theme class to the top-most element in the document
-             * This will automatically refresh the colour scales based on the OS or user
-             * preferences
-             */
-            // Telement: once the theme's stylesheet has loaded, with the old stylesheets turned off, so that the colors of
-            // Compound's tokens change in the same frame as the stylesheet's, rather than while it loads
+            // Telement: set Compound's theme class once the stylesheet loads, so its tokens change in the same frame
             document.body.classList.remove(
                 "cpd-theme-light",
                 "cpd-theme-dark",

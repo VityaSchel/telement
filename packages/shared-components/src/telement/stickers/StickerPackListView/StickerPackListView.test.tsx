@@ -8,8 +8,8 @@ Please see LICENSE files in the repository root for full details.
 import React from "react";
 import { composeStories } from "@storybook/react-vite";
 import userEvent from "@testing-library/user-event";
-import { act, render, screen } from "@test-utils";
-import { describe, expect, it, vi } from "vitest";
+import { render, screen } from "@test-utils";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 // The layout assertions need the real spacing tokens and Telement's tokens
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
@@ -25,31 +25,19 @@ import {
     type StickerPackListViewSnapshot,
 } from "./StickerPackListView";
 import { SettingsStoryCard } from "../../settings/SettingsStoryCard";
+import { textBox } from "../../../test/utils/styles";
+import { TestViewModel } from "../../../test/utils/TestViewModel";
+import { drag } from "../../../test/utils/drag";
 
 const { Default, UnavailableAndLegacy, RoomPacksReadOnly } = composeStories(stories);
 
-class TestListViewModel implements StickerPackListViewModel {
+class TestListViewModel extends TestViewModel<StickerPackListViewSnapshot> implements StickerPackListViewModel {
     public readonly createPack = vi.fn();
     public readonly importZip = vi.fn<NonNullable<StickerPackListViewActions["importZip"]>>();
     public readonly importFromAccount = vi.fn<NonNullable<StickerPackListViewActions["importFromAccount"]>>();
     public readonly openPack = vi.fn<StickerPackListViewActions["openPack"]>();
     public readonly runAction = vi.fn<StickerPackListViewActions["runAction"]>();
     public readonly movePack = vi.fn<StickerPackListViewActions["movePack"]>();
-    private readonly listeners = new Set<() => void>();
-
-    public constructor(private snapshot: StickerPackListViewSnapshot) {}
-
-    public getSnapshot = (): StickerPackListViewSnapshot => this.snapshot;
-
-    public subscribe = (listener: () => void): (() => void) => {
-        this.listeners.add(listener);
-        return () => this.listeners.delete(listener);
-    };
-
-    public update(changes: Partial<StickerPackListViewSnapshot>): void {
-        this.snapshot = { ...this.snapshot, ...changes };
-        act(() => this.listeners.forEach((listener) => listener()));
-    }
 }
 
 const PACKS: StickerPackListItem[] = ["Daily moods", "Critters", "Reactions"].map((name, index) => ({
@@ -71,13 +59,6 @@ const renderList = (snapshot: Partial<StickerPackListViewSnapshot> = {}) => {
     return { vm, ...result };
 };
 
-/** Where the text of a node is drawn. */
-function textBox(node: Node): DOMRect {
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    return range.getBoundingClientRect();
-}
-
 /** A pack's row by its name. */
 const row = (name: string): HTMLElement => screen.getByText(name).closest("li")!;
 
@@ -92,14 +73,17 @@ const importRow = (): HTMLElement =>
 const accountRow = (): HTMLElement =>
     screen.getByRole("button", { name: ACCOUNT_ROW }).closest<HTMLElement>("[data-settings-row]")!;
 
-/** Dispatches a drag event as the browser does, with a real DataTransfer that keeps what the drag set. */
-function drag(type: string, target: Element, transfer: DataTransfer, init: MouseEventInit = {}): void {
-    act(() => {
-        target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer, ...init }));
-    });
-}
-
 describe("StickerPackListView", () => {
+    let viewport: { width: number; height: number };
+
+    beforeAll(() => {
+        viewport = { width: window.innerWidth, height: window.innerHeight };
+    });
+
+    afterEach(async () => {
+        await page.viewport(viewport.width, viewport.height);
+    });
+
     it("starts with Create a pack in the accent, then 52px rows with a 36px icon on the card's edge", () => {
         render(<Default />);
         const card = screen.getByTestId("card").getBoundingClientRect();

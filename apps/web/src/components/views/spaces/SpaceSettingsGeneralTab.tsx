@@ -95,9 +95,7 @@ const SpaceSettingsGeneralTab: React.FC<IProps> = ({ matrixClient: cli, space })
         }
     };
 
-    // Laid out as the room's profile (RoomProfileSettings): the avatar editor, whose letter avatar is square as the space
-    // bar draws spaces, before the fields, and Cancel and Save disabled until something changes. The dialog's title
-    // names the tab, so the section has no heading of its own.
+    // As RoomProfileSettings, with the space bar's square avatar; no heading, as the dialog's title names the tab.
     return (
         <SettingsTab>
             <SettingsSection>
@@ -157,7 +155,7 @@ const SpaceSettingsGeneralTab: React.FC<IProps> = ({ matrixClient: cli, space })
                     </div>
                 </form>
 
-                {/* Telement: a red text row alone on its card, as Telegram's Leave, without a label saying it again */}
+                {/* Telement: Leave as a red row alone on its card, as in Telegram, with no heading repeating it */}
                 <SettingsSubsection>
                     <ActionRowView
                         kind="critical"

@@ -82,8 +82,8 @@ export interface EventTileE2ePadlockStateInput {
 }
 
 /**
- * Whether an event of ours hasn't left the device. It is encrypted only as its turn to be sent comes, so until then it
- * isn't encrypted while its status is "queued" or "sending", too, which a busy device shows for a while.
+ * Whether our event hasn't reached the server yet. It is encrypted only when its turn to send comes, so until then it
+ * would look unencrypted.
  */
 function isUnsent({ status }: MatrixEvent): boolean {
     switch (status) {

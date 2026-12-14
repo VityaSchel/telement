@@ -11,27 +11,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventType } from "matrix-js-sdk/src/matrix";
 
 import Modal from "../../../Modal";
-import NonUrgentToastStore from "../../../stores/NonUrgentToastStore";
-import { ImagePackStore } from "../../../telement/stickers";
+import { ImagePackStore } from "../../../telement/stickers/ImagePackStore";
 import { ImagePackRoomType } from "../../../telement/stickers/imagePackRoom";
 import {
     type ImagePackContent,
     ImagePackEventType,
     ImagePackRoomsEventType,
 } from "../../../telement/stickers/imagePackEvents";
-import { MAX_STICKERS_PER_PACK } from "../../../telement/stickers/ImagePackWriter";
-import type { ZipSticker } from "../../../telement/stickers/parseStickerZip";
 import {
-    preparePackIcon,
-    prepareStickerImage,
-    StickerImageError,
-    StickerImageProblem,
-} from "../../../telement/stickers/prepareStickerImage";
+    MAX_STICKERS_PER_PACK,
+    PackPermissionError,
+    PackTooLargeError,
+} from "../../../telement/stickers/ImagePackWriter";
+import type { ZipSticker } from "../../../telement/stickers/parseStickerZip";
+import { preparePackIcon, prepareStickerImage } from "../../../telement/stickers/prepareStickerImage";
+import { StickerImageErrorReason, StickerImageError } from "../../../telement/stickers/stickerImageError";
+import { showShortToast } from "../../../telement/toast/showShortToast";
 import { uploadStickerImage } from "../../../telement/stickers/uploadStickerImage";
 import {
     makeRoom,
     ME,
     packEvent,
+    persistAccountData,
     setAccountData,
     setUpStickerTestClient,
     stateEvent,
@@ -47,11 +48,11 @@ vi.mock("../../../telement/stickers/prepareStickerImage", async (importOriginal)
         width: 512,
         height: 512,
         animated: false,
-        large: false,
     })),
     preparePackIcon: vi.fn(async (file: Blob) => new Blob([file], { type: "image/webp" })),
 }));
 vi.mock("../../../telement/stickers/uploadStickerImage", () => ({ uploadStickerImage: vi.fn() }));
+vi.mock("../../../telement/toast/showShortToast");
 
 const MINE = "!mine:example.org";
 const HIKES = "!hikes:example.org";
@@ -89,22 +90,12 @@ describe("StickerPackEditorViewModel", () => {
 
     const editMoods = (): StickerPackEditorViewModel => createVm({ target: { roomId: MINE, stateKey: "moods" } });
 
-    const toasts = (): string[] =>
-        vi.mocked(NonUrgentToastStore.instance.addToast).mock.calls.map(([toast]) => {
-            // The toast is a function component rendering its text
-            const renderToast = toast as unknown as () => { props: { children: string } };
-            return renderToast().props.children;
-        });
+    const toasts = (): string[] => vi.mocked(showShortToast).mock.calls.map(([text]) => text);
 
     const sentCall = () =>
         vi.mocked(test.client.sendStateEvent).mock.calls.find(([, type]) => type === ImagePackEventType.Stable)!;
 
-    const sentContent = (): ImagePackContent => {
-        const call = vi
-            .mocked(test.client.sendStateEvent)
-            .mock.calls.find(([, type]) => type === ImagePackEventType.Stable);
-        return call![2] as ImagePackContent;
-    };
+    const sentContent = (): ImagePackContent => sentCall()[2] as ImagePackContent;
 
     /** The upload of the nth image added, once it has started. */
     const upload = async (index: number) => {
@@ -123,12 +114,9 @@ describe("StickerPackEditorViewModel", () => {
         vi.mocked(uploadStickerImage).mockImplementation(
             () => new Promise((resolve, reject) => uploads.push({ resolve: resolve as never, reject })),
         );
-        vi.mocked(test.client.setAccountData).mockImplementation(async (type, content) => {
-            setAccountData(test, type, content);
-            return {};
-        });
+        persistAccountData(test);
         vi.mocked(test.client.uploadContent).mockResolvedValue({ content_uri: "mxc://example.org/icon" });
-        vi.spyOn(NonUrgentToastStore.instance, "addToast");
+        vi.mocked(showShortToast).mockClear();
         globalThis.URL.createObjectURL = vi.fn((blob: Blob) => `blob:${(blob as File).name ?? "icon"}`);
         globalThis.URL.revokeObjectURL = vi.fn();
         makeRoom(test, MINE, {
@@ -250,7 +238,6 @@ describe("StickerPackEditorViewModel", () => {
             height: 512,
             animated: true,
             still: { file: new File(["s"], "clip-still.webp"), width: 256, height: 256 },
-            large: false,
         });
 
         vm.addFiles([clip]);
@@ -282,7 +269,6 @@ describe("StickerPackEditorViewModel", () => {
             height: 512,
             animated: true,
             still: { file: new File(["s"], "dance-still.webp"), width: 256, height: 256 },
-            large: false,
         });
         await vi.waitFor(() =>
             expect(vm.getSnapshot().stickers[3]).toMatchObject({ src: "blob:dance.webm", video: true }),
@@ -292,7 +278,7 @@ describe("StickerPackEditorViewModel", () => {
     it("says why an image couldn't become a sticker, shortened for its tile, and drops it when asked", async () => {
         editMoods();
         vi.mocked(prepareStickerImage).mockRejectedValueOnce(
-            new StickerImageProblem(StickerImageError.UnsupportedType),
+            new StickerImageError(StickerImageErrorReason.UnsupportedType),
         );
 
         vm.addFiles([png("photo"), png("cat")]);
@@ -320,15 +306,15 @@ describe("StickerPackEditorViewModel", () => {
     });
 
     it.each([
-        [StickerImageError.VideoUnreadable, "This video can't be played"],
-        [StickerImageError.VideoTooLarge, "Too large: video stickers can be 512 KB at most"],
-        [StickerImageError.VideoTooBig, "Too big: video stickers can be 512px at most"],
-        [StickerImageError.VideoTooLong, "Too long: video stickers can be 3 seconds at most"],
-        [StickerImageError.Unconvertible, "This animation can't be converted"],
-        [StickerImageError.NoEncoder, "This browser can't convert animated stickers"],
+        [StickerImageErrorReason.VideoUnreadable, "This video can't be played"],
+        [StickerImageErrorReason.VideoTooLarge, "Too large: video stickers can be 512 KB at most"],
+        [StickerImageErrorReason.VideoTooBig, "Too big: video stickers can be 512px at most"],
+        [StickerImageErrorReason.VideoTooLong, "Too long: video stickers can be 3 seconds at most"],
+        [StickerImageErrorReason.Unconvertible, "This animation can't be converted"],
+        [StickerImageErrorReason.NoEncoder, "This browser can't convert animated stickers"],
     ])("says why a video or an animation couldn't become a sticker: %s", async (reason, text) => {
         editMoods();
-        vi.mocked(prepareStickerImage).mockRejectedValueOnce(new StickerImageProblem(reason));
+        vi.mocked(prepareStickerImage).mockRejectedValueOnce(new StickerImageError(reason));
 
         vm.addFiles([new File(["clip"], "clip.webm", { type: "video/webm" })]);
 
@@ -370,7 +356,7 @@ describe("StickerPackEditorViewModel", () => {
 
     it("gives a sticker 20 emoji at most", () => {
         editMoods();
-        const many = [..."😀😃😄😁😆😅🤣😂🙂🙃😉😊😇🥰😍🤩😘😗😚😙🥲"].filter((char) => char.trim());
+        const many = [..."😀😃😄😁😆😅🤣😂🙂🙃😉😊😇🥰😍🤩😘😗😚😙🥲"];
 
         for (const emoji of many) vm.addEmoji("joy", emoji);
 
@@ -656,10 +642,10 @@ describe("StickerPackEditorViewModel", () => {
 
             it("shows a sticker that couldn't be uploaded as failed, and goes back to the first sticker without the icon", async () => {
                 vi.mocked(preparePackIcon).mockRejectedValueOnce(
-                    new StickerImageProblem(StickerImageError.Undecodable),
+                    new StickerImageError(StickerImageErrorReason.Undecodable),
                 );
                 vi.mocked(prepareStickerImage).mockRejectedValueOnce(
-                    new StickerImageProblem(StickerImageError.Undecodable),
+                    new StickerImageError(StickerImageErrorReason.Undecodable),
                 );
                 createVm({ draft: draft() });
 
@@ -707,7 +693,6 @@ describe("StickerPackEditorViewModel", () => {
                               height: 512,
                               animated: true,
                               still: { file: new File(["s"], "clip-still.webp"), width: 256, height: 256 },
-                              large: false,
                           },
                 );
                 createVm({ draft: { ...draft([video, animated]), icon: undefined } });
@@ -728,7 +713,6 @@ describe("StickerPackEditorViewModel", () => {
                     height: 512,
                     animated: true,
                     still: { file: new File(["s"], "dance-still.webp"), width: 256, height: 256 },
-                    large: false,
                 });
                 await vi.waitFor(() =>
                     expect(vm.getSnapshot().stickers[1]).toMatchObject({
@@ -802,16 +786,42 @@ describe("StickerPackEditorViewModel", () => {
         ]);
     });
 
-    it("keeps the editor open and says so when saving fails", async () => {
+    it.each([
+        ["fails", new Error("offline"), "Couldn't save the pack"],
+        ["is too large", new PackTooLargeError(70_000), "The pack is too large to save. Remove some stickers."],
+        ["isn't allowed", new PackPermissionError(MINE), "You can't change this room's packs"],
+    ])("keeps the editor open and says so when saving %s", async (_, error, text) => {
         editMoods();
-        vi.mocked(test.client.sendStateEvent).mockRejectedValueOnce(new Error("offline"));
+        vi.mocked(test.client.sendStateEvent).mockRejectedValueOnce(error);
 
         vm.setName("Office moods");
         vm.save();
 
-        await vi.waitFor(() => expect(toasts()).toEqual(["Couldn't save the pack"]));
+        await vi.waitFor(() => expect(toasts()).toEqual([text]));
         expect(onFinished).not.toHaveBeenCalled();
         expect(vm.getSnapshot().busy).toBe(false);
+    });
+
+    it("keeps the editor open and says so when deleting fails", async () => {
+        confirmWith(true);
+        editMoods();
+        vi.mocked(test.client.sendStateEvent).mockRejectedValueOnce(new Error("offline"));
+
+        vm.deletePack();
+
+        await vi.waitFor(() => expect(toasts()).toEqual(["Couldn't remove the pack"]));
+        expect(onFinished).not.toHaveBeenCalled();
+        expect(vm.getSnapshot().busy).toBe(false);
+    });
+
+    it("says when the icon couldn't be changed", async () => {
+        editMoods();
+        vi.mocked(preparePackIcon).mockRejectedValueOnce(new Error("broken"));
+
+        vm.changeIcon(png("icon"));
+
+        await vi.waitFor(() => expect(toasts()).toEqual(["Couldn't change the icon"]));
+        expect(vm.getSnapshot()).toMatchObject({ iconBusy: false, hasOwnIcon: false });
     });
 
     it("deletes the pack once the user confirms, and says so", async () => {
@@ -857,7 +867,7 @@ describe("StickerPackEditorViewModel", () => {
         vm.setName("Office moods");
         const createDialog = confirmWith(false);
         vm.close();
-        await Promise.resolve();
+        await new Promise((resolve) => setTimeout(resolve));
         expect(createDialog).toHaveBeenCalledWith(expect.anything(), {
             title: "Discard your changes?",
             ariaLabel: "Discard your changes?",

@@ -24,39 +24,16 @@ import pollOptionStyles from "../../res/css/components/views/polls/_PollOption.p
 import styledRadioButtonStyles from "../../res/css/views/elements/_StyledRadioButton.pcss?raw";
 import pollBodyStyles from "../../res/css/views/messages/_MPollBody.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
-import { toBrowserCss } from "../test/telement/browserCss";
+import { toBrowserCss, unglobal } from "../test/telement/browserCss";
+import { tokenColor } from "../test/telement/computedStyle";
 import { loadInter } from "../test/telement/fonts";
+import { baselineOf } from "../test/telement/textMetrics";
+import { LAYOUT_CLASS, type Layout, option } from "../test/telement/timeline";
 
-type Layout = "group" | "irc" | "bubble";
-
-const LAYOUT_CLASS: Record<Layout, string> = { group: "layoutGroup", irc: "layoutIrc", bubble: "layoutBubble" };
-
-/** A poll's option after the reader voted, as PollOption renders it. */
-function option(text: string, votes: string, percent: number): string {
-    return `
-        <div class="mx_PollOption">
-            <label class="mx_StyledRadioButton mx_PollOption_live-option mx_StyledRadioButton_enabled">
-                <input type="radio" name="poll" value="${text}" aria-label="${text}, ${votes}">
-                <div><div></div></div>
-                <div class="mx_StyledRadioButton_content">
-                    <div aria-hidden="true">
-                        <div class="mx_PollOption_content">
-                            <div class="mx_PollOption_optionText">${text}</div>
-                            <div class="mx_PollOption_optionVoteCount">${votes}</div>
-                        </div>
-                    </div>
-                </div>
-                <div class="mx_StyledRadioButton_spacer"></div>
-            </label>
-            <div class="mx_PollOption_popularityBackground">
-                <div class="mx_PollOption_popularityAmount" style="width: ${percent}%"></div>
-            </div>
-        </div>
-    `;
-}
-
-/** A poll in the timeline, as EventTileView renders MPollBody in the line's body slot, in a list that bubbles measure
- * as they measure the app's message list. */
+/**
+ * A poll in the timeline, as EventTileView renders MPollBody in the line's body slot, in a list that is the bubbles'
+ * size container, as the message list is.
+ */
 function render(
     layout: Layout,
     {
@@ -95,31 +72,6 @@ const boxes = (selector: string): DOMRect[] =>
     [...document.querySelectorAll(selector)].map((element) => element.getBoundingClientRect());
 const style = (selector: string): CSSStyleDeclaration => getComputedStyle(document.querySelector(selector)!);
 
-/** What a color token resolves to, as a computed background color. */
-function tokenColor(token: string): string {
-    const probe = document.createElement("div");
-    probe.style.backgroundColor = `var(${token})`;
-    document.querySelector("ol")!.append(probe);
-    const color = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return color;
-}
-
-/**
- * Where the baseline of an element's last line of text is: an empty inline-block at the end of its text sits on it.
- * The element's children move into a span that holds it, so it is read last.
- */
-function baselineOf(selector: string): number {
-    const element = document.querySelector(selector)!;
-    const text = document.createElement("span");
-    text.append(...element.childNodes);
-    const probe = document.createElement("span");
-    probe.style.cssText = "display: inline-block; width: 0; height: 0";
-    text.append(probe);
-    element.append(text);
-    return probe.getBoundingClientRect().bottom;
-}
-
 let stylesheet: HTMLStyleElement;
 let unloadInter: () => void;
 
@@ -133,7 +85,7 @@ describe("A poll in the bubble layout", () => {
             }
             @layer shared-components {
                 ${telementTokens}
-                ${eventTileViewStyles.replace(/:global\(([^)]*)\)/g, "$1")}
+                ${unglobal(eventTileViewStyles)}
             }
             @layer app-web {
                 /* The theme's own variable, which the app's font stack reads: without it the timestamp has no font */
@@ -269,7 +221,10 @@ describe("A poll in the bubble layout", () => {
             expect(time.left - textEnd).toBeGreaterThanOrEqual(8);
             expect(time.left - Math.max(...lastLine.map((rect) => rect.right))).toBeGreaterThanOrEqual(8);
             expect(
-                Math.abs(baselineOf(".mx_MessageTimestamp") - baselineOf(".mx_MPollBody_totalVotes")),
+                Math.abs(
+                    baselineOf(document.querySelector(".mx_MessageTimestamp")!) -
+                        baselineOf(document.querySelector(".mx_MPollBody_totalVotes")!),
+                ),
             ).toBeLessThanOrEqual(0.5);
         },
     );
@@ -280,7 +235,10 @@ describe("A poll in the bubble layout", () => {
             render("bubble");
 
             expect(
-                Math.abs(baselineOf(".mx_MessageTimestamp") - baselineOf(".mx_MPollBody_totalVotes")),
+                Math.abs(
+                    baselineOf(document.querySelector(".mx_MessageTimestamp")!) -
+                        baselineOf(document.querySelector(".mx_MPollBody_totalVotes")!),
+                ),
             ).toBeLessThanOrEqual(0.5);
         } finally {
             document.documentElement.style.fontSize = "";
@@ -291,7 +249,7 @@ describe("A poll in the bubble layout", () => {
         render("bubble");
 
         expect(style(".mx_PollOption_popularityBackground").backgroundColor).toBe(
-            tokenColor("--cpd-color-alpha-gray-400"),
+            tokenColor("--cpd-color-alpha-gray-400", document.querySelector("ol")!),
         );
     });
 
@@ -303,7 +261,7 @@ describe("A poll in the bubble layout", () => {
         expect(option.borderTopLeftRadius).toBe("8px");
         expect(option.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
         expect(style(".mx_PollOption_popularityBackground").backgroundColor).not.toBe(
-            tokenColor("--cpd-color-alpha-gray-400"),
+            tokenColor("--cpd-color-alpha-gray-400", document.querySelector("ol")!),
         );
     });
 });

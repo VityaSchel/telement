@@ -15,15 +15,15 @@ export interface InstalledPackage {
     /** License of the package's metadata. */
     license?: string;
     directory: string;
-    /** Version ranges of the dependencies, along with those only installed where they work. */
+    /** Version ranges of the dependencies, optional ones included. */
     dependencies: Record<string, string>;
     optionalDependencies: Record<string, string>;
 }
 
-/** Name and version of a package, as part of the path of one of its modules. */
+/** Name and version of a package. */
 export interface PackageReference {
     name: string;
-    /** Unset when the path doesn't tell. */
+    /** Unset when unknown. */
     version?: string;
 }
 

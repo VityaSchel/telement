@@ -31,6 +31,7 @@ import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
 import darkTheme from "../../res/themes/dark/css/_dark.pcss?raw";
 import { cornerRadii, toBrowserCss } from "../test/telement/browserCss";
 import { mouseButton, settledStyle, tokenColor } from "../test/telement/computedStyle";
+import { COMPOUND_TOKENS } from "../test/telement/themes";
 
 const TAB_NAMES = ["Account", "Sessions", "Appearance", "Notifications"];
 
@@ -91,7 +92,7 @@ describe("Settings dialogs", () => {
             @layer compound-web { ${compoundStyles} }
             @layer app-web {
                 body { margin: 0; }
-                ${toBrowserCss(tabbedViewStyles, lightTheme, fontSizes)}
+                ${toBrowserCss(tabbedViewStyles, lightTheme, commonStyles, fontSizes)}
                 ${toBrowserCss(settingsDialogStyles, lightTheme, fontSizes)}
                 ${toBrowserCss(themeChoicePanelStyles, lightTheme, commonStyles, fontSizes)}
                 ${toBrowserCss(deviceSecurityCardStyles, lightTheme, fontSizes)}
@@ -131,7 +132,7 @@ describe("Settings dialogs", () => {
 
         it("are 36px circles around their icon when the narrow dialog hides their labels", () => {
             renderSettingsDialog({ responsive: true });
-            // The test viewport is narrower than the 1024px below which the labels are hidden
+            // The test viewport is narrower than the 1024px up to which the labels are hidden
             expect(window.matchMedia("(max-width: 1024px)").matches).toBe(true);
 
             for (const tab of tabs()) {
@@ -193,14 +194,16 @@ describe("Settings dialogs", () => {
         it("fills the setting it opened with the accent's tint, to 4px from its card, without flashing under reduced motion", () => {
             document.body.innerHTML = `
                 <div class="mx_SettingsSearch_found" id="found"
-                    style="--mx-settings-found-start: 12px; --mx-settings-found-end: 12px; --mx-settings-found-block: 10px">
+                    style="--mx-settings-found-start: 16px; --mx-settings-found-end: 16px">
                     Enable Markdown
                 </div>
             `;
-            const fill = getComputedStyle(document.querySelector("#found")!, "::before");
+            const found = document.querySelector("#found")!;
+            const fill = getComputedStyle(found, "::before");
+            const block = `${Math.min(0, (found.getBoundingClientRect().height - 44) / 2)}px`;
 
             expect(fill.backgroundColor).toBe(tokenColor("--tl-accent-500", document.body));
-            expect([fill.left, fill.right, fill.top, fill.bottom]).toEqual(["-12px", "-12px", "-10px", "-10px"]);
+            expect([fill.left, fill.right, fill.top, fill.bottom]).toEqual(["-12px", "-12px", block, block]);
             expect(fill.borderTopLeftRadius).toBe("8px");
             expect(fill.zIndex).toBe("-1");
             // The browser tests run with reduced motion
@@ -306,8 +309,11 @@ describe("Settings dialogs", () => {
             expect(getComputedStyle(dark).backgroundImage).toBe(fill("--cpd-color-bg-action-secondary-hovered"));
 
             await mouseButton("mousePressed", dark);
-            expect(getComputedStyle(dark).backgroundImage).toBe(fill("--cpd-color-bg-action-secondary-pressed"));
-            await mouseButton("mouseReleased", dark);
+            try {
+                expect(getComputedStyle(dark).backgroundImage).toBe(fill("--cpd-color-bg-action-secondary-pressed"));
+            } finally {
+                await mouseButton("mouseReleased", dark);
+            }
 
             const [disabled] = renderThemes(true);
             await userEvent.hover(disabled);
@@ -383,10 +389,10 @@ describe("Settings dialogs", () => {
             const icon = document.querySelector(".mx_DeviceSecurityCard_icon")!;
 
             expect(cornerRadii(card)).toEqual({ x: 8, y: 8 });
+            // 8 less its 17px inset is below zero, so the tile takes the inline radius
             expect(cornerRadii(icon)).toEqual({ x: 4, y: 4 });
             const cardRect = card.getBoundingClientRect();
             const iconRect = icon.getBoundingClientRect();
-            // 12 less the inset is below zero, so the tile takes the inline radius rather than a concentric one
             expect([iconRect.left - cardRect.left, iconRect.top - cardRect.top]).toEqual([17, 17]);
         });
     });
@@ -403,14 +409,13 @@ describe("Settings dialog tab selection", () => {
         // Each theme's variables apply within its own class, as each theme is a separate stylesheet in the app
         const themed = THEMES.map(
             ([theme, sources]) =>
-                `.${theme} { ${toBrowserCss(tabbedViewStyles + settingsDialogStyles, ...sources, fontSizes)} }`,
+                `.${theme} { ${toBrowserCss(tabbedViewStyles + settingsDialogStyles, ...sources, commonStyles, fontSizes)} }`,
         ).join("\n");
         stylesheet = document.createElement("style");
         stylesheet.textContent = `
             @layer compound-tokens, shared-components, app-web;
             @layer compound-tokens {
-                ${compoundBase} ${compoundSemantic}
-                ${compoundLightTheme} ${compoundLightSemantic} ${compoundDarkTheme} ${compoundDarkSemantic}
+                ${COMPOUND_TOKENS}
             }
             @layer shared-components { ${telementTokens} }
             @layer app-web {

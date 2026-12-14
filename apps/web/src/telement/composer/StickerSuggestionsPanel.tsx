@@ -12,8 +12,7 @@ import {
     type StickerSuggestionsViewModel,
 } from "@element-hq/web-shared-components";
 
-/** The timeline above a composer: the room's, or a thread's in the thread panel. */
-const TIMELINE = ":scope > .mx_RoomView_timeline, :scope > .mx_ThreadView_timelinePanelWrapper";
+import { findComposerTimeline } from "./composerTimeline";
 
 /**
  * Half the height of the timeline above the composer holding `element`, kept up to date, as Telegram never lets the
@@ -22,7 +21,7 @@ const TIMELINE = ":scope > .mx_RoomView_timeline, :scope > .mx_ThreadView_timeli
 function useHalfTimelineHeight(element: HTMLElement | null): number | undefined {
     const [height, setHeight] = useState<number>();
     useLayoutEffect(() => {
-        const timeline = element?.closest(".mx_MessageComposer")?.parentElement?.querySelector(TIMELINE);
+        const timeline = element && findComposerTimeline(element);
         if (!timeline) return;
         const measure = (): void => setHeight(Math.floor(timeline.getBoundingClientRect().height / 2));
         measure();
@@ -46,7 +45,7 @@ export function StickerSuggestionsPanel({ vm, ref }: Readonly<StickerSuggestions
     const [element, setElement] = useState<HTMLDivElement | null>(null);
     const maxHeight = useHalfTimelineHeight(element);
     return (
-        <div ref={setElement} className="mx_TelementStickerSuggestions" style={{ maxHeight }}>
+        <div ref={setElement} className="mx_StickerSuggestions" style={{ maxHeight }}>
             <StickerSuggestionsView vm={vm} ref={ref} />
         </div>
     );

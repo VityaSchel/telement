@@ -59,13 +59,12 @@ const Wrapper = withViewDocs(
 
 const chat = (id: string, title: string, subtitle?: string): ChatListSearchItem => ({
     id,
-    kind: "chat",
     title,
     subtitle,
 });
 
 const meta = {
-    title: "Telement/RoomList/ChatListSearchView",
+    title: "Telement/Room List/ChatListSearchView",
     component: Wrapper,
     tags: ["autodocs"],
     args: {
@@ -101,14 +100,14 @@ export const Results: Story = {
         query: "holiday",
         chats: [chat("c1", "Holiday trip", "4 members")],
         global: [
-            { id: "g1", kind: "person", title: "Holly Day", subtitle: "@holly:example.org" },
-            { id: "g2", kind: "publicRoom", title: "Holidays in Spain", subtitle: "1,204 members" },
+            { id: "g1", title: "Holly Day", subtitle: "@holly:example.org" },
+            { id: "g2", title: "Holidays in Spain", subtitle: "1,204 members" },
         ],
         globalMore: true,
         messages: [
-            { id: "m1", kind: "message", title: "Anna", subtitle: "Anna: the holiday photos are up", date: "14:02" },
-            { id: "m2", kind: "message", title: "Holiday trip", subtitle: "You: tickets for the holiday", date: "Mon" },
-            { id: "m3", kind: "message", title: "Design team", subtitle: "Boris: after the holiday", date: "3 Dec" },
+            { id: "m1", title: "Anna", subtitle: "Anna: the holiday photos are up", date: "14:02" },
+            { id: "m2", title: "Holiday trip", subtitle: "You: tickets for the holiday", date: "Mon" },
+            { id: "m3", title: "Design team", subtitle: "Boris: after the holiday", date: "3 Dec" },
         ],
         messagesMore: true,
         activeId: "c1",

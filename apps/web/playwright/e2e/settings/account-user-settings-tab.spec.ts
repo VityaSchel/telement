@@ -176,7 +176,7 @@ test.describe("Account user settings tab", () => {
     });
 
     test("should support changing a display name", async ({ uut, page, app, user }) => {
-        // Change the diaplay name to USER_NAME_NEW, in the field the pencil turns the name into
+        // Change the display name to USER_NAME_NEW in the field that Edit name opens
         const profile = uut.locator(".mx_SettingsTab .mx_UserProfileSettings");
         await profile.getByRole("button", { name: "Edit name" }).click();
         const displayNameInput = profile.getByRole("textbox", { name: "Display name" });

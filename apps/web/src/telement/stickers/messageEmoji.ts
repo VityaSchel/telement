@@ -22,7 +22,7 @@ const PILL_PARTS = new Set(["user-pill", "room-pill", "at-room-pill"]);
 const LINE_ELEMENTS = new Set(["P", "DIV", "BR"]);
 
 /** Spaces, including zero-width ones, which Element leaves out when it tells whether a message is all emoji. */
-const SEPARATORS = /[​\s]/g;
+const SEPARATORS = /[\u200B\s]/g;
 
 /** The text of a message, or nothing when it holds more than text, such as a pill, a link or formatting. */
 function plainText(message: ComposerMessage): string | null {

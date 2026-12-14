@@ -108,14 +108,17 @@ describe("ValueRowViewModel", () => {
     });
 
     it("keeps its options while the component passes equal ones, so the view doesn't render again", () => {
-        vm = new ValueRowViewModel(props());
+        vm = new ValueRowViewModel(
+            props({ avatar: { id: "@alice:example.org", name: "Alice", src: "https://example.org/a.png" } }),
+        );
         const listener = vi.fn();
         vm.subscribe(listener);
-        const { options } = vm.getSnapshot();
+        const { options, avatar } = vm.getSnapshot();
 
-        vm.setProps(props());
+        vm.setProps(props({ avatar: { id: "@alice:example.org", name: "Alice", src: "https://example.org/a.png" } }));
 
         expect(vm.getSnapshot().options).toBe(options);
+        expect(vm.getSnapshot().avatar).toBe(avatar);
         expect(listener).not.toHaveBeenCalled();
     });
 });

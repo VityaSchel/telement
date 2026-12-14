@@ -64,7 +64,7 @@ describe("DocumentLightboxDialog", () => {
         await waitFor(() => expect(screen.getByRole("link", { name: /2026/ })).toHaveFocus());
     });
 
-    it("hands the PDF viewer's page field and zoom to the top bar", async () => {
+    it("mounts the PDF viewer, with no page field or zoom before the document is laid out", async () => {
         render(<DocumentLightboxDialog mxEvent={mkFileEvent("spec.pdf", "application/pdf")} onFinished={vi.fn()} />);
 
         // The PDF viewer offers them once its frame has laid the document out, which nothing does under test.

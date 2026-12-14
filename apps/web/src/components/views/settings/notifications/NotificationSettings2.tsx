@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { type JSX, useState } from "react";
 import { Alert, Form, SettingsToggleInput } from "@vector-im/compound-web";
-import { ActionRowView, ValueRowList } from "@element-hq/web-shared-components";
+import { ActionRowView, SettingsRowList } from "@element-hq/web-shared-components";
 
 import NewAndImprovedIcon from "../../../../../res/img/element-icons/new-and-improved.svg";
 import { useMatrixClientContext } from "../../../../contexts/MatrixClientContext";
@@ -374,7 +374,7 @@ export default function NotificationSettings2(): JSX.Element {
                 <NotificationPusherSettings />
                 <SettingsSubsection heading={_t("settings|notifications|quick_actions_section")}>
                     {/* Telement: text rows one under the other, as on the Notifications tab, the reset in red */}
-                    <ValueRowList>
+                    <SettingsRowList>
                         {hasUnreadNotifications && (
                             <ActionRowView
                                 kind="accent"
@@ -397,7 +397,7 @@ export default function NotificationSettings2(): JSX.Element {
                         >
                             {_t("settings|notifications|quick_actions_reset")}
                         </ActionRowView>
-                    </ValueRowList>
+                    </SettingsRowList>
                 </SettingsSubsection>
             </SettingsSection>
         </div>

@@ -44,6 +44,7 @@ import {
     type UploadStartedPayload,
 } from "./dispatcher/payloads/UploadPayload";
 import { RoomUpload } from "./models/RoomUpload";
+import SettingsStore from "./settings/SettingsStore";
 import { TimelineRenderingType } from "./contexts/RoomContext";
 import { addReplyToMessageContent } from "./utils/Reply";
 import ErrorDialog from "./components/views/dialogs/ErrorDialog";
@@ -57,7 +58,6 @@ import { cacheUploadedMedia } from "./utils/UploadedMediaCache";
 import { stripFileMetadata } from "./utils/media/stripFileMetadata";
 import { MetadataStripError } from "./utils/media/MetadataStripError";
 import { compressForSending } from "./telement/media/compressForSending";
-import SettingsStore from "./settings/SettingsStore";
 
 export class UploadCanceledError extends Error {}
 export class UploadFailedError extends Error {
@@ -490,8 +490,7 @@ export default class ContentMessages {
             // Capture the choice for this file, as the send may run after later dialogs have changed it.
             const stripThisFile = stripMetadata;
 
-            // Telement: pictures and GIFs are compressed first, as in Telegram, unless that wouldn't make them smaller.
-            // The dialog may have compressed this one already, or been told to send it as it is
+            // Telement: compress pictures and GIFs, as Telegram does, unless the dialog already chose the file
             sending ??= compressForSending(file);
             promBefore = doMaybeLocalRoomAction(
                 roomId,
@@ -545,7 +544,8 @@ export default class ContentMessages {
     /**
      * Telement: shows an upload in the room's upload bar before its file is ready, such as a GIF that is still being
      * downloaded, with `label` in place of the upload's progress. The bar's cancel button aborts the upload's
-     * signal. Pass it to {@link sendContentToRoom} once the file is ready, or end it with {@link discardPreparedUpload}.
+     * signal. Pass it to {@link sendContentToRoom} once the file is ready, or end it with
+     * {@link discardPreparedUpload}.
      */
     public prepareUpload(
         roomId: string,
@@ -573,6 +573,10 @@ export default class ContentMessages {
      *
      * @param stripMetadata - whether to remove metadata such as location from images and audio first.
      *     If it cannot be removed then the file is not sent. Defaults to whether the labs feature is enabled.
+     * @param extraInfo - Telement: added to the info read from the file, such as a GIF's stable is_animated.
+     * @param preparedUpload - Telement: the upload from {@link prepareUpload} that showed while the file was made.
+     * @returns Telement: the content sent, so a GIF can be sent again from the user's GIFs without another upload,
+     *     or undefined when the upload failed or was cancelled.
      */
     public async sendContentToRoom(
         file: File,
@@ -582,9 +586,7 @@ export default class ContentMessages {
         replyToEvent: MatrixEvent | undefined,
         promBefore?: Promise<any>,
         stripMetadata: boolean = SettingsStore.getValue("feature_strip_upload_metadata"),
-        // Telement: what to add to the info that is read from the file, such as the stable is_animated of a GIF
         extraInfo?: Partial<MediaEventInfo>,
-        // Telement: the upload that showed in the upload bar while the file was made, from prepareUpload
         preparedUpload?: RoomUpload,
     ): Promise<MediaEventContent | undefined> {
         const fileName = file.name || _t("common|attachment");
@@ -687,7 +689,6 @@ export default class ContentMessages {
 
             dis.dispatch<UploadFinishedPayload>({ action: Action.UploadFinished, upload });
             dis.dispatch({ action: "message_sent" });
-            // Telement: what was sent, so that a GIF can be sent again from the user's GIFs without another upload
             return content;
         } catch (error) {
             // Unwrap UploadFailedError to get the underlying error
@@ -718,7 +719,7 @@ export default class ContentMessages {
                 dis.dispatch<UploadErrorPayload>({ action: Action.UploadFailed, upload, error });
             }
         } finally {
-            // Telement: this upload, not the first whose unset promise matched, which could be a GIF still preparing
+            // Telement: this upload, where Element's match removed the first upload listed
             removeElement(this.inprogress, (e) => e === upload);
         }
     }

@@ -14,17 +14,11 @@ Please see LICENSE files in the repository root for full details.
     border-bottom: 1px solid $separator;
     background-color: $background;
 
-    /* For enhanced visibility under contrast control. Only there, where a transparent outline is drawn: elsewhere it
-       would take the place of the focus ring. */
-    @media (forced-colors: active) {
-        :is(button:has(svg.mx_RoomHeader_toggled), [class^="_icon-button_"][aria-expanded="true"]):not(:focus-visible) {
-            outline: 1px solid transparent;
-        }
+    :is(button:has(svg.mx_RoomHeader_toggled), [class^="_icon-button_"][aria-expanded="true"]) {
+        @mixin forcedColorsOutline;
     }
 
-    /* 36px buttons around 24px icons, as in Telegram's chat header. Compound sets an icon button's size inline and
-       draws the icon 3/4 of it, so the box and the icon's inset are set here; Headers.test.browser.ts fails when an
-       upgrade renames Compound's class, which Compound puts first. */
+    /* 36px buttons around 24px icons; Headers.test.browser.ts guards Compound's class name */
     [class^="_icon-button_"] {
         inline-size: var(--tl-control-size);
         block-size: var(--tl-control-size);
@@ -51,9 +45,7 @@ Please see LICENSE files in the repository root for full details.
        mx_RoomHeader which breaks its max-width. */
     min-width: 0;
 
-    /* Telement: the keyboard focus ring of the room's name, which opens room info, is a row's, inside the header: 8px
-       from its top and bottom, 8px past the name's start and the button's end, and rounded like a row, rather than a
-       ring round the header-high button that starts at the name's first letter */
+    /* Telement: a row-shaped focus ring inside the header, not around the header-high button */
     position: relative;
 
     &:focus-visible {
@@ -72,8 +64,7 @@ Please see LICENSE files in the repository root for full details.
 }
 
 .mx_RoomHeader_info {
-    /* Telement: the name runs up to the header's 12px gap before the first button, as the header's other parts are
-       spaced, rather than leaving Element's 64px there */
+    /* Telement: no padding before the buttons (upstream's 52px); the header's 12px gap spaces the name */
     /* See mx_RoomHeader_infoWrapper min-width comment above. */
     min-width: 0;
 }
@@ -135,12 +126,7 @@ Please see LICENSE files in the repository root for full details.
         color: var(--cpd-color-text-action-accent);
         font: var(--cpd-font-body-sm-semibold);
 
-        /* For enhanced visibility under contrast control, where a transparent outline is drawn */
-        @media (forced-colors: active) {
-            &:not(:focus-visible) {
-                outline: 1px solid transparent;
-            }
-        }
+        @mixin forcedColorsOutline;
     }
 }
 

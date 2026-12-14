@@ -720,7 +720,6 @@ describe("Lifecycle", () => {
             await setLoggedIn(credentials);
 
             expect(load).not.toHaveBeenCalled();
-            vi.mocked(SettingsStore.getValue).mockRestore();
         });
 
         it("should not let a logout which is still clearing storage wipe the new session", async () => {

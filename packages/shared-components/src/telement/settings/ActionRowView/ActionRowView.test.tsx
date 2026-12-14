@@ -18,26 +18,10 @@ import "../../tokens.css";
 
 import * as stories from "./ActionRowView.stories";
 import { ActionRowView } from "./ActionRowView";
+import { textBox, tokenColor } from "../../../test/utils/styles";
 
 const { Critical, CriticalWithIcon, Accent, AccentWithStatus, Disabled, Navigation, Disclosure, DisclosureExpanded } =
     composeStories(stories);
-
-/** What a color token resolves to in the document. */
-function tokenColor(token: string, property: "color" | "backgroundColor" = "color"): string {
-    const probe = document.createElement("div");
-    probe.style[property] = `var(${token})`;
-    document.body.append(probe);
-    const color = getComputedStyle(probe)[property];
-    probe.remove();
-    return color;
-}
-
-/** Where the text of an element is drawn. */
-function textBox(element: Element): DOMRect {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    return range.getBoundingClientRect();
-}
 
 /** The card the stories put the row on. */
 function card(row: HTMLElement): DOMRect {
@@ -88,7 +72,11 @@ describe("ActionRowView", () => {
 
         await pointer.hover(row);
         expect(getComputedStyle(row).backgroundColor).toBe(
-            tokenColor("--tl-color-bg-menu-critical-hovered", "backgroundColor"),
+            tokenColor("--tl-color-bg-menu-critical-hovered", document.body, "backgroundColor"),
+        );
+        row.setAttribute("data-state", "open");
+        expect(getComputedStyle(row).backgroundColor).toBe(
+            tokenColor("--tl-color-bg-menu-critical-pressed", document.body, "backgroundColor"),
         );
     });
 
@@ -100,7 +88,7 @@ describe("ActionRowView", () => {
         expect(getComputedStyle(screen.getByText("Mark all as read")).fontWeight).toBe("600");
         await pointer.hover(row);
         expect(getComputedStyle(row).backgroundColor).toBe(
-            tokenColor("--cpd-color-bg-action-secondary-hovered", "backgroundColor"),
+            tokenColor("--cpd-color-bg-action-secondary-hovered", document.body, "backgroundColor"),
         );
     });
 

@@ -8,6 +8,7 @@ Please see LICENSE files in the repository root for full details.
 import {
     BaseViewModel,
     RoomNotifState,
+    type RoomListItemLastMessageState,
     type RoomListItemViewSnapshot,
     type RoomListItemViewActions,
     type UserStatus,
@@ -261,14 +262,12 @@ export class RoomListItemViewModel
         this.snapshot.merge({ draft: getDraftPreview(this.props.room.roomId) });
     };
 
+    private get lastMessageState(): RoomListItemLastMessageState | undefined {
+        return getLastMessageState(this.props.room, this.previewEvent, this.props.client.getSafeUserId());
+    }
+
     private refreshLastMessageState = (): void => {
-        this.snapshot.merge({
-            lastMessageState: getLastMessageState(
-                this.props.room,
-                this.previewEvent,
-                this.props.client.getSafeUserId(),
-            ),
-        });
+        this.snapshot.merge({ lastMessageState: this.lastMessageState });
     };
 
     private onTyping = (event: MatrixEvent, member: RoomMember): void => {
@@ -295,7 +294,7 @@ export class RoomListItemViewModel
 
     /**
      * Update the item snapshot with current sync data.
-     * Preserves the message preview, who is typing, the draft and the check, which are managed separately.
+     * Preserves the message preview which is managed separately.
      */
     private updateItem(): void {
         const newItem = RoomListItemViewModel.generateItemSync(this.props.room, this.props.client, this.notifState);
@@ -304,11 +303,6 @@ export class RoomListItemViewModel
             notification: keepIfSame(this.snapshot.current.notification, newItem.notification),
             // Preserve message preview - it's managed separately by loadAndSetMessagePreview
             messagePreview: this.snapshot.current.messagePreview,
-            messagePreviewSender: this.snapshot.current.messagePreviewSender,
-            // Only a typing event changes it, and finding it goes through every member of the room
-            typing: this.snapshot.current.typing,
-            draft: this.snapshot.current.draft,
-            lastMessageState: this.snapshot.current.lastMessageState,
         });
     }
 
@@ -337,7 +331,7 @@ export class RoomListItemViewModel
         this.snapshot.merge({
             messagePreview: preview?.text,
             messagePreviewSender: preview?.sender,
-            lastMessageState: getLastMessageState(this.props.room, preview?.event, this.props.client.getSafeUserId()),
+            lastMessageState: this.lastMessageState,
             ...RoomListItemViewModel.getTimestamp(this.props.room, this.props.client),
         });
     }

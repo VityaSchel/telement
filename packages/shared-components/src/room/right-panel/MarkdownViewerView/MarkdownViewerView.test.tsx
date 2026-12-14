@@ -32,6 +32,14 @@ const renderView = (props: Partial<MarkdownViewerViewProps> = {}): ReturnType<ty
         wrapper: ({ children }) => <I18nContext.Provider value={new I18nApi()}>{children}</I18nContext.Provider>,
     });
 
+/** Renders a ready document in a box of the given width, as the viewer sits in the window. */
+const renderInBox = (html: string, width = 480): ReturnType<typeof render> =>
+    render(
+        <div style={{ position: "relative", width, height: 320 }}>
+            <MarkdownViewerView {...defaultProps} status="ready" html={html} />
+        </div>,
+    );
+
 describe("MarkdownViewerView", () => {
     it("builds on the shared document viewer shell", () => {
         renderView({ status: "ready", html: "<p>Hi</p>" });
@@ -75,16 +83,13 @@ describe("MarkdownViewerView", () => {
         ["left-to-right", "A quote", "Left", "Right"],
         ["right-to-left", "ציטוט", "Right", "Left"],
     ] as const)("puts the quote bar at the start of %s text", (_, text, start, end) => {
-        const { container } = renderView({ status: "ready", html: `<blockquote><p>${text}</p></blockquote>` });
-        // Unit tests don't load the Compound tokens, so give the ones the quote uses a value
-        container.style.setProperty("--cpd-space-3x", "12px");
-        container.style.setProperty("--cpd-border-width-2", "2px");
-        container.style.setProperty("--cpd-color-border-interactive-primary", "gray");
+        renderView({ status: "ready", html: `<blockquote><p>${text}</p></blockquote>` });
 
         const blockquote = screen.getByText(text).closest("blockquote")!;
         const quote = getComputedStyle(blockquote);
         const bar = getComputedStyle(blockquote, "::before");
         expect(bar[`border${start}Width`]).toBe("2px");
+        expect(bar.getPropertyValue(start.toLowerCase())).toBe("0px");
         expect(quote[`padding${start}`]).toBe("12px");
         expect(bar[`border${end}Width`]).toBe("0px");
         expect(quote[`padding${end}`]).toBe("0px");
@@ -104,16 +109,7 @@ describe("MarkdownViewerView", () => {
         ["in a column up to 720px wide in the middle of a wide window", 960, 120],
         ["16px from the edges of a narrow window", 351, 16],
     ])("lays the document out %s, 24px under the viewer's top bar", (_name, width, edge) => {
-        render(
-            <div style={{ position: "relative", width, height: 320 }}>
-                <MarkdownViewerView {...defaultProps} status="ready" html="<h1>Notes</h1><p>Read me first.</p>" />
-            </div>,
-            {
-                wrapper: ({ children }) => (
-                    <I18nContext.Provider value={new I18nApi()}>{children}</I18nContext.Provider>
-                ),
-            },
-        );
+        renderInBox("<h1>Notes</h1><p>Read me first.</p>", width);
         const content = screen.getByTestId("markdown-content").getBoundingClientRect();
         const heading = screen.getByRole("heading", { name: "Notes" }).getBoundingClientRect();
 
@@ -139,16 +135,7 @@ describe("MarkdownViewerView", () => {
 
     describe("quotes", () => {
         const renderQuote = (html: string): HTMLElement[] => {
-            render(
-                <div style={{ position: "relative", width: 480, height: 320 }}>
-                    <MarkdownViewerView {...defaultProps} status="ready" html={html} />
-                </div>,
-                {
-                    wrapper: ({ children }) => (
-                        <I18nContext.Provider value={new I18nApi()}>{children}</I18nContext.Provider>
-                    ),
-                },
-            );
+            renderInBox(html);
             return [...screen.getByTestId("markdown-content").querySelectorAll("blockquote")];
         };
 
@@ -208,17 +195,6 @@ describe("MarkdownViewerView", () => {
             expect(inner.getBoundingClientRect().left - outer.getBoundingClientRect().left).toBe(12);
             expect(getComputedStyle(inner, "::before").left).toBe("0px");
             expect(textInset(inner)).toBe(12);
-        });
-
-        it("puts the line on the right in right-to-left text", () => {
-            const [quote] = renderQuote(
-                "<p>הקומה החמישית נפתחת ביום שני.</p><blockquote><p>השולחנות ממוספרים לפי צוות.</p></blockquote>",
-            );
-            const line = getComputedStyle(quote, "::before");
-
-            expect(getComputedStyle(quote).direction).toBe("rtl");
-            expect([line.right, line.borderRightWidth, line.borderLeftWidth]).toEqual(["0px", "2px", "0px"]);
-            expect(textInset(quote)).toBe(12);
         });
 
         it("keeps the line in forced colors", async () => {

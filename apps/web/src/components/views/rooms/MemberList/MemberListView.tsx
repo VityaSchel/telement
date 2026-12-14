@@ -6,7 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { Text } from "@vector-im/compound-web";
-import React, { type JSX, useCallback, useMemo } from "react";
+import React, { type JSX, useCallback } from "react";
 import { type VirtualizedListContext, FlatVirtualizedList } from "@element-hq/web-shared-components";
 
 import { type Member, SEPARATOR, useMemberListViewModel } from "../../../viewmodels/memberlist/MemberListViewModel";
@@ -38,12 +38,11 @@ const MemberListView: React.FC<IProps> = (props: IProps) => {
     const vm = useMemberListViewModel(props.roomId);
     const { isPresenceEnabled } = vm;
 
-    // Telement: every item is a tile of one height, which the list counts on (fixedItemHeight). The line that sets the
-    // people who are invited apart is drawn by the first of them: as an item of its own, shorter than a tile, it made the
-    // list's height, and so its scrollbar, jump whenever it scrolled into or out of what is drawn.
+    // Telement: the first invitee draws the separator, so every item is a tile of fixedItemHeight; a shorter
+    // separator item made the scrollbar jump
     const separatorIndex = vm.members.indexOf(SEPARATOR);
-    const members = useMemo(() => vm.members.filter((item) => item !== SEPARATOR), [vm.members]);
-    // While the list is filtered, those listed
+    const members = vm.members.filter((item) => item !== SEPARATOR);
+    // The filtered count, for the tiles' aria-setsize
     const memberCount = members.length;
 
     const getItemKey = useCallback((item: Member): string => {

@@ -19,11 +19,13 @@ import {
 
 import { type ViewModel, useViewModel } from "../../../core/viewmodel";
 import { _t } from "../../../core/i18n/i18n";
-import { type StickerAnimation, StickerImage, type StickerItem } from "../StickerImage";
+import { StickerImage, type StickerItem } from "../StickerImage";
+import type { MediaAnimation } from "../../core/MediaAnimation";
+import { useHoverOrFocus } from "../../core/useHoverOrFocus";
 import styles from "./StickerPackSheetView.module.css";
 
 /**
- * What the sheet's main button does, as what the pack is to the user says.
+ * What the sheet's main button does, given the pack's status.
  */
 export type StickerPackSheetAction =
     /** Copy the pack into the user's own packs. */
@@ -36,12 +38,11 @@ export type StickerPackSheetAction =
 export interface StickerPackSheetViewSnapshot {
     /** The pack's name, or "Sticker" for a sticker whose pack can't be shown. */
     title: string;
-    /** The pack's stickers, or the one sticker whose pack can't be shown, or none for a link to a pack that can't be. */
+    /** The pack's stickers; for a pack that can't be shown, its one sticker, or none for a pack link that failed. */
     stickers: StickerItem[];
     /**
-     * Set for a sticker whose pack can't be shown, which the sheet shows large, with its emoji and why its pack isn't
-     * there, and whether it is among the user's favorites. Without a sticker, as for a link to a pack that couldn't be
-     * loaded, only why shows.
+     * Set when the pack can't be shown: its one sticker large, with its emoji ("" if none), why, and whether it is a
+     * favorite. Without a sticker, as for a pack link that failed to load, only why shows.
      */
     single?: {
         emoji: string;
@@ -71,7 +72,7 @@ export interface StickerPackSheetViewSnapshot {
     canSend: boolean;
     /** Whether the main button's work is under way. */
     busy: boolean;
-    animation: StickerAnimation;
+    animation: MediaAnimation;
 }
 
 export interface StickerPackSheetViewActions {
@@ -100,23 +101,17 @@ interface StickerPackSheetViewProps {
 
 interface SheetStickerProps {
     sticker: StickerItem;
-    animation: StickerAnimation;
+    animation: MediaAnimation;
     onSend?: (stickerId: string) => void;
 }
 
 /** A sticker of the pack: a button that sends it, or only the image when it can't be sent from here. */
 function SheetSticker({ sticker, animation, onSend }: Readonly<SheetStickerProps>): JSX.Element {
-    const [active, setActive] = useState(false);
+    const [active, hoverOrFocusHandlers] = useHoverOrFocus();
     const image = <StickerImage sticker={sticker} animation={animation} active={active} className={styles.image} />;
     if (!onSend) {
         return (
-            <div
-                className={styles.sticker}
-                role="img"
-                aria-label={sticker.label}
-                onMouseEnter={() => setActive(true)}
-                onMouseLeave={() => setActive(false)}
-            >
+            <div className={styles.sticker} role="img" aria-label={sticker.label} {...hoverOrFocusHandlers}>
                 {image}
             </div>
         );
@@ -127,10 +122,7 @@ function SheetSticker({ sticker, animation, onSend }: Readonly<SheetStickerProps
             className={classNames(styles.sticker, styles.sendable)}
             aria-label={sticker.label}
             onClick={() => onSend(sticker.id)}
-            onMouseEnter={() => setActive(true)}
-            onMouseLeave={() => setActive(false)}
-            onFocus={() => setActive(true)}
-            onBlur={() => setActive(false)}
+            {...hoverOrFocusHandlers}
         >
             {image}
         </button>
@@ -139,9 +131,10 @@ function SheetSticker({ sticker, animation, onSend }: Readonly<SheetStickerProps
 
 /**
  * A sticker pack's preview, as Telegram's sheet: × at the start of its header, the pack's name in the middle and a
- * "…" menu at the end, the pack's stickers in five columns, and at the bottom what the user can do with the pack: add
- * it as an accent pill, remove it as red text, or, for a pack they made, edit it. Clicking a sticker sends it to the
- * chat. A sticker whose pack can't be shown is shown alone, large, with its emoji, why, and Add to favorites.
+ * "…" menu at the end, the pack's stickers in five columns, and at the bottom the pack's main action (Add or Move as an
+ * accent pill, Remove as red text) or, for a pack the user made, Edit pack. The "…" menu offers Share, Stop sharing and
+ * Delete for the user's own packs, and Copy link for any shared one. Clicking a sticker sends it to the chat when
+ * `canSend`. A sticker whose pack can't be shown is shown alone, large, with its emoji, why, and Add to favorites.
  */
 export function StickerPackSheetView({ vm, titleId: givenTitleId }: Readonly<StickerPackSheetViewProps>): JSX.Element {
     const {
@@ -220,11 +213,9 @@ export function StickerPackSheetView({ vm, titleId: givenTitleId }: Readonly<Sti
                     {action && (
                         <button
                             type="button"
-                            className={classNames({
-                                [styles.pill]: action.kind !== "remove",
-                                [styles.textButton]: action.kind === "remove",
-                                [styles.critical]: action.kind === "remove",
-                            })}
+                            className={
+                                action.kind === "remove" ? classNames(styles.textButton, styles.critical) : styles.pill
+                            }
                             onClick={vm.runAction}
                             disabled={busy}
                             aria-busy={busy}

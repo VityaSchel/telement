@@ -8,14 +8,9 @@ Please see LICENSE files in the repository root for full details.
 import React, { type JSX } from "react";
 import classNames from "classnames";
 
+import type { MediaAnimation } from "../../core/MediaAnimation";
 import styles from "./StickerImage.module.css";
 import { StickerVideo } from "./StickerVideo";
-
-/**
- * How animated stickers move, as in Telegram: they loop, they show their first frame and play while hovered (looping
- * turned off), or they stay on their first frame (the system asks for reduced motion).
- */
-export type StickerAnimation = "loop" | "hover" | "still";
 
 /**
  * A sticker as the sticker views show it.
@@ -38,7 +33,7 @@ export interface StickerItem {
 
 interface StickerImageProps {
     sticker: StickerItem;
-    animation: StickerAnimation;
+    animation: MediaAnimation;
     /** Whether the sticker is hovered or focused, which plays it when it plays on hover. */
     active?: boolean;
     className?: string;

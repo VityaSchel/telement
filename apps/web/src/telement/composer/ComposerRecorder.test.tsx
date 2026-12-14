@@ -28,6 +28,7 @@ const snapshot: ComposerRecorderViewSnapshot = {
     dragX: 0,
     dragY: 0,
     lockProgress: 0,
+    cancelProgress: 0,
     recordingTime: "0:05,42",
     recordingHint: "Click outside of circle to cancel",
     slideToCancel: false,
@@ -54,20 +55,19 @@ function mockVm(changes: Partial<ComposerRecorderViewSnapshot> = {}): ComposerRe
 }
 
 /** A room's timeline above its composer, which the camera centres on. */
-function renderInRoom(vm: ComposerRecorderViewModel): HTMLElement {
-    const { container } = render(
+function renderInRoom(vm: ComposerRecorderViewModel): void {
+    render(
         <main className="mx_RoomView_body">
             <div className="mx_RoomView_timeline" />
-            <div className="mx_MessageComposer_row">
-                <button>Elsewhere</button>
-                <RecordButton vm={vm} />
-                <RecordingRow vm={vm} />
+            <div className="mx_MessageComposer">
+                <div className="mx_MessageComposer_row">
+                    <button>Elsewhere</button>
+                    <RecordButton vm={vm} />
+                    <RecordingRow vm={vm} />
+                </div>
             </div>
         </main>,
     );
-    const timeline = container.querySelector<HTMLElement>(".mx_RoomView_timeline")!;
-    vi.spyOn(timeline, "getBoundingClientRect").mockReturnValue(new DOMRect(300, 60, 600, 500));
-    return container;
 }
 
 describe("ComposerRecorder", () => {
@@ -111,9 +111,12 @@ describe("ComposerRecorder", () => {
         const vm = mockVm({ phase: RecordPhase.LOCKED, recording: true });
         renderInRoom(vm);
 
-        fireEvent.keyDown(screen.getByRole("button", { name: "Elsewhere" }), { key: "Escape" });
+        const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+        fireEvent.keyDown(elsewhere, { key: "Escape" });
+        fireEvent.keyDown(elsewhere, { key: "Enter" });
 
         expect(vm.onKeyDown).toHaveBeenCalledWith("Escape");
+        expect(vm.onKeyDown).toHaveBeenCalledWith("Enter");
     });
 
     it("asks before a click elsewhere throws a locked recording away, and keeps the click from the page", () => {

@@ -135,6 +135,11 @@ describe("Switching themes", () => {
     it("transitions hover and press colors again once a frame has been drawn in the new theme", async () => {
         document.body.classList.add("cpd-theme-light");
         renderControls();
+        const durations = [
+            getComputedStyle(get("primary")).transitionDuration,
+            getComputedStyle(get("label")).transitionDuration,
+        ];
+        expect(durations).not.toContain("0s");
         const resume = suspendTransitions();
         switchBodyTheme("cpd-theme-light", "cpd-theme-dark");
         expect(getComputedStyle(get("primary")).transitionDuration).toBe("0s");
@@ -146,7 +151,9 @@ describe("Switching themes", () => {
         await nextFrame();
 
         expect(document.documentElement).not.toHaveClass(THEME_SWITCHING_CLASS);
-        expect(getComputedStyle(get("primary")).transitionDuration).toBe("0.1s");
-        expect(getComputedStyle(get("label")).transitionDuration).toBe("0.25s, 0.25s, 0.25s, 0.25s");
+        expect([
+            getComputedStyle(get("primary")).transitionDuration,
+            getComputedStyle(get("label")).transitionDuration,
+        ]).toEqual(durations);
     });
 });

@@ -17,41 +17,35 @@ import type { ImageInfo } from "matrix-js-sdk/src/types";
 import { logger } from "matrix-js-sdk/src/logger";
 
 import { _t } from "../../../languageHandler";
-import Modal from "../../../Modal";
-import QuestionDialog from "../../../components/views/dialogs/QuestionDialog";
 import { mediaFromMxc } from "../../../customisations/Media";
 import * as recentEmoji from "../../../emojipicker/recent";
+import { applyPackEdits, type EditedSticker, type PackEdits } from "../../../telement/stickers/packEdits";
+import { confirmPackDeletion } from "../../../telement/stickers/confirmPackDeletion";
+import { type ImagePack, ImagePackStore } from "../../../telement/stickers/ImagePackStore";
+import { type ImagePackContent, type ImagePackMeta } from "../../../telement/stickers/imagePackEvents";
 import {
-    applyPackEdits,
-    confirmPackDeletion,
-    type EditedSticker,
-    type ImagePack,
-    type ImagePackContent,
-    type ImagePackMeta,
-    ImagePackStore,
     ImagePackWriter,
     MAX_PACK_CONTENT_BYTES,
-    MAX_STICKER_EMOJI,
     MAX_STICKERS_PER_PACK,
     packContentSize,
-    type PackEdits,
     type PackLocation,
     PackPermissionError,
     PackTooLargeError,
     type PackWriteResult,
+} from "../../../telement/stickers/ImagePackWriter";
+import { MAX_STICKER_EMOJI } from "../../../telement/stickers/stickerEmoji";
+import {
     preparePackIcon,
     type PreparedStickerImage,
     prepareStickerImage,
-    showStickerToast,
-    stickerAnimation,
-    StickerImageError,
-    StickerImageProblem,
-    type StickerPackDraft,
     TGS,
-    uploadImportedSticker,
-    uploadStickerImage,
-    watchStickerAnimation,
-} from "../../../telement/stickers";
+} from "../../../telement/stickers/prepareStickerImage";
+import { StickerImageErrorReason, StickerImageError } from "../../../telement/stickers/stickerImageError";
+import { type StickerPackDraft, uploadImportedSticker } from "../../../telement/stickers/importStickerPack";
+import { uploadStickerImage } from "../../../telement/stickers/uploadStickerImage";
+import { showShortToast } from "../../../telement/toast/showShortToast";
+import { animationMode, watchAnimationMode } from "../../../telement/media/animationMode";
+import { askQuestion } from "../../../telement/dialogs/askQuestion";
 import { type PackEditorTarget } from "../../../telement/stickers/openPackEditor";
 import { stickerItem } from "./stickerItem";
 
@@ -66,11 +60,7 @@ export interface StickerPackEditorViewModelProps {
     client: MatrixClient;
     /** The pack to edit, or the room to create a pack in; without it, a new pack in the user's own pack room. */
     target?: PackEditorTarget;
-    /**
-     * An imported pack to review before saving: its name, and its icon and stickers, which upload as the editor opens,
-     * more of its `pack` part to save with it, and the pack Done writes it over, for an update. Ignored when editing a
-     * pack.
-     */
+    /** An imported pack to review before saving (see {@link StickerPackDraft}); ignored when editing a pack. */
     draft?: StickerPackDraft;
     /** Closes the editor, saying whether Done saved the pack. */
     onFinished: (saved: boolean) => void;
@@ -105,27 +95,27 @@ function firstStickerImage(stickers: StickerPackEditorSticker[]): string | undef
 
 /** What the user sees for an image that can't become a sticker. */
 function problemText(error: unknown): string {
-    if (!(error instanceof StickerImageProblem)) return _t("telement|stickers|upload_failed");
+    if (!(error instanceof StickerImageError)) return _t("telement|stickers|upload_failed");
     switch (error.reason) {
-        case StickerImageError.UnsupportedType:
+        case StickerImageErrorReason.UnsupportedType:
             return _t("telement|stickers|image_unsupported");
-        case StickerImageError.Undecodable:
+        case StickerImageErrorReason.Undecodable:
             return _t("telement|stickers|image_unreadable");
-        case StickerImageError.TooLarge:
+        case StickerImageErrorReason.TooLarge:
             return _t("telement|stickers|image_too_large");
-        case StickerImageError.TooBig:
+        case StickerImageErrorReason.TooBig:
             return _t("telement|stickers|image_too_big");
-        case StickerImageError.VideoUnreadable:
+        case StickerImageErrorReason.VideoUnreadable:
             return _t("telement|stickers|video_unreadable");
-        case StickerImageError.VideoTooLarge:
+        case StickerImageErrorReason.VideoTooLarge:
             return _t("telement|stickers|video_too_large");
-        case StickerImageError.VideoTooBig:
+        case StickerImageErrorReason.VideoTooBig:
             return _t("telement|stickers|video_too_big");
-        case StickerImageError.VideoTooLong:
+        case StickerImageErrorReason.VideoTooLong:
             return _t("telement|stickers|video_too_long");
-        case StickerImageError.Unconvertible:
+        case StickerImageErrorReason.Unconvertible:
             return _t("telement|stickers|animation_unconvertible");
-        case StickerImageError.NoEncoder:
+        case StickerImageErrorReason.NoEncoder:
             return _t("telement|stickers|animation_no_encoder");
     }
 }
@@ -134,7 +124,7 @@ function problemText(error: unknown): string {
 function problem(error: unknown): Pick<EditorSticker, "error" | "errorDescription"> {
     const text = problemText(error);
     // The list of the types a sticker can be made from is too long for a tile
-    if (error instanceof StickerImageProblem && error.reason === StickerImageError.UnsupportedType) {
+    if (error instanceof StickerImageError && error.reason === StickerImageErrorReason.UnsupportedType) {
         return { error: _t("telement|stickers|unsupported_file"), errorDescription: text };
     }
     return { error: text };
@@ -146,12 +136,9 @@ function skippedNotice(skipped = 0): string | undefined {
 }
 
 /**
- * View model of the sticker pack editor, for a new pack (in the user's own pack room, or in a room for its members), an
- * imported one to review, or one the user may change. It keeps the editor's changes until Done, which writes them in
- * one state event: a new pack with its stickers, or the changes applied to the pack as it is by then, so that another
- * device's change made meanwhile is kept (see {@link applyPackEdits}). Images added, and an imported pack's stickers as
- * it opens, are made into stickers and uploaded, a few at once, each with its progress, or why it failed. Closing with
- * changes asks first.
+ * View model of the sticker pack editor, for a new pack, an imported one to review, or one the user may change. Done
+ * writes the changes in one state event, applied to the pack as it is by then so that another device's changes are
+ * kept (see {@link applyPackEdits}). Added files upload a few at a time, and closing with changes asks first.
  */
 export class StickerPackEditorViewModel
     extends BaseViewModel<StickerPackEditorViewSnapshot, StickerPackEditorViewModelProps>
@@ -171,7 +158,6 @@ export class StickerPackEditorViewModel
     private iconPreview?: string;
     private stickers: EditorSticker[];
     private nextId = 0;
-    private busy = false;
     /** Set once the editor closes on its own, so that closing asks nothing more. */
     private finishing = false;
     private readonly objectUrls = new Set<string>();
@@ -201,7 +187,7 @@ export class StickerPackEditorViewModel
             canDelete: !!pack,
             canSave: false,
             busy: false,
-            animation: stickerAnimation(),
+            animation: animationMode("Stickers.loopAnimated"),
         });
         this.writer = ImagePackWriter.of(client);
         this.pack = pack;
@@ -220,14 +206,7 @@ export class StickerPackEditorViewModel
         }));
         // A draft's stickers are new to the pack, so that closing asks before throwing them away, and upload from here
         const draftStickers = (draft?.stickers ?? []).map(({ blob, emoji }): [EditorSticker, Blob] => [
-            {
-                id: `new-${this.nextId++}`,
-                emoji,
-                status: "uploading",
-                progress: 0,
-                preview: this.pickedPreview(blob),
-                abort: new AbortController(),
-            },
+            this.newSticker(blob, emoji),
             blob,
         ]);
         this.stickers = [...packStickers, ...draftStickers.map(([sticker]) => sticker)];
@@ -241,7 +220,11 @@ export class StickerPackEditorViewModel
         if (draft?.icon?.type.startsWith("image/")) this.iconPreview = this.objectUrl(draft.icon);
         this.refresh();
 
-        this.disposables.track(watchStickerAnimation(() => this.snapshot.merge({ animation: stickerAnimation() })));
+        this.disposables.track(
+            watchAnimationMode("Stickers.loopAnimated", () =>
+                this.snapshot.merge({ animation: animationMode("Stickers.loopAnimated") }),
+            ),
+        );
         this.disposables.track(() => {
             this.waitingUploads.length = 0;
             for (const sticker of this.stickers) sticker.abort?.abort();
@@ -254,6 +237,18 @@ export class StickerPackEditorViewModel
             });
         }
         for (const [sticker, blob] of draftStickers) this.queueUpload(sticker.id, blob, true);
+    }
+
+    /** A sticker for a picked file, uploading from the start. */
+    private newSticker(file: Blob, emoji: string[] = []): EditorSticker {
+        return {
+            id: `new-${this.nextId++}`,
+            emoji,
+            status: "uploading",
+            progress: 0,
+            preview: this.pickedPreview(file),
+            abort: new AbortController(),
+        };
     }
 
     /**
@@ -374,7 +369,7 @@ export class StickerPackEditorViewModel
 
     public changeIcon = (file: File): void => {
         void this.uploadIcon(file, (e) =>
-            showStickerToast(e instanceof StickerImageProblem ? problemText(e) : _t("telement|stickers|icon_failed")),
+            showShortToast(e instanceof StickerImageError ? problemText(e) : _t("telement|stickers|icon_failed")),
         );
     };
 
@@ -410,17 +405,9 @@ export class StickerPackEditorViewModel
 
     public addFiles = (files: File[]): void => {
         const room = MAX_STICKERS_PER_PACK - this.stickers.filter((sticker) => sticker.status !== "failed").length;
-        const added = files.slice(0, Math.max(0, room)).map((file): [EditorSticker, File] => [
-            {
-                id: `new-${this.nextId++}`,
-                emoji: [],
-                status: "uploading",
-                progress: 0,
-                preview: this.pickedPreview(file),
-                abort: new AbortController(),
-            },
-            file,
-        ]);
+        const added = files
+            .slice(0, Math.max(0, room))
+            .map((file): [EditorSticker, File] => [this.newSticker(file), file]);
         if (added.length === 0) return;
         this.stickers = [...this.stickers, ...added.map(([sticker]) => sticker)];
         this.refresh();
@@ -530,7 +517,6 @@ export class StickerPackEditorViewModel
     };
 
     private setBusy(busy: boolean): void {
-        this.busy = busy;
         if (!this.isDisposed) this.snapshot.merge({ busy });
     }
 
@@ -549,7 +535,7 @@ export class StickerPackEditorViewModel
     }
 
     public save = (): void => {
-        if (this.busy || !this.getSnapshot().canSave) return;
+        if (this.getSnapshot().busy || !this.getSnapshot().canSave) return;
         if (this.pack && !this.hasChanges()) {
             this.finish(true);
             return;
@@ -572,10 +558,8 @@ export class StickerPackEditorViewModel
                         stickers: edits.stickers,
                         meta: this.meta,
                     });
-                    if (result.stable && result.unstable) {
-                        showStickerToast(_t("telement|stickers|pack_updated", { name: edits.name }));
-                    } else {
-                        this.tellIfPartlySaved(result);
+                    if (!this.tellIfPartlySaved(result)) {
+                        showShortToast(_t("telement|stickers|pack_updated", { name: edits.name }));
                     }
                 } else {
                     const ownRoom = this.inOwnPackRoom();
@@ -583,29 +567,35 @@ export class StickerPackEditorViewModel
                         { name: edits.name, avatarUrl: edits.avatarUrl, stickers: edits.stickers, meta: this.meta },
                         ownRoom ? undefined : target?.roomId,
                     );
-                    if (ownRoom) showStickerToast(_t("telement|stickers|pack_added", { name: edits.name }));
+                    if (ownRoom) showShortToast(_t("telement|stickers|pack_added", { name: edits.name }));
                 }
                 this.finish(true);
             } catch (e) {
                 logger.error("Failed to save a sticker pack", e);
-                if (e instanceof PackTooLargeError) showStickerToast(_t("telement|stickers|editor_too_large"));
-                else if (e instanceof PackPermissionError) showStickerToast(_t("telement|stickers|pack_not_allowed"));
-                else showStickerToast(_t("telement|stickers|pack_save_failed"));
+                if (e instanceof PackTooLargeError) showShortToast(_t("telement|stickers|editor_too_large"));
+                else if (e instanceof PackPermissionError) showShortToast(_t("telement|stickers|pack_not_allowed"));
+                else showShortToast(_t("telement|stickers|pack_save_failed"));
             } finally {
                 this.setBusy(false);
             }
         })();
     };
 
-    /** Says when only one of a pack's two copies could be written, which some apps then don't see. */
-    private tellIfPartlySaved(result: PackWriteResult): void {
-        if (!result.stable || !result.unstable) showStickerToast(_t("telement|stickers|pack_saved_partly"));
+    /**
+     * Says when only one of a pack's two copies could be written, which some apps then don't see.
+     *
+     * @returns whether it said so
+     */
+    private tellIfPartlySaved(result: PackWriteResult): boolean {
+        if (result.stable && result.unstable) return false;
+        showShortToast(_t("telement|stickers|pack_saved_partly"));
+        return true;
     }
 
     public deletePack = (): void => {
         const { pack } = this;
         const { target, client } = this.props;
-        if (!pack || target?.stateKey === undefined || this.busy) return;
+        if (!pack || target?.stateKey === undefined || this.getSnapshot().busy) return;
         const name = pack.name ?? "";
         const roomPack = !this.inOwnPackRoom();
         void confirmPackDeletion(name, pack.stickers.length, roomPack).then(async (confirmed) => {
@@ -613,7 +603,7 @@ export class StickerPackEditorViewModel
             this.setBusy(true);
             try {
                 await ImagePackWriter.of(client).deletePack(target.roomId, target.stateKey!);
-                showStickerToast(
+                showShortToast(
                     roomPack
                         ? _t("telement|stickers|room_pack_deleted", { name })
                         : _t("telement|stickers|pack_removed", { name }),
@@ -621,7 +611,7 @@ export class StickerPackEditorViewModel
                 this.finish(false);
             } catch (e) {
                 logger.error("Failed to delete a sticker pack", e);
-                showStickerToast(_t("telement|stickers|pack_remove_failed"));
+                showShortToast(_t("telement|stickers|pack_remove_failed"));
             } finally {
                 this.setBusy(false);
             }
@@ -633,17 +623,12 @@ export class StickerPackEditorViewModel
      */
     public confirmClose = async (): Promise<boolean> => {
         if (this.finishing || !this.hasChanges()) return true;
-        const title = _t("telement|stickers|discard_title");
-        const { finished } = Modal.createDialog(QuestionDialog, {
-            title,
-            // Named by its own title, not by that of the Settings dialog the editor often opens over
-            ariaLabel: title,
+        return askQuestion({
+            title: _t("telement|stickers|discard_title"),
             description: _t("telement|stickers|discard_description"),
             button: _t("telement|stickers|discard"),
             danger: true,
         });
-        const [discard] = await finished;
-        return !!discard;
     };
 
     /** Closes the editor, from its × or Escape, asking first when there are changes. */

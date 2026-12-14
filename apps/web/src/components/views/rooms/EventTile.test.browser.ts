@@ -24,7 +24,7 @@ import fontSizes from "../../../../res/css/_font-sizes.pcss?raw";
 import richTextStyles from "../../../../res/css/views/elements/_RichText.pcss?raw";
 import eventTileStyles from "../../../../res/css/views/rooms/_EventTile.pcss?raw";
 import lightTheme from "../../../../res/themes/light/css/_light.pcss?raw";
-import { toBrowserCss } from "../../../test/telement/browserCss";
+import { toBrowserCss, unglobal } from "../../../test/telement/browserCss";
 
 const plain = (html: string): string => `<div class="mx_EventTile_body translate" dir="auto">${html}</div>`;
 const formatted = (html: string): string =>
@@ -38,6 +38,9 @@ const emoji = (character: string): string => `<span class="mx_Emoji" title=":tad
 
 /** An audio player in MAudioBody's span: its bubble holds the caption under it. */
 const AUDIO = '<span class="mx_MAudioBody"><div class="mx_MediaBody" style="width: 240px; height: 120px"></div></span>';
+
+/** A box as wide as its paragraph or caption, standing in for a line of text that leaves no room beside it. */
+const FULL_LINE = '<span class="fullLine" style="display: inline-block; width: 100%; height: 1em"></span>';
 
 /** A bubble as EventTileView renders it in the room timeline, with TextualBody's content as its body. */
 function bubble(body: string, { media = "", own = false } = {}): string {
@@ -79,6 +82,11 @@ function textBoxes(tile: Element): DOMRect[] {
     return boxes;
 }
 
+/** The lowest of the text's boxes, on its last line. */
+function lastLine(boxes: DOMRect[]): DOMRect {
+    return boxes.reduce((last, box) => (box.bottom > last.bottom ? box : last));
+}
+
 function timestamp(tile: Element): DOMRect {
     return tile.querySelector('[data-testid="event-tile-slot-timestamp"] > *')!.getBoundingClientRect();
 }
@@ -117,7 +125,7 @@ describe("EventTile bubble timestamps", () => {
             @layer compound-web { ${compoundStyles} }
             @layer shared-components {
                 ${telementTokens}
-                ${eventTileViewStyles.replace(/:global\(([^)]*)\)/g, "$1")}
+                ${unglobal(eventTileViewStyles)}
                 ${messageTimestampViewStyles}
             }
             @layer app-web {
@@ -177,18 +185,16 @@ describe("EventTile bubble timestamps", () => {
         const [tile] = tiles();
         const text = textBoxes(tile);
         const time = timestamp(tile);
-        const lastLine = text.reduce((last, box) => (box.bottom > last.bottom ? box : last));
+        const last = lastLine(text);
 
         expect(new Set(text.map((box) => Math.round(box.bottom))).size).toBeGreaterThan(1);
         expect(text.some((box) => overlaps(box, time))).toBe(false);
-        expect(time.top).toBeLessThan(lastLine.bottom);
-        expect(time.bottom).toBeGreaterThan(lastLine.top);
+        expect(time.top).toBeLessThan(last.bottom);
+        expect(time.bottom).toBeGreaterThan(last.top);
     });
 
     it("moves the timestamp below a final paragraph whose last line is full", () => {
-        // A box as wide as the paragraph stands in for a line of text that leaves no room beside it
-        const fullLine = '<span class="fullLine" style="display: inline-block; width: 100%; height: 1em"></span>';
-        render(bubble(formatted(`<p>First paragraph.</p>\n<p>Second ${fullLine}</p>\n`)));
+        render(bubble(formatted(`<p>First paragraph.</p>\n<p>Second ${FULL_LINE}</p>\n`)));
         const [tile] = tiles();
         const time = timestamp(tile);
 
@@ -222,11 +228,9 @@ describe("EventTile bubble timestamps", () => {
     });
 
     it("keeps the timestamp clear of a formatted caption whose last line is full", () => {
-        // A box as wide as the caption stands in for a line of text that leaves no room beside it
-        const fullLine = '<span class="fullLine" style="display: inline-block; width: 100%; height: 1em"></span>';
         render(
-            bubble(formatted(`The <em>view</em> ${fullLine}`), { media: AUDIO }),
-            bubble(plain(`The view ${fullLine}`), { media: AUDIO }),
+            bubble(formatted(`The <em>view</em> ${FULL_LINE}`), { media: AUDIO }),
+            bubble(plain(`The view ${FULL_LINE}`), { media: AUDIO }),
         );
         const [formattedTile, plainTile] = tiles();
         const fullLineOf = (tile: Element): DOMRect => tile.querySelector(".fullLine")!.getBoundingClientRect();
@@ -244,12 +248,12 @@ describe("EventTile bubble timestamps", () => {
         const [tile] = tiles();
         const text = textBoxes(tile);
         const time = timestamp(tile);
-        const lastLine = text.reduce((last, box) => (box.bottom > last.bottom ? box : last));
+        const last = lastLine(text);
         const timeMiddle = (time.top + time.bottom) / 2;
 
         expect(text.some((box) => overlaps(box, time))).toBe(false);
-        expect(timeMiddle).toBeGreaterThan(lastLine.top);
-        expect(timeMiddle).toBeLessThan(lastLine.bottom);
+        expect(timeMiddle).toBeGreaterThan(last.top);
+        expect(timeMiddle).toBeLessThan(last.bottom);
     });
 
     it("puts the timestamp of a caption that ends in a code block in the block's bottom margin", () => {

@@ -110,7 +110,7 @@ fn scale_down(image: DynamicImage, max_side: u32) -> Result<DynamicImage, MediaE
     let new_width = ((f64::from(width) * scale).round() as u32).max(1);
     let new_height = ((f64::from(height) * scale).round() as u32).max(1);
 
-    // The resizer takes 8-bit pixels, which JPEG and these PNGs have anyway
+    // Both outputs are 8-bit RGB or RGBA, so convert before resizing
     let source = if image.color().has_alpha() {
         DynamicImage::ImageRgba8(image.into_rgba8())
     } else {
@@ -151,6 +151,18 @@ mod tests {
 
     fn noisy_rgb(width: u32, height: u32) -> RgbImage {
         RgbImage::from_fn(width, height, |x, y| Rgb([(x * 7 % 256) as u8, (y * 13 % 256) as u8, ((x ^ y) % 256) as u8]))
+    }
+
+    fn animated_png() -> Vec<u8> {
+        let mut data = Vec::new();
+        let mut encoder = png::Encoder::new(&mut data, 1, 1);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_animated(2, 0).unwrap();
+        let mut writer = encoder.write_header().unwrap();
+        writer.write_image_data(&[0, 0, 0, 255]).unwrap();
+        writer.write_image_data(&[255, 0, 0, 255]).unwrap();
+        writer.finish().unwrap();
+        data
     }
 
     #[test]
@@ -202,6 +214,8 @@ mod tests {
     fn leaves_animations_and_gifs_to_others() {
         let gif = encode(&DynamicImage::ImageRgba8(RgbaImage::new(4, 4)), ImageFormat::Gif);
         assert!(matches!(compress_still_bytes(&gif, StillOptions::default()), Err(MediaError::Unsupported(_))));
+        let apng = animated_png();
+        assert!(matches!(compress_still_bytes(&apng, StillOptions::default()), Err(MediaError::Unsupported(_))));
         assert!(matches!(compress_still_bytes(b"nothing", StillOptions::default()), Err(MediaError::Unsupported(_))));
     }
 }

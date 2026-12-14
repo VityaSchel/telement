@@ -68,7 +68,7 @@ export function parseHexColor(color: string): Rgb {
     return [(number >> 16) & 0xff, (number >> 8) & 0xff, number & 0xff];
 }
 
-/** The average of the four colors, which a wallpaper shows until its gradient is painted. */
+/** The average of the four colors, shown behind a light version until its gradient is painted. */
 export function getAverageColor(colors: ChatWallpaperColors): string {
     const rgb = colors.map(parseHexColor);
     const channels = [0, 1, 2].map((channel) => Math.round(rgb.reduce((sum, color) => sum + color[channel], 0) / 4));

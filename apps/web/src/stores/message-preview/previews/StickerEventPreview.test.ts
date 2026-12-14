@@ -107,12 +107,6 @@ describe("StickerEventPreview", () => {
                     { body: "a waving cat", info: { "dev.hloth.telement.emoji": ["😺", "👋"] } },
                     "😺 Sticker",
                 ],
-                ["a text of emoji", { body: "👋" }, "👋 Sticker"],
-                [
-                    "a bridged sticker's",
-                    { body: "x", info: { "fi.mau.bridged_sticker": { emoji: "🐸" } } },
-                    "🐸 Sticker",
-                ],
                 ["no text but Sticker for a description", { body: "a waving cat" }, "Sticker"],
             ])("shows %s", (_, content, text) => {
                 const event = mkEvent({

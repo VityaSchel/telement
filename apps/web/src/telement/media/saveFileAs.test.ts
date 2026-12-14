@@ -27,7 +27,7 @@ describe("saveFileAs", () => {
 
     describe("without the File System Access API", () => {
         it("downloads the file", async () => {
-            await expect(saveFileAs("video.mp4", () => Promise.resolve(blob))).resolves.toBe(true);
+            await expect(saveFileAs("video.mp4", () => Promise.resolve(blob))).resolves.toBeUndefined();
 
             expect(vi.mocked(FileDownloader).mock.instances[0].download).toHaveBeenCalledWith({
                 blob,
@@ -73,7 +73,7 @@ describe("saveFileAs", () => {
             expect(loadFile).not.toHaveBeenCalled();
 
             pick(picked);
-            await expect(saved).resolves.toBe(true);
+            await expect(saved).resolves.toBeUndefined();
             expect(loadFile).toHaveBeenCalledTimes(1);
             expect(writable.write).toHaveBeenCalledWith(blob);
             expect(writable.close).toHaveBeenCalled();
@@ -84,7 +84,7 @@ describe("saveFileAs", () => {
             (window as PickerWindow).showSaveFilePicker!.mockRejectedValue(new DOMException("cancelled", "AbortError"));
             const loadFile = vi.fn().mockResolvedValue(blob);
 
-            await expect(saveFileAs("video.mp4", loadFile)).resolves.toBe(false);
+            await expect(saveFileAs("video.mp4", loadFile)).resolves.toBeUndefined();
             expect(loadFile).not.toHaveBeenCalled();
             expect(FileDownloader).not.toHaveBeenCalled();
         });
@@ -95,7 +95,7 @@ describe("saveFileAs", () => {
                 new DOMException("Must be handling a user gesture", "SecurityError"),
             );
 
-            await expect(saveFileAs("video.mp4", () => Promise.resolve(blob))).resolves.toBe(true);
+            await expect(saveFileAs("video.mp4", () => Promise.resolve(blob))).resolves.toBeUndefined();
             expect(vi.mocked(FileDownloader).mock.instances[0].download).toHaveBeenCalledWith({
                 blob,
                 name: "video.mp4",

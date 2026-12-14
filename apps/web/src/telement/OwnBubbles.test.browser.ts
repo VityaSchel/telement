@@ -23,16 +23,6 @@ import {
     PlaySolidIcon,
     UserSolidIcon,
 } from "@vector-im/compound-design-tokens/assets/web/icons";
-import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
-import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
-import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
-import compoundLightSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-semantic.css?raw";
-import compoundDarkTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-base.css?raw";
-import compoundDarkSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-semantic.css?raw";
-import compoundLightHcTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-hc-base.css?raw";
-import compoundLightHcSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-hc-semantic.css?raw";
-import compoundDarkHcTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-base.css?raw";
-import compoundDarkHcSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-semantic.css?raw";
 import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 import githubMarkdownLight from "github-markdown-css/github-markdown-light.css?raw";
 import githubMarkdownDark from "github-markdown-css/github-markdown-dark.css?raw";
@@ -100,8 +90,17 @@ import darkTheme from "../../res/themes/dark/css/_dark.pcss?raw";
 import lightHighContrastTheme from "../../res/themes/light-high-contrast/css/_light-high-contrast.pcss?raw";
 import legacyLightTheme from "../../res/themes/legacy-light/css/_legacy-light.pcss?raw";
 import legacyDarkTheme from "../../res/themes/legacy-dark/css/_legacy-dark.pcss?raw";
-import { toBrowserCss } from "../test/telement/browserCss";
-import { mouseButton, settledStyle, tokenColor } from "../test/telement/computedStyle";
+import { moduleCss, toBrowserCss, unglobal } from "../test/telement/browserCss";
+import {
+    colorChannels,
+    compositeColor,
+    contrast,
+    contrastOver,
+    mouseButton,
+    settledStyle,
+    tokenColor,
+} from "../test/telement/computedStyle";
+import { COMPOUND_TOKENS } from "../test/telement/themes";
 
 interface Theme {
     name: string;
@@ -115,6 +114,10 @@ interface Theme {
     secondary: string;
     /** The contrast white text has on the fill at least. */
     minimumContrast: number;
+    /** The contrast the secondary white, drawn over the fill, has on it at least. */
+    secondaryContrast: number;
+    /** The contrast white text has on the highlighted fill at least. */
+    highlightedContrast: number;
     /** The contrast white text has on the text selection at least. */
     selectionContrast: number;
 }
@@ -133,6 +136,8 @@ const THEMES: Theme[] = [
         textSelection: "rgb(109, 168, 214)",
         secondary: SECONDARY,
         minimumContrast: 4.1,
+        secondaryContrast: 3,
+        highlightedContrast: 4.4,
         selectionContrast: 2.5,
     },
     {
@@ -145,6 +150,8 @@ const THEMES: Theme[] = [
         textSelection: "rgb(53, 90, 128)",
         secondary: SECONDARY,
         minimumContrast: 5.6,
+        secondaryContrast: 4,
+        highlightedContrast: 4.4,
         selectionContrast: 7,
     },
     {
@@ -157,6 +164,8 @@ const THEMES: Theme[] = [
         textSelection: "rgb(0, 39, 71)",
         secondary: "rgb(239, 250, 255)",
         minimumContrast: 7,
+        secondaryContrast: 4,
+        highlightedContrast: 6.5,
         selectionContrast: 7,
     },
     {
@@ -169,6 +178,8 @@ const THEMES: Theme[] = [
         textSelection: "rgb(30, 66, 102)",
         secondary: "rgb(239, 250, 255)",
         minimumContrast: 7,
+        secondaryContrast: 4,
+        highlightedContrast: 6.5,
         selectionContrast: 7,
     },
 ];
@@ -222,42 +233,6 @@ const APP_STYLES = [
     formatBarStyles,
     accessibleButtonStyles,
 ].join("\n");
-
-/**
- * A CSS module with its local class names prefixed by the module's name, as the library build names them, so that
- * several modules' `.root` don't collide.
- */
-function moduleCss(source: string, name: string): string {
-    const globals: string[] = [];
-    return source
-        .replace(/:global\(([^)]*)\)/g, (_match, selector: string) => `@global${globals.push(selector) - 1}@`)
-        .replace(/\.(-?[_a-zA-Z][\w-]*)/g, `.${name}_$1`)
-        .replace(/@global(\d+)@/g, (_match, index: string) => globals[Number(index)]);
-}
-
-function channels(color: string): number[] {
-    return color.match(/\d+(\.\d+)?/g)!.map(Number);
-}
-
-/** The opaque color the screen shows for `color` painted over the opaque `under`. */
-function composite(color: string, under: string): string {
-    const [red, green, blue, alpha = 1] = channels(color);
-    const base = channels(under);
-    return `rgb(${[red, green, blue].map((channel, i) => channel * alpha + base[i] * (1 - alpha)).join(", ")})`;
-}
-
-/** WCAG's contrast ratio between two opaque `rgb()` colors. */
-function contrast(first: string, second: string): number {
-    const luminance = (color: string): number => {
-        const [red, green, blue] = channels(color).map((channel) => {
-            const value = channel / 255;
-            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    };
-    const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a);
-    return (lighter + 0.05) / (darker + 0.05);
-}
 
 const icon = (Icon: ComponentType<SVGProps<SVGSVGElement>>, props: Record<string, unknown> = {}): string =>
     renderToStaticMarkup(createElement(Icon, { width: 20, height: 20, ...props }));
@@ -513,14 +488,12 @@ describe("Your own bubbles", () => {
         stylesheet.textContent = `
             @layer compound-tokens, compound-web, shared-components, app-web;
             @layer compound-tokens {
-                ${compoundBase} ${compoundSemantic}
-                ${compoundLightTheme} ${compoundLightSemantic} ${compoundDarkTheme} ${compoundDarkSemantic}
-                ${compoundLightHcTheme} ${compoundLightHcSemantic} ${compoundDarkHcTheme} ${compoundDarkHcSemantic}
+                ${COMPOUND_TOKENS}
             }
             @layer compound-web { ${compoundStyles} }
             @layer shared-components {
                 ${telementTokens}
-                ${eventTileViewStyles.replace(/:global\(([^)]*)\)/g, "$1")}
+                ${unglobal(eventTileViewStyles)}
                 ${messageTimestampViewStyles}
                 ${moduleCss(messageStatusViewStyles, "MessageStatusView")}
                 ${moduleCss(textualBodyStyles, "TextualBody")}
@@ -574,7 +547,7 @@ describe("Your own bubbles", () => {
             expect(fill(own)).toBe(theme.fill);
             expect(getComputedStyle(own, "::after").backgroundColor).toBe(theme.fill);
             expect(color(text)).toBe(WHITE);
-            expect(contrast(color(text), theme.fill)).toBeGreaterThanOrEqual(theme.minimumContrast);
+            expect(contrastOver(color(text), theme.fill)).toBeGreaterThanOrEqual(theme.minimumContrast);
             expect(fill(others)).toBe(tokenColor("--cpd-color-gray-300", list));
             expect(color(others.querySelector(".mx_EventTile_body"))).toBe(
                 tokenColor("--cpd-color-text-primary", list),
@@ -604,9 +577,7 @@ describe("Your own bubbles", () => {
             )) {
                 expect(color(element)).toBe(theme.secondary);
             }
-            expect(contrast(composite(theme.secondary, theme.fill), theme.fill)).toBeGreaterThanOrEqual(
-                theme.minimumContrast > 5 ? 4 : 3,
-            );
+            expect(contrastOver(theme.secondary, theme.fill)).toBeGreaterThanOrEqual(theme.secondaryContrast);
         });
 
         it("draws the read checks after the time in its secondary white, and the failed mark as the page's red disc ringed in white, so it doesn't look sent", () => {
@@ -686,21 +657,21 @@ describe("Your own bubbles", () => {
                 expect(color(element)).toBe(WHITE);
             }
             for (const element of [inline, block]) {
-                const [red, green, blue, alpha] = channels(fill(element));
+                const [red, green, blue, alpha] = colorChannels(fill(element));
                 expect([red, green, blue]).toEqual([255, 255, 255]);
                 expect(alpha).toBeGreaterThan(0);
                 expect(alpha).toBeLessThan(0.25);
             }
-            expect(contrast(composite(fill(block), theme.fill), theme.fill)).toBeLessThan(1.25);
+            expect(contrastOver(fill(block), theme.fill)).toBeLessThan(1.25);
             // The secondary white would be under 3:1 on the block's fill in light themes
             expect(color(list.querySelector(".mx_EventTile_lineNumbers"))).toBe(WHITE);
             expect(color(list.querySelector(".mx_EventTile_codeBlockLanguage"))).toBe(WHITE);
-            expect(contrast(WHITE, composite(fill(block), theme.fill))).toBeGreaterThanOrEqual(3);
+            expect(contrast(WHITE, compositeColor(theme.fill, fill(block)))).toBeGreaterThanOrEqual(3);
             const buttonIcons = [...list.querySelectorAll(".mx_EventTile_button svg path")];
             expect(new Set(buttonIcons.map(color))).toEqual(new Set([WHITE]));
             // The header's line is a translucent white too
             expect(
-                channels(
+                colorChannels(
                     getComputedStyle(list.querySelector(".mx_EventTile_codeBlockHeader")!).borderBottomColor,
                 ).slice(0, 3),
             ).toEqual([255, 255, 255]);
@@ -736,8 +707,8 @@ describe("Your own bubbles", () => {
 
             expect(fill(own)).toBe(WHITE);
             expect(color(own)).toBe(theme.fill);
-            expect(channels(fill(other)).slice(0, 3)).toEqual([255, 255, 255]);
-            expect(channels(fill(other))[3]).toBeLessThan(0.25);
+            expect(colorChannels(fill(other)).slice(0, 3)).toEqual([255, 255, 255]);
+            expect(colorChannels(fill(other))[3]).toBeLessThan(0.25);
             expect(color(other)).toBe(WHITE);
         });
 
@@ -791,7 +762,7 @@ describe("Your own bubbles", () => {
 
             expect(fill(list.querySelector(".line"))).toBe(theme.fill);
             expect(color(square.querySelector("svg"))).toBe(WHITE);
-            expect(channels(fill(square)).slice(0, 3)).toEqual([255, 255, 255]);
+            expect(colorChannels(fill(square)).slice(0, 3)).toEqual([255, 255, 255]);
             expect(color(list.querySelector(".MediaPreviewComponents_header"))).toBe(WHITE);
             expect(color(list.querySelector(".MediaPreviewComponents_body"))).toBe(theme.secondary);
             expect(color(list.querySelector(".MediaPreviewComponents_button svg"))).toBe(theme.secondary);
@@ -809,7 +780,7 @@ describe("Your own bubbles", () => {
             expect(fill(play)).toBe(WHITE);
             expect(color(play.querySelector("svg"))).toBe(theme.fill);
             // A glyph, not text: 3:1 on the circle
-            expect(contrast(theme.fill, WHITE)).toBeGreaterThanOrEqual(3);
+            expect(contrastOver(theme.fill, WHITE)).toBeGreaterThanOrEqual(3);
             // A selected bubble's glyph takes its highlighted blue with it
             expect(fill(selectedPlay)).toBe(WHITE);
             expect(fill(selectedPlay.closest(".line"))).toBe(theme.highlighted);
@@ -826,7 +797,7 @@ describe("Your own bubbles", () => {
             expect(fill(radio)).toBe(WHITE);
             expect(color(radio.querySelector("svg"))).toBe(theme.fill);
             expect(fill(list.querySelector(".mx_PollOption_popularityAmount"))).toBe(WHITE);
-            expect(channels(fill(list.querySelector(".mx_PollOption_popularityBackground"))).slice(0, 3)).toEqual([
+            expect(colorChannels(fill(list.querySelector(".mx_PollOption_popularityBackground"))).slice(0, 3)).toEqual([
                 255, 255, 255,
             ]);
             expect(color(list.querySelector(".mx_PollOption_optionVoteCount"))).toBe(theme.secondary);
@@ -880,11 +851,11 @@ describe("Your own bubbles", () => {
             const list = render(tile(PREVIEW));
             const card = list.querySelector(".MediaPreviewTile_tile")!;
 
-            expect(channels(fill(card)).slice(0, 3)).toEqual([255, 255, 255]);
-            expect(channels(getComputedStyle(card).borderTopColor).slice(0, 3)).toEqual([255, 255, 255]);
+            expect(colorChannels(fill(card)).slice(0, 3)).toEqual([255, 255, 255]);
+            expect(colorChannels(getComputedStyle(card).borderTopColor).slice(0, 3)).toEqual([255, 255, 255]);
             expect(color(card.querySelector(".MediaPreviewComponents_header"))).toBe(WHITE);
             expect(color(card.querySelector(".MediaPreviewComponents_body"))).toBe(WHITE);
-            expect(contrast(WHITE, composite(fill(card), theme.fill))).toBeGreaterThanOrEqual(3);
+            expect(contrast(WHITE, compositeColor(theme.fill, fill(card)))).toBeGreaterThanOrEqual(3);
         });
 
         it("writes a link preview's linked title in the text's color rather than the browser's link blue: white in your own bubble", async () => {
@@ -917,14 +888,14 @@ describe("Your own bubbles", () => {
             const rest = fill(button);
 
             expect(fill(list.querySelector(".line"))).toBe(theme.fill);
-            expect(channels(rest).slice(0, 3)).toEqual([255, 255, 255]);
+            expect(colorChannels(rest).slice(0, 3)).toEqual([255, 255, 255]);
             expect(color(list.querySelector(".ImageBodyView_hiddenButtonContent"))).toBe(WHITE);
 
             // Hovered, it takes the fainter translucent fill rather than the page's color, which here is the bubble's
             await userEvent.hover(button);
             const hovered = fill(button);
             expect(hovered).toBe(tokenColor("--tl-color-bg-bubble-own-subtle", list));
-            expect(channels(hovered)[3]).toBeLessThan(channels(rest)[3]);
+            expect(colorChannels(hovered)[3]).toBeLessThan(colorChannels(rest)[3]);
         });
 
         it("marks a search result's matched word in white with the bubble's color, which stays visible on the fill", () => {
@@ -941,7 +912,7 @@ describe("Your own bubbles", () => {
 
             expect(fill(line)).toBe(theme.highlighted);
             expect(getComputedStyle(line, "::after").backgroundColor).toBe(theme.highlighted);
-            expect(contrast(WHITE, theme.highlighted)).toBeGreaterThanOrEqual(theme.minimumContrast >= 7 ? 6.5 : 4.4);
+            expect(contrastOver(WHITE, theme.highlighted)).toBeGreaterThanOrEqual(theme.highlightedContrast);
         });
 
         it("selects text in the bubble with Telegram's selection blue, keeping it white", () => {
@@ -950,7 +921,7 @@ describe("Your own bubbles", () => {
 
             expect(getComputedStyle(text, "::selection").backgroundColor).toBe(theme.textSelection);
             expect(getComputedStyle(text, "::selection").color).toBe(WHITE);
-            expect(contrast(WHITE, theme.textSelection)).toBeGreaterThanOrEqual(theme.selectionContrast);
+            expect(contrastOver(WHITE, theme.textSelection)).toBeGreaterThanOrEqual(theme.selectionContrast);
         });
 
         it("draws formatted tables and rules in translucent white rather than github-markdown-css's colors", () => {
@@ -971,8 +942,8 @@ describe("Your own bubbles", () => {
             const list = render(tile(EDIT_COMPOSER, { states: ["stateEditing"] }));
             const field = list.querySelector(".mx_BasicMessageComposer_input")!;
 
-            expect(channels(fill(field)).slice(0, 3)).toEqual([255, 255, 255]);
-            expect(channels(fill(field))[3]).toBeLessThan(0.25);
+            expect(colorChannels(fill(field)).slice(0, 3)).toEqual([255, 255, 255]);
+            expect(colorChannels(fill(field))[3]).toBeLessThan(0.25);
             expect(color(field)).toBe(WHITE);
             expect(fill(list.querySelector(".mx_AccessibleButton_kind_primary"))).toBe(WHITE);
             expect(color(list.querySelector(".mx_AccessibleButton_kind_primary"))).toBe(theme.fill);
@@ -984,11 +955,11 @@ describe("Your own bubbles", () => {
             const bar = list.querySelector(".mx_MessageComposerFormatBar")!;
             const menuFill = fill(menu);
 
-            expect(channels(menuFill)[3] ?? 1).toBe(1);
+            expect(colorChannels(menuFill)[3]).toBe(1);
             expect(menuFill).toBe(tokenColor("--tl-color-bg-floating", list));
             for (const title of menu.querySelectorAll(".mx_Autocomplete_Completion_title")) {
                 expect(color(title)).toBe(tokenColor("--cpd-color-text-primary", list));
-                expect(contrast(color(title), menuFill)).toBeGreaterThanOrEqual(4.5);
+                expect(contrastOver(color(title), menuFill)).toBeGreaterThanOrEqual(4.5);
             }
             expect(color(menu.querySelector(".mx_Autocomplete_Completion_description"))).toBe(
                 tokenColor("--cpd-color-text-secondary", list),
@@ -998,7 +969,7 @@ describe("Your own bubbles", () => {
             );
 
             expect(fill(bar)).toBe(tokenColor("--cpd-color-bg-canvas-default", list));
-            expect(channels(fill(bar))[3] ?? 1).toBe(1);
+            expect(colorChannels(fill(bar))[3]).toBe(1);
             expect(color(bar.querySelector("svg"))).toBe(tokenColor("--cpd-color-icon-secondary", list));
         });
 
@@ -1085,7 +1056,7 @@ describe("Your own bubbles", () => {
             expect(getComputedStyle(line).backgroundColor).toBe(theme.fill);
             expect(getComputedStyle(line).backgroundColor).toBe(tokenColor("--tl-color-bg-bubble-own", list));
             expect(getComputedStyle(list.querySelector(".mx_EventTile_body")!).color).toBe(WHITE);
-            expect(contrast(WHITE, theme.fill)).toBeGreaterThanOrEqual(4);
+            expect(contrastOver(WHITE, theme.fill)).toBeGreaterThanOrEqual(4);
         });
     });
 });

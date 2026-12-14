@@ -10,8 +10,11 @@ import classNames from "classnames";
 import { ComposerDrawerView, useViewModel } from "@element-hq/web-shared-components";
 
 import { EmojiPickerWithRecents } from "../../emojipicker/EmojiPickerWithRecents";
-import { ComposerDrawerTab, ComposerDrawerViewModel } from "../../viewmodels/telement/composer/ComposerDrawerViewModel";
-import { giphyApiKey } from "../gifs";
+import {
+    ComposerDrawerTabId,
+    ComposerDrawerViewModel,
+} from "../../viewmodels/telement/composer/ComposerDrawerViewModel";
+import { giphyApiKey } from "../gifs/giphyConfig";
 import { GifsTab } from "./GifsTab";
 import { StickersTab, type StickersTabProps } from "./StickersTab";
 
@@ -26,7 +29,7 @@ export interface ComposerDrawerProps extends Omit<StickersTabProps, "onFinished"
 }
 
 /**
- * A view model for the composer's drawer, with a GIFs tab where the build has a GIPHY key (forks' builds have none).
+ * Creates the drawer's view model, with a GIFs tab where the build has a GIPHY key.
  *
  * @param onDock - Docks the drawer in the side pane, for a drawer that offers to.
  */
@@ -42,9 +45,9 @@ export function ComposerDrawer({ vm, addEmoji, onFinished, docked, ...tabProps }
     const { activeTab } = useViewModel(vm);
 
     let content: JSX.Element;
-    if (activeTab === ComposerDrawerTab.Stickers) {
+    if (activeTab === ComposerDrawerTabId.Stickers) {
         content = <StickersTab {...tabProps} onFinished={onFinished} />;
-    } else if (activeTab === ComposerDrawerTab.Gifs && giphyKey) {
+    } else if (activeTab === ComposerDrawerTabId.Gifs && giphyKey) {
         content = <GifsTab {...tabProps} apiKey={giphyKey} onFinished={onFinished} />;
     } else {
         content = <EmojiPickerWithRecents onChoose={addEmoji} onFinished={onFinished} showQuickReactions={false} />;
@@ -54,7 +57,7 @@ export function ComposerDrawer({ vm, addEmoji, onFinished, docked, ...tabProps }
         <ComposerDrawerView
             vm={vm}
             docked={docked}
-            className={classNames("mx_TelementComposerDrawer", { mx_TelementComposerDrawer_docked: docked })}
+            className={classNames("mx_ComposerDrawer", { mx_ComposerDrawer_docked: docked })}
         >
             {content}
         </ComposerDrawerView>

@@ -20,7 +20,8 @@ import classNames from "classnames";
 import { type ViewModel, useViewModel } from "../../../core/viewmodel";
 import { _t } from "../../../core/i18n/i18n";
 import { AutoHideScrollbar } from "../../../core/utils/Scrollbar";
-import { type StickerAnimation, StickerImage, type StickerItem } from "../StickerImage";
+import { StickerImage, type StickerItem } from "../StickerImage";
+import type { MediaAnimation } from "../../core/MediaAnimation";
 import styles from "./StickerSuggestionsView.module.css";
 
 export interface StickerSuggestionsViewSnapshot {
@@ -28,7 +29,7 @@ export interface StickerSuggestionsViewSnapshot {
     stickers: StickerItem[];
     /** The sticker the arrow keys picked, which Enter sends; none while the user types. */
     selectedId: string | null;
-    animation: StickerAnimation;
+    animation: MediaAnimation;
 }
 
 export interface StickerSuggestionsViewActions {
@@ -111,7 +112,7 @@ function keepComposerFocus(event: MouseEvent): void {
 interface SuggestionProps {
     sticker: StickerItem;
     selected: boolean;
-    animation: StickerAnimation;
+    animation: MediaAnimation;
     onSend: (stickerId: string) => void;
 }
 

@@ -10,11 +10,11 @@ Please see LICENSE files in the repository root for full details.
 import React, { createRef } from "react";
 import { type MatrixClient } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
-import { DialogFooterButton, DialogFooterView } from "@element-hq/web-shared-components";
 
 import * as MegolmExportEncryption from "../../../../utils/MegolmExportEncryption";
 import { _t } from "../../../../languageHandler";
 import BaseDialog from "../../../../components/views/dialogs/BaseDialog";
+import DialogButtons from "../../../../components/views/elements/DialogButtons";
 import Field from "../../../../components/views/elements/Field";
 
 function readFileAsArrayBuffer(file: File): Promise<ArrayBuffer> {
@@ -173,19 +173,13 @@ export default class ImportE2eKeysDialog extends React.Component<IProps, IState>
                             </div>
                         </div>
                     </div>
-                    {/* Telement: the shared dialog footer */}
-                    <DialogFooterView className="mx_Dialog_buttons">
-                        <DialogFooterButton onClick={this.onCancelClick} disabled={disableForm} className="cancel">
-                            {_t("action|cancel")}
-                        </DialogFooterButton>
-                        <DialogFooterButton
-                            className="mx_Dialog_primary"
-                            type="submit"
-                            disabled={!this.state.enableSubmit || disableForm}
-                        >
-                            {_t("action|import")}
-                        </DialogFooterButton>
-                    </DialogFooterView>
+                    <DialogButtons
+                        primaryButton={_t("action|import")}
+                        primaryIsSubmit
+                        primaryDisabled={!this.state.enableSubmit}
+                        onCancel={this.onCancelClick}
+                        disabled={disableForm}
+                    />
                 </form>
             </BaseDialog>
         );

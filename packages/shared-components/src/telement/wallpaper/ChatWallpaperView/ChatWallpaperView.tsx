@@ -15,7 +15,7 @@ import { WallpaperLayer } from "../WallpaperLayer/WallpaperLayer";
 import styles from "./ChatWallpaperView.module.css";
 
 /** How tall a tile of the pattern is behind a timeline: the same doodle size in any window. */
-export const CHAT_WALLPAPER_PATTERN_SIZE = 760;
+const CHAT_WALLPAPER_PATTERN_SIZE = 760;
 
 /** What {@link ChatWallpaperView} shows. */
 export interface ChatWallpaperViewSnapshot {

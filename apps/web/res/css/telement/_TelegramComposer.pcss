@@ -5,12 +5,12 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-.mx_TelementAttachButton {
+.mx_AttachButton {
     flex-shrink: 0;
     /* Together with the row's gap, matches the space between the text field and the buttons on its right. */
     margin-inline-end: var(--cpd-space-1x);
-    /* Centered on the last line of text, like the buttons on the right. The composer row sets the line's height and */
-    /* Compound's IconButton sets its own size, which stylelint can't see from here. */
+    /* Centered on the last line of text, like the buttons on the right. Stylelint can't see the composer row's and
+       Compound's custom properties from here. */
     /* stylelint-disable-next-line csstools/value-no-unknown-custom-properties */
     margin-block-end: calc((var(--MessageComposer-oneLineHeight) - var(--cpd-icon-button-size)) / 2);
     /* A 20px icon, like the other composer buttons */
@@ -28,21 +28,19 @@ Please see LICENSE files in the repository root for full details.
  * The formatting glyph fills less of its box than the paperclip and emoji glyphs do, so it keeps Compound's 24px icon
  * size to look as big as they do, on the same 36px target.
  */
-.mx_MessageComposer_button.mx_TelementFormattingButton {
+.mx_MessageComposer_button.mx_FormattingButton {
     padding: calc((var(--tl-control-size) - var(--cpd-space-6x)) / 2);
     width: var(--cpd-space-6x);
     height: var(--cpd-space-6x);
 }
 
 /*
- * Compound opens the paperclip's menu 8px above the paperclip and has no option to change that. On a one-line plain
- * composer the paperclip sits below the composer's top border by half of the row height it doesn't fill. The row
- * height is --MessageComposer-oneLineHeight in _MessageComposer.pcss, which the menu can't read because it is rendered
- * outside the composer. Lifting the menu by that much leaves it 8px above the border, as the autocomplete is. Radix
- * measures the fixed wrapper around the menu, so the margin moves the menu.
+ * Lifts Compound's paperclip menu, which opens 8px above the button, to 8px above the composer's top border, as the
+ * autocomplete is: by the border plus half of what the button leaves of a one-line plain composer's row. Radix places
+ * the menu's fixed wrapper, so the margin moves the menu.
  */
-.mx_TelementAttachMenu[data-side="top"] {
+.mx_AttachMenu[data-side="top"] {
     margin-block-end: calc(
-        var(--cpd-border-width-1) + (2 * var(--cpd-space-4x) + $font-18px - var(--tl-control-size)) / 2
+        var(--cpd-border-width-1) + ($MessageComposer-oneLineHeight-plain - var(--tl-control-size)) / 2
     );
 }

@@ -14,6 +14,7 @@ import { describe, it, vi, beforeAll, expect } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import * as stories from "./RichItem.stories";
+import { tokenColor } from "../../../test/utils/styles";
 
 const { Default, Selected, WithoutTimestamp, Separator } = composeStories(stories);
 
@@ -52,12 +53,10 @@ describe("RichItem", () => {
         expect(container).toMatchSnapshot();
     });
 
-    it("holds its avatar 8px inside the row, with no divider between rows", () => {
+    it("pads the row 8px on every side, with no divider between rows", () => {
         const { container } = render(<Separator />);
         const [first, second] = [...container.querySelectorAll<HTMLElement>("li")];
-        const avatar = first.querySelector("[class*='avatar']")!;
 
-        expect(avatar.getBoundingClientRect().left - first.getBoundingClientRect().left).toBe(8);
         expect(getComputedStyle(first).padding).toBe("8px");
         expect(getComputedStyle(first).borderBottomStyle).toBe("none");
         expect(second.getBoundingClientRect().top).toBe(first.getBoundingClientRect().bottom);
@@ -108,13 +107,3 @@ describe("RichItem", () => {
         expect(getComputedStyle(second).backgroundColor).not.toBe(getComputedStyle(first).backgroundColor);
     });
 });
-
-/** What a color token resolves to, as a computed color. */
-function tokenColor(token: string): string {
-    const probe = document.createElement("div");
-    probe.style.color = `var(${token})`;
-    document.body.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
-}

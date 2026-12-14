@@ -881,8 +881,7 @@ const SpotlightDialog: React.FC<IProps> = ({ initialText = "", initialFilter = n
                     aria-labelledby="mx_SpotlightDialog_section_publicRooms"
                 >
                     <div className="mx_SpotlightDialog_sectionHeader">
-                        {/* Telement: without rows the title would head nothing, so it's only the group's name; the
-                            server picker stays, to search another server */}
+                        {/* Telement: hidden without results, still naming the group; the server picker stays */}
                         <h4
                             id="mx_SpotlightDialog_section_publicRooms"
                             hidden={!publicRoomsError && !results[Section.PublicRoomsAndSpaces].length}
@@ -1160,8 +1159,8 @@ const SpotlightDialog: React.FC<IProps> = ({ initialText = "", initialFilter = n
                         <h4 id="mx_SpotlightDialog_section_recentlyViewed">
                             {_t("spotlight_dialog|recently_viewed_section_title")}
                         </h4>
-                        {/* Telement: a strip that scrolls sideways, with a mouse wheel too. It is no Tab stop, which
-                            browsers would make it as it scrolls: the arrow keys move through it. */}
+                        {/* Telement: scrolls sideways, with a mouse wheel too; tabIndex -1 as browsers make a scroller
+                            a Tab stop on their own, and the arrow keys move through it */}
                         <div ref={scrollSidewaysOnWheel} tabIndex={-1}>
                             {recentlyViewedRooms.map((room) => (
                                 <TooltipOption
@@ -1286,6 +1285,12 @@ const SpotlightDialog: React.FC<IProps> = ({ initialText = "", initialFilter = n
 
     const activeDescendant = rovingContext.state.activeNode?.id;
 
+    const scrollKeys: [typeof ArrowDownIcon, string][] = [
+        [ArrowDownIcon, "↓"],
+        [ArrowUpIcon, "↑"],
+    ];
+    if (filter === null && !query) scrollKeys.push([ArrowLeftIcon, "←"], [ArrowRightIcon, "→"]);
+
     return (
         <>
             <div id="mx_SpotlightDialog_keyboardPrompt">
@@ -1295,30 +1300,13 @@ const SpotlightDialog: React.FC<IProps> = ({ initialText = "", initialFilter = n
                     {
                         // The keys show icons, which are centered whatever the font; the arrows stay as text for
                         // the search field's description
-                        arrows: () => (
-                            <>
-                                <kbd>
-                                    <ArrowDownIcon aria-hidden={true} />
-                                    <span>↓</span>
+                        arrows: () =>
+                            scrollKeys.map(([Icon, arrow]) => (
+                                <kbd key={arrow}>
+                                    <Icon aria-hidden={true} />
+                                    <span>{arrow}</span>
                                 </kbd>
-                                <kbd>
-                                    <ArrowUpIcon aria-hidden={true} />
-                                    <span>↑</span>
-                                </kbd>
-                                {filter === null && !query && (
-                                    <kbd>
-                                        <ArrowLeftIcon aria-hidden={true} />
-                                        <span>←</span>
-                                    </kbd>
-                                )}
-                                {filter === null && !query && (
-                                    <kbd>
-                                        <ArrowRightIcon aria-hidden={true} />
-                                        <span>→</span>
-                                    </kbd>
-                                )}
-                            </>
-                        ),
+                            )),
                     },
                 )}
             </div>

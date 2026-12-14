@@ -7,6 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 
+import { _t } from "../../languageHandler";
 import SettingsStore from "../../settings/SettingsStore";
 import { SettingLevel } from "../../settings/SettingLevel";
 import { type ImagePack, ImagePackStore, StickerPackStatus } from "./ImagePackStore";
@@ -64,11 +65,12 @@ export function stopSharingPack(client: MatrixClient, pack: ImagePack): Promise<
 /**
  * Moves the legacy personal pack of older apps into the user's own packs: a copy in their pack room, after which
  * Telement no longer offers the legacy pack. Its account data stays for the apps that use it.
- *
- * @param name - The copy's name when the legacy pack has none.
  */
-export async function moveLegacyPack(client: MatrixClient, pack: ImagePack, name: string): Promise<PackLocation> {
-    const location = await ImagePackWriter.of(client).copyPack(pack, pack.name ?? name);
+export async function moveLegacyPack(client: MatrixClient, pack: ImagePack): Promise<PackLocation> {
+    const location = await ImagePackWriter.of(client).copyPack(
+        pack,
+        pack.name ?? _t("telement|stickers|legacy_pack_copy_name"),
+    );
     await SettingsStore.setValue("Stickers.legacyPackMoved", null, SettingLevel.ACCOUNT, true);
     return location;
 }

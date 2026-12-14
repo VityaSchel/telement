@@ -310,7 +310,7 @@ describe("RoomListHeaderViewModel", () => {
                 roomListStore: sdkContext.roomListStore,
             });
 
-            vm.createChatRoom(new Event("click"));
+            vm.createChatRoom();
             expect(fireSpy).toHaveBeenCalledWith(Action.CreateChat);
         });
 
@@ -320,7 +320,7 @@ describe("RoomListHeaderViewModel", () => {
                 spaceStore: sdkContext.spaceStore,
                 roomListStore: sdkContext.roomListStore,
             });
-            vm.createRoom(new Event("click"));
+            vm.createRoom();
 
             expect(createRoom).toHaveBeenCalledWith(mockSpace);
         });

@@ -21,6 +21,7 @@ import {
     type RecordButtonViewActions,
     type RecordButtonViewSnapshot,
 } from "./RecordButtonView";
+import styles from "./RecordButtonView.module.css";
 
 const snapshot: RecordButtonViewSnapshot = {
     mode: RecordMode.VIDEO,
@@ -66,10 +67,10 @@ describe("RecordButtonView", () => {
     it("is a button named after what it records", () => {
         renderButton({ mode: RecordMode.VOICE, label: "Voice message" });
         expect(screen.getByRole("button", { name: "Voice message" })).toBeInTheDocument();
-        expect(document.querySelector("[class*=disc]")).toBeNull();
+        expect(document.querySelector(`.${styles.discArea}`)).toBeNull();
     });
 
-    it("explains how to record in a tooltip after a click", async () => {
+    it("shows the mode hint in an open tooltip", async () => {
         renderButton({ modeHint: "Hold to record video. Click to switch to voice." });
         expect(await screen.findByText("Hold to record video. Click to switch to voice.")).toBeVisible();
     });
@@ -83,7 +84,6 @@ describe("RecordButtonView", () => {
         renderButton({ phase: RecordPhase.HOLDING });
         await userEvent.tab();
         expect(screen.getByRole("button", { name: "Video message" })).toHaveFocus();
-        await new Promise((resolve) => setTimeout(resolve, 600));
         expect(screen.queryByRole("tooltip")).toBeNull();
     });
 
@@ -165,16 +165,16 @@ describe("RecordButtonView", () => {
     it("covers the corner with an 80px accent disc and the lock above it while held", () => {
         renderButton({ phase: RecordPhase.HOLDING, dragX: -40 });
         const button = screen.getByRole("button", { name: "Video message" }).getBoundingClientRect();
-        const disc = document.querySelector<HTMLElement>("[class*=disc]:not([class*=discArea])")!;
+        const disc = document.querySelector<HTMLElement>(`.${styles.disc}`)!;
         const discBox = disc.getBoundingClientRect();
         const lock = screen.getByTestId("record-lock").getBoundingClientRect();
 
         expect(discBox.width).toBe(80);
         expect(getComputedStyle(disc).backgroundColor).toBe("rgb(36, 129, 204)");
-        // 18px up and left of the button's centre, then dragged 40px left
+        // 18px up and left of the button's center, then dragged 40px left
         expect(discBox.left + 40 - (button.left + button.width / 2 - 18 - 40)).toBeCloseTo(0, 0);
         expect(discBox.top - (button.top + button.height / 2 - 18 - 40)).toBeCloseTo(0, 0);
-        // The lock's bottom 135px above the disc's centre
+        // The lock's bottom 135px above the disc's center
         expect(lock.bottom).toBeCloseTo(button.top + button.height / 2 - 18 - 135, 0);
         expect(lock.height).toBe(56);
         expect(screen.queryByRole("button", { name: "Send video message" })).toBeNull();

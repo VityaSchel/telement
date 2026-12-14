@@ -77,6 +77,6 @@ export async function compressedCopy(file: File, signal?: AbortSignal): Promise<
  * @returns the file to send
  */
 export async function compressForSending(file: File, signal?: AbortSignal): Promise<File> {
-    if (!kindOf(file) || !SettingsStore.getValue("Media.compress")) return file;
+    if (!SettingsStore.getValue("Media.compress")) return file;
     return (await compressedCopy(file, signal)) ?? file;
 }

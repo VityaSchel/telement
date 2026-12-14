@@ -10,7 +10,7 @@ Please see LICENSE files in the repository root for full details.
 import { EventType, MatrixEvent } from "matrix-js-sdk/src/matrix";
 import { VideoNoteBodyViewState, VideoNoteCorner, VideoNotePlaybackState } from "@element-hq/web-shared-components";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { stubClient } from "test-utils";
+import { flushPromises, stubClient } from "test-utils";
 
 import SettingsStore from "../../../settings/SettingsStore";
 import { type Media, mediaFromContent } from "../../../customisations/Media";
@@ -21,7 +21,7 @@ import {
     type VideoNoteUpload,
     VideoNoteUploadEvent,
 } from "../../../telement/video-notes/VideoNoteUpload";
-import { playVideoNote } from "../../../telement/video-notes/videoNotePlayback";
+import { pauseVideoNotes, playVideoNote } from "../../../telement/video-notes/videoNotePlayback";
 import { MessagePlayer } from "../../../telement/player/MessagePlayer";
 import { VideoNoteBodyViewModel, type VideoNoteBodyViewModelProps } from "./VideoNoteBodyViewModel";
 
@@ -42,10 +42,6 @@ describe("VideoNoteBodyViewModel", () => {
     let playbackSpeed: number;
     let playbackSpeedWatcher: (() => void) | undefined;
     const viewModels: VideoNoteBodyViewModel[] = [];
-
-    const flushPromises = async (): Promise<void> => {
-        for (let i = 0; i < 5; i++) await Promise.resolve();
-    };
 
     const createEvent = (content: Record<string, unknown> = {}): MatrixEvent =>
         new MatrixEvent({
@@ -116,9 +112,7 @@ describe("VideoNoteBodyViewModel", () => {
     afterEach(() => {
         viewModels.splice(0).forEach((vm) => vm.dispose());
         vi.restoreAllMocks();
-        vi.mocked(MessagePlayer.instance.playAfter).mockClear();
-        vi.mocked(MessagePlayer.instance.followVideoNote).mockClear();
-        vi.mocked(MessagePlayer.instance.forgetVideoNote).mockClear();
+        vi.clearAllMocks();
     });
 
     it("hides media until the user reveals it", () => {
@@ -299,7 +293,7 @@ describe("VideoNoteBodyViewModel", () => {
             const vm = createVm();
             await vm.onToggle();
 
-            VideoNoteBodyViewModel.pausePlayingWithSound();
+            pauseVideoNotes();
 
             expect(vm.getSnapshot().playbackState).toBe(VideoNotePlaybackState.PAUSED);
         });
@@ -307,9 +301,7 @@ describe("VideoNoteBodyViewModel", () => {
         it("pauses the note that played before it", async () => {
             const first = createVm();
             const second = createVm({ mxEvent: createEvent() });
-            vi.mocked(PlaybackManager.instance.pauseAllExcept).mockImplementation(() =>
-                VideoNoteBodyViewModel.pausePlayingWithSound(),
-            );
+            vi.mocked(PlaybackManager.instance.pauseAllExcept).mockImplementation(() => pauseVideoNotes());
 
             await first.onToggle();
             await second.onToggle();
@@ -408,6 +400,42 @@ describe("VideoNoteBodyViewModel", () => {
             expect(vm.getSnapshot()).toMatchObject({ src: "blob:note", loopPreview: true });
         });
 
+        it("decrypts the thumbnail once the user reveals hidden media", async () => {
+            const vm = createVm(
+                {
+                    mxEvent: createEvent({ url: undefined, file: { url: "mxc://server/note" } }),
+                    mediaEventHelper: createHelper(),
+                    mediaVisible: false,
+                },
+                false,
+            );
+            expect(vm.getSnapshot().state).toBe(VideoNoteBodyViewState.HIDDEN);
+
+            vm.setMediaVisible(true);
+            await flushPromises();
+
+            expect(vm.getSnapshot()).toMatchObject({ state: VideoNoteBodyViewState.READY, poster: "blob:poster" });
+        });
+
+        it("shows an error when the thumbnail can't be decrypted", async () => {
+            const helper = {
+                ...createHelper(),
+                thumbnailUrl: {
+                    get value() {
+                        return Promise.reject(new Error("no key"));
+                    },
+                },
+            } as unknown as MediaEventHelper;
+            const vm = createVm({
+                mxEvent: createEvent({ url: undefined, file: { url: "mxc://server/note" } }),
+                mediaEventHelper: helper,
+            });
+
+            await flushPromises();
+
+            expect(vm.getSnapshot().state).toBe(VideoNoteBodyViewState.ERROR);
+        });
+
         it("decrypts the video when clicked, showing a spinner meanwhile", async () => {
             autoplayVideo = false;
             let finish!: (url: string) => void;
@@ -481,6 +509,17 @@ describe("VideoNoteBodyViewModel", () => {
 
             vm.onCancelUpload();
             expect(upload.cancel).toHaveBeenCalled();
+        });
+
+        it("stops playing with sound once its upload is cancelled", async () => {
+            const vm = createVm({ mxEvent: echo() });
+            await vm.onToggle();
+
+            Object.assign(upload, { state: "cancelled" });
+            upload.emitUpdate();
+
+            expect(vm.getSnapshot().playbackState).toBe(VideoNotePlaybackState.PREVIEW);
+            expect(MessagePlayer.instance.forgetVideoNote).toHaveBeenCalledWith(vm);
         });
 
         it("drops the ring once uploaded, and keeps the recording until it goes", () => {

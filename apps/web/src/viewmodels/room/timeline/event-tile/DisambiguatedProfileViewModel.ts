@@ -125,8 +125,7 @@ export class DisambiguatedProfileViewModel
     };
 
     /**
-     * Telement: undefined without a click handler, as the view draws a profile with this action as a button, which
-     * would be a Tab stop that does nothing.
+     * Telement: undefined without a handler, so the view draws no button that does nothing.
      */
     public readonly onClick?: DisambiguatedProfileViewActions["onClick"];
 

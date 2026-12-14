@@ -9,6 +9,7 @@ Please see LICENSE files in the repository root for full details.
 
 import { describe, expect, it } from "vitest";
 import { MatrixEvent } from "matrix-js-sdk/src/matrix";
+import { tearDownAfterTest } from "test-utils/teardown";
 
 import { AudioPlaceholderViewModel } from "./AudioPlaceholderViewModel";
 
@@ -24,7 +25,9 @@ describe("AudioPlaceholderViewModel", () => {
             },
         });
 
-        expect(new AudioPlaceholderViewModel({ mxEvent }).getSnapshot()).toEqual({
+        const vm = tearDownAfterTest(new AudioPlaceholderViewModel({ mxEvent }));
+
+        expect(vm.getSnapshot()).toEqual({
             playbackState: "decoding",
             mediaName: "song.ogg",
             sizeBytes: 2048,
@@ -38,6 +41,8 @@ describe("AudioPlaceholderViewModel", () => {
     it("has no length for a message that doesn't say", () => {
         const mxEvent = new MatrixEvent({ type: "m.room.message", content: { msgtype: "m.audio", body: "a.ogg" } });
 
-        expect(new AudioPlaceholderViewModel({ mxEvent }).getSnapshot().durationSeconds).toBe(0);
+        const vm = tearDownAfterTest(new AudioPlaceholderViewModel({ mxEvent }));
+
+        expect(vm.getSnapshot().durationSeconds).toBe(0);
     });
 });

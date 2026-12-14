@@ -21,10 +21,9 @@ type OwnAccountEventHandlerMap = {
 };
 
 /**
- * What the homeserver keeps of the user's account besides the profile (OwnProfileStore): the email addresses and phone
- * numbers, and the page the account is managed on, if it has one. It is loaded as the client starts and kept, so that the
- * Account tab of the settings opens with it rather than waiting for the server, and is told of by one object, which the
- * tab listens to.
+ * The user's email addresses, phone numbers and account management page, if the homeserver has one (the profile is
+ * OwnProfileStore's), loaded as the client starts so that the Account tab opens with them instead of waiting for the
+ * server.
  */
 export class OwnAccount extends TypedEventEmitter<OwnAccountEvent, OwnAccountEventHandlerMap> {
     private static readonly accounts = new WeakMap<MatrixClient, OwnAccount>();
@@ -56,7 +55,7 @@ export class OwnAccount extends TypedEventEmitter<OwnAccountEvent, OwnAccountEve
         await Promise.all([this.refreshThreepids(), this.refreshAccountManagementUrl()]);
     }
 
-    /** Loads the email addresses and phone numbers. Those loaded before stay until then, and if it fails. */
+    /** Reloads the email addresses and phone numbers, keeping the previous ones while loading and if it fails. */
     public refreshThreepids = async (): Promise<void> => {
         if (!SettingsStore.getValue(UIFeature.ThirdPartyID)) return;
 
@@ -96,7 +95,7 @@ export function useAccountManagementUrl(client: MatrixClient): string | undefine
 interface OwnThreepids {
     emails?: IThreepid[];
     phoneNumbers?: IThreepid[];
-    /** Whether they are shown, are yet to be loaded, or couldn't be. */
+    /** Whether they are loaded, still loading, or failed to load. */
     state: "loading" | "loaded" | "error";
 }
 

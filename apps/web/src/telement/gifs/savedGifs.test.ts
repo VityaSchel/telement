@@ -5,9 +5,10 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { type MatrixClient, MatrixEvent } from "matrix-js-sdk/src/matrix";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 
+import { accountDataClient } from "../../test/telement/accountDataClient";
 import {
     addSavedGif,
     addSavedGifs,
@@ -28,32 +29,23 @@ const gif = (name: string, size = [...name].reduce((sum, char) => sum * 31 + cha
 const names = (gifs: SavedGif[]): string[] => gifs.map(({ url }) => url.slice("mxc://example.org/".length));
 
 describe("the user's GIFs", () => {
-    let accountData: Map<string, MatrixEvent>;
     let client: MatrixClient;
-
-    const setList = (content: object): void => {
-        accountData.set(SAVED_GIFS_EVENT_TYPE, new MatrixEvent({ type: SAVED_GIFS_EVENT_TYPE, content }));
-    };
+    let setContent: (type: string, content: object) => void;
 
     beforeEach(() => {
-        accountData = new Map();
-        client = {
-            getAccountData: (type: string) => accountData.get(type),
-            setAccountData: vi.fn(async (_type: string, content: object) => {
-                setList(content);
-                return {};
-            }),
-        } as unknown as MatrixClient;
+        ({ client, setContent } = accountDataClient());
     });
 
     it("reads the list from account data, skipping entries that aren't homeserver copies", () => {
-        setList({ gifs: [gif("a"), { url: "https://media.giphy.com/media/b/giphy.gif" }, "c", { url: "mxc://x/d" }] });
+        setContent(SAVED_GIFS_EVENT_TYPE, {
+            gifs: [gif("a"), { url: "https://media.giphy.com/media/b/giphy.gif" }, "c", { url: "mxc://x/d" }],
+        });
 
         expect(getSavedGifs(client)).toEqual([gif("a"), { url: "mxc://x/d", body: "", info: {} }]);
     });
 
     it("puts each added GIF first, in place of its copy, keeping the list's other keys", async () => {
-        setList({ "gifs": [gif("a"), gif("b")], "dev.hloth.other": 1 });
+        setContent(SAVED_GIFS_EVENT_TYPE, { "gifs": [gif("a"), gif("b")], "dev.hloth.other": 1 });
 
         await addSavedGif(client, gif("c"));
         await addSavedGif(client, gif("b"));
@@ -66,7 +58,7 @@ describe("the user's GIFs", () => {
     });
 
     it("counts the same file uploaded again as the same GIF, by its type, size and dimensions", async () => {
-        setList({ gifs: [gif("a", 5000), gif("b", 6000)] });
+        setContent(SAVED_GIFS_EVENT_TYPE, { gifs: [gif("a", 5000), gif("b", 6000)] });
 
         await addSavedGif(client, { ...gif("again", 5000) });
 
@@ -81,7 +73,7 @@ describe("the user's GIFs", () => {
 
     it(`keeps the ${MAX_SAVED_GIFS} newest, telling which one made room`, async () => {
         const full = Array.from({ length: MAX_SAVED_GIFS }, (_, index) => gif(`g${index}`, index + 1));
-        setList({ gifs: full });
+        setContent(SAVED_GIFS_EVENT_TYPE, { gifs: full });
 
         const replaced = await addSavedGif(client, gif("new", 1000));
 
@@ -93,7 +85,7 @@ describe("the user's GIFs", () => {
     });
 
     it("removes every copy of a GIF", async () => {
-        setList({ gifs: [gif("a", 5000), gif("b", 6000)] });
+        setContent(SAVED_GIFS_EVENT_TYPE, { gifs: [gif("a", 5000), gif("b", 6000)] });
 
         await removeSavedGif(client, { url: "mxc://example.org/encrypted", info: gif("a", 5000).info });
 
@@ -105,7 +97,7 @@ describe("the user's GIFs", () => {
     });
 
     it("adds imported GIFs first, in their order and in one write, keeping where each came from", async () => {
-        setList({ gifs: [gif("a"), gif("b")] });
+        setContent(SAVED_GIFS_EVENT_TYPE, { gifs: [gif("a"), gif("b")] });
         const imported = [{ ...gif("x"), source: "sha256:1" }, { ...gif("y"), source: "sha256:2" }, gif("a")];
 
         await addSavedGifs(client, imported);
@@ -117,7 +109,7 @@ describe("the user's GIFs", () => {
     });
 
     it("adds nothing without a write, and keeps the newest when imports fill the list", async () => {
-        setList({ gifs: [gif("old")] });
+        setContent(SAVED_GIFS_EVENT_TYPE, { gifs: [gif("old")] });
         await addSavedGifs(client, []);
         expect(client.setAccountData).not.toHaveBeenCalled();
 

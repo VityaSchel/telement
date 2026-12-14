@@ -27,19 +27,16 @@ Please see LICENSE files in the repository root for full details.
 @media (prefers-reduced-motion: no-preference) {
     /* Grows to 360px while it plays with sound, and back */
     .root {
-        transition:
-            width 0.2s ease-out,
-            height 0.2s ease-out;
+        transition: width 0.2s ease-out;
     }
 }
 
-/* Telegram's floating note: 200px in a corner of the chat, which keeps playing while the timeline scrolls */
+/* Telegram's floating note, in a corner of the chat, which keeps playing while the timeline scrolls; its size and place
+   are set inline (VideoNoteBodyView) */
 .floating {
     position: fixed;
     inset: auto;
     z-index: 10;
-    width: 200px;
-    height: 200px;
     box-shadow: 0 4px 24px rgb(0 0 0 / 24%);
 }
 
@@ -72,8 +69,8 @@ Please see LICENSE files in the repository root for full details.
 }
 
 .toggle:focus-visible {
-    outline: 2px solid var(--cpd-color-border-focused);
-    outline-offset: -2px;
+    outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
+    outline-offset: calc(-1 * var(--cpd-border-width-2));
 }
 
 /* Telegram's thin ring while it plays with sound: white at 80%, 3px, from the top */
@@ -94,7 +91,7 @@ Please see LICENSE files in the repository root for full details.
 
 .pausedIcon {
     position: absolute;
-    color: #fff;
+    color: var(--tl-color-on-media-overlay);
     filter: drop-shadow(0 0 4px rgb(0 0 0 / 40%));
     pointer-events: none;
 }
@@ -112,26 +109,20 @@ Please see LICENSE files in the repository root for full details.
     border-radius: 50%;
     background-color: rgb(0 0 0 / 45%);
     /* White in both themes, like the time badge over pictures */
-    color: #fff;
+    color: var(--tl-color-on-media-overlay);
     transform: translateX(-50%);
     pointer-events: none;
 }
 
 /* The length at the bottom left, mirroring the time and checks at the bottom right (EventTileView) */
-.badges {
+.duration {
     position: absolute;
     inset-block-end: var(--cpd-space-2x);
     inset-inline-start: var(--cpd-space-2x);
-    display: flex;
-    align-items: center;
-    gap: var(--cpd-space-1x);
-}
-
-.duration {
     padding: var(--cpd-space-0-5x) var(--cpd-space-2x);
     border-radius: var(--tl-radius-control);
-    background-color: rgb(0 0 0 / 55%);
-    color: #fff;
+    background-color: var(--tl-color-bg-media-overlay);
+    color: var(--tl-color-on-media-overlay);
     font: var(--cpd-font-body-xs-medium);
     /* A 16px line, so the pill is 20px tall, like the time badge */
     line-height: var(--cpd-space-4x);
@@ -152,7 +143,7 @@ Please see LICENSE files in the repository root for full details.
         height: 14px;
     }
 
-    .badges {
+    .duration {
         inset-block-end: var(--cpd-space-1x);
         inset-inline-start: var(--cpd-space-1x);
     }
@@ -184,7 +175,7 @@ Please see LICENSE files in the repository root for full details.
     border: none;
     border-radius: 50%;
     background-color: rgb(0 0 0 / 50%);
-    color: #fff;
+    color: var(--tl-color-on-media-overlay);
     cursor: pointer;
 }
 
@@ -201,7 +192,7 @@ Please see LICENSE files in the repository root for full details.
 
 .uploadRing circle {
     fill: none;
-    stroke: #fff;
+    stroke: var(--tl-color-on-media-overlay);
     stroke-width: 2.5px;
     stroke-linecap: round;
     transition: stroke-dashoffset 0.2s linear;
@@ -221,7 +212,7 @@ Please see LICENSE files in the repository root for full details.
     border: none;
     border-radius: 50%;
     background-color: rgb(0 0 0 / 50%);
-    color: #fff;
+    color: var(--tl-color-on-media-overlay);
     cursor: pointer;
     opacity: 0;
 }

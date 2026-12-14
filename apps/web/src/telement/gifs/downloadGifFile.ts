@@ -20,12 +20,12 @@ const MAX_GIF_BYTES = 5 * 1024 * 1024;
 export const GIF_BODY = "GIF";
 
 /** Why a GIF couldn't be downloaded to be sent. */
-export type GifDownloadFailure = "tooLarge" | "failed";
+export type GifDownloadErrorReason = "tooLarge" | "failed";
 
 /** A GIF that couldn't be downloaded to be sent. An aborted download rejects with its abort reason instead. */
 export class GifDownloadError extends Error {
     public constructor(
-        public readonly reason: GifDownloadFailure,
+        public readonly reason: GifDownloadErrorReason,
         options?: ErrorOptions,
     ) {
         super(
@@ -62,10 +62,13 @@ async function downloadRendition(url: string, maxBytes: number, signal?: AbortSi
     // GIPHY sends a web page instead of the file to a request that asks for HTML first
     const type = response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
     const length = Number(response.headers.get("Content-Length") ?? 0);
-    if (!response.ok || type !== "image/gif" || length > maxBytes) {
+    if (!response.ok || type !== "image/gif") {
         void response.body?.cancel();
-        if (response.ok && type === "image/gif") return null;
         throw downloadError(new Error(`Got ${response.status} ${type}`), signal);
+    }
+    if (length > maxBytes) {
+        void response.body?.cancel();
+        return null;
     }
 
     let blob: Blob;

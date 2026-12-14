@@ -27,7 +27,7 @@ export function openSearchOnTyping(ev: React.KeyboardEvent): boolean {
     // Only a room's row or the list itself, not a button inside a row such as its "…"
     const target = ev.target as Element;
     if (target !== ev.currentTarget && target.getAttribute("role") !== "option") return false;
-    // A key typed after the dialog was asked for, but before its field took the focus
+    // Not under a dialog, which may not have taken the focus yet
     if (Modal.hasDialogs()) return false;
 
     ev.preventDefault();

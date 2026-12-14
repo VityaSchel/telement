@@ -19,22 +19,13 @@ import { useMockedViewModel } from "../../../../core/viewmodel";
 import type { RoomListItemViewSnapshot } from "./RoomListItemView";
 import { defaultSnapshot } from "./default-snapshot";
 import { mockedActions } from "./mocked-actions";
+import { tokenColor } from "../../../../test/utils/styles";
 
 /** Where an icon's drawing, rather than its box, ends on the screen. */
 function inkRight(svg: SVGSVGElement): number {
     const path = svg.querySelector("path")!;
     const box = path.getBBox();
     return new DOMPoint(box.x + box.width, box.y).matrixTransform(path.getScreenCTM()!).x;
-}
-
-/** The color a token resolves to in the current theme. */
-function colorOf(token: string): string {
-    const probe = document.createElement("div");
-    probe.style.color = `var(${token})`;
-    document.body.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
 }
 
 function renderMenu(overrides: Partial<RoomListItemViewSnapshot> = {}): void {
@@ -110,7 +101,7 @@ describe("Room menu insets", () => {
         const row = option.getBoundingClientRect();
         expect([checkBox.width, checkBox.height]).toEqual([16, 16]);
         expect(checkBox.top + checkBox.height / 2).toBe(row.top + row.height / 2);
-        expect(getComputedStyle(check).color).toBe(colorOf("--cpd-color-text-primary"));
+        expect(getComputedStyle(check).color).toBe(tokenColor("--cpd-color-text-primary"));
         expect(edge.right - inkRight(check)).toBeCloseTo(menu.right - inkRight(chevron), 1);
     });
 
@@ -127,7 +118,7 @@ describe("Room menu insets", () => {
         expect(style.outlineStyle).toBe("solid");
         expect(style.outlineWidth).toBe("2px");
         expect(style.outlineOffset).toBe("-2px");
-        expect(style.outlineColor).toBe(colorOf("--cpd-color-border-focused"));
+        expect(style.outlineColor).toBe(tokenColor("--cpd-color-border-focused"));
         const menu = screen.getByRole("menu", { name: "More Options" }).getBoundingClientRect();
         expect(markAsRead.getBoundingClientRect().left - menu.left).toBe(4);
     });

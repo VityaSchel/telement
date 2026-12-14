@@ -131,8 +131,12 @@ function cardHeader(
     return h("div", { className: "mx_BaseCard_header" }, h("div", { className: "mx_BaseCard_header_title" }, title));
 }
 
-/** ThreadView's and WidgetCard's title: the heading and the options button with its overflow icon. */
-function optionsTitle(title = "Thread", label = "Thread options"): ReactNode[] {
+/** ThreadView's and WidgetCard's title: the heading and the options button, with its overflow icon by default. */
+function optionsTitle(
+    title = "Thread",
+    label = "Thread options",
+    icon: ReactNode = h(OverflowHorizontalIcon),
+): ReactNode[] {
     return [
         h("h4", { key: "title", className: "mx_BaseCard_header_title_heading" }, title),
         h(
@@ -143,7 +147,7 @@ function optionsTitle(title = "Thread", label = "Thread options"): ReactNode[] {
                 "role": "button",
                 "aria-label": label,
             },
-            h(OverflowHorizontalIcon),
+            icon,
         ),
     ];
 }
@@ -203,7 +207,7 @@ describe("Telement's headers", () => {
             @layer compound-web { ${compoundStyles} }
             @layer shared-components { ${telementTokens} }
             @layer app-web {
-                ${toBrowserCss(roomHeaderStyles, lightTheme)}
+                ${toBrowserCss(roomHeaderStyles, commonStyles, lightTheme)}
                 ${toBrowserCss(baseCardStyles, lightTheme)}
                 ${toBrowserCss(threadPanelStyles, lightTheme)}
                 ${toBrowserCss(filterTabGroupStyles, commonStyles, lightTheme)}
@@ -451,19 +455,7 @@ describe("Telement's headers", () => {
 
         it("gives the options button its hover disc whatever it holds", async () => {
             // A trigger whose icon is not an inline SVG still gets the disc
-            const title = [
-                h("h4", { key: "title", className: "mx_BaseCard_header_title_heading" }, "Thread"),
-                h(
-                    "div",
-                    {
-                        "key": "options",
-                        "className": "mx_AccessibleButton mx_BaseCard_header_title_button--option",
-                        "role": "button",
-                        "aria-label": "Thread options",
-                    },
-                    h("img", { alt: "", width: 24, height: 24 }),
-                ),
-            ];
+            const title = optionsTitle("Thread", "Thread options", h("img", { alt: "", width: 24, height: 24 }));
             render(rightPanel(h("div", { className: "mx_BaseCard" }, cardHeader(title))));
             const trigger = button("Thread options");
 

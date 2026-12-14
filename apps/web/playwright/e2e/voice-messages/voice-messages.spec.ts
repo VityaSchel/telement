@@ -8,33 +8,11 @@ Please see LICENSE files in the repository root for full details.
 import { type Locator, type Page } from "@playwright/test";
 
 import { test, expect } from "../../element-web-test";
-import type { Client } from "../../pages/client";
 import type { Bot } from "../../pages/bot";
 import type { ElementAppPage } from "../../pages/ElementAppPage";
-import { readSampleFile } from "../../sample-files";
+import { sendVoiceMessage } from "./utils";
 
 test.use({ displayName: "Alice" });
-
-/**
- * A tone, sent as the composer sends a voice message: 8 seconds long, or 30 for tests that do more while it plays.
- * @returns the message's event ID.
- */
-async function sendVoiceMessage(client: Client, roomId: string, seconds: 8 | 30 = 8): Promise<string> {
-    const file = await readSampleFile(`voice-${seconds}sec.ogg`, null);
-    const upload = await client.uploadContent(file, { name: "Voice message.ogg", type: "audio/ogg" });
-    const { event_id: eventId } = await client.sendEvent(roomId, null, "m.room.message", {
-        "body": "Voice message.ogg",
-        "msgtype": "m.audio",
-        "url": upload.content_uri,
-        "info": { mimetype: "audio/ogg", size: file.byteLength, duration: seconds * 1000 },
-        "org.matrix.msc1767.audio": {
-            duration: seconds * 1000,
-            waveform: Array.from({ length: 40 }, (_, i) => 300 + (i % 4) * 200),
-        },
-        "org.matrix.msc3245.voice": {},
-    });
-    return eventId;
-}
 
 /** Where a voice message's seek bar is, as a share of its length. */
 function seekBarValue(player: Locator): Promise<number> {
@@ -87,8 +65,7 @@ test.describe("Voice messages", () => {
         // This device remembers it
         await page.reload();
         // The reloaded app syncs and downloads the message again
-        const reloaded = page.locator(".mx_EventTile").filter({ has: page.locator(".mx_MVoiceMessageBody") });
-        await reloaded.getByRole("button", { name: "Play", exact: true }).click({ timeout: 30_000 });
+        await tile.getByRole("button", { name: "Play", exact: true }).click({ timeout: 30_000 });
         await expect(player.getByRole("button", { name: "Playback speed: 1.5x" })).toBeVisible();
     });
 
@@ -104,7 +81,7 @@ test.describe("Voice messages", () => {
             page: Page;
             app: ElementAppPage;
             bot: Bot;
-        }): Promise<{ first: Locator; second: Locator; text: Locator; firstId: string }> {
+        }): Promise<{ first: Locator; second: Locator; text: Locator }> {
             const roomId = await app.client.createRoom({ name: "Voice" });
             await app.client.inviteUser(roomId, bot.credentials!.userId);
             await bot.joinRoom(roomId);
@@ -121,7 +98,7 @@ test.describe("Voice messages", () => {
             await expect(first.getByRole("button", { name: "Play", exact: true })).toBeEnabled();
             await expect(second.getByRole("button", { name: "Play", exact: true })).toBeEnabled();
             await expect(text).toBeVisible();
-            return { first, second, text, firstId };
+            return { first, second, text };
         }
 
         /** Plays the message and waits until it got past its start. */

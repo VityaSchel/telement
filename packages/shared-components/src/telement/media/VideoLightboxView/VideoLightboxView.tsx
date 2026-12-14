@@ -14,6 +14,7 @@ import React, {
     type MouseEventHandler,
     type PointerEvent,
     type Ref,
+    type RefObject,
     useEffect,
     useRef,
 } from "react";
@@ -34,7 +35,7 @@ import { IconButton, InlineSpinner, RadioInput } from "@vector-im/compound-web";
 
 import { _t } from "../../../core/i18n/i18n";
 import { type ViewModel, useViewModel } from "../../../core/viewmodel";
-import { Avatar } from "../../core/Avatar";
+import { ViewerSender } from "../ViewerSender";
 import styles from "./VideoLightboxView.module.css";
 
 const noop = (): void => {};
@@ -45,7 +46,9 @@ const noop = (): void => {};
 export const VideoLightboxViewState = {
     /** The video is being downloaded and decrypted. */
     LOADING: "LOADING",
+    /** The video can play. */
     READY: "READY",
+    /** The video can't be loaded or played; errorLabel says why. */
     ERROR: "ERROR",
 } as const;
 
@@ -218,6 +221,7 @@ export interface VideoLightboxViewActions {
     setControlsFocused: (focused: boolean) => void;
 }
 
+/** The video viewer's view model. */
 export type VideoLightboxViewModel = ViewModel<VideoLightboxViewSnapshot, VideoLightboxViewActions>;
 
 interface VideoLightboxViewProps {
@@ -254,7 +258,7 @@ function fillStyle(value: number, max: number): RangeStyle {
  */
 function useSpeedMenuFocus(
     speedMenuOpen: boolean,
-): [React.RefObject<HTMLButtonElement | null>, React.RefObject<HTMLDivElement | null>] {
+): [RefObject<HTMLButtonElement | null>, RefObject<HTMLDivElement | null>] {
     const buttonRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
     const wasOpen = useRef(speedMenuOpen);
@@ -272,17 +276,14 @@ function useSpeedMenuFocus(
 }
 
 /**
- * A full-window video viewer, opened from a video message: the sender and date with "Save as…", forward, options and close
- * at the top, the video, and playback controls in a bar floating at the bottom. The controls are drawn by the view
- * rather than the browser, so they look the same everywhere.
+ * A full-window video viewer opened from a video message: the sender and date, Save as…, Forward, options and close
+ * at the top, the video, and the view's own playback controls in a bar floating at the bottom.
  *
- * Keyboard: Space plays or pauses, ←/→ move 5 seconds, M mutes, F toggles full screen, and Escape leaves full
- * screen or closes the viewer. On narrow screens the seek bar gets a row of its own.
+ * Keyboard: Space plays or pauses, ←/→ seek, M mutes, F toggles full screen, Ctrl+S or Cmd+S saves, and Escape
+ * closes the speed menu, leaves full screen or closes the viewer.
  *
- * While the video plays, the bars and the pointer fade out when the user is idle and come back on any pointer
- * movement, touch or key press. They only become transparent, so screen readers still reach every control. A tap
- * that brings them back does nothing else, so that it can't press a control the user couldn't see. A control the user
- * reached with the keyboard keeps them, but not the play button that gets focus when the viewer opens.
+ * While the video plays and the user is idle, the bars and the pointer fade out. The bars only turn transparent, so
+ * screen readers still reach every control.
  */
 export function VideoLightboxView({ vm, videoRef, className }: Readonly<VideoLightboxViewProps>): JSX.Element {
     const {
@@ -431,7 +432,7 @@ export function VideoLightboxView({ vm, videoRef, className }: Readonly<VideoLig
         event.stopPropagation();
     };
 
-    const onSpeedBlur = (event: React.FocusEvent<HTMLDivElement>): void => {
+    const onSpeedBlur = (event: FocusEvent<HTMLDivElement>): void => {
         if (speedMenuOpen && !event.currentTarget.contains(event.relatedTarget)) vm.closeSpeedMenu();
     };
 
@@ -441,10 +442,6 @@ export function VideoLightboxView({ vm, videoRef, className }: Readonly<VideoLig
     const fullscreenLabel = fullscreen
         ? _t("telement|video_lightbox|exit_full_screen")
         : _t("telement|video_lightbox|full_screen");
-
-    const avatar = (
-        <Avatar className={styles.avatar} id={senderId} name={senderName} src={senderAvatarUrl} size="32px" />
-    );
 
     return (
         <div
@@ -470,33 +467,24 @@ export function VideoLightboxView({ vm, videoRef, className }: Readonly<VideoLig
         >
             <div className={styles.topBar}>
                 <div className={styles.sender} onPointerEnter={onBarPointerEnter} onPointerLeave={onBarPointerLeave}>
-                    {canViewSender ? (
-                        <button
-                            type="button"
-                            className={styles.avatarButton}
-                            aria-label={_t("telement|video_lightbox|view_profile")}
-                            onClick={vm.onSenderClick}
-                        >
-                            {avatar}
-                        </button>
-                    ) : (
-                        avatar
-                    )}
-                    <div className={styles.senderText}>
-                        <span className={styles.senderName}>{senderName}</span>
-                        {/* A kind, as Compound's links carry, keeps the app's link color off the date's own */}
-                        <a className={styles.date} data-kind="primary" href={dateHref} onClick={vm.onDateClick}>
-                            {dateLabel}
-                        </a>
-                    </div>
+                    <ViewerSender
+                        senderName={senderName}
+                        senderId={senderId}
+                        senderAvatarUrl={senderAvatarUrl}
+                        canViewSender={canViewSender}
+                        dateLabel={dateLabel}
+                        dateHref={dateHref}
+                        onSenderClick={vm.onSenderClick}
+                        onDateClick={vm.onDateClick}
+                    />
                 </div>
                 <div className={styles.actions} onPointerEnter={onBarPointerEnter} onPointerLeave={onBarPointerLeave}>
                     {canSave && (
                         <IconButton
                             className={styles.iconButton}
                             size="36px"
-                            aria-label={_t("telement|video_lightbox|save_as")}
-                            tooltip={_t("telement|video_lightbox|save_as")}
+                            aria-label={_t("telement|media|save_as")}
+                            tooltip={_t("telement|media|save_as")}
                             tooltipPlacement="bottom"
                             disabled={saving}
                             onClick={vm.onSaveClick}

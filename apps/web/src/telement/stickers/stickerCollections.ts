@@ -5,10 +5,16 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { omit } from "lodash";
+import { omit, uniqBy } from "lodash";
 import type { MatrixClient } from "matrix-js-sdk/src/matrix";
-import type { ImageInfo } from "matrix-js-sdk/src/types";
 
+import { isRecord } from "../json";
+import {
+    type MediaEntry,
+    readAccountDataList,
+    readMediaEntry,
+    writeAccountDataList,
+} from "../accountData/accountDataList";
 import type { PackImage } from "./parseImagePack";
 import type { ImagePack } from "./ImagePackStore";
 
@@ -41,10 +47,7 @@ export interface StickerSource {
  * A sticker kept on its own, as in the recent and favorite lists: the whole image, so that it stays usable after its
  * pack is gone, and where it came from.
  */
-export interface StickerEntry {
-    url: string;
-    body: string;
-    info: ImageInfo;
+export interface StickerEntry extends MediaEntry {
     source?: StickerSource;
     /** Where a favorite was imported from, such as Telegram's document, so that a later import can tell it. */
     origin?: string;
@@ -64,10 +67,6 @@ declare module "matrix-js-sdk/src/types" {
 
 type StickerListType = typeof RECENT_STICKERS_EVENT_TYPE | typeof FAVORITE_STICKERS_EVENT_TYPE;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function readSource(value: unknown): StickerSource | undefined {
     if (!isRecord(value)) return undefined;
     const { room_id: roomId, state_key: stateKey, shortcode } = value;
@@ -76,45 +75,38 @@ function readSource(value: unknown): StickerSource | undefined {
 }
 
 function readEntry(value: unknown): StickerEntry | null {
-    if (!isRecord(value) || typeof value.url !== "string" || !value.url.startsWith("mxc://")) return null;
+    if (!isRecord(value)) return null;
+    const image = readMediaEntry(value);
+    if (!image) return null;
     const source = readSource(value.source);
     return {
-        url: value.url,
-        body: typeof value.body === "string" ? value.body : "",
-        info: isRecord(value.info) ? value.info : {},
+        ...image,
         ...(source ? { source } : {}),
         ...(typeof value.origin === "string" ? { origin: value.origin } : {}),
     };
 }
 
 function readList(client: MatrixClient, type: StickerListType): StickerEntry[] {
-    const stickers = client.getAccountData(type)?.getContent().stickers;
-    return Array.isArray(stickers)
-        ? stickers.map(readEntry).filter((entry): entry is StickerEntry => entry !== null)
-        : [];
+    return readAccountDataList(client, type, "stickers", readEntry);
 }
 
-/**
- * Writes a list from the newest synced one, keeping the other keys of its account data.
- */
-async function writeList(
+function writeList(
     client: MatrixClient,
     type: StickerListType,
     change: (stickers: StickerEntry[]) => StickerEntry[],
 ): Promise<void> {
-    const content = client.getAccountData(type)?.getContent() ?? {};
-    await client.setAccountData(type, { ...content, stickers: change(readList(client, type)) });
+    return writeAccountDataList(client, type, "stickers", readEntry, change);
 }
 
 /**
  * A pack's sticker as kept on its own. Its text is its body, else its shortcode, as the spec says to send it.
  */
-export function stickerEntry(image: PackImage, pack?: Pick<ImagePack, "roomId" | "stateKey">): StickerEntry {
+export function stickerEntry(image: PackImage, pack: Pick<ImagePack, "roomId" | "stateKey">): StickerEntry {
     return {
         url: image.url,
         body: image.body ?? image.shortcode,
         info: image.info,
-        ...(pack?.roomId !== undefined && pack.stateKey !== undefined
+        ...(pack.roomId !== undefined && pack.stateKey !== undefined
             ? { source: { room_id: pack.roomId, state_key: pack.stateKey, shortcode: image.shortcode } }
             : {}),
     };
@@ -208,7 +200,7 @@ export async function importFavoriteStickers(
             origins.has(entry.url) ? { ...entry, origin: origins.get(entry.url) } : entry,
         );
         const urls = new Set(stickers.map((entry) => entry.url));
-        const wanted = imported.filter((entry) => !urls.has(entry.url) && urls.add(entry.url));
+        const wanted = uniqBy(imported, (entry) => entry.url).filter((entry) => !urls.has(entry.url));
         const added = wanted.slice(0, Math.max(MAX_FAVORITE_STICKERS - kept.length, 0));
         result.added = added.length;
         result.leftOut = wanted.length - added.length;

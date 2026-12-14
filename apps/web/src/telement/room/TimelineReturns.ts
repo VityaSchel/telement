@@ -11,7 +11,7 @@ Please see LICENSE files in the repository root for full details.
  */
 export type TimelineJumpOrigin = { eventId: string } | "readingPosition";
 
-/** How many places back the timeline remembers: enough for a chain of quotes, without growing for ever. */
+/** How many places back the timeline remembers: enough for a chain of quotes without growing forever. */
 const MAX_RETURNS = 10;
 
 /**
@@ -59,7 +59,7 @@ export class TimelineReturns {
         return eventId;
     }
 
-    /** Forgets every place, as when the timeline reaches its bottom or another room opens. */
+    /** Forgets every place, as when the timeline reaches its bottom or Escape is pressed. */
     public clear(): void {
         if (!this.canReturn) return;
         this.returns.length = 0;

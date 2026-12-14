@@ -20,12 +20,12 @@ exports[`DocumentLightboxView > matches snapshot for the Markdown story 1`] = `
         >
           <button
             aria-label="View profile"
-            class="DocumentLightboxView-module_avatarButton"
+            class="ViewerSender-module_avatarButton"
             type="button"
           >
             <span
               aria-label="@alice:example.org"
-              class="_avatar_va14e_8 DocumentLightboxView-module_avatar"
+              class="_avatar_va14e_8 ViewerSender-module_avatar"
               data-color="3"
               data-type="round"
               role="img"
@@ -44,15 +44,15 @@ exports[`DocumentLightboxView > matches snapshot for the Markdown story 1`] = `
             </span>
           </button>
           <div
-            class="DocumentLightboxView-module_senderText"
+            class="ViewerSender-module_senderText"
           >
             <span
-              class="DocumentLightboxView-module_senderName"
+              class="ViewerSender-module_senderName"
             >
               Alice
             </span>
             <a
-              class="DocumentLightboxView-module_date"
+              class="ViewerSender-module_date"
               data-kind="primary"
               href="https://matrix.to/#/!room:example.org/$event"
             >
@@ -195,12 +195,12 @@ exports[`DocumentLightboxView > matches snapshot for the PDF story 1`] = `
         >
           <button
             aria-label="View profile"
-            class="DocumentLightboxView-module_avatarButton"
+            class="ViewerSender-module_avatarButton"
             type="button"
           >
             <span
               aria-label="@alice:example.org"
-              class="_avatar_va14e_8 DocumentLightboxView-module_avatar"
+              class="_avatar_va14e_8 ViewerSender-module_avatar"
               data-color="3"
               data-type="round"
               role="img"
@@ -219,15 +219,15 @@ exports[`DocumentLightboxView > matches snapshot for the PDF story 1`] = `
             </span>
           </button>
           <div
-            class="DocumentLightboxView-module_senderText"
+            class="ViewerSender-module_senderText"
           >
             <span
-              class="DocumentLightboxView-module_senderName"
+              class="ViewerSender-module_senderName"
             >
               Alice
             </span>
             <a
-              class="DocumentLightboxView-module_date"
+              class="ViewerSender-module_date"
               data-kind="primary"
               href="https://matrix.to/#/!room:example.org/$event"
             >

@@ -26,7 +26,6 @@ const { Default, Export, Invalid, AudioInfo, VideoInfo, LongFilenameInfo, Openab
 
 const defaultSnapshot: FileBodyViewSnapshot = {
     state: FileBodyViewState.UNENCRYPTED,
-    showInfo: true,
 };
 
 class TestViewModel extends MockViewModel<FileBodyViewSnapshot> implements FileBodyViewActions {
@@ -81,7 +80,6 @@ describe("FileBodyView", () => {
     it("uses href in export mode", () => {
         const vm = new TestViewModel({
             state: FileBodyViewState.EXPORT,
-            showInfo: true,
             infoHref: "https://example.org/export.pdf",
         });
 
@@ -92,7 +90,7 @@ describe("FileBodyView", () => {
     });
 
     it("renders safely when href is missing in EXPORT mode", () => {
-        const vm = new TestViewModel({ state: FileBodyViewState.EXPORT, showInfo: true });
+        const vm = new TestViewModel({ state: FileBodyViewState.EXPORT });
 
         const { container } = renderWithI18n(<FileBodyView vm={vm} />);
 
@@ -125,32 +123,20 @@ describe("FileBodyView", () => {
     it.each([FileBodyViewState.UNENCRYPTED, FileBodyViewState.ENCRYPTED])(
         "puts no download control under the info row in %s mode, as the message menu saves the file",
         (state) => {
-            const { container } = renderWithI18n(
-                <FileBodyView vm={new TestViewModel({ ...defaultSnapshot, state })} />,
-            );
+            renderWithI18n(<FileBodyView vm={new TestViewModel({ ...defaultSnapshot, state })} />);
 
             expect(screen.getAllByRole("button")).toEqual([screen.getByRole("button", { name: "Attachment" })]);
-            expect(screen.queryByRole("link")).toBeNull();
-            expect(container.querySelector("iframe")).toBeNull();
         },
     );
 
-    it.each([FileBodyViewState.UNENCRYPTED, FileBodyViewState.ENCRYPTED])("hides info row in %s mode", (state) => {
-        const vm = new TestViewModel({ ...defaultSnapshot, state, showInfo: false });
-
-        renderWithI18n(<FileBodyView vm={vm} />);
-
-        expect(screen.queryByRole("button", { name: "Attachment" })).not.toBeInTheDocument();
-    });
-
-    it("shows message in invalid mode", () => {
+    it("shows message in invalid mode, after the info row", () => {
         const vm = new TestViewModel({
             state: FileBodyViewState.INVALID,
         });
 
         renderWithI18n(<FileBodyView vm={vm} />);
 
-        expect(screen.queryByRole("button", { name: "Attachment" })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Attachment" })).toBeInTheDocument();
         expect(screen.getByText("Invalid file")).toBeInTheDocument();
     });
 

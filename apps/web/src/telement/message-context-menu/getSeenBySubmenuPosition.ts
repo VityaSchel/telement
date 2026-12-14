@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-/** The widest the readers' submenu gets (_SeenByMenu.pcss), which decides whether it fits on the menu's end side. */
+/** The widest the readers' submenu gets (_SeenByMenu.pcss), which decides whether it fits on the menu's right. */
 export const SEEN_BY_SUBMENU_MAX_WIDTH = 320;
 
 /** The rows' inset from the edge of a menu, its border included (_IconizedContextMenu.pcss). */
@@ -19,9 +19,8 @@ export interface SeenBySubmenuPosition {
 }
 
 /**
- * Where the "Seen by" item's submenu of readers opens: against the message menu's edge, on its end side where it fits
- * in the window and on its start side otherwise, with its first row level with the item, as the room menus' submenus
- * open.
+ * Where the "Seen by" item's submenu of readers opens: against the message menu's right edge where it fits in the
+ * window, its left edge otherwise, its first row level with the item, as the room menus' submenus open.
  *
  * @param item - the "Seen by" item's box
  * @param menu - the message menu's box

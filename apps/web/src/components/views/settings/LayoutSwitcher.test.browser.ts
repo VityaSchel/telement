@@ -14,30 +14,11 @@ import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/c
 import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
 import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 
-// The package's built bundle needs Node's `process`, so the preview's message is written out below and its stylesheet
-// is loaded from source, with its local class names
-// eslint-disable-next-line no-restricted-imports
-import eventTileViewStyles from "../../../../../../packages/shared-components/src/room/timeline/event-tile/EventTileView/EventTileView.module.css?raw";
-// The package doesn't export its token stylesheet on its own
-// eslint-disable-next-line no-restricted-imports
-import telementTokens from "../../../../../../packages/shared-components/src/telement/tokens.css?raw";
 import commonStyles from "../../../../res/css/_common.pcss?raw";
 import layoutSwitcherStyles from "../../../../res/css/views/settings/_LayoutSwitcher.pcss?raw";
 import lightTheme from "../../../../res/themes/light/css/_light.pcss?raw";
 import { toBrowserCss } from "../../../test/telement/browserCss";
-
-/** Your own message in a bubble, as EventTilePreview renders it: the last of its run. */
-const TILE = `
-    <div class="root mx_EventTile stateOwnEvent stateLastInSection layoutBubble">
-        <div class="line mx_EventTile_line">
-            <div class="slotBody">
-                <div class="mx_MTextBody mx_EventTile_content" data-event-layout="bubble">
-                    <div class="mx_EventTile_body">Hey you. You're the best!</div>
-                </div>
-            </div>
-        </div>
-    </div>
-`;
+import { eventTileLayer, OWN_BUBBLE_TILE } from "../../../test/telement/eventTileFixture";
 
 /** The "Message bubbles" option of the layout switcher, as LayoutRadio lays it out, in a 307px settings column. */
 function renderBubbleOption(): void {
@@ -54,13 +35,14 @@ function renderBubbleOption(): void {
                     createElement(
                         "div",
                         { className: "mxLayoutSwitcher_LayoutSelector_LayoutRadio_inline" },
+                        createElement(RadioControl, { name: "layout", value: "bubble" }),
                         createElement("span", {}, "Message bubbles"),
                     ),
                     createElement("hr", { className: "mxLayoutSwitcher_LayoutSelector_LayoutRadio_separator" }),
                     createElement("div", {
                         className: "mxLayoutSwitcher_LayoutSelector_LayoutRadio_EventTilePreview",
                         role: "presentation",
-                        dangerouslySetInnerHTML: { __html: TILE },
+                        dangerouslySetInnerHTML: { __html: OWN_BUBBLE_TILE },
                     }),
                 ),
             ),
@@ -78,10 +60,7 @@ describe("The layout switcher's bubble preview", () => {
             @layer compound-tokens, compound-web, shared-components, app-web;
             @layer compound-tokens { ${compoundBase} ${compoundSemantic} ${compoundLightTheme} }
             @layer compound-web { ${compoundStyles} }
-            @layer shared-components {
-                ${telementTokens}
-                ${eventTileViewStyles.replace(/:global\(([^)]*)\)/g, "$1")}
-            }
+            @layer shared-components { ${eventTileLayer()} }
             @layer app-web {
                 ${toBrowserCss(layoutSwitcherStyles, lightTheme, commonStyles)}
             }
@@ -115,27 +94,7 @@ describe("The layout switcher's bubble preview", () => {
     });
 
     it("heads the card with a 44px row, the radio 12px from the card's top and start, as the theme chips", () => {
-        document.body.innerHTML = `<div class="cpd-theme-light" style="width: 307px">${renderToStaticMarkup(
-            createElement(
-                Root,
-                { className: "mx_LayoutSwitcher_LayoutSelector" },
-                createElement(
-                    Field,
-                    { name: "layout", className: "mxLayoutSwitcher_LayoutSelector_LayoutRadio" },
-                    createElement(
-                        Label,
-                        {},
-                        createElement(
-                            "div",
-                            { className: "mxLayoutSwitcher_LayoutSelector_LayoutRadio_inline" },
-                            createElement(RadioControl, { name: "layout", value: "bubble" }),
-                            createElement("span", {}, "Message bubbles"),
-                        ),
-                        createElement("hr", { className: "mxLayoutSwitcher_LayoutSelector_LayoutRadio_separator" }),
-                    ),
-                ),
-            ),
-        )}</div>`;
+        renderBubbleOption();
         const card = document.querySelector(".mxLayoutSwitcher_LayoutSelector_LayoutRadio")!.getBoundingClientRect();
         const radio = document.querySelector("input")!.getBoundingClientRect();
         const separator = document

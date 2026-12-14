@@ -92,10 +92,5 @@ Please see LICENSE files in the repository root for full details.
 }
 
 .visuallyHidden {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    composes: visuallyHidden from "../../core/visuallyHidden.module.css";
 }

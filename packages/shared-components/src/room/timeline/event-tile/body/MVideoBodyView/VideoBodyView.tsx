@@ -169,10 +169,14 @@ export function VideoBodyView({
     const frameContent = (
         <>
             {poster && <img className={styles.poster} src={poster} alt="" />}
-            <span className={styles.playButton}>
+            <span className={styles.playButton} data-part="play">
                 <PlaySolidIcon width="28" height="28" aria-hidden="true" />
             </span>
-            {durationLabel && <span className={styles.duration}>{durationLabel}</span>}
+            {durationLabel && (
+                <span className={styles.duration} data-part="duration">
+                    {durationLabel}
+                </span>
+            )}
         </>
     );
     const frameClassName = classNames(resolvedContainerClassName, styles.frame);

@@ -57,10 +57,6 @@ describe("VideoNoteQuoteViewModel", () => {
         return vm;
     };
 
-    const flushPromises = async (): Promise<void> => {
-        for (let i = 0; i < 5; i++) await Promise.resolve();
-    };
-
     beforeEach(() => {
         vi.mocked(mediaFromContent).mockImplementation(
             (content) =>
@@ -140,9 +136,8 @@ describe("VideoNoteQuoteViewModel", () => {
         expect(vm.getSnapshot().thumbnailSrc).toBeUndefined();
 
         vm.setMediaVisible(true);
-        await flushPromises();
 
-        expect(vm.getSnapshot().thumbnailSrc).toBe("blob:still");
+        await vi.waitFor(() => expect(vm.getSnapshot().thumbnailSrc).toBe("blob:still"));
     });
 
     it("hides the still of an unencrypted note while media is hidden", () => {
@@ -168,7 +163,7 @@ describe("VideoNoteQuoteViewModel", () => {
             createEncryptedEvent(),
             createHelper(() => Promise.resolve("blob:second")),
         );
-        await flushPromises();
+        await vi.waitFor(() => expect(vm.getSnapshot().thumbnailSrc).toBe("blob:second"));
         resolveFirst("blob:first");
         await loading;
 

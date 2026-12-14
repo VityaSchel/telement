@@ -16,6 +16,7 @@ import fontSizes from "../../res/css/_font-sizes.pcss?raw";
 import eventTileStyles from "../../res/css/views/rooms/_EventTile.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
 import { toBrowserCss } from "../test/telement/browserCss";
+import { tokenColor } from "../test/telement/computedStyle";
 
 /** A search result's message, as HtmlHighlighter marks the matched word. */
 function render(style = ""): HTMLElement {
@@ -61,11 +62,10 @@ describe("Search highlight", () => {
 
     it("fills the matched word with the accent and writes it in white", () => {
         const highlight = render();
-        const probe = document.createElement("span");
-        probe.style.color = "var(--cpd-color-bg-accent-rest)";
-        document.body.append(probe);
 
-        expect(getComputedStyle(highlight).backgroundColor).toBe(getComputedStyle(probe).color);
+        expect(getComputedStyle(highlight).backgroundColor).toBe(
+            tokenColor("--cpd-color-bg-accent-rest", document.body),
+        );
         expect(getComputedStyle(highlight).color).toBe("rgb(255, 255, 255)");
     });
 });

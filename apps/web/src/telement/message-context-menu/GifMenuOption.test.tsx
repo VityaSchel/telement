@@ -13,7 +13,7 @@ import { render, screen } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 import { EventType, MatrixEvent } from "matrix-js-sdk/src/matrix";
 
-import { SAVED_GIFS_EVENT_TYPE } from "../gifs";
+import { SAVED_GIFS_EVENT_TYPE } from "../gifs/savedGifs";
 import { toggleSavedGif } from "../gifs/toggleSavedGif";
 import {
     setAccountData,

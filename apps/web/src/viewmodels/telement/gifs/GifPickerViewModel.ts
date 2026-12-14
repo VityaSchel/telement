@@ -21,22 +21,14 @@ import SettingsStore from "../../../settings/SettingsStore";
 import { SettingLevel } from "../../../settings/SettingLevel";
 import { type TimelineRenderingType } from "../../../contexts/RoomContext";
 import { mediaFromMxc } from "../../../customisations/Media";
-import {
-    getSavedGifs,
-    GiphyClient,
-    GiphyError,
-    type GiphyErrorKind,
-    type GiphyGif,
-    type GiphyImage,
-    type GiphyPage,
-    SAVED_GIFS_EVENT_TYPE,
-    type SavedGif,
-    sendGif,
-    sendSavedGif,
-} from "../../../telement/gifs";
-import { gifAnimation, watchGifAnimation } from "../../../telement/gifs/gifAnimation";
+import { getSavedGifs, SAVED_GIFS_EVENT_TYPE, type SavedGif } from "../../../telement/gifs/savedGifs";
+import { GiphyClient, type GiphyPage } from "../../../telement/gifs/GiphyClient";
+import { GiphyError, type GiphyErrorReason } from "../../../telement/gifs/GiphyError";
+import { type GiphyGif, type GiphyImage } from "../../../telement/gifs/parseGiphyResponse";
+import { sendGif, sendSavedGif } from "../../../telement/gifs/sendGif";
+import { animationMode, watchAnimationMode } from "../../../telement/media/animationMode";
 import { unsaveGif } from "../../../telement/gifs/toggleSavedGif";
-import { showStickerToast } from "../../../telement/stickers";
+import { showShortToast } from "../../../telement/toast/showShortToast";
 import { getComposerReply } from "../../../telement/composer/composerReplies";
 
 export interface GifPickerViewModelProps {
@@ -45,16 +37,13 @@ export interface GifPickerViewModelProps {
     room: Room;
     /** The thread the composer writes in, if any. */
     threadId?: string | null;
-    /**
-     * The message the composer replies to, if any. Without it, GIFs reply to the message the composer of the room, or
-     * of the thread, replies to when they are sent, as from the docked drawer, which stays open meanwhile.
-     */
+    /** The message to reply to; without it, the composer's reply at the time a GIF is sent. */
     replyToEvent?: MatrixEvent;
     /** Where the composer is, whose reply preview goes once a GIF is sent. */
     timelineRenderingType: TimelineRenderingType;
     /** The GIPHY key GIF search uses. */
     apiKey: string;
-    /** Closes the drawer, once a GIF is sent. */
+    /** Called once a GIF is sent; closes a drawer that isn't docked. */
     onFinished: () => void;
 }
 
@@ -87,7 +76,7 @@ export const SEARCH_DELAY_MS = 450;
 const CELL_WIDTH = 214;
 const CELL_HEIGHT = 200;
 
-/** GIPHY's text for a GIF without a title. */
+/** The accessible name of a GIF without a description or title. */
 const GIF_LABEL = "GIF";
 
 /** A list of GIPHY's GIFs: Trending, or what a search or an emoji found, as far as it was loaded. */
@@ -95,7 +84,7 @@ interface GifList {
     gifs: GiphyGif[];
     nextOffset: number | null;
     /** The first page: loading, loaded, or why it failed. */
-    status: "loading" | "ready" | GiphyErrorKind;
+    status: "loading" | "ready" | GiphyErrorReason;
     /** The next page: not asked for, loading, or failed. */
     more: "idle" | "loading" | "failed";
     /** The request in flight, which a list that is left behind or the closed drawer aborts. */
@@ -109,8 +98,8 @@ function searchKey(query: string): string {
     return `search:${query}`;
 }
 
-function errorKind(error: unknown): GiphyErrorKind {
-    return error instanceof GiphyError ? error.kind : "unavailable";
+function errorReason(error: unknown): GiphyErrorReason {
+    return error instanceof GiphyError ? error.reason : "unavailable";
 }
 
 /**
@@ -125,11 +114,8 @@ function gridRenditions(gif: GiphyGif): { image: GiphyImage; still?: GiphyImage 
 }
 
 /**
- * View model of the composer drawer's GIFs tab: the user's GIFs, kept up to date from account data, and GIPHY's
- * Trending, emoji and search lists, each loaded when shown and kept while the drawer is open. A search goes to GIPHY
- * after a pause in typing, or at once on Enter, and a new list aborts the one loading. A GIF is sent as the composer
- * would send a message (in its thread, as a reply), which closes the drawer; a toast says when it couldn't be. One of
- * the user's GIFs is removed from its menu, with a toast, as from a chat's message menu.
+ * View model of the composer drawer's GIFs tab: the user's GIFs from account data, and GIPHY's lists, each loaded when
+ * shown and kept while the tab is open.
  */
 export class GifPickerViewModel
     extends BaseViewModel<GifPickerViewSnapshot, GifPickerViewModelProps>
@@ -154,7 +140,7 @@ export class GifPickerViewModel
             more: "none",
             showsSavedGifs: false,
             showPrivacyNotice: false,
-            animation: gifAnimation(),
+            animation: animationMode("autoplayGifs"),
         });
         this.giphy = new GiphyClient(props.apiKey, { language: getCurrentLanguage() });
         // As in Telegram, the tab opens on the user's GIFs when they have some
@@ -164,8 +150,12 @@ export class GifPickerViewModel
 
         props.client.on(ClientEvent.AccountData, this.onAccountData);
         this.disposables.track(() => props.client.off(ClientEvent.AccountData, this.onAccountData));
-        this.disposables.track(watchGifAnimation(() => this.snapshot.merge({ animation: gifAnimation() })));
-        const noticeWatcher = SettingsStore.watchSetting("Gifs.privacyNoticeDismissed", null, this.update);
+        this.disposables.track(
+            watchAnimationMode("autoplayGifs", () => this.snapshot.merge({ animation: animationMode("autoplayGifs") })),
+        );
+        const noticeWatcher = SettingsStore.watchSetting("Gifs.privacyNoticeDismissed", null, () =>
+            this.snapshot.merge({ showPrivacyNotice: !SettingsStore.getValue("Gifs.privacyNoticeDismissed") }),
+        );
         this.disposables.track(() => SettingsStore.unwatchSetting(noticeWatcher));
         window.addEventListener("online", this.onOnline);
         this.disposables.track(() => {
@@ -195,6 +185,13 @@ export class GifPickerViewModel
         if (this.selectedTab === SAVED) return null;
         if (this.selectedTab === TRENDING) return TRENDING;
         return searchKey(this.selectedTab.slice(EMOJI_TAB_PREFIX.length));
+    }
+
+    /** Loads a list's first page, dropping it first if it failed. */
+    private reloadIfFailed(key: string): void {
+        const status = this.lists.get(key)?.status;
+        if (status !== "loading" && status !== "ready") this.lists.delete(key);
+        this.loadFirstPage(key);
     }
 
     private loadShownList(): void {
@@ -228,7 +225,7 @@ export class GifPickerViewModel
             },
             (e) => {
                 if (controller.signal.aborted) return;
-                list.status = errorKind(e);
+                list.status = errorReason(e);
                 if (list.status === "unavailable") logger.warn("GIPHY couldn't list GIFs", e);
                 this.firstPageDone(key, list);
             },
@@ -349,9 +346,7 @@ export class GifPickerViewModel
         window.clearTimeout(this.searchTimer);
         // Enter tries a search that failed again
         const key = this.shownKey();
-        const status = key === null ? undefined : this.lists.get(key)?.status;
-        if (key && status !== undefined && status !== "loading" && status !== "ready") this.lists.delete(key);
-        this.loadShownList();
+        if (key !== null) this.reloadIfFailed(key);
         this.update();
     };
 
@@ -364,7 +359,7 @@ export class GifPickerViewModel
         const sending = "giphy" in gif ? sendGif(room, gif.giphy, options) : sendSavedGif(room, gif.saved, options);
         sending.catch((e) => {
             logger.error("Failed to send a GIF", e);
-            showStickerToast(_t("telement|gifs|send_failed"));
+            showShortToast(_t("telement|gifs|send_failed"));
         });
         this.props.onFinished();
     };
@@ -383,7 +378,7 @@ export class GifPickerViewModel
         const controller = new AbortController();
         list.controller = controller;
         list.more = "loading";
-        this.update();
+        this.snapshot.merge({ more: "loading" });
         this.request(key, list.nextOffset, controller.signal).then(
             (page) => {
                 list.gifs = [...list.gifs, ...page.gifs];
@@ -413,8 +408,7 @@ export class GifPickerViewModel
             return;
         }
         if (list.status !== "loading") {
-            this.lists.delete(key);
-            this.loadFirstPage(key);
+            this.reloadIfFailed(key);
             this.update();
         }
     };

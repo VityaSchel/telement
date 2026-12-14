@@ -10,11 +10,11 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { type ReactElement } from "react";
 import { vi, describe, it, expect, afterEach, beforeEach, type MockedObject } from "vitest";
-import { render, screen, waitFor } from "test-utils-rtl";
+import { act, render, screen, waitFor } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
 import ThemeIcon from "@vector-im/compound-design-tokens/assets/web/icons/theme";
-import { ClientEvent, MatrixEvent, type MatrixClient, type Device } from "matrix-js-sdk/src/matrix";
+import { ClientEvent, MatrixEvent, type Capabilities, type MatrixClient, type Device } from "matrix-js-sdk/src/matrix";
 import { CryptoEvent } from "matrix-js-sdk/src/crypto-api";
 import {
     getMockClientWithEventEmitter,
@@ -140,6 +140,21 @@ describe("<UserSettingsDialog />", () => {
         expect(screen.queryByRole("combobox", { name: "Search settings" })).toBeNull();
     });
 
+    it("keeps focus inside the dialog when the server's capabilities replace the Account tab's avatar button", async () => {
+        // The Account tab enables its avatar button once the server's capabilities arrive, which replaces the
+        // button's element. Focus resting on it would fall out of the dialog without any event.
+        const capabilities = Promise.withResolvers<Capabilities>();
+        mockClient.getCapabilities.mockReturnValue(capabilities.promise);
+        UIStore.instance.windowWidth = 1280;
+        render(getComponent());
+        await waitFor(() => expect(screen.getByRole("tab", { name: "Account" })).toHaveFocus());
+
+        await act(async () => capabilities.resolve({ "m.set_avatar_url": { enabled: true } }));
+        await screen.findByRole("button", { name: "Open avatar menu" });
+
+        expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement);
+    });
+
     it("should render general settings tab when no initialTabId", () => {
         const { container } = render(getComponent());
 
@@ -167,7 +182,7 @@ describe("<UserSettingsDialog />", () => {
         expect(container.querySelectorAll(".mx_TabbedView_tabLabel")).toMatchSnapshot();
     });
 
-    it("orders the tabs: account, notifications, look and behaviour, calls, privacy, encryption and devices, then the shortcuts, labs and help", () => {
+    it("orders the tabs: account, notifications, look and behavior, calls, privacy, encryption and devices, then the shortcuts, labs and help", () => {
         SdkConfig.add({
             show_labs_settings: true,
         });

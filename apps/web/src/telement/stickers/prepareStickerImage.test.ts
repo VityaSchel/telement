@@ -13,9 +13,10 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
 import { MAX_VIDEO_BYTES } from "./loadStickerVideo";
-import { MAX_ANIMATED_BYTES, prepareStickerImage, sniffStickerType, StickerImageError } from "./prepareStickerImage";
+import { MAX_ANIMATED_BYTES, prepareStickerImage, sniffStickerType } from "./prepareStickerImage";
+import { StickerImageErrorReason } from "./stickerImageError";
 import { convertTgsToWebm } from "./convertTgs";
-import { fakeTgs, fakeWebm } from "./__mocks__/telegramStickersZip";
+import { fakeTgs, fakeWebm, header, text } from "./__mocks__/telegramStickersZip";
 
 vi.mock("./convertTgs", () => ({ convertTgsToWebm: vi.fn() }));
 
@@ -23,7 +24,7 @@ const imagesDir = fileURLToPath(import.meta.resolve("../../../test/unit-tests/im
 const fixture = (name: string, type = ""): Blob =>
     new Blob([fs.readFileSync(path.resolve(imagesDir, name)).slice()], { type });
 
-const problem = (reason: StickerImageError): object => expect.objectContaining({ reason });
+const problem = (reason: StickerImageErrorReason): object => expect.objectContaining({ reason });
 
 describe("sniffStickerType", () => {
     it.each([
@@ -49,42 +50,28 @@ describe("sniffStickerType", () => {
 });
 
 describe("prepareStickerImage", () => {
-    it("takes only PNG, GIF and WebP images", async () => {
+    it("refuses a JPEG, whatever type it claims", async () => {
         const jpeg = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0])], { type: "image/png" });
 
-        await expect(prepareStickerImage(jpeg)).rejects.toEqual(problem(StickerImageError.UnsupportedType));
+        await expect(prepareStickerImage(jpeg)).rejects.toEqual(problem(StickerImageErrorReason.UnsupportedType));
     });
 
     it("refuses an animated image above 1 MB before decoding it", async () => {
         const gif = fixture("animated-logo.gif");
         const padded = new Blob([gif, new Uint8Array(MAX_ANIMATED_BYTES)], { type: "image/gif" });
 
-        await expect(prepareStickerImage(padded)).rejects.toEqual(problem(StickerImageError.TooLarge));
+        await expect(prepareStickerImage(padded)).rejects.toEqual(problem(StickerImageErrorReason.TooLarge));
     });
 
     it("refuses a video above 512 KB before reading it", async () => {
         const video = new Blob([fakeWebm("clip"), new Uint8Array(MAX_VIDEO_BYTES)]);
 
-        await expect(prepareStickerImage(video)).rejects.toEqual(problem(StickerImageError.VideoTooLarge));
+        await expect(prepareStickerImage(video)).rejects.toEqual(problem(StickerImageErrorReason.VideoTooLarge));
     });
 
     it("refuses an EBML file that isn't WebM, such as a Matroska video", async () => {
-        // An EBML header holding only its document type
-        const name = new TextEncoder().encode("matroska");
-        const header = new Uint8Array([
-            0x1a,
-            0x45,
-            0xdf,
-            0xa3,
-            0x80 | (3 + name.length),
-            0x42,
-            0x82,
-            0x80 | name.length,
-            ...name,
-        ]);
-
-        await expect(prepareStickerImage(new Blob([header]))).rejects.toEqual(
-            problem(StickerImageError.UnsupportedType),
+        await expect(prepareStickerImage(new Blob([header([[0x42, 0x82], text("matroska")])]))).rejects.toEqual(
+            problem(StickerImageErrorReason.UnsupportedType),
         );
     });
 
@@ -95,7 +82,7 @@ describe("prepareStickerImage", () => {
 
         // The converted file is checked as a video sticker is
         await expect(prepareStickerImage(tgs, { upscale: false, signal })).rejects.toEqual(
-            problem(StickerImageError.UnsupportedType),
+            problem(StickerImageErrorReason.UnsupportedType),
         );
         expect(convertTgsToWebm).toHaveBeenCalledWith(expect.objectContaining({ type: "application/x-tgsticker" }), {
             upscale: false,
@@ -106,7 +93,7 @@ describe("prepareStickerImage", () => {
     it("tells when the browser can't read the image", async () => {
         // happy-dom decodes no images
         await expect(prepareStickerImage(fixture("static-logo.png"))).rejects.toEqual(
-            problem(StickerImageError.Undecodable),
+            problem(StickerImageErrorReason.Undecodable),
         );
     });
 });

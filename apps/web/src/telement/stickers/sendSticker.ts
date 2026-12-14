@@ -11,36 +11,27 @@ import {
     type ISendEventResponse,
     KnownMembership,
     type MatrixClient,
-    type MatrixEvent,
     type Room,
 } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
 import type { ImageInfo, StickerEventContent } from "matrix-js-sdk/src/types";
 
 import dis from "../../dispatcher/dispatcher";
-import SettingsStore from "../../settings/SettingsStore";
-import { TimelineRenderingType } from "../../contexts/RoomContext";
 import { addReplyToMessageContent } from "../../utils/Reply";
 import { attachMentions } from "../../utils/messages";
 import { doMaybeLocalRoomAction } from "../../utils/local-room";
+import { calculateRoomVia } from "../../utils/permalinks/Permalinks";
 import { type ImageSourcePackReference, ImageSourcePacksField, PACK_SNAPSHOT_FIELD } from "./imagePackEvents";
 import { isReferenceablePackRoom } from "./imagePackRoom";
-import { packRoomVia } from "./packRoomVia";
 import { ImagePackStore } from "./ImagePackStore";
 import { addRecentSticker, type StickerEntry } from "./stickerCollections";
 import { isVideoSticker } from "./stickerAnimation";
 import { stickerDisplaySize } from "./stickerSize";
+import { animatedFlags, readAnimatedFlag } from "../media/animatedFlags";
+import { clearReplyAndScroll, type ComposerSendOptions } from "../composer/clearReplyAndScroll";
 
-export interface SendStickerOptions {
-    /** The thread to send the sticker in, if any. */
-    threadId?: string | null;
-    /** The message the sticker replies to, if any. */
-    replyTo?: MatrixEvent;
-    /**
-     * Where the sticker was picked, whose reply preview goes once it is sent: by default the thread when there is one,
-     * else the room.
-     */
-    context?: TimelineRenderingType;
+/** Where and how {@link sendSticker} sends a sticker. */
+export interface SendStickerOptions extends ComposerSendOptions {
     /** The sticker image's size as loaded, for a sticker whose info has none, as Element would assume 500×500. */
     loadedSize?: { width: number; height: number };
 }
@@ -73,7 +64,7 @@ function packReference(client: MatrixClient, sticker: StickerEntry): ImageSource
     if (room?.getMyMembership() !== KnownMembership.Join || !isReferenceablePackRoom(room)) return undefined;
     return {
         room_id: source.room_id,
-        via: packRoomVia(room),
+        via: calculateRoomVia(room),
         state_key: source.state_key,
         shortcode: source.shortcode,
         ...(pack?.snapshot && { [PACK_SNAPSHOT_FIELD]: pack.snapshot.url }),
@@ -86,12 +77,9 @@ function stickerInfo(sticker: StickerEntry, loadedSize?: SendStickerOptions["loa
         Object.assign(info, stickerDisplaySize(loadedSize.width, loadedSize.height));
     }
 
-    // The stable flag and MSC4230's, which is all Element reads; a video sticker moves whatever it says
-    const animated = info.is_animated ?? info["org.matrix.msc4230.is_animated"] ?? (isVideoSticker(info) || undefined);
-    if (animated !== undefined) {
-        info.is_animated = animated;
-        info["org.matrix.msc4230.is_animated"] = animated;
-    }
+    // Both flags, whichever the sticker had; a video sticker moves whatever it says
+    const animated = readAnimatedFlag(info) ?? (isVideoSticker(info) || undefined);
+    if (animated !== undefined) Object.assign(info, animatedFlags(animated));
 
     // The spec asks for a thumbnail and allows the sticker itself as one; an animated sticker's would move
     if (!info.thumbnail_url && !info.thumbnail_file && animated !== true) {
@@ -145,12 +133,8 @@ export function sendSticker(
         client,
     );
 
-    const context = options.context ?? (options.threadId ? TimelineRenderingType.Thread : TimelineRenderingType.Room);
-    if (options.replyTo) dis.dispatch({ action: "reply_to_event", event: null, context });
+    clearReplyAndScroll(options);
     dis.dispatch({ action: "message_sent" });
-    if (SettingsStore.getValue("scrollToBottomOnMessageSent")) {
-        dis.dispatch({ action: "scroll_to_bottom", timelineRenderingType: context });
-    }
     addRecentSticker(client, sticker).catch((e) => logger.warn("Failed to update the recent stickers", e));
     return sent;
 }

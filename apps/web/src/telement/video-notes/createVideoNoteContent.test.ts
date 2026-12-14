@@ -14,11 +14,9 @@ import { type VideoNoteRecording } from "./VideoNoteRecorder";
 
 const recording: VideoNoteRecording = {
     video: new Blob(["v".repeat(4096)], { type: "video/mp4" }),
-    mimetype: "video/mp4",
     thumbnail: new Blob(["t".repeat(512)], { type: "image/jpeg" }),
     blurhash: "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
     durationMs: 8420,
-    size: 512,
 };
 
 const encryptedFile = (url: string): EncryptedFile => ({

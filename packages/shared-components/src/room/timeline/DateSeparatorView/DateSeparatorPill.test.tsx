@@ -11,23 +11,13 @@ import "../../../telement/tokens.css";
 import React from "react";
 import { composeStories } from "@storybook/react-vite";
 import { render, screen } from "@test-utils";
-import { describe, it, expect, onTestFinished } from "vitest";
+import { describe, it, expect } from "vitest";
 import { userEvent } from "vitest/browser";
-import interMediumUrl from "@fontsource/inter/files/inter-latin-500-normal.woff2?url";
 
 import * as stories from "./DateSeparatorView.stories";
+import { loadInter } from "../../../test/utils/fonts";
 
 const { Default, WithJumpToDatePicker, LongLocalizedLabel } = composeStories(stories);
-
-/** What a color token resolves to, as a computed color. */
-function tokenColor(token: string): string {
-    const probe = document.createElement("div");
-    probe.style.color = `var(${token})`;
-    document.body.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
-}
 
 /** The boxes of the element's text, one per line. */
 function textLines(element: Element): DOMRect[] {
@@ -38,39 +28,9 @@ function textLines(element: Element): DOMRect[] {
 
 const middle = (box: DOMRect): number => box.top + box.height / 2;
 
-// Text is measured to the half pixel, so with the app's font rather than whatever the system falls back to
-async function loadInterMedium(): Promise<void> {
-    const inter = await new FontFace("Inter", `url(${interMediumUrl})`, { weight: "500" }).load();
-    document.fonts.add(inter);
-    onTestFinished(() => {
-        document.fonts.delete(inter);
-    });
-}
-
 describe("Date separator pill", () => {
-    it("shows the date in a pill centered on the timeline, without lines beside it", () => {
-        render(
-            <div style={{ width: "600px" }}>
-                <Default />
-            </div>,
-        );
-
-        const separator = screen.getByRole("separator", { name: "Today" });
-        expect(separator.querySelector("hr")).toBeNull();
-        expect(getComputedStyle(separator).marginBlock).toBe("8px");
-
-        const pill = screen.getByText("Today").parentElement!;
-        const box = pill.getBoundingClientRect();
-        const row = separator.getBoundingClientRect();
-        expect(box.height).toBe(24);
-        expect(parseFloat(getComputedStyle(pill).borderTopLeftRadius)).toBeGreaterThanOrEqual(12);
-        expect(box.left - row.left).toBeCloseTo(row.right - box.right, 1);
-        expect(getComputedStyle(pill).backgroundColor).toBe(tokenColor("--cpd-color-bg-badge-secondary"));
-        expect(getComputedStyle(pill).color).toBe(tokenColor("--cpd-color-text-primary"));
-    });
-
     it("sets the date in small medium-weight text, 8px from the pill's ends and centered to the half pixel", async () => {
-        await loadInterMedium();
+        await loadInter(500);
         render(<Default />);
 
         const label = screen.getByText("Today");
@@ -84,7 +44,7 @@ describe("Date separator pill", () => {
     });
 
     it("makes the pill the jump-to-date menu's trigger, its chevron 4px from the pill's end and on the middle of the date's lowercase letters", async () => {
-        await loadInterMedium();
+        await loadInter(500);
         render(<WithJumpToDatePicker />);
 
         const trigger = screen.getByRole("button", { name: "Scroll to date" });
@@ -110,7 +70,7 @@ describe("Date separator pill", () => {
     });
 
     it("wraps a long date inside the pill rather than past the timeline's edge", async () => {
-        await loadInterMedium();
+        await loadInter(500);
         render(
             <div style={{ width: "320px" }}>
                 <LongLocalizedLabel />

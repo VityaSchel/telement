@@ -8,7 +8,6 @@ Please see LICENSE files in the repository root for full details.
 import { type MouseEvent, type RefObject } from "react";
 import { logger } from "matrix-js-sdk/src/logger";
 import { type MatrixEvent } from "matrix-js-sdk/src/matrix";
-import { type MediaEventContent, type VideoInfo } from "matrix-js-sdk/src/types";
 import {
     BaseViewModel,
     VideoLightboxViewState,
@@ -19,23 +18,24 @@ import {
 
 import { _t } from "../../../languageHandler";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
-import SettingsStore from "../../../settings/SettingsStore";
 import dis from "../../../dispatcher/dispatcher";
 import { Action } from "../../../dispatcher/actions";
-import { type ViewRoomPayload } from "../../../dispatcher/payloads/ViewRoomPayload";
-import { type ViewUserPayload } from "../../../dispatcher/payloads/ViewUserPayload";
 import { type OpenForwardDialogPayload } from "../../../dispatcher/payloads/OpenForwardDialogPayload";
-import { formatFullDate } from "../../../DateUtils";
-import { mediaFromMxc } from "../../../customisations/Media";
 import { MediaEventHelper } from "../../../utils/MediaEventHelper";
 import { isContentActionable } from "../../../utils/EventUtils";
 import { type RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks";
 import { getForwardableEvent } from "../../../events/forward/getForwardableEvent";
 import { PlaybackManager } from "../../../audio/PlaybackManager";
 import { formatVideoTime } from "../../../telement/media/formatVideoTime";
-import { checkMediaSavingAllowed, saveMediaAs } from "../../../telement/media/saveMediaAs";
+import { getInfoDurationSeconds } from "../../../telement/media/getInfoDurationSeconds";
+import {
+    checkCanSave,
+    getLightboxSender,
+    showMessageInRoom,
+    showSenderProfile,
+} from "../../../telement/media/lightboxMessage";
+import { saveMediaAs } from "../../../telement/media/saveMediaAs";
 import { isHighContrast } from "../../../telement/media/isHighContrast";
-import { VideoNoteBodyViewModel } from "../message-body/VideoNoteBodyViewModel";
 
 /** How far the arrow keys move the playback position, in seconds. */
 const SEEK_STEP_SECONDS = 5;
@@ -43,8 +43,8 @@ const SEEK_STEP_SECONDS = 5;
 const CONTROLS_HIDE_DELAY_MS = 3000;
 /** The video element's readyState from which it has the next frames: HTMLMediaElement.HAVE_FUTURE_DATA. */
 const HAVE_FUTURE_DATA = 3;
-const AVATAR_SIZE = 64;
 
+/** Props for {@link VideoLightboxViewModel}. */
 export interface VideoLightboxViewModelProps {
     /**
      * The video message.
@@ -69,15 +69,8 @@ export interface VideoLightboxViewModelProps {
 }
 
 /**
- * View model of the video viewer ({@link VideoLightboxView}). It loads the video, decrypting it if needed, and drives
- * the video element through the view's controls.
- *
- * Full screen shows the whole page rather than the viewer alone, so that what opens over the viewer still shows:
- * the forward dialog, error dialogs and tooltips. The viewer covers the page anyway.
- *
- * While the video plays, the controls hide 3 seconds after the last pointer movement, touch or key press, unless the
- * pointer is over them, a control has keyboard focus or the speed menu is open. They also stay while the video waits
- * for more of it to load, as a streamed video does when the connection is slow.
+ * View model of the video viewer ({@link VideoLightboxView}): loads the video, decrypting it if needed, and drives the
+ * video element from the view's controls.
  */
 export class VideoLightboxViewModel
     extends BaseViewModel<VideoLightboxViewSnapshot, VideoLightboxViewModelProps>
@@ -91,8 +84,7 @@ export class VideoLightboxViewModel
     private hideControlsTimer?: ReturnType<typeof setTimeout>;
 
     public constructor(props: VideoLightboxViewModelProps) {
-        const infoDuration = props.mxEvent.getContent<MediaEventContent & { info?: VideoInfo }>().info?.duration;
-        const infoDurationSeconds = typeof infoDuration === "number" && infoDuration > 0 ? infoDuration / 1000 : 0;
+        const infoDurationSeconds = getInfoDurationSeconds(props.mxEvent);
         super(props, VideoLightboxViewModel.computeInitialSnapshot(props, infoDurationSeconds));
         this.infoDurationSeconds = infoDurationSeconds;
 
@@ -118,26 +110,11 @@ export class VideoLightboxViewModel
         infoDurationSeconds: number,
     ): VideoLightboxViewSnapshot {
         const { mxEvent, permalinkCreator } = props;
-        const sender = mxEvent.sender;
-        const senderId = mxEvent.getSender() ?? "";
-        const avatarMxc = sender?.getMxcAvatarUrl();
-        const eventId = mxEvent.getId();
         const client = MatrixClientPeg.safeGet();
 
         return {
             state: VideoLightboxViewState.LOADING,
-            senderName: sender?.name ?? senderId,
-            senderId,
-            canViewSender: !!sender,
-            senderAvatarUrl: avatarMxc
-                ? (mediaFromMxc(avatarMxc).getThumbnailOfSourceHttp(AVATAR_SIZE, AVATAR_SIZE, "crop") ?? undefined)
-                : undefined,
-            dateLabel: formatFullDate(
-                new Date(mxEvent.getTs()),
-                SettingsStore.getValue("showTwelveHourTimestamps"),
-                false,
-            ),
-            dateHref: (eventId && permalinkCreator?.forEvent(eventId)) || "#",
+            ...getLightboxSender(mxEvent, permalinkCreator),
             playing: false,
             buffering: false,
             currentTime: 0,
@@ -189,12 +166,11 @@ export class VideoLightboxViewModel
     }
 
     private async checkSaving(): Promise<void> {
-        const check = checkMediaSavingAllowed(this.props.mxEvent);
+        const check = checkCanSave(this.props.mxEvent);
         if (!check) return;
         this.snapshot.merge({ canSave: false });
-        const allowed = await check;
-        if (!this.isDisposed)
-            this.snapshot.merge({ canSave: allowed && MediaEventHelper.isEligible(this.props.mxEvent) });
+        const canSave = await check;
+        if (!this.isDisposed) this.snapshot.merge({ canSave });
     }
 
     private restartHideControlsTimer(): void {
@@ -202,7 +178,7 @@ export class VideoLightboxViewModel
         this.hideControlsTimer = setTimeout(this.hideControls, CONTROLS_HIDE_DELAY_MS);
     }
 
-    /** Whether the video plays on, so that nothing it shows needs the controls. */
+    /** Whether the video is playing and not waiting for data. */
     private static isPlayingOn(snapshot: Pick<VideoLightboxViewSnapshot, "playing" | "buffering">): boolean {
         return snapshot.playing && !snapshot.buffering;
     }
@@ -281,21 +257,13 @@ export class VideoLightboxViewModel
     };
 
     public onSenderClick = (): void => {
-        const member = this.props.mxEvent.sender;
-        if (!member) return;
-        dis.dispatch<ViewUserPayload>({ action: Action.ViewUser, member });
-        this.props.onFinished();
+        if (showSenderProfile(this.props.mxEvent)) this.props.onFinished();
     };
 
     public onDateClick = (event: MouseEvent<HTMLAnchorElement>): void => {
         // The link can still be opened in a new tab or copied, but a plain click shows the message in Telement.
         event.preventDefault();
-        dis.dispatch<ViewRoomPayload>({
-            action: Action.ViewRoom,
-            event_id: this.props.mxEvent.getId(),
-            highlighted: true,
-            room_id: this.props.mxEvent.getRoomId(),
-        });
+        showMessageInRoom(this.props.mxEvent);
         this.props.onFinished();
     };
 
@@ -314,7 +282,7 @@ export class VideoLightboxViewModel
         if (!video || this.snapshot.current.state !== VideoLightboxViewState.READY) return;
         if (video.paused || video.ended) {
             // play() rejects when a pause interrupts it or the browser refuses to play, which the controls show.
-            video.play()?.catch((error) => logger.debug("The video did not play", error));
+            video.play().catch((error) => logger.debug("The video did not play", error));
         } else {
             video.pause();
         }
@@ -362,6 +330,7 @@ export class VideoLightboxViewModel
             return;
         }
         if (!document.fullscreenEnabled) return;
+        // The whole page, so dialogs and tooltips opened over the viewer still show.
         document.documentElement
             .requestFullscreen()
             .catch((error) => logger.warn("Could not enter full screen", error));
@@ -402,7 +371,6 @@ export class VideoLightboxViewModel
         // Voice messages and video notes stop while a video plays, as they do for each other.
         if (playing && !this.snapshot.current.playing) {
             PlaybackManager.instance.pauseAllExcept();
-            VideoNoteBodyViewModel.pausePlayingWithSound();
         }
         // The controls stay for a while once the video starts or stops waiting for data, also when it starts by
         // itself after loading.

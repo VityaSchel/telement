@@ -71,7 +71,7 @@ interface IProps extends IContextMenuProps {
 
 const DeviceContextMenu: React.FC<IProps> = ({ deviceKinds, ...props }) => {
     return (
-        <IconizedContextMenu compact className="mx_DeviceContextMenu" {...props}>
+        <IconizedContextMenu className="mx_DeviceContextMenu" {...props}>
             {deviceKinds.map((kind) => {
                 return <DeviceContextMenuSection key={kind} deviceKind={kind as MediaDeviceKindEnum} />;
             })}

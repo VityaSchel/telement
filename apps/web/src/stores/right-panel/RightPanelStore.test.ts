@@ -50,7 +50,7 @@ describe("RightPanelStore", () => {
         SettingsStore.reset();
     });
 
-    const viewRoom = async (roomId: string) => {
+    const viewRoom = async (roomId: string, oldRoomId: string | null = null) => {
         const roomChanged = new Promise<void>((resolve) => {
             const ref = defaultDispatcher.register((payload) => {
                 if (payload.action === Action.ActiveRoomChanged && payload.newRoomId === roomId) {
@@ -62,7 +62,7 @@ describe("RightPanelStore", () => {
 
         defaultDispatcher.dispatch<ActiveRoomChangedPayload>({
             action: Action.ActiveRoomChanged,
-            oldRoomId: null,
+            oldRoomId,
             newRoomId: roomId,
         });
 
@@ -299,13 +299,6 @@ describe("RightPanelStore", () => {
     });
 
     describe("Telement: the docked composer drawer", () => {
-        const switchRoom = async (oldRoomId: string, newRoomId: string): Promise<void> => {
-            defaultDispatcher.dispatch<ActiveRoomChangedPayload>(
-                { action: Action.ActiveRoomChanged, oldRoomId, newRoomId },
-                true,
-            );
-        };
-
         beforeEach(async () => {
             await SettingsStore.setValue("ComposerDrawer.docked", null, SettingLevel.DEVICE, true);
             await viewRoom("!1:example.org");
@@ -323,7 +316,7 @@ describe("RightPanelStore", () => {
             setCard("!2:example.org", RightPanelPhases.RoomSummary);
             setCard("!1:example.org", RightPanelPhases.ComposerDrawer);
 
-            await switchRoom("!1:example.org", "!2:example.org");
+            await viewRoom("!2:example.org", "!1:example.org");
 
             expect(store.isComposerDrawerOpen("!2:example.org")).toBe(true);
             expect(store.roomPhaseHistory).toEqual([{ phase: RightPanelPhases.ComposerDrawer, state: {} }]);
@@ -334,7 +327,7 @@ describe("RightPanelStore", () => {
             setCard("!1:example.org", RightPanelPhases.ComposerDrawer);
             store.hide("!1:example.org");
 
-            await switchRoom("!1:example.org", "!2:example.org");
+            await viewRoom("!2:example.org", "!1:example.org");
 
             expect(store.isComposerDrawerOpen("!2:example.org")).toBe(false);
             expect(store.currentCardForRoom("!2:example.org").phase).toBe(RightPanelPhases.ComposerDrawer);
@@ -343,7 +336,7 @@ describe("RightPanelStore", () => {
         it("leaves a chat's other pane alone when the drawer was closed", async () => {
             setCard("!2:example.org", RightPanelPhases.ThreadPanel);
 
-            await switchRoom("!1:example.org", "!2:example.org");
+            await viewRoom("!2:example.org", "!1:example.org");
 
             expect(store.isOpenForRoom("!2:example.org")).toBe(true);
             expect(store.currentCardForRoom("!2:example.org").phase).toBe(RightPanelPhases.ThreadPanel);
@@ -351,21 +344,13 @@ describe("RightPanelStore", () => {
 
         it("keeps a chat's drawer closed once it shows above the composer again", async () => {
             vi.mocked(cli.getRoom).mockImplementation((roomId) => ({ roomId }) as never);
-            const saved = (name: string, roomId?: string | null): unknown => {
-                if (name === "RightPanel.phases" && roomId === "!3:example.org") {
-                    return { history: [{ phase: RightPanelPhases.ComposerDrawer }], isOpen: true };
-                }
-                return name === "ComposerDrawer.docked" ? false : null;
-            };
-            const getValue = vi
-                .spyOn(SettingsStore, "getValue")
-                .mockImplementation(saved as typeof SettingsStore.getValue);
+            setCard("!3:example.org", RightPanelPhases.ComposerDrawer);
+            await SettingsStore.setValue("ComposerDrawer.docked", null, SettingLevel.DEVICE, false);
 
             await viewRoom("!3:example.org");
 
             expect(store.currentCardForRoom("!3:example.org").phase).toBe(RightPanelPhases.ComposerDrawer);
             expect(store.isOpenForRoom("!3:example.org")).toBe(false);
-            getValue.mockRestore();
         });
     });
 });

@@ -14,13 +14,15 @@ import "../../../../telement/tokens.css";
 import React, { type JSX } from "react";
 import { render, screen } from "@test-utils";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { cdp, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 
 import { RoomListItemView, type RoomListItemViewSnapshot } from "./RoomListItemView";
 import { useMockedViewModel } from "../../../../core/viewmodel";
 import { defaultSnapshot } from "./default-snapshot";
 import { mockedActions } from "./mocked-actions";
 import styles from "./RoomListItemView.module.css";
+import { baselineOf, capHeightOf, rect, whilePressed } from "../../../test-utils";
+import { tokenColor } from "../../../../test/utils/styles";
 
 const TWO_LINES =
     "Has anyone tried the new release? The room list looks very different now, with two lines of preview and more";
@@ -66,42 +68,8 @@ function renderRow(props: RowProps = {}, dir: "ltr" | "rtl" = "ltr"): HTMLElemen
     return screen.getByRole("option");
 }
 
-function rect(element: Element): DOMRect {
-    return element.getBoundingClientRect();
-}
-
 function part(row: HTMLElement, className: string): HTMLElement {
     return row.querySelector<HTMLElement>(`.${className}`)!;
-}
-
-/** The color a token resolves to in `scope`, such as a theme's container. */
-function colorOf(token: string, scope: Element = document.body): string {
-    const probe = document.createElement("div");
-    probe.style.color = `var(${token})`;
-    scope.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
-}
-
-/**
- * What `read` returns while the left mouse button is held on `target`. Through CDP, because userEvent can only click,
- * which releases the button before the test can look at it. The test runs in an iframe of the page CDP drives.
- */
-async function whilePressed<T>(target: HTMLElement, read: () => T): Promise<T> {
-    const frame = window.frameElement!.getBoundingClientRect();
-    const scale = frame.width / document.documentElement.clientWidth;
-    const box = target.getBoundingClientRect();
-    const x = frame.left + (box.left + box.width / 2) * scale;
-    const y = frame.top + (box.top + box.height / 2) * scale;
-    await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
-    await cdp().send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
-    try {
-        expect(target.matches(":active")).toBe(true);
-        return read();
-    } finally {
-        await cdp().send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
-    }
 }
 
 /** The background of `element` while the left mouse button is held on `target`. */
@@ -180,26 +148,6 @@ function textLines(preview: Element): TextLine[] {
 /** The vertical center of the plate's bottom line: the second of the two preview lines. */
 function bottomLineCenter(row: HTMLElement, scale = 1): number {
     return rect(part(row, styles.text)).bottom - (PREVIEW_LINE * scale) / 2;
-}
-
-/** The baseline of a badge's digits: the bottom of an empty inline block put on their line. */
-function baselineOf(badge: Element): number {
-    const probe = document.createElement("span");
-    probe.style.display = "inline-block";
-    badge.append(probe);
-    const baseline = rect(probe).bottom;
-    probe.remove();
-    return baseline;
-}
-
-/** The cap height of an element's font. */
-function capHeightOf(element: Element): number {
-    const probe = document.createElement("span");
-    probe.style.cssText = "position: absolute; display: block; block-size: 1cap;";
-    element.append(probe);
-    const height = rect(probe).height;
-    probe.remove();
-    return height;
 }
 
 const none = defaultSnapshot.notification;
@@ -289,8 +237,7 @@ describe("Room list item layout", () => {
 
         expect(center(screen.getByText("3"))).toBeCloseTo(bottomLineCenter(row), 5);
         // The preview stays on the line under the name
-        const preview = part(row, styles.preview);
-        if (preview) expect(rect(preview).top).toBe(rect(part(row, styles.titleRow)).bottom);
+        expect(rect(part(row, styles.preview)).top).toBe(rect(part(row, styles.titleRow)).bottom);
     });
 
     it.each([
@@ -408,9 +355,9 @@ describe("Room list item layout", () => {
         );
         expect(center(button)).toBeCloseTo(center(part(row, styles.titleRow)), 5);
         expect(screen.getByText("3")).toBeVisible();
-        expect(getComputedStyle(part(row, styles.preview)).color).toBe(colorOf("--cpd-color-text-secondary"));
+        expect(getComputedStyle(part(row, styles.preview)).color).toBe(tokenColor("--cpd-color-text-secondary"));
         expect(getComputedStyle(part(row, styles.container)).backgroundColor).toBe(
-            colorOf("--cpd-color-bg-action-tertiary-hovered"),
+            tokenColor("--cpd-color-bg-action-tertiary-hovered"),
         );
     });
 
@@ -420,9 +367,9 @@ describe("Room list item layout", () => {
         const button = screen.getByRole("button", { name: "More Options" });
         const dots = button.querySelector("svg")!;
 
-        expect(getComputedStyle(dots).fill).toBe(colorOf("--cpd-color-icon-secondary"));
+        expect(getComputedStyle(dots).fill).toBe(tokenColor("--cpd-color-icon-secondary"));
         await userEvent.hover(button);
-        expect(getComputedStyle(dots).fill).toBe(colorOf("--cpd-color-icon-primary"));
+        expect(getComputedStyle(dots).fill).toBe(tokenColor("--cpd-color-icon-primary"));
     });
 
     it("keeps the name 8px from the time and the plate's padding after the time", () => {
@@ -444,7 +391,7 @@ describe("Room list item layout", () => {
         expect(time.left - rect(check).right).toBe(2);
         expect(plate.right - time.right).toBe(8);
         expect(center(check)).toBeCloseTo(center(part(row, styles.titleRow)), 5);
-        expect(getComputedStyle(check).color).toBe(colorOf("--cpd-color-icon-accent-primary"));
+        expect(getComputedStyle(check).color).toBe(tokenColor("--cpd-color-icon-accent-primary"));
     });
 
     it("draws the icons on the selected room's avatar in the plate's white", () => {
@@ -457,7 +404,7 @@ describe("Room list item layout", () => {
             ),
         });
 
-        expect(getComputedStyle(screen.getByTestId("public-icon")).color).toBe(colorOf("--tl-color-on-selection"));
+        expect(getComputedStyle(screen.getByTestId("public-icon")).color).toBe(tokenColor("--tl-color-on-selection"));
     });
 
     it("draws the sending clock at 12px in the checks' 16px slot, so it looks as big as they do", () => {
@@ -479,14 +426,17 @@ describe("Room list item layout", () => {
         expect(getComputedStyle(screen.getByTestId("last-message-sent")).visibility).toBe("hidden");
     });
 
-    it("shows the draft label in red, and on the selected plate in white", () => {
-        const { unmount } = render(<Row draft="See you at nine" />);
-        expect(getComputedStyle(screen.getByText("Draft:")).color).toBe(colorOf("--cpd-color-text-critical-primary"));
-        unmount();
+    it("shows the draft label in red", () => {
+        render(<Row draft="See you at nine" />);
+        expect(getComputedStyle(screen.getByText("Draft:")).color).toBe(
+            tokenColor("--cpd-color-text-critical-primary"),
+        );
+    });
 
+    it("draws the read check white on the selected plate", () => {
         render(<Row isSelected={true} lastMessageState="read" messagePreviewSender="You" />);
         expect(getComputedStyle(screen.getByTestId("last-message-read")).color).toBe(
-            colorOf("--tl-color-on-selection"),
+            tokenColor("--tl-color-on-selection"),
         );
     });
 
@@ -497,11 +447,11 @@ describe("Room list item layout", () => {
             notification: { ...unread, isMention: true, isNotification: false, muted: true },
         });
         const plate = part(row, styles.container);
-        const onSolid = colorOf("--tl-color-on-selection");
-        const accent = colorOf("--tl-color-bg-selection");
+        const onSolid = tokenColor("--tl-color-on-selection");
+        const accent = tokenColor("--tl-color-bg-selection");
 
         expect(onSolid).toBe("rgb(255, 255, 255)");
-        expect(accent).toBe(colorOf("--cpd-color-bg-accent-rest"));
+        expect(accent).toBe(tokenColor("--cpd-color-bg-accent-rest"));
 
         expect(getComputedStyle(plate).backgroundColor).toBe(accent);
         for (const element of [
@@ -527,8 +477,8 @@ describe("Room list item layout", () => {
         const row = renderRow({ isSelected: true, notification: unread });
         await userEvent.hover(row);
 
-        const hovered = colorOf("--tl-color-bg-selection-hovered");
-        expect(hovered).toBe(colorOf("--cpd-color-bg-accent-hovered"));
+        const hovered = tokenColor("--tl-color-bg-selection-hovered");
+        expect(hovered).toBe(tokenColor("--cpd-color-bg-accent-hovered"));
         expect(getComputedStyle(part(row, styles.container)).backgroundColor).toBe(hovered);
         expect(getComputedStyle(screen.getByText("3")).color).toBe(hovered);
     });
@@ -536,14 +486,14 @@ describe("Room list item layout", () => {
     it("presses the plate a step past its hover fill", async () => {
         const row = renderRow();
         expect(await pressedFill(row, part(row, styles.container))).toBe(
-            colorOf("--cpd-color-bg-action-secondary-pressed"),
+            tokenColor("--cpd-color-bg-action-secondary-pressed"),
         );
     });
 
     it("presses the selected plate a step past its hovered accent", async () => {
         const row = renderRow({ isSelected: true });
-        expect(await pressedFill(row, part(row, styles.container))).toBe(colorOf("--tl-color-bg-selection-pressed"));
-        expect(colorOf("--tl-color-bg-selection-pressed")).toBe(colorOf("--cpd-color-bg-accent-pressed"));
+        expect(await pressedFill(row, part(row, styles.container))).toBe(tokenColor("--tl-color-bg-selection-pressed"));
+        expect(tokenColor("--tl-color-bg-selection-pressed")).toBe(tokenColor("--cpd-color-bg-accent-pressed"));
     });
 
     it("presses only the more options button when it is pressed, not the row's plate", async () => {
@@ -552,7 +502,7 @@ describe("Room list item layout", () => {
         const more = screen.getByRole("button", { name: "More Options" });
 
         expect(await pressedFill(more, part(row, styles.container))).toBe(
-            colorOf("--cpd-color-bg-action-tertiary-hovered"),
+            tokenColor("--cpd-color-bg-action-tertiary-hovered"),
         );
     });
 
@@ -584,7 +534,7 @@ describe("Room list item layout", () => {
                         dots: getComputedStyle(button().querySelector("svg")!).fill,
                         plate: getComputedStyle(part(row, styles.container)).backgroundColor,
                     }),
-                    token: (name) => colorOf(name, list),
+                    token: (name) => tokenColor(name, list),
                     counter: screen.getByText("3"),
                 };
             }
@@ -672,7 +622,7 @@ describe("Room list item layout", () => {
         expect(plate.outlineStyle).toBe("solid");
         expect(plate.outlineWidth).toBe("2px");
         expect(plate.outlineOffset).toBe("-2px");
-        expect(plate.outlineColor).toBe(colorOf("--cpd-color-border-focused"));
+        expect(plate.outlineColor).toBe(tokenColor("--cpd-color-border-focused"));
         expect(getComputedStyle(row).outlineStyle).toBe("none");
     });
 
@@ -684,7 +634,7 @@ describe("Room list item layout", () => {
 
         const plate = getComputedStyle(part(row, styles.container));
         expect(plate.outlineStyle).toBe("solid");
-        expect(plate.outlineColor).toBe(colorOf("--tl-color-on-selection"));
+        expect(plate.outlineColor).toBe(tokenColor("--tl-color-on-selection"));
         // A ring's width inside the plate's edge, so that the plate shows on both sides of the white ring, on a light
         // page as on a dark one
         expect(plate.outlineWidth).toBe("2px");
@@ -706,7 +656,7 @@ describe("Room list item layout", () => {
 
         const plate = getComputedStyle(part(row, styles.container));
         expect(plate.outlineStyle).toBe("none");
-        expect(plate.backgroundColor).toBe(colorOf("--cpd-color-bg-action-tertiary-hovered"));
+        expect(plate.backgroundColor).toBe(tokenColor("--cpd-color-bg-action-tertiary-hovered"));
     });
 
     it("mirrors the row in right-to-left languages", () => {

@@ -11,7 +11,7 @@ import ChevronUpIcon from "@vector-im/compound-design-tokens/assets/web/icons/ch
 import ChevronDownIcon from "@vector-im/compound-design-tokens/assets/web/icons/chevron-down";
 import CloseIcon from "@vector-im/compound-design-tokens/assets/web/icons/close";
 import { IconButton, Link } from "@vector-im/compound-web";
-import { SearchFieldView } from "@element-hq/web-shared-components";
+import { controlIconButtonProps, SearchFieldView } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../languageHandler";
 import SearchWarning, { WarningKind } from "../elements/SearchWarning";
@@ -141,20 +141,16 @@ const RoomSearchAuxPanel: React.FC<Props> = ({
                         <IconButton
                             onClick={() => onStepResult("older")}
                             disabled={!canStepOlder}
-                            size="var(--tl-control-size)"
-                            style={{ padding: "var(--cpd-space-1-5x)" }}
+                            {...controlIconButtonProps}
                             tooltip={_t("telement|search|older_result")}
-                            aria-label={_t("telement|search|older_result")}
                         >
                             <ChevronUpIcon />
                         </IconButton>
                         <IconButton
                             onClick={() => onStepResult("newer")}
                             disabled={!canStepNewer}
-                            size="var(--tl-control-size)"
-                            style={{ padding: "var(--cpd-space-1-5x)" }}
+                            {...controlIconButtonProps}
                             tooltip={_t("telement|search|newer_result")}
-                            aria-label={_t("telement|search|newer_result")}
                         >
                             <ChevronDownIcon />
                         </IconButton>
@@ -163,10 +159,8 @@ const RoomSearchAuxPanel: React.FC<Props> = ({
                 {/* The bar's own cross, after the arrows and a gap away from the field's, which only empties it */}
                 <IconButton
                     onClick={onCancelClick}
-                    size="var(--tl-control-size)"
-                    style={{ padding: "var(--cpd-space-1-5x)" }}
+                    {...controlIconButtonProps}
                     tooltip={_t("telement|search|close_search")}
-                    aria-label={_t("telement|search|close_search")}
                 >
                     <CloseIcon />
                 </IconButton>

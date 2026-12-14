@@ -5,6 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
+import { prefersReducedMotion } from "../media/prefersReducedMotion";
+
 /** The cards of settings groups (settingsGroupCard in _common.pcss). */
 const CARD = [
     ".mx_SettingsSubsection_content",
@@ -27,9 +29,6 @@ export const FOUND_DURATION_MS = 2000;
 /** How long to wait for the tab to show the setting, as some tabs load what they show. */
 const WAIT_MS = 3000;
 const POLL_MS = 100;
-
-/** A settings row's height (ValueRowView), the least the fill covers. */
-const ROW_HEIGHT = 44;
 
 function textOf(element: Element): string {
     return (element.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -109,15 +108,13 @@ function flash(row: HTMLElement): void {
     const box = row.getBoundingClientRect();
     if (card && card !== row) {
         const cardBox = card.getBoundingClientRect();
-        const inset = 4;
-        row.style.setProperty("--mx-settings-found-start", `${box.left - cardBox.left - inset}px`);
-        row.style.setProperty("--mx-settings-found-end", `${cardBox.right - box.right - inset}px`);
-        row.style.setProperty("--mx-settings-found-block", `${Math.max(0, (ROW_HEIGHT - box.height) / 2)}px`);
+        row.style.setProperty("--mx-settings-found-start", `${box.left - cardBox.left}px`);
+        row.style.setProperty("--mx-settings-found-end", `${cardBox.right - box.right}px`);
     }
     row.classList.add(FOUND_CLASS);
     setTimeout(() => {
         row.classList.remove(FOUND_CLASS);
-        for (const property of ["start", "end", "block"]) row.style.removeProperty(`--mx-settings-found-${property}`);
+        for (const property of ["start", "end"]) row.style.removeProperty(`--mx-settings-found-${property}`);
     }, FOUND_DURATION_MS);
 }
 
@@ -141,8 +138,7 @@ export function revealSetting(tabId: string, group?: string, label?: string): ()
             return;
         }
 
-        const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-        row.scrollIntoView?.({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
+        row.scrollIntoView?.({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
         flash(row);
         controlOf(row, label)?.focus({ preventScroll: true });
     };

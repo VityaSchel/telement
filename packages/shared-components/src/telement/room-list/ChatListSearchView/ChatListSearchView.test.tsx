@@ -66,13 +66,13 @@ describe("ChatListSearchView", () => {
         );
     });
 
-    it("opens a result, shows more of the server's, and clears the recent searches, keeping the field's focus", async () => {
+    it("opens a result and shows more of the server's, keeping the field's focus", async () => {
         const user = userEvent.setup();
         const vm = new TestViewModel({
             ...empty,
             query: "ho",
-            chats: [{ id: "c1", kind: "chat", title: "Holiday trip" }],
-            global: [{ id: "g1", kind: "person", title: "Holly" }],
+            chats: [{ id: "c1", title: "Holiday trip" }],
+            global: [{ id: "g1", title: "Holly" }],
             globalMore: true,
         });
         render(
@@ -93,7 +93,7 @@ describe("ChatListSearchView", () => {
 
     it("clears the recent searches", async () => {
         const user = userEvent.setup();
-        const vm = new TestViewModel({ ...empty, recentSearches: [{ id: "s1", kind: "chat", title: "Anna" }] });
+        const vm = new TestViewModel({ ...empty, recentSearches: [{ id: "s1", title: "Anna" }] });
         render(<ChatListSearchView vm={vm} renderAvatar={() => null} id="results" />);
         await user.click(screen.getByRole("button", { name: "Clear" }));
         expect(vm.clearRecentSearches).toHaveBeenCalled();
@@ -103,7 +103,7 @@ describe("ChatListSearchView", () => {
         const vm = new TestViewModel({
             ...empty,
             query: "ho",
-            messages: [{ id: "m1", kind: "message", title: "Anna", subtitle: "Anna: hello" }],
+            messages: [{ id: "m1", title: "Anna", subtitle: "Anna: hello" }],
             messagesMore: true,
         });
         render(<ChatListSearchView vm={vm} renderAvatar={() => null} id="results" />);

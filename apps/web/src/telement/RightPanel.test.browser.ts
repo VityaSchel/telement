@@ -30,6 +30,7 @@ import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 import telementTokens from "../../../../packages/shared-components/src/telement/tokens.css?raw";
 // eslint-disable-next-line no-restricted-imports
 import mediaBodyStyles from "../../../../packages/shared-components/src/room/timeline/event-tile/body/MediaBody/MediaBody.module.css?raw";
+import commonStyles from "../../res/css/_common.pcss?raw";
 import fontSizes from "../../res/css/_font-sizes.pcss?raw";
 import filePanelStyles from "../../res/css/structures/_FilePanel.pcss?raw";
 import rightPanelStyles from "../../res/css/structures/_RightPanel.pcss?raw";
@@ -179,7 +180,6 @@ async function keyboardFocusRing(row: HTMLElement): Promise<string> {
     return `${style.outlineStyle} ${style.outlineWidth} ${style.outlineOffset}`;
 }
 
-/** What hovering paints behind a row of each kind: rows that leave a room or ignore someone are red. */
 /** A row's hover fill: Compound's, or the menus' red for a destructive row (_CompoundOverrides.pcss). */
 const hoverColor = (kind: "primary" | "critical"): string =>
     tokenColor(
@@ -218,7 +218,7 @@ let stylesheet: HTMLStyleElement;
 describe("Right panel", () => {
     beforeAll(() => {
         stylesheet = document.createElement("style");
-        // In the order _components.pcss imports them: _FilePanel.pcss comes before _RightPanel.pcss
+        // _FilePanel.pcss before _RightPanel.pcss, as _components.pcss imports them
         stylesheet.textContent = `
             @layer compound-tokens, compound-web, shared-components, app-web;
             @layer compound-tokens {
@@ -246,7 +246,7 @@ describe("Right panel", () => {
                     thirdPartyMemberInfoStyles,
                     compoundOverrides,
                 ]
-                    .map((styles) => toBrowserCss(styles, lightTheme, fontSizes))
+                    .map((styles) => toBrowserCss(styles, commonStyles, lightTheme, fontSizes))
                     .join("\n")}
             }
         `;
@@ -501,19 +501,24 @@ describe("Right panel", () => {
     });
 
     describe("files", () => {
-        it("puts the file tiles on the card's 12px content edge, past the right panel timelines' 18px", () => {
+        /** FilePanel's card in the right panel, holding `content`: its message panel or its empty state. */
+        function renderFilePanel(content: string, { dir = "ltr", height = 400 } = {}): HTMLElement {
             document.body.innerHTML = `
-                <aside class="mx_RightPanel" style="width: ${CARD_WIDTH + 1}px; height: 400px">
-                    <div class="mx_BaseCard mx_FilePanel">
-                        <div class="mx_RoomView_messagePanel">
-                            <div class="mx_RoomView_messageListWrapper">
-                                <ol class="mx_RoomView_MessageList"><li style="height: 80px">spec.pdf</li></ol>
-                            </div>
-                        </div>
-                    </div>
+                <aside class="mx_RightPanel" dir="${dir}" style="width: ${CARD_WIDTH + 1}px; height: ${height}px">
+                    <div class="mx_BaseCard mx_FilePanel">${content}</div>
                 </aside>
             `;
-            const card = document.querySelector(".mx_FilePanel")!;
+            return document.querySelector(".mx_FilePanel")!;
+        }
+
+        it("puts the file tiles on the card's 12px content edge, past the right panel timelines' 18px", () => {
+            const card = renderFilePanel(`
+                <div class="mx_RoomView_messagePanel">
+                    <div class="mx_RoomView_messageListWrapper">
+                        <ol class="mx_RoomView_MessageList"><li style="height: 80px">spec.pdf</li></ol>
+                    </div>
+                </div>
+            `);
 
             expect(insets(card.querySelector("li")!, card)).toEqual({ start: CONTENT_EDGE, end: CONTENT_EDGE });
         });
@@ -521,22 +526,20 @@ describe("Right panel", () => {
         it.each(["ltr", "rtl"])(
             "spans a voice message's player to the content edge at both ends, as the file cards are (%s)",
             (dir) => {
-                document.body.innerHTML = `
-                    <aside class="mx_RightPanel" dir="${dir}" style="width: ${CARD_WIDTH + 1}px; height: 400px">
-                        <div class="mx_BaseCard mx_FilePanel">
-                            <div class="mx_RoomView_messagePanel">
-                                <div class="mx_RoomView_messageListWrapper">
-                                    <ol class="mx_RoomView_MessageList">
-                                        <li><span class="mx_MVoiceMessageBody">
-                                            <div class="mediaBody mx_VoiceMessagePrimaryContainer">00:01</div>
-                                        </span></li>
-                                    </ol>
-                                </div>
+                const card = renderFilePanel(
+                    `
+                        <div class="mx_RoomView_messagePanel">
+                            <div class="mx_RoomView_messageListWrapper">
+                                <ol class="mx_RoomView_MessageList">
+                                    <li><span class="mx_MVoiceMessageBody">
+                                        <div class="mediaBody mx_VoiceMessagePrimaryContainer">00:01</div>
+                                    </span></li>
+                                </ol>
                             </div>
                         </div>
-                    </aside>
-                `;
-                const card = document.querySelector(".mx_FilePanel")!;
+                    `,
+                    { dir },
+                );
                 const player = card.querySelector(".mx_VoiceMessagePrimaryContainer")!;
 
                 expect(insets(player, card)).toEqual({ start: CONTENT_EDGE, end: CONTENT_EDGE });
@@ -546,16 +549,14 @@ describe("Right panel", () => {
         it.each(["ltr", "rtl"])(
             "centers its empty state on the card, which TimelinePanel puts where the room's empty timeline goes (%s)",
             (dir) => {
-                document.body.innerHTML = `
-                    <aside class="mx_RightPanel" dir="${dir}" style="width: ${CARD_WIDTH + 1}px; height: 600px">
-                        <div class="mx_BaseCard mx_FilePanel">
-                            <div class="undefined mx_RoomView_messageListWrapper">
-                                <div class="mx_RoomView_empty">${filesEmptyState()}</div>
-                            </div>
+                const card = renderFilePanel(
+                    `
+                        <div class="undefined mx_RoomView_messageListWrapper">
+                            <div class="mx_RoomView_empty">${filesEmptyState()}</div>
                         </div>
-                    </aside>
-                `;
-                const card = document.querySelector(".mx_FilePanel")!.getBoundingClientRect();
+                    `,
+                    { dir, height: 600 },
+                ).getBoundingClientRect();
                 const tile = document.querySelector(".mx_EmptyState svg")!.getBoundingClientRect();
                 const title = document.querySelector(".mx_EmptyState p")!.getBoundingClientRect();
 
@@ -566,29 +567,32 @@ describe("Right panel", () => {
     });
 
     describe("pinned messages", () => {
-        /** PinnedMessagesCard with one pinned message, as PinnedEventTile renders it. */
-        function renderPinnedMessage(): HTMLElement {
+        /** A pinned message, as PinnedEventTile renders it. */
+        const PINNED_TILE = `
+            <div class="mx_PinnedEventTile" role="listitem">
+                <div>${html(createElement(Avatar, { id: "@alice:example.org", name: "Alice", size: "32px", className: "mx_PinnedEventTile_senderAvatar" }))}</div>
+                <div class="mx_PinnedEventTile_wrapper">
+                    <div class="mx_PinnedEventTile_top">
+                        <span class="mx_PinnedEventTile_sender">Alice</span>
+                        ${html(createElement(IconButton, { "size": "24px", "aria-label": "Open menu" }, createElement(OverflowHorizontalIcon)))}
+                    </div>
+                    <div class="mx_EventTile_content">The second one</div>
+                </div>
+            </div>
+        `;
+
+        /** PinnedMessagesCard with `tiles` in its list: pinned messages and the separators between them. */
+        function renderPinnedMessages(...tiles: string[]): HTMLElement {
             document.body.innerHTML = `
                 <div class="mx_BaseCard mx_PinnedMessagesCard" style="width: ${CARD_WIDTH}px">
-                    <div class="mx_PinnedMessagesCard_wrapper" role="list">
-                        <div class="mx_PinnedEventTile" role="listitem">
-                            <div>${html(createElement(Avatar, { id: "@alice:example.org", name: "Alice", size: "32px", className: "mx_PinnedEventTile_senderAvatar" }))}</div>
-                            <div class="mx_PinnedEventTile_wrapper">
-                                <div class="mx_PinnedEventTile_top">
-                                    <span class="mx_PinnedEventTile_sender">Alice</span>
-                                    ${html(createElement(IconButton, { "size": "24px", "aria-label": "Open menu" }, createElement(OverflowHorizontalIcon)))}
-                                </div>
-                                <div class="mx_EventTile_content">The second one</div>
-                            </div>
-                        </div>
-                    </div>
+                    <div class="mx_PinnedMessagesCard_wrapper" role="list">${tiles.join("")}</div>
                 </div>
             `;
             return document.querySelector(".mx_PinnedMessagesCard")!;
         }
 
         it("puts the sender's name 8px after the avatar, as the member list does", () => {
-            const card = renderPinnedMessage();
+            const card = renderPinnedMessages(PINNED_TILE);
             const avatar = card.querySelector(".mx_PinnedEventTile_senderAvatar")!.getBoundingClientRect();
 
             expect(textOf(card.querySelector(".mx_PinnedEventTile_sender")!).getBoundingClientRect().left).toBe(
@@ -600,7 +604,7 @@ describe("Right panel", () => {
         });
 
         it("draws the menu's … as a 24px icon in a 36px button that hangs over the sender's line, unclipped", () => {
-            const card = renderPinnedMessage();
+            const card = renderPinnedMessages(PINNED_TILE);
             const button = card.querySelector<HTMLElement>(".mx_PinnedEventTile_top > button")!;
             const box = button.getBoundingClientRect();
             const icon = button.querySelector("svg")!.getBoundingClientRect();
@@ -618,28 +622,11 @@ describe("Right panel", () => {
         });
 
         it("puts the pinned messages and their separators on the card's 12px content edge", () => {
-            const tile = `
-                <div class="mx_PinnedEventTile" role="listitem">
-                    <div>${html(createElement(Avatar, { id: "@alice:example.org", name: "Alice", size: "32px", className: "mx_PinnedEventTile_senderAvatar" }))}</div>
-                    <div class="mx_PinnedEventTile_wrapper">
-                        <div class="mx_PinnedEventTile_top">
-                            <span class="mx_PinnedEventTile_sender">Alice</span>
-                            ${html(createElement(IconButton, { "size": "24px", "aria-label": "Open menu" }, createElement(OverflowHorizontalIcon)))}
-                        </div>
-                        <div class="mx_EventTile_content">The second one</div>
-                    </div>
-                </div>
-            `;
-            document.body.innerHTML = `
-                <div class="mx_BaseCard mx_PinnedMessagesCard" style="width: ${CARD_WIDTH}px">
-                    <div class="mx_PinnedMessagesCard_wrapper" role="list">
-                        ${tile}
-                        ${html(createElement(Separator, { className: "mx_PinnedMessagesCard_Separator" }))}
-                        ${tile}
-                    </div>
-                </div>
-            `;
-            const card = document.querySelector(".mx_PinnedMessagesCard")!;
+            const card = renderPinnedMessages(
+                PINNED_TILE,
+                html(createElement(Separator, { className: "mx_PinnedMessagesCard_Separator" })),
+                PINNED_TILE,
+            );
 
             expect(insets(card.querySelector(".mx_PinnedEventTile_senderAvatar")!, card).start).toBe(CONTENT_EDGE);
             expect(insets(card.querySelector(".mx_PinnedEventTile_top > button")!, card).end).toBe(CONTENT_EDGE);

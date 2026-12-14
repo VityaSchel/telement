@@ -8,9 +8,9 @@ Please see LICENSE files in the repository root for full details.
 import { EventType, type MatrixEvent, MsgType } from "matrix-js-sdk/src/matrix";
 
 import { stripPlainReply } from "../../utils/Reply";
+import { MediaEventHelper } from "../../utils/MediaEventHelper";
 
 const TEXT_MESSAGE_TYPES = new Set<string>([MsgType.Text, MsgType.Notice, MsgType.Emote]);
-const FILE_MESSAGE_TYPES = new Set<string>([MsgType.Image, MsgType.Video, MsgType.Audio, MsgType.File]);
 
 /**
  * The plain text of a message, or of a file's caption, which the message menu's "Copy text" copies. Undefined for other
@@ -19,10 +19,9 @@ const FILE_MESSAGE_TYPES = new Set<string>([MsgType.Image, MsgType.Video, MsgTyp
 export function getMessageText(mxEvent: MatrixEvent): string | undefined {
     if (mxEvent.isRedacted() || mxEvent.getType() !== EventType.RoomMessage) return undefined;
 
-    const { msgtype, body, filename } = mxEvent.getContent();
+    const { msgtype, body } = mxEvent.getContent();
     if (typeof msgtype !== "string" || typeof body !== "string") return undefined;
-    const isCaption = FILE_MESSAGE_TYPES.has(msgtype) && typeof filename === "string" && filename !== body;
-    if (!TEXT_MESSAGE_TYPES.has(msgtype) && !isCaption) return undefined;
+    if (!TEXT_MESSAGE_TYPES.has(msgtype) && !MediaEventHelper.hasCaption(mxEvent)) return undefined;
 
     // Older clients quote the message replied to at the start of a reply's body, but never in an edit's text, which the
     // message then shows whole (TextualBodyFactory)

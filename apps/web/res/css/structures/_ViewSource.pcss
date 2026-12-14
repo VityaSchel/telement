@@ -44,10 +44,8 @@ Please see LICENSE files in the repository root for full details.
         width: 100%;
     }
 
-    /* Telement: copy fields have no margins of their own (_CopyableText.pcss), so the source keeps its space here, 8px
-       under its group label, in a rule more specific than that one, which comes later in the bundle. The source runs
-       over many lines, so its copy button sits 4px from the top and the end, where a one-line field has it, rather
-       than in the middle of the block. The source's own margin keeps its text clear of the top */
+    /* Telement: copy fields have no margins (_CopyableText.pcss, later in the bundle, hence the two classes). The
+       source is many lines, so its copy button sits at the top, 4px in, as on a one-line field. */
     .mx_CopyableText.mx_CopyableText_border {
         margin-block: var(--cpd-space-2x) var(--cpd-space-3x);
         align-items: flex-start;

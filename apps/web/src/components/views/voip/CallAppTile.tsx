@@ -16,18 +16,7 @@ type AppTileProps = ComponentProps<typeof AppTile>;
  * The props `AppTile` fills in from `defaultProps`, plus the ones its callers already omit (`AppTile`'s
  * `defaultProps` is typed as `Partial`, which makes every prop optional at the call site); optional here too.
  */
-type DefaultedAppTileProps =
-    | "userId"
-    | "creatorUserId"
-    | "waitForIframeLoad"
-    | "showMenubar"
-    | "showTitle"
-    | "showPopout"
-    | "handleMinimisePointerEvents"
-    | "userWidget"
-    | "miniMode"
-    | "threadId"
-    | "showLayoutButtons";
+type DefaultedAppTileProps = "userId" | "creatorUserId" | "waitForIframeLoad" | "showMenubar" | "miniMode" | "threadId";
 
 /** The props of `AppTile`, with its `defaultProps` applied, so that `CallAppTile` is a drop-in replacement. */
 export type CallAppTileProps = Omit<AppTileProps, DefaultedAppTileProps> &

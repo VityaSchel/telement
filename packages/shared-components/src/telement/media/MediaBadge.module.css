@@ -1,0 +1,21 @@
+/*
+Copyright 2026 Viktor Shchelochkov
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* A badge in the top corner of a picture or a video, such as a GIF's label or a video's length */
+.mediaBadge {
+    position: absolute;
+    inset-block-start: var(--cpd-space-2x);
+    inset-inline-start: var(--cpd-space-2x);
+    padding: var(--cpd-space-0-5x) var(--cpd-space-2x);
+    border-radius: var(--tl-radius-control);
+    background-color: var(--tl-color-bg-media-overlay);
+    color: var(--tl-color-on-media-overlay);
+    font: var(--cpd-font-body-xs-medium);
+    /* A 16px line, so the badge is 20px tall, on the grid */
+    line-height: var(--cpd-space-4x);
+    pointer-events: none;
+}

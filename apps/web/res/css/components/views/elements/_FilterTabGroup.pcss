@@ -21,7 +21,8 @@ Please see LICENSE files in the repository root for full details.
     flex-wrap: wrap;
     gap: var(--cpd-space-2x);
 
-    /* A flex row, so that the radio doesn't put a line of its own above the chip */
+    /* A flex row, so that the radio doesn't put a line of its own above the chip. The chip is all of the label that
+       shows, so hovering or pressing the label hovers or presses the chip */
     label {
         display: flex;
         cursor: pointer;
@@ -30,15 +31,8 @@ Please see LICENSE files in the repository root for full details.
             @mixin filterChip;
         }
 
-        @media (hover) {
-            &:hover span {
-                border-color: var(--cpd-color-border-interactive-primary);
-                background-color: var(--cpd-color-bg-subtle-primary);
-            }
-        }
-
-        &:active span {
-            background-color: var(--tl-color-bg-subtle-pressed);
+        input:checked + span {
+            @mixin filterChipSelected;
         }
     }
 
@@ -50,27 +44,6 @@ Please see LICENSE files in the repository root for full details.
         &:focus-visible + span {
             outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
             outline-offset: var(--cpd-border-width-1);
-        }
-    }
-
-    /* The selected chip takes the primary button's fills, hovered and pressed too */
-    label:has(> input:checked) {
-        span {
-            border-color: var(--cpd-color-bg-action-primary-rest);
-            background-color: var(--cpd-color-bg-action-primary-rest);
-            color: var(--cpd-color-text-on-solid-primary);
-        }
-
-        @media (hover) {
-            &:hover span {
-                border-color: var(--cpd-color-bg-action-primary-hovered);
-                background-color: var(--cpd-color-bg-action-primary-hovered);
-            }
-        }
-
-        &:active span {
-            border-color: var(--cpd-color-bg-action-primary-pressed);
-            background-color: var(--cpd-color-bg-action-primary-pressed);
         }
     }
 }

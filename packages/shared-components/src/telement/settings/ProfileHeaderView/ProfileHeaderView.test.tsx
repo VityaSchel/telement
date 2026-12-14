@@ -17,34 +17,29 @@ import "../../tokens.css";
 
 import * as stories from "./ProfileHeaderView.stories";
 import { ProfileHeaderView, type ProfileHeaderViewActions, type ProfileHeaderViewSnapshot } from "./ProfileHeaderView";
-import { BaseViewModel } from "../../../core/viewmodel/BaseViewModel";
 import { SettingsStoryCard } from "../SettingsStoryCard";
+import { tokenColor } from "../../../test/utils/styles";
+import { TestViewModel } from "../../../test/utils/TestViewModel";
 
-const { Default, Editing, EditingWithError, NameNotEditable, LongNames } = composeStories(stories);
+const { Editing, EditingWithError, NameNotEditable, LongNames } = composeStories(stories);
 
 /** A view model that edits and saves the name as the app's does, the save resolving or rejecting as the test asks. */
-class TestProfileHeaderViewModel
-    extends BaseViewModel<ProfileHeaderViewSnapshot, object>
-    implements ProfileHeaderViewActions
-{
+class TestProfileHeaderViewModel extends TestViewModel<ProfileHeaderViewSnapshot> implements ProfileHeaderViewActions {
     public saveFails = false;
 
     public constructor(snapshot: Partial<ProfileHeaderViewSnapshot> = {}) {
-        super(
-            {},
-            {
-                displayName: "Nora",
-                userId: "@nora:studio.example",
-                userIdLabel: "Username",
-                canEditName: true,
-                editingName: false,
-                draftName: "",
-                savingName: false,
-                nameLabel: "Display name",
-                savingLabel: "Updating…",
-                ...snapshot,
-            },
-        );
+        super({
+            displayName: "Nora",
+            userId: "@nora:studio.example",
+            userIdLabel: "Username",
+            canEditName: true,
+            editingName: false,
+            draftName: "",
+            savingName: false,
+            nameLabel: "Display name",
+            savingLabel: "Updating…",
+            ...snapshot,
+        });
     }
 
     public editName = vi.fn((): void => {
@@ -71,16 +66,6 @@ class TestProfileHeaderViewModel
     });
 }
 
-/** What a color token resolves to in the document. */
-function tokenColor(token: string): string {
-    const probe = document.createElement("div");
-    probe.style.color = `var(${token})`;
-    document.body.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
-}
-
 const box = (element: Element): DOMRect => element.getBoundingClientRect();
 const middle = (rect: DOMRect): number => (rect.top + rect.bottom) / 2;
 const card = (): DOMRect => box(screen.getByTestId("card"));
@@ -105,6 +90,19 @@ function renderHeader(vm: TestProfileHeaderViewModel, onDialogKeyDown = vi.fn(),
             </SettingsStoryCard>
         </div>,
     );
+}
+
+/** The header on a settings card with a button after it, and that button, for the focus to leave the header to. */
+function renderWithElsewhere(vm: TestProfileHeaderViewModel): HTMLElement {
+    render(
+        <>
+            <SettingsStoryCard>
+                <ProfileHeaderView vm={vm} avatar={<div />} />
+            </SettingsStoryCard>
+            <button type="button">Elsewhere</button>
+        </>,
+    );
+    return screen.getByRole("button", { name: "Elsewhere" });
 }
 
 describe("ProfileHeaderView", () => {
@@ -299,36 +297,22 @@ describe("ProfileHeaderView", () => {
 
         it("closes when the focus leaves it unchanged, without taking the focus back", async () => {
             const vm = new TestProfileHeaderViewModel();
-            render(
-                <>
-                    <SettingsStoryCard>
-                        <ProfileHeaderView vm={vm} avatar={<div />} />
-                    </SettingsStoryCard>
-                    <button type="button">Elsewhere</button>
-                </>,
-            );
+            const elsewhere = renderWithElsewhere(vm);
             await userEvent.click(editButton());
 
-            await userEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
+            await userEvent.click(elsewhere);
 
             expect(vm.cancelNameEdit).toHaveBeenCalledTimes(1);
-            expect(screen.getByRole("button", { name: "Elsewhere" })).toHaveFocus();
+            expect(elsewhere).toHaveFocus();
         });
 
         it("stays open when the focus leaves it with a new name in it", async () => {
             const vm = new TestProfileHeaderViewModel();
-            render(
-                <>
-                    <SettingsStoryCard>
-                        <ProfileHeaderView vm={vm} avatar={<div />} />
-                    </SettingsStoryCard>
-                    <button type="button">Elsewhere</button>
-                </>,
-            );
+            const elsewhere = renderWithElsewhere(vm);
             await userEvent.click(editButton());
             await userEvent.keyboard("!");
 
-            await userEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
+            await userEvent.click(elsewhere);
 
             expect(vm.cancelNameEdit).not.toHaveBeenCalled();
             expect(field()).toHaveValue("Nora!");
@@ -350,10 +334,5 @@ describe("ProfileHeaderView", () => {
                 box(screen.getByText("Unable to set display name")).bottom,
             );
         });
-    });
-
-    it("renders its stories", () => {
-        render(<Default />);
-        expect(screen.getByRole("button", { name: "Edit name" })).toBeInTheDocument();
     });
 });

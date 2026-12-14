@@ -10,16 +10,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Form, IconButton, SettingsToggleInput } from "@vector-im/compound-web";
 import { CopyIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
-import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
-import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
-import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
-import compoundLightSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-semantic.css?raw";
-import compoundLightHcTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-hc-base.css?raw";
-import compoundLightHcSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-hc-semantic.css?raw";
-import compoundDarkTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-base.css?raw";
-import compoundDarkSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-semantic.css?raw";
-import compoundDarkHcTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-base.css?raw";
-import compoundDarkHcSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-semantic.css?raw";
 import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 // The package doesn't export its stylesheets on their own
 // eslint-disable-next-line no-restricted-imports
@@ -46,13 +36,12 @@ import notificationTargetsStyles from "../../res/css/telement/_NotificationTarge
 import settingsInfoRowStyles from "../../res/css/telement/_SettingsInfoRow.pcss?raw";
 import settingsSearchStyles from "../../res/css/telement/_SettingsSearch.pcss?raw";
 import userSelectStyles from "../../res/css/telement/_UserSelect.pcss?raw";
-import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
-import lightHcTheme from "../../res/themes/light-high-contrast/css/_light-high-contrast.pcss?raw";
-import darkTheme from "../../res/themes/dark/css/_dark.pcss?raw";
-import { cornerRadii, toBrowserCss } from "../test/telement/browserCss";
-import { composite, contrastOver, sendCdp, tokenColor } from "../test/telement/computedStyle";
+import { cornerRadii, moduleCss, toBrowserCss } from "../test/telement/browserCss";
+import { compositeColor, contrastOver, sendCdp, textBox, tokenColor } from "../test/telement/computedStyle";
 import { loadInter } from "../test/telement/fonts";
+import { box, get, renderSettingsPanel } from "../test/telement/settingsDialog";
 import { FOUND_CLASS, revealSetting } from "./settings/revealSetting";
+import { COMPOUND_TOKENS, THEMES } from "../test/telement/themes";
 
 /** In the order _components.pcss imports them, after _common.pcss, as in the app's bundle. */
 const APP_STYLES = [
@@ -75,21 +64,11 @@ const APP_STYLES = [
     userSelectStyles,
 ];
 
-/** Each theme's class with the theme stylesheets it is built from, in the order its entry point imports them. */
-const THEMES: [string, string[]][] = [
-    ["cpd-theme-light", [lightTheme]],
-    ["cpd-theme-dark", [lightTheme, darkTheme]],
-    ["cpd-theme-light-hc", [lightTheme, lightHcTheme]],
-    ["cpd-theme-dark-hc", [lightTheme, darkTheme]],
-];
-
-/** A CSS module's stylesheet with its local class names prefixed by the module's name, as the library build does. */
-function moduleCss(source: string, name: string): string {
-    return source.replace(/\.(-?[_a-zA-Z][\w-]*)/g, `.${name}_$1`);
-}
-
 /** The id of the tab the tests render, as TabbedView ids its panel. */
 const TAB_ID = "USER_HELP_TAB";
+
+/** An `@keyframes` rule with its frames. */
+const KEYFRAMES = /@keyframes [^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g;
 
 let stylesheet: HTMLStyleElement;
 let removeInter: () => void;
@@ -102,15 +81,13 @@ beforeAll(async () => {
         ([theme, sources]) =>
             `.${theme} { ${APP_STYLES.map((styles) => toBrowserCss(styles, ...sources, commonStyles, fontSizes))
                 .join("\n")
-                .replace(/@keyframes [^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, "")} }`,
+                .replace(KEYFRAMES, "")} }`,
     ).join("\n");
     stylesheet = document.createElement("style");
     stylesheet.textContent = `
         @layer compound-tokens, compound-web, shared-components, app-web;
         @layer compound-tokens {
-            ${compoundBase} ${compoundSemantic}
-            ${compoundLightTheme} ${compoundLightSemantic} ${compoundDarkTheme} ${compoundDarkSemantic}
-            ${compoundLightHcTheme} ${compoundLightHcSemantic} ${compoundDarkHcTheme} ${compoundDarkHcSemantic}
+            ${COMPOUND_TOKENS}
         }
         @layer compound-web { ${compoundStyles} }
         @layer shared-components {
@@ -120,7 +97,7 @@ beforeAll(async () => {
             body { margin: 0; }
             ${themed}
         }
-        ${[...settingsSearchStyles.matchAll(/@keyframes [^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g)].join("\n")}
+        ${[...settingsSearchStyles.matchAll(KEYFRAMES)].join("\n")}
     `;
     document.head.append(stylesheet);
 });
@@ -136,41 +113,11 @@ afterEach(() => {
 
 /** Renders `sections` as a tab of the user settings dialog, as BaseDialog, TabbedView and SettingsTab lay it out. */
 function renderTab(theme: string, sections: string): void {
-    document.body.innerHTML = `
-        <div class="${theme}" style="--emoji-font-family: ''; font-family: Inter">
-            <div class="mx_Dialog" style="width: 932px; height: 680px; box-sizing: border-box">
-                <div class="mx_UserSettingsDialog" role="dialog">
-                    <div class="mx_SettingsDialog_content">
-                        <div class="mx_TabbedView mx_TabbedView_tabsOnLeft">
-                            <ul class="mx_TabbedView_tabLabels" role="tablist"></ul>
-                            <div class="mx_TabbedView_tabPanel" role="tabpanel" id="mx_tabpanel_${TAB_ID}">
-                                <div class="mx_AutoHideScrollbar mx_TabbedView_tabPanelContent">
-                                    <div class="mx_SettingsTab"><div class="mx_SettingsTab_sections">${sections}</div></div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    `;
-}
-
-function get(selector: string): HTMLElement {
-    const element = document.querySelector<HTMLElement>(selector);
-    if (!element) throw new Error(`nothing matches ${selector}`);
-    return element;
-}
-
-function box(selector: string): DOMRect {
-    return get(selector).getBoundingClientRect();
-}
-
-/** Where the text of an element is drawn. */
-function textBox(element: Element): DOMRect {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    return range.getBoundingClientRect();
+    renderSettingsPanel(
+        theme,
+        `<div class="mx_SettingsTab"><div class="mx_SettingsTab_sections">${sections}</div></div>`,
+        { tabId: TAB_ID },
+    );
 }
 
 /** A SettingsSubsection as it renders inside a section, with the heading its group is labelled by. */
@@ -258,16 +205,12 @@ describe.each(THEMES.map(([theme]) => theme))("Settings rows in %s", (theme) => 
             group?: string,
             label?: string,
         ): { found: HTMLElement; fill: CSSStyleDeclaration; card: string; ground: string } {
-            renderTab(
-                theme,
-                content.startsWith('\n    <div class="mx_SettingsSection"') ? content : section("", content),
-            );
+            renderTab(theme, content.includes('class="mx_SettingsSection"') ? content : section("", content));
             revealSetting(TAB_ID, group, label);
             const found = get(`.${FOUND_CLASS}`);
             const card = getComputedStyle(found.closest("[data-card]")!).backgroundColor;
             const fill = getComputedStyle(found, "::before");
-            const [red, green, blue] = composite(fill.backgroundColor, card);
-            return { found, fill, card, ground: `rgb(${red}, ${green}, ${blue})` };
+            return { found, fill, card, ground: compositeColor(card, fill.backgroundColor) };
         }
 
         it.each(PLACES)("fills %s apart from its card and from the pane around it", (_name, content, group, label) => {
@@ -381,7 +324,7 @@ describe.each(THEMES.map(([theme]) => theme))("Settings rows in %s", (theme) => 
                 4, 0, 4,
             ]);
             expect([rows[0].left - card.left, card.right - rows[0].right]).toEqual([4, 4]);
-            expect(getComputedStyle(get("li")).listStyleType).toBe("none");
+            expect(getComputedStyle(get(".mx_NotificationTargets li")).listStyleType).toBe("none");
 
             const device = get(".SettingsRow_label");
             const app = get(".SettingsRow_value");

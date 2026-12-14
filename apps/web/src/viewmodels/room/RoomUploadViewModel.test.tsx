@@ -8,13 +8,7 @@
 // @vitest-environment happy-dom
 
 import React from "react";
-import {
-    type IEventRelation,
-    type MatrixClient,
-    type MatrixEvent,
-    type Room,
-    RoomEvent,
-} from "matrix-js-sdk/src/matrix";
+import { type IEventRelation, type MatrixClient, type Room, RoomEvent } from "matrix-js-sdk/src/matrix";
 import { render } from "test-utils-rtl";
 import { vi, describe, it, expect, beforeEach, afterAll, type MockedObject } from "vitest";
 import { getRoomContext, mkEvent, mkStubRoom, stubClient, tearDownAfterTest } from "test-utils";
@@ -276,8 +270,6 @@ describe("RoomUploadViewModel", () => {
     describe("onUploadOptionSelected", () => {
         function createVm(
             openUploadDialog: () => void,
-            replyToEvent?: MatrixEvent,
-            threadRelation?: IEventRelation,
             timelineRenderingType = TimelineRenderingType.Room,
         ): RoomUploadViewModel {
             const vm = new RoomUploadViewModel(
@@ -285,8 +277,8 @@ describe("RoomUploadViewModel", () => {
                 client,
                 timelineRenderingType,
                 dis,
-                replyToEvent,
-                threadRelation,
+                undefined,
+                undefined,
                 openUploadDialog,
             );
             return tearDownAfterTest(vm);
@@ -306,7 +298,7 @@ describe("RoomUploadViewModel", () => {
         });
 
         it("throws when the timeline rendering type is not Room or Thread", () => {
-            const vm = createVm(vi.fn(), undefined, undefined, TimelineRenderingType.File);
+            const vm = createVm(vi.fn(), TimelineRenderingType.File);
             expect(() => vm.onUploadOptionSelected("local")).toThrow("TimelineRenderingType must be Room or Thread");
         });
     });

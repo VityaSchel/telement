@@ -13,6 +13,7 @@ import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css
 // The package doesn't export its token stylesheet on its own
 // eslint-disable-next-line no-restricted-imports
 import telementTokens from "../../../../packages/shared-components/src/telement/tokens.css?raw";
+import commonStyles from "../../res/css/_common.pcss?raw";
 import fontSizes from "../../res/css/_font-sizes.pcss?raw";
 import autocompleteStyles from "../../res/css/views/rooms/_Autocomplete.pcss?raw";
 import messageComposerStyles from "../../res/css/views/rooms/_MessageComposer.pcss?raw";
@@ -22,6 +23,7 @@ import sendWysiwygComposerStyles from "../../res/css/views/rooms/wysiwyg_compose
 import wysiwygEditorStyles from "../../res/css/views/rooms/wysiwyg_composer/components/_Editor.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
 import { toBrowserCss } from "../test/telement/browserCss";
+import { textBox, tokenColor } from "../test/telement/computedStyle";
 
 /** The autocomplete with a user and a room group, as Autocomplete and its providers render it. */
 const AUTOCOMPLETE = `
@@ -101,12 +103,6 @@ function rectOf(selector: string): DOMRect {
     return document.querySelector(selector)!.getBoundingClientRect();
 }
 
-function textBox(element: Element): DOMRect {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    return range.getBoundingClientRect();
-}
-
 function textLeft(element: Element): number {
     return textBox(element).left;
 }
@@ -127,7 +123,7 @@ describe("The composer's autocomplete", () => {
                 sendWysiwygComposerStyles,
                 wysiwygEditorStyles,
             ]
-                .map((styles) => toBrowserCss(styles, fontSizes, lightTheme))
+                .map((styles) => toBrowserCss(styles, commonStyles, fontSizes, lightTheme))
                 .join("\n")}
         `;
         document.head.append(stylesheet);
@@ -205,12 +201,11 @@ describe("The composer's autocomplete", () => {
         renderComposer();
         const alice = document.getElementById("alice")!;
         const bob = document.getElementById("bob")!;
-        const rest = getComputedStyle(bob).backgroundColor;
 
         await userEvent.hover(bob);
-        const hovered = getComputedStyle(bob).backgroundColor;
-        expect(hovered).not.toBe(rest);
-        expect(getComputedStyle(alice).backgroundColor).not.toBe(hovered);
-        expect(getComputedStyle(alice).backgroundColor).not.toBe(rest);
+        expect(getComputedStyle(bob).backgroundColor).toBe(tokenColor("--cpd-color-bg-action-secondary-hovered", bob));
+        expect(getComputedStyle(alice).backgroundColor).toBe(
+            tokenColor("--cpd-color-bg-action-secondary-pressed", alice),
+        );
     });
 });

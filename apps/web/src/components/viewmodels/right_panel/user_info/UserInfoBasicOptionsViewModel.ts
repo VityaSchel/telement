@@ -39,7 +39,7 @@ export interface UserInfoBasicOptionsState {
     // Method called when a share user button is clicked, will display modal with profile to share
     onShareUserClick: () => void;
     // Method called when a invite button is clicked, will display modal to invite user
-    onInviteUserButton: (fallbackRoomId: string, evt: Event) => Promise<void>;
+    onInviteUserButton: (fallbackRoomId: string) => Promise<void>;
     // Method called when the DM button is clicked, will open a DM with the selected member
     onOpenDmForUser: (member: Member) => Promise<void>;
 }
@@ -88,7 +88,7 @@ export const useUserInfoBasicOptionsViewModel = (room: Room, member: User | Room
         });
     };
 
-    const onInviteUserButton = async (fallbackRoomId: string, ev: Event): Promise<void> => {
+    const onInviteUserButton = async (fallbackRoomId: string): Promise<void> => {
         try {
             const roomId = member instanceof RoomMember && member.roomId ? member.roomId : fallbackRoomId;
 

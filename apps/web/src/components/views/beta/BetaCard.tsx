@@ -109,7 +109,7 @@ const BetaCard: React.FC<IProps> = ({ title: titleOverride, featureId }) => {
                     {refreshWarning && <div className="mx_BetaCard_refreshWarning">{refreshWarning}</div>}
                     {faq && <div className="mx_BetaCard_faq">{faq(value)}</div>}
                 </div>
-                {/* Telement: without a picture, nothing takes the columns' gap beside the description */}
+                {/* Telement: no image column, nor its gap, for a beta without a picture */}
                 {image && (
                     <div className="mx_BetaCard_columns_image_wrapper">
                         <img className="mx_BetaCard_columns_image" src={image} alt="" />

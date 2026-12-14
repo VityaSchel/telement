@@ -6,7 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React, { type FocusEvent, type JSX, useEffect, useRef } from "react";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { createRoot, type Root } from "react-dom/client";
 import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
@@ -17,6 +17,7 @@ import compoundLightSemantic from "@vector-im/compound-design-tokens/assets/web/
 // The package's build needs a Node environment that the browser hasn't
 // eslint-disable-next-line no-restricted-imports
 import { FlatVirtualizedList } from "../../../../../packages/shared-components/src/core/VirtualizedList/FlatVirtualizedList/FlatVirtualizedList";
+// The package doesn't export its token stylesheet on its own
 // eslint-disable-next-line no-restricted-imports
 import telementTokens from "../../../../../packages/shared-components/src/telement/tokens.css?raw";
 import rightPanelStyles from "../../../res/css/structures/_RightPanel.pcss?raw";
@@ -96,6 +97,9 @@ let root: Root | undefined;
 let stylesheet: HTMLStyleElement;
 
 const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+const frames = async (count: number): Promise<void> => {
+    for (let i = 0; i < count; i++) await frame();
+};
 const list = (): HTMLElement => document.querySelector<HTMLElement>('[role="listbox"]')!;
 const firstTile = (): HTMLElement => document.querySelector<HTMLElement>(".mx_MemberTileView")!;
 
@@ -103,7 +107,7 @@ async function renderPeople(joined: number, invited = 0): Promise<void> {
     document.body.innerHTML = `<div class="cpd-theme-light" style="height: 700px"></div>`;
     root = createRoot(document.body.firstElementChild!);
     root.render(<People joined={joined} invited={invited} />);
-    for (let i = 0; i < 100 && !document.querySelector(".mx_MemberTileView"); i++) await frame();
+    await vi.waitFor(() => expect(document.querySelector(".mx_MemberTileView")).not.toBeNull(), { timeout: 2000 });
 }
 
 describe("the scrolling of the people's list", () => {
@@ -183,14 +187,19 @@ describe("the scrolling of the people's list", () => {
         const pressScrollbar = async (): Promise<void> => {
             const { width, height } = list().getBoundingClientRect();
             await userEvent.click(list(), { position: { x: width - 4, y: height / 2 } });
-            for (let i = 0; i < 5; i++) await frame();
+            await frames(5);
+        };
+
+        /** 500 people, the list with the border that stands in for its scrollbar. */
+        const renderPeopleWithScrollbar = async (): Promise<void> => {
+            await renderPeople(500);
+            list().style.borderRight = "12px solid";
         };
 
         it("leaves the list where it is, though its Tab stop has scrolled out of what is drawn", async () => {
-            await renderPeople(500);
-            list().style.borderRight = "12px solid";
+            await renderPeopleWithScrollbar();
             list().scrollTop = 5600;
-            for (let i = 0; i < 5; i++) await frame();
+            await frames(5);
             expect(document.querySelector('[tabindex="0"].mx_MemberTileView')).toBeNull();
 
             await pressScrollbar();
@@ -200,8 +209,7 @@ describe("the scrolling of the people's list", () => {
         });
 
         it("leaves the focus where it is, such as in the search field", async () => {
-            await renderPeople(500);
-            list().style.borderRight = "12px solid";
+            await renderPeopleWithScrollbar();
             const field = document.createElement("input");
             document.body.prepend(field);
             field.focus();
@@ -214,12 +222,13 @@ describe("the scrolling of the people's list", () => {
         it("still lets the keyboard reach the list's Tab stop, scrolled out of what is drawn", async () => {
             await renderPeople(500);
             list().scrollTop = 5600;
-            for (let i = 0; i < 5; i++) await frame();
+            await frames(5);
             await userEvent.keyboard("{Tab}");
-            for (let i = 0; i < 10; i++) await frame();
 
-            expect(list().scrollTop).toBeLessThan(ITEM_HEIGHT);
-            expect(document.activeElement).toBe(firstTile());
+            await vi.waitFor(() => {
+                expect(list().scrollTop).toBeLessThan(ITEM_HEIGHT);
+                expect(document.activeElement).toBe(firstTile());
+            });
         });
     });
 });

@@ -63,7 +63,7 @@ export function SliderRowView({ vm, start, end, className }: Readonly<SliderRowV
     const inputId = useId();
     const inputRef = useRef<HTMLInputElement>(null);
 
-    // The browser's own change event, which only follows a drag; React's is one per step
+    // React's onChange fires on every step; the native change event only once a drag ends or a key moves the slider
     useEffect(() => {
         const input = inputRef.current!;
         const onCommit = (): void => vm.commit(Number(input.value));

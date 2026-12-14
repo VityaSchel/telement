@@ -11,7 +11,7 @@ import { type StickerSuggestionsHandle, useCreateAutoDisposedViewModel } from "@
 
 import { useMatrixClientContext } from "../../contexts/MatrixClientContext";
 import { useScopedRoomContext } from "../../contexts/ScopedRoomContext";
-import { type ComposerMessage } from "../stickers";
+import { type ComposerMessage } from "../stickers/messageEmoji";
 import { StickerSuggestionsViewModel } from "../../viewmodels/telement/stickers/StickerSuggestionsViewModel";
 import { StickerSuggestionsPanel } from "./StickerSuggestionsPanel";
 

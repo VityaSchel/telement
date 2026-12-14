@@ -5,11 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-// The Playwright provider's types give the CDP session its `send` method
-/// <reference types="@vitest/browser-playwright" />
-
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { cdp } from "vitest/browser";
 import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
 import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
 import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
@@ -26,7 +22,7 @@ import ircLayoutStyles from "../../res/css/views/rooms/_IRCLayout.pcss?raw";
 import editorStyles from "../../res/css/views/rooms/wysiwyg_composer/components/_Editor.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
 import { toBrowserCss } from "../test/telement/browserCss";
-import { tokenColor } from "../test/telement/computedStyle";
+import { sendCdp, tokenColor } from "../test/telement/computedStyle";
 
 const formattedBody = (html: string): string =>
     `<div class="mx_EventTile_content"><div class="mx_EventTile_body markdown-body" dir="auto">${html}</div></div>`;
@@ -185,13 +181,13 @@ describe("Quote lines in formatted text", () => {
             probe.style.color = "CanvasText";
             document.body.append(probe);
 
-            await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+            await sendCdp("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
             try {
                 expect(matchMedia("(forced-colors: active)").matches).toBe(true);
                 expect(lineOf(quote).borderInlineStartWidth).toBe("2px");
                 expect(lineOf(quote).borderInlineStartColor).toBe(getComputedStyle(probe).color);
             } finally {
-                await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+                await sendCdp("Emulation.setEmulatedMedia", { features: [] });
             }
         });
     });

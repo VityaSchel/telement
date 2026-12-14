@@ -25,26 +25,16 @@ import lightTheme from "../../../../res/themes/light/css/_light.pcss?raw";
 import { toBrowserCss } from "../../../test/telement/browserCss";
 import { press, settledStyle, tokenColor } from "../../../test/telement/computedStyle";
 
-const PILL_KINDS = [
-    "primary",
-    "primary_outline",
-    "secondary",
-    "danger",
-    "danger_outline",
-    "primary_sm",
-    "danger_sm",
-    "link_sm",
-] as const;
+const PILL_KINDS = ["primary", "primary_outline", "secondary", "danger", "danger_outline", "primary_sm"] as const;
 type PillKind = (typeof PILL_KINDS)[number];
 
-const BORDERLESS_KINDS: readonly PillKind[] = ["secondary", "link_sm"];
+const BORDERLESS_KINDS: readonly PillKind[] = ["secondary"];
 
 /** Compound Button's hover and pressed colors for the kind each AccessibleButton kind stands for. */
 const STATE_COLORS: Record<PillKind, { hover: string; pressed: string; border?: [string, string] }> = {
     primary: { hover: "--cpd-color-bg-action-primary-hovered", pressed: "--cpd-color-bg-action-primary-pressed" },
     primary_sm: { hover: "--cpd-color-bg-action-primary-hovered", pressed: "--cpd-color-bg-action-primary-pressed" },
     danger: { hover: "--cpd-color-bg-critical-hovered", pressed: "--cpd-color-red-1100" },
-    danger_sm: { hover: "--cpd-color-bg-critical-hovered", pressed: "--cpd-color-red-1100" },
     primary_outline: {
         hover: "--cpd-color-bg-subtle-secondary",
         pressed: "--cpd-color-bg-subtle-primary",
@@ -56,7 +46,6 @@ const STATE_COLORS: Record<PillKind, { hover: string; pressed: string; border?: 
         border: ["--cpd-color-border-critical-hovered", "--cpd-color-border-critical-hovered"],
     },
     secondary: { hover: "--cpd-color-bg-subtle-secondary", pressed: "--cpd-color-bg-subtle-primary" },
-    link_sm: { hover: "--cpd-color-bg-subtle-secondary", pressed: "--cpd-color-bg-subtle-primary" },
 };
 
 interface ButtonOptions {
@@ -89,7 +78,6 @@ const COMPOUND_KINDS = {
     primary: "primary",
     primary_sm: "primary",
     danger: "primary",
-    danger_sm: "primary",
     icon_primary: "primary",
     primary_outline: "secondary",
     danger_outline: "secondary",
@@ -97,7 +85,6 @@ const COMPOUND_KINDS = {
     secondary: "tertiary",
     link: "tertiary",
     link_inline: "tertiary",
-    link_sm: "tertiary",
     danger_inline: "tertiary",
     content_inline: "tertiary",
 } as const;

@@ -17,6 +17,7 @@ import { type MatrixClient } from "matrix-js-sdk/src/matrix";
 import FontScalingPanel from "./FontScalingPanel";
 import SettingsStore from "../../../settings/SettingsStore";
 import { SettingLevel } from "../../../settings/SettingLevel";
+import { Layout } from "../../../settings/enums/Layout";
 import { OwnProfileStore } from "../../../stores/OwnProfileStore";
 import { UPDATE_EVENT } from "../../../stores/AsyncStore";
 import { FONT_SIZES } from "../../../viewmodels/telement/settings/FontSizeViewModel";
@@ -32,8 +33,9 @@ describe("FontScalingPanel", () => {
         client = TestUtils.stubClient();
     });
 
-    afterEach(() => {
+    afterEach(async () => {
         vi.restoreAllMocks();
+        await SettingsStore.setValue("layout", null, SettingLevel.DEVICE, null);
     });
 
     it("renders the font scaling UI", () => {
@@ -69,7 +71,7 @@ describe("FontScalingPanel", () => {
     });
 
     it("shows the user's message from the first render, in the name the app already has, and then in the latest", async () => {
-        await SettingsStore.setValue("layout", null, SettingLevel.DEVICE, "irc" as any);
+        await SettingsStore.setValue("layout", null, SettingLevel.DEVICE, Layout.IRC);
         const displayName = vi.spyOn(OwnProfileStore.instance, "displayName", "get").mockReturnValue("Alice");
         renderPanel();
 
@@ -82,6 +84,5 @@ describe("FontScalingPanel", () => {
         displayName.mockReturnValue("Alicia");
         act(() => void OwnProfileStore.instance.emit(UPDATE_EVENT));
         expect(screen.getByText("Alicia")).toBeInTheDocument();
-        await SettingsStore.setValue("layout", null, SettingLevel.DEVICE, null as any);
     });
 });

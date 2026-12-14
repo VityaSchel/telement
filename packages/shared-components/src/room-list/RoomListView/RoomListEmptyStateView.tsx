@@ -105,10 +105,10 @@ export const RoomListEmptyStateView: React.FC<RoomListEmptyStateViewProps> = ({ 
                     onClearFilters={onClearFilters}
                 />
             );
-        default:
+        case "low_priority":
             return (
                 <FilterPlaceholder
-                    Icon={activeFilterId === "low_priority" ? ArrowDownIcon : ChatIcon}
+                    Icon={ArrowDownIcon}
                     title={_t("room_list|empty|no_chats")}
                     description={_t("room_list|empty|no_chats_description")}
                     onClearFilters={onClearFilters}

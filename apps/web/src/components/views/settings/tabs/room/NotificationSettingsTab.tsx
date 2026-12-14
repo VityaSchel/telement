@@ -303,14 +303,8 @@ export default class NotificationsSettingsTab extends React.Component<IProps, IS
                         </div>
                     </SettingsSubsection>
                     {/* Telement: the media this room shows, moved here from General, so that this room's personal
-                        settings are on one tab. The choices are a group of their own, labelled above their card */}
-                    <SettingsSubsection
-                        heading={_t("settings|media_preview|media_preview_label")}
-                        description={_t("settings|media_preview|media_preview_description")}
-                        legacy={false}
-                    >
-                        <MediaPreviewAccountSettings roomId={this.props.roomId} />
-                    </SettingsSubsection>
+                        settings are on one tab */}
+                    <MediaPreviewAccountSettings roomId={this.props.roomId} />
                 </SettingsSection>
             </SettingsTab>
         );

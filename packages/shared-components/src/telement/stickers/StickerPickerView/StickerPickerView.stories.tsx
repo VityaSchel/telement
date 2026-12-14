@@ -12,46 +12,41 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
     StickerPickerView,
     type StickerPickerSection,
-    type StickerPickerSticker,
     type StickerPickerViewActions,
     type StickerPickerViewSnapshot,
 } from "./StickerPickerView";
 import { useMockedViewModel } from "../../../core/viewmodel/useMockedViewModel";
 import { withViewDocs } from "../../../../.storybook/withViewDocs";
-import { ballVideoSticker, emojiImage, emojiStickers } from "../stickers-mock";
+import { ballVideoSticker, emojiImage, pickerStickers } from "../stickers-mock";
 
 type StickerPickerViewProps = StickerPickerViewSnapshot & StickerPickerViewActions;
-
-function stickers(emoji: string[], favorites: string[] = []): StickerPickerSticker[] {
-    return emojiStickers(emoji).map((sticker) => ({ ...sticker, favorite: favorites.includes(sticker.label) }));
-}
 
 const FAVORITES = ["😍", "👍", "❤️", "😹", "🙏"];
 
 const SECTIONS: StickerPickerSection[] = [
-    { id: "favorites", kind: "favorites", title: "Favorites", stickers: stickers(FAVORITES, FAVORITES) },
+    { id: "favorites", kind: "favorites", title: "Favorites", stickers: pickerStickers(FAVORITES, FAVORITES) },
     {
         id: "recent",
         kind: "recent",
         title: "Recent",
-        stickers: stickers(["🥶", "🙏", "🥳", "😂", "🦊", "😎", "🤗", "🤣", "🐼", "👏"], FAVORITES),
+        stickers: pickerStickers(["🥶", "🙏", "🥳", "😂", "🦊", "😎", "🤗", "🤣", "🐼", "👏"], FAVORITES),
     },
     {
         id: "trail",
         kind: "pack",
         title: "Trail days",
-        stickers: stickers(["🏕️", "🌄", "🌲", "🍄", "🌋", "⛅", "🌈", "❄️", "🚲", "🛶", "🍂", "🌊"]),
+        stickers: pickerStickers(["🏕️", "🌄", "🌲", "🍄", "🌋", "⛅", "🌈", "❄️", "🚲", "🛶", "🍂", "🌊"]),
     },
     {
         id: "moods",
         kind: "pack",
         title: "Daily moods",
-        stickers: stickers(
+        stickers: pickerStickers(
             ["😀", "😂", "🤣", "😭", "😉", "😍", "🤩", "🥳", "🫠", "🙃", "🥲", "😊", "😏", "😋"],
             FAVORITES,
         ),
     },
-    { id: "critters", kind: "pack", title: "Critters", stickers: stickers(["😺", "😹", "😻", "🙀", "🐼", "🦊"]) },
+    { id: "critters", kind: "pack", title: "Critters", stickers: pickerStickers(["😺", "😹", "😻", "🙀", "🐼", "🦊"]) },
 ];
 
 const TABS: StickerPickerViewSnapshot["tabs"] = [
@@ -102,7 +97,6 @@ const meta = {
         tabs: TABS,
         sections: SECTIONS,
         query: "",
-        empty: false,
         showEncryptionNotice: false,
         animation: "loop",
         search: fn(),
@@ -137,7 +131,7 @@ export const LegacyPack: Story = {
                 id: "legacy",
                 kind: "pack",
                 title: "From other apps",
-                stickers: stickers(["🎉", "🎊", "🎈"]),
+                stickers: pickerStickers(["🎉", "🎊", "🎈"]),
                 action: "Move to Telement's packs",
             },
         ],
@@ -148,7 +142,7 @@ export const LegacyPack: Story = {
 export const SearchResults: Story = {
     args: {
         query: "cat",
-        sections: [{ id: "results", kind: "results", stickers: stickers(["😺", "😹", "😻", "🙀"]) }, SECTIONS[4]],
+        sections: [{ id: "results", kind: "results", stickers: pickerStickers(["😺", "😹", "😻", "🙀"]) }, SECTIONS[4]],
     },
 };
 
@@ -158,7 +152,7 @@ export const NoResults: Story = {
 
 /** No packs, favorites or recent stickers yet: what to do next, and Create a pack. */
 export const Empty: Story = {
-    args: { empty: true, tabs: [], sections: [] },
+    args: { tabs: [], sections: [] },
 };
 
 /**
@@ -176,7 +170,7 @@ export const VideoStickers: Story = {
                 title: "Bouncing",
                 stickers: [
                     ...["⚽", "🏀", "🎾"].map((emoji) => ({ ...ballVideoSticker(emoji, emoji), favorite: false })),
-                    ...stickers(["🥳", "😎"]),
+                    ...pickerStickers(["🥳", "😎"]),
                 ],
             },
         ],

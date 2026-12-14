@@ -38,6 +38,11 @@ const RICH_TEXT_DRAFTS = [
     },
 ];
 
+/** The HTML of the draft with this name. */
+function draft(name: string): string {
+    return RICH_TEXT_DRAFTS.find((candidate) => candidate.name === name)!.html;
+}
+
 /** SendWysiwygComposer's field, as Editor renders it, with or without the formatting buttons above it. */
 function renderRichTextField(html: string, { toolbar = false, dir = "ltr" } = {}): void {
     const placeholder = html === "<br>" ? " mx_WysiwygComposer_Editor_content_placeholder" : "";
@@ -167,7 +172,7 @@ describe("Composer text field", () => {
         );
 
         it("sets a quote's line where the text starts, as far inside the top border as the last line is above the bottom one", () => {
-            renderRichTextField(RICH_TEXT_DRAFTS[4].html);
+            renderRichTextField(draft("a quote and a line"));
             const field = element(".mx_WysiwygComposer_Editor");
             const quote = element("blockquote");
             const line = getComputedStyle(quote, "::before");
@@ -192,7 +197,7 @@ describe("Composer text field", () => {
         });
 
         it("keeps the same padding with the formatting buttons shown", () => {
-            renderRichTextField(RICH_TEXT_DRAFTS[1].html, { toolbar: true });
+            renderRichTextField(draft("one line"), { toolbar: true });
             const field = element(".mx_WysiwygComposer_Editor");
 
             expect(field.getBoundingClientRect().height).toBe(36);
@@ -205,7 +210,7 @@ describe("Composer text field", () => {
         });
 
         it.each(["ltr", "rtl"])("starts the formatting buttons in line with the field, %s", (dir) => {
-            renderRichTextField(RICH_TEXT_DRAFTS[1].html, { toolbar: true, dir });
+            renderRichTextField(draft("one line"), { toolbar: true, dir });
             const field = element(".mx_WysiwygComposer_Editor").getBoundingClientRect();
             const bold = element(".mx_FormattingButtons_Button").getBoundingClientRect();
 

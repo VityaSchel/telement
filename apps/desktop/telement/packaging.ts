@@ -11,12 +11,12 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { helperBinFolder, helperFileName } from "../src/telement/mediaHelper.ts";
-import { WINDOWS_RUNTIME_FILE } from "./windowsRuntime.ts";
+import { helperBinFolder, helperFileName, NATIVE_BIN_DIR } from "../src/telement/mediaHelper.ts";
+import { WINDOWS_RUNTIME_FILE, windowsRuntimePath } from "./windowsRuntime.ts";
 
 /** The parts of electron-builder's configuration that Telement changes. */
 interface PackagingConfiguration {
-    extraMetadata: { name: string; productName: string; description: string; version?: string };
+    extraMetadata: { name: string; productName: string; version?: string };
     extraResources?: Configuration["extraResources"];
     beforePack?: Configuration["beforePack"];
     afterPack?: Configuration["afterPack"];
@@ -48,18 +48,21 @@ function appVersion(config: PackagingConfiguration): string {
     return JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "..", "package.json"), "utf8")).version;
 }
 
+function unpackedModulesDir({ appOutDir, packager }: AfterPackContext): string {
+    return path.join(packager.getResourcesDir(appOutDir), "app.asar.unpacked", "node_modules");
+}
+
 /**
  * Leaves in a Mac app of one architecture only that architecture's build of seshat, the search module, which loads the
  * build for the architecture it runs on. Upstream's `afterPack` keeps the builds of both Mac architectures, which the
  * two halves of a universal app must both hold.
  */
 async function removeOtherMacSearchModules(context: AfterPackContext): Promise<void> {
-    const { electronPlatformName, arch, appOutDir, packager } = context;
+    const { electronPlatformName, arch, packager } = context;
     const builtArchs = packager.packagerOptions.targets?.get(packager.platform);
     if (electronPlatformName !== "darwin" || arch === Arch.universal || builtArchs?.has(Arch.universal)) return;
 
-    const resourcesDir = packager.getResourcesDir(appOutDir);
-    const modulesDir = path.join(resourcesDir, "app.asar.unpacked", "node_modules", "@matrix-org");
+    const modulesDir = path.join(unpackedModulesDir(context), "@matrix-org");
     const kept = `seshat-darwin-${Arch[arch]}`;
     for (const entry of fs.existsSync(modulesDir) ? await fsp.readdir(modulesDir) : []) {
         if (entry.startsWith("seshat-darwin-") && entry !== kept) {
@@ -74,19 +77,16 @@ async function removeOtherMacSearchModules(context: AfterPackContext): Promise<v
  * a smart card (X.509) loads it, and the app runs without it.
  */
 async function removePkcs11OfOtherPlatform(context: AfterPackContext): Promise<void> {
-    const { electronPlatformName, appOutDir, packager } = context;
-    if (electronPlatformName === os.platform()) return;
+    if (context.electronPlatformName === os.platform()) return;
 
-    // Native modules are unpacked from the asar
-    const unpackedDir = path.join(packager.getResourcesDir(appOutDir), "app.asar.unpacked", "node_modules", "pkcs11js");
-    await fsp.rm(unpackedDir, { recursive: true, force: true });
+    await fsp.rm(path.join(unpackedModulesDir(context), "pkcs11js"), { recursive: true, force: true });
 }
 
-/** The environment variable that sets where the media helper's builds and the Windows runtime are, not native/bin. */
+/** Points packaging at builds of the media helper and the Windows runtime other than native/bin's. */
 export const NATIVE_BIN_DIR_VARIABLE = "TELEMENT_NATIVE_BIN_DIR";
 
 function nativeBinDir(): string {
-    return process.env[NATIVE_BIN_DIR_VARIABLE] ?? path.join(import.meta.dirname, "..", "native", "bin");
+    return process.env[NATIVE_BIN_DIR_VARIABLE] ?? NATIVE_BIN_DIR;
 }
 
 /**
@@ -111,13 +111,12 @@ async function copyMediaHelper(context: AfterPackContext): Promise<void> {
  * what a module needs in the module's own directory and in the system's, not in the app's.
  */
 async function copyWindowsRuntime(context: AfterPackContext): Promise<void> {
-    const { electronPlatformName, arch, appOutDir, packager } = context;
+    const { electronPlatformName, arch } = context;
     if (electronPlatformName !== "win32" || arch !== Arch.x64) return;
 
-    const unpackedDir = path.join(packager.getResourcesDir(appOutDir), "app.asar.unpacked", "node_modules");
-    const searchModuleDir = path.join(unpackedDir, "@matrix-org", "seshat-win32-x64");
+    const searchModuleDir = path.join(unpackedModulesDir(context), "@matrix-org", "seshat-win32-x64");
     if (!fs.existsSync(searchModuleDir)) return;
-    const runtime = path.join(nativeBinDir(), helperBinFolder("win32", "x64"), WINDOWS_RUNTIME_FILE);
+    const runtime = windowsRuntimePath(nativeBinDir());
     if (!fs.existsSync(runtime)) throw new Error(`Run telement/windowsRuntime.ts, which gets ${runtime}`);
     await fsp.copyFile(runtime, path.join(searchModuleDir, WINDOWS_RUNTIME_FILE));
 }
@@ -129,13 +128,10 @@ export function configureTelementPackaging(config: PackagingConfiguration): void
     // Without a list, electron-builder recommends libappindicator3-1, which Electron no longer uses
     config.deb.recommends = [];
     config.deb.synopsis = DEB_SYNOPSIS;
-    // electron-builder would describe the deb by the variant's description, which is also the Comment of the desktop file
-    // it makes. It passes its own description to fpm before these options, and fpm takes the last of an option it gets
-    // twice.
+    // fpm keeps the last --description; electron-builder passes the variant's, also the desktop file's Comment, first
     config.deb.fpm.push("--description", [DEB_SYNOPSIS, ...DEB_DESCRIPTION].join("\n"));
-    // Another release on an upstream version, such as 1.12.36-2, takes its number as the deb's Debian revision, which apt
-    // sorts after 1.12.36. electron-builder would write 1.12.36~2, as for a prerelease, which apt sorts before it and
-    // wouldn't upgrade to.
+    // A release such as 1.12.37-1 goes in as 1.12.37 with Debian revision 1, which apt sorts after 1.12.37.
+    // electron-builder would write 1.12.37~1, which apt sorts before 1.12.37 and wouldn't upgrade to.
     const release = /^(\d+\.\d+\.\d+)-(\d+)$/.exec(appVersion(config));
     if (release) config.deb.fpm.push("--version", release[1], "--iteration", release[2]);
 

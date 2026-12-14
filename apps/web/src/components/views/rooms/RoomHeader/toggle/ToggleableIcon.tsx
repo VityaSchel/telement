@@ -8,20 +8,16 @@ Please see LICENSE files in the repository root for full details.
 import React from "react";
 import classNames from "classnames";
 
-import { type RightPanelPhases } from "../../../../../stores/right-panel/RightPanelStorePhases";
-import { useToggled } from "./useToggled";
-
 type Props = {
     Icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
-    phases: readonly RightPanelPhases[];
+    toggled: boolean;
 };
 
 /**
  * Use this component for room header icons that toggle different right panel phases.
- * Will add a class to the icon when one of the specified phases is on.
+ * Will add a class to the icon when its button's panel is open.
  */
-export function ToggleableIcon({ Icon, phases }: Props): React.ReactElement {
-    const toggled = useToggled(...phases);
+export function ToggleableIcon({ Icon, toggled }: Props): React.ReactElement {
     const highlightClass = classNames({
         mx_RoomHeader_toggled: toggled,
     });

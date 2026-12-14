@@ -81,7 +81,7 @@ describe("Room notification exceptions", () => {
     });
 
     it("shows how many there are on a row that opens their list", async () => {
-        const createDialog = vi.spyOn(Modal, "createDialog").mockReturnValue({} as any);
+        const createDialog = vi.spyOn(Modal, "createDialog").mockReturnValue({} as never);
         render(<RoomNotificationExceptionsRow />);
 
         const row = screen.getByRole("button", { name: /^Rooms with their own setting/ });

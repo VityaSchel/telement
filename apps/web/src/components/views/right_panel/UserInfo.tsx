@@ -47,6 +47,23 @@ export const disambiguateDevices = (devices: IDevice[]): void => {
     }
 };
 
+/** Asks whether to give someone the user's own power level, which the user can't take back. */
+export const warnPromoteToOwnLevel = async (): Promise<boolean> => {
+    const { finished } = Modal.createDialog(QuestionDialog, {
+        title: _t("common|warning"),
+        description: (
+            <div>
+                {_t("user_info|promote_warning")}
+                <br />
+                {_t("common|are_you_sure")}
+            </div>
+        ),
+        button: _t("action|continue"),
+    });
+    const [confirmed] = await finished;
+    return !!confirmed;
+};
+
 export const warnSelfDemote = async (isSpace: boolean): Promise<boolean> => {
     const { finished } = Modal.createDialog(QuestionDialog, {
         title: _t("user_info|demote_self_confirm_title"),

@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { VIDEO_NOTE_SIZE, VideoNoteRecorder, VideoNoteRecorderEvent } from "./VideoNoteRecorder";
+import { VIDEO_NOTE_SIZE, VideoNoteRecorder } from "./VideoNoteRecorder";
 
 // The settings behind the device choice need the whole app; the fake devices are the defaults
 vi.mock("../../MediaDeviceHandler", () => ({
@@ -70,8 +70,8 @@ function wait(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** The bytes of a JPEG file's frame header: its width and height. */
-async function jpegSize(blob: Blob): Promise<{ width: number; height: number }> {
+/** The width and height of a picture file. */
+async function imageSize(blob: Blob): Promise<{ width: number; height: number }> {
     const bitmap = await createImageBitmap(blob);
     return { width: bitmap.width, height: bitmap.height };
 }
@@ -82,16 +82,12 @@ describe("VideoNoteRecorder with Chromium's fake camera", () => {
     afterEach(() => {
         recorder?.cancel();
         recorder = null;
+        vi.restoreAllMocks();
     });
 
     it("records a square H.264 MP4 note that plays with its length and seeks", async () => {
         recorder = new VideoNoteRecorder();
-        let startedAfterFrames = false;
-        recorder.on(VideoNoteRecorderEvent.Started, () => {
-            startedAfterFrames = recorder!.previewStream !== null;
-        });
         await recorder.start();
-        expect(startedAfterFrames).toBe(true);
         expect(recorder.isRecording).toBe(true);
         const [previewTrack] = recorder.previewStream!.getVideoTracks();
         expect(previewTrack.getSettings()).toMatchObject({ width: VIDEO_NOTE_SIZE, height: VIDEO_NOTE_SIZE });
@@ -100,11 +96,10 @@ describe("VideoNoteRecorder with Chromium's fake camera", () => {
         const recording = await recorder.stop();
 
         expect(recording).not.toBeNull();
-        expect(recording!.mimetype).toBe("video/mp4");
         expect(recording!.video.type).toBe("video/mp4");
         expect(recording!.durationMs).toBeGreaterThan(1700);
         expect(recording!.durationMs).toBeLessThan(2600);
-        expect(await jpegSize(recording!.thumbnail)).toEqual({ width: VIDEO_NOTE_SIZE, height: VIDEO_NOTE_SIZE });
+        expect(await imageSize(recording!.thumbnail)).toEqual({ width: VIDEO_NOTE_SIZE, height: VIDEO_NOTE_SIZE });
         expect(recording!.blurhash).toMatch(/^[0-9A-Za-z#$%*+,.:;=?@[\]^_{|}~-]{6,}$/);
 
         const header = new Uint8Array(await recording!.video.slice(0, 64).arrayBuffer());
@@ -128,12 +123,18 @@ describe("VideoNoteRecorder with Chromium's fake camera", () => {
     });
 
     it("releases the camera and microphone when it stops", async () => {
+        const open = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        let stream!: MediaStream;
+        vi.spyOn(navigator.mediaDevices, "getUserMedia").mockImplementation(
+            async (constraints) => (stream = await open(constraints)),
+        );
         recorder = new VideoNoteRecorder();
         await recorder.start();
         const [previewTrack] = recorder.previewStream!.getVideoTracks();
         await wait(700);
         await recorder.stop();
         expect(previewTrack.readyState).toBe("ended");
+        expect(stream.getTracks().every((track) => track.readyState === "ended")).toBe(true);
         expect(recorder.isRecording).toBe(false);
     });
 

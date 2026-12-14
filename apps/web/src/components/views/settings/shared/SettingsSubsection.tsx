@@ -53,12 +53,7 @@ export const SettingsSubsection: React.FC<SettingsSubsectionProps> = ({
     const level = useContext(HeadingLevelContext);
 
     const content = (
-        <div
-            {...rest}
-            className={classNames("mx_SettingsSubsection", className, {
-                mx_SettingsSubsection_newUi: !legacy,
-            })}
-        >
+        <div {...rest} className={classNames("mx_SettingsSubsection", className)}>
             {typeof heading === "string" ? (
                 <SettingsSubsectionHeading heading={heading} as={`h${level}`} />
             ) : (

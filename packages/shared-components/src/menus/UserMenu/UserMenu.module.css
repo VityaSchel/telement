@@ -96,12 +96,7 @@
     .profileSecondary {
         margin-bottom: var(--cpd-space-4x);
     }
-    /*
-     * The items have the geometry of the other menus (_CompoundOverrides.pcss in the app): highlights inset 4px from
-     * the menu's edge and rounded by 8, concentric with its 12px corners, following each other as 32px rows with
-     * 16px icons and regular text, the label 10px after the icon, 4px below the separator (the gap Compound puts between a menu's children) and 4px
-     * from the menu's bottom. What an item holds sits 16px from the menu's edge.
-     */
+    /* Items take the geometry of the app's other menus (_CompoundOverrides.pcss): 4px insets, 32px rows, 16px icons */
     section.actions {
         margin: 0 var(--tl-inset-menu) var(--tl-inset-menu);
         padding-top: 0;
@@ -139,10 +134,7 @@
                 font: var(--cpd-font-body-md-regular);
             }
 
-            /* Highlighted as on hover, with the ring inside the highlight, so that it keeps clear of the menu's edge.
-               Radix focuses the item under the pointer, which the browser takes for keyboard focus when a key was
-               pressed last, so the ring and the highlight wait until the keyboard is in use (what-input, which the
-               app loads), and a pressed item shows Compound's pressed fill */
+            /* Keyboard focus only gets the ring and highlight (what-input), as in _CompoundOverrides.pcss */
             &:focus-visible {
                 outline: none;
             }

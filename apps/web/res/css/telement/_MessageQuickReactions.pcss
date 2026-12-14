@@ -6,13 +6,9 @@ Please see LICENSE files in the repository root for full details.
 */
 
 /*
- * The message menu with Telegram's quick reactions: a pill of reactions 8px above the menu's list, each its own floating
- * surface, as Telegram's sits about 7px above its menu. The menu's box holds both and draws neither, so that the menu
- * keeps the pill inside the window too. The list is at least as wide as the pill, as Telegram's pill never reaches past
- * its menu (AppMenuController.swift).
- *
- * The box casts one shadow for both. With a shadow each, the list's fell on the pill above it, darkening the pill's
- * lower edge and the gap into a dark line. A drop shadow follows the outline of both and stays behind them.
+ * The message menu with Telegram's quick reactions: a pill 8px above the list, each its own surface, the list at least
+ * as wide as the pill. The box holds both, so the menu keeps the pill in the window, and casts one drop shadow around
+ * both, as a shadow each darkened the gap.
  */
 .mx_ContextualMenu.mx_MessageQuickReactions_menu {
     display: flex;

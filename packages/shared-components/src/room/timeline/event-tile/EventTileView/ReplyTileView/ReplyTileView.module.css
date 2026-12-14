@@ -148,11 +148,11 @@
 
 /* The length doesn't fit a thumbnail, and the play button only stays, at half size, to mark a video without a
    picture, whose frame is otherwise blank. */
-.excerpt .body :global(.mx_MVideoBody_container) > span:not(:first-of-type),
-.excerpt .body :global(.mx_MVideoBody_container):has(> img) > span {
+.excerpt .body :global(.mx_MVideoBody_container) > [data-part="duration"],
+.excerpt .body :global(.mx_MVideoBody_container):has(> img) > [data-part="play"] {
     display: none;
 }
 
-.excerpt .body :global(.mx_MVideoBody_container) > span:first-of-type {
+.excerpt .body :global(.mx_MVideoBody_container) > [data-part="play"] {
     transform: scale(0.5);
 }

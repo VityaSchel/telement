@@ -9,7 +9,7 @@ import { type Page } from "@playwright/test";
 import { rejectToast } from "@element-hq/element-web-playwright-common";
 
 import { test, expect } from "../../../element-web-test";
-import { createFillerRooms, getRoomList, getSearchSection, sortAlphabetically } from "./utils";
+import { createFillerRooms, getRoomList, getSearchField, getSearchSection, sortAlphabetically } from "./utils";
 
 test.describe("Search section of the room list", () => {
     test.beforeEach(async ({ page, app, user }) => {
@@ -20,8 +20,7 @@ test.describe("Search section of the room list", () => {
 
     test("should render the search section", { tag: "@screenshot" }, async ({ page, app, user }) => {
         const searchSection = getSearchSection(page);
-        // exact=false to ignore the shortcut which is related to the OS
-        await expect(searchSection.getByRole("combobox", { name: "Search", exact: false })).toBeVisible();
+        await expect(getSearchField(page)).toBeVisible();
         await expect(searchSection).toMatchScreenshot("search-section.png");
     });
 
@@ -36,7 +35,7 @@ test.describe("Search section of the room list", () => {
             await bot.sendMessage(design, "The holiday photos are up");
             await app.client.createRoom({ name: "Garden" });
 
-            const field = getSearchSection(page).getByRole("combobox", { name: "Search", exact: false });
+            const field = getSearchField(page);
             await field.click();
             const results = page.getByRole("region", { name: "Search results" });
             await expect(results).toBeVisible();
@@ -61,12 +60,12 @@ test.describe("Search section of the room list", () => {
         },
     );
 
-    test("opens a message at it from the search, which stays open for the next one", async ({ page, app, bot }) => {
+    test("opens a found message in its room, keeping the results open for the next one", async ({ page, app, bot }) => {
         const design = await app.client.createRoom({ name: "Design team", invite: [bot.credentials!.userId] });
         await bot.joinRoom(design);
         await bot.sendMessage(design, "Meet after the holiday");
 
-        const field = getSearchSection(page).getByRole("combobox", { name: "Search", exact: false });
+        const field = getSearchField(page);
         await field.fill("holiday");
         await page
             .getByRole("listbox", { name: "Messages" })
@@ -85,7 +84,7 @@ test.describe("Search section of the room list", () => {
 
     test("takes the focus from ⇧⌘F, and the characters typed on the chat list", async ({ page, app, user }) => {
         await app.client.createRoom({ name: "Garden" });
-        const field = getSearchSection(page).getByRole("combobox", { name: "Search", exact: false });
+        const field = getSearchField(page);
 
         await page.keyboard.press("ControlOrMeta+Shift+F");
         await expect(field).toBeFocused();
@@ -115,7 +114,7 @@ test.describe("Search section of the room list", () => {
 
     /** Telement: search for `name` in the chat list's field and pick the first chat. */
     async function pickRoomFromSearch(page: Page, name: string): Promise<void> {
-        await getSearchSection(page).getByRole("combobox", { name: "Search", exact: false }).fill(name);
+        await getSearchField(page).fill(name);
         const results = page.getByRole("region", { name: "Search results" });
         await results.getByRole("listbox", { name: "Chats" }).getByRole("option").first().click();
         await expect(results).not.toBeVisible();

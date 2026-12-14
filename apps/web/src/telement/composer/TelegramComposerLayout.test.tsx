@@ -40,11 +40,7 @@ describe("MessageComposer with the Telegram layout", () => {
     let wysiwygLab: boolean;
     let getValueSpy: ReturnType<typeof vi.spyOn>;
 
-    const renderComposerWithContainer = (
-        room: Room,
-        props: ComposerProps = {},
-        narrow = false,
-    ): ReturnType<typeof render> => {
+    const renderComposer = (room: Room, props: ComposerProps = {}, narrow = false): ReturnType<typeof render> => {
         const roomContext = {
             room,
             canSendMessages: true,
@@ -68,10 +64,6 @@ describe("MessageComposer with the Telegram layout", () => {
                 </MatrixClientContext.Provider>
             </SDKContext.Provider>,
         );
-    };
-
-    const renderComposer = (room: Room): void => {
-        renderComposerWithContainer(room);
     };
 
     beforeEach(() => {
@@ -135,7 +127,7 @@ describe("MessageComposer with the Telegram layout", () => {
             ["when replying", reply],
             ["when replying in a thread", () => ({ ...reply(), relation: thread })],
         ])("%s", (_, props) => {
-            renderComposerWithContainer(mkStubRoom("!room:server", "Room", client), props());
+            renderComposer(mkStubRoom("!room:server", "Room", client), props());
 
             expect(screen.getByRole("textbox")).toHaveAccessibleName("Write a message…");
         });
@@ -152,7 +144,7 @@ describe("MessageComposer with the Telegram layout", () => {
 
     it("shows the record button in the send slot while there is nothing to send, and Send once there is text", async () => {
         // A room of its own, as the composer keeps the text as the room's draft
-        const result = renderComposerWithContainer(mkStubRoom("!draft:server", "Room", client));
+        const result = renderComposer(mkStubRoom("!draft:server", "Room", client));
 
         expect(screen.getByRole("button", { name: "Voice message" })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Send message" })).toBeNull();
@@ -166,7 +158,7 @@ describe("MessageComposer with the Telegram layout", () => {
     it("switches the record button between voice and video with a click", async () => {
         const setValue = vi.spyOn(SettingsStore, "setValue").mockResolvedValue(undefined);
         onTestFinished(() => setValue.mockRestore());
-        renderComposerWithContainer(mkStubRoom("!room:server", "Room", client));
+        renderComposer(mkStubRoom("!room:server", "Room", client));
 
         await userEvent.click(screen.getByRole("button", { name: "Voice message" }));
 
@@ -189,7 +181,7 @@ describe("MessageComposer with the Telegram layout", () => {
             startRecording.mockRestore();
         });
         const room = mkStubRoom("!room:server", "Room", client);
-        renderComposerWithContainer(room);
+        renderComposer(room);
 
         const button = screen.getByRole("button", { name: "Voice message" });
         await userEvent.pointer({ keys: "[MouseLeft>]", target: button });
@@ -200,11 +192,11 @@ describe("MessageComposer with the Telegram layout", () => {
 
     it("offers the record button only in wide composers, as the recording controls don't fit in narrow ones", () => {
         const room = mkStubRoom("!room:server", "Room", client);
-        const wide = renderComposerWithContainer(room);
+        const wide = renderComposer(room);
         expect(screen.getByRole("button", { name: "Voice message" })).toBeInTheDocument();
         wide.unmount();
 
-        renderComposerWithContainer(room, {}, true);
+        renderComposer(room, {}, true);
 
         expect(screen.getByRole("button", { name: "Emoji" })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Voice message" })).toBeNull();
@@ -216,7 +208,7 @@ describe("MessageComposer with the Telegram layout", () => {
 
         // Its glyph is small for its box, so it keeps a bigger icon than its neighbors
         expect(await screen.findByRole("button", { name: /^(Show|Hide) formatting$/ })).toHaveClass(
-            "mx_TelementFormattingButton",
+            "mx_FormattingButton",
         );
         expect(screen.getByRole("button", { name: "Emoji" })).toBeInTheDocument();
     });

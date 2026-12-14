@@ -6,7 +6,6 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { cdp } from "vitest/browser";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { IconButton, MenuItem } from "@vector-im/compound-web";
@@ -43,7 +42,8 @@ import memberTileViewStyles from "../../res/css/views/rooms/_MemberTileView.pcss
 import messageComposerStyles from "../../res/css/views/rooms/_MessageComposer.pcss?raw";
 import pinnedBannerStyles from "../../res/css/views/rooms/_PinnedMessageBanner.pcss?raw";
 import { toBrowserCss } from "../test/telement/browserCss";
-import { composite, contrastOver, hoveredFill, pressedFill, tokenColor } from "../test/telement/computedStyle";
+import { composite, contrastOver, hoveredFill, pressedFill, sendCdp, tokenColor } from "../test/telement/computedStyle";
+import { get } from "../test/telement/dom";
 
 /** In the order _components.pcss imports them, after _common.pcss. */
 const APP_STYLES = [
@@ -62,10 +62,6 @@ const APP_STYLES = [
     pinnedBannerStyles,
 ];
 
-function get(selector: string): HTMLElement {
-    return document.querySelector<HTMLElement>(selector)!;
-}
-
 function themed(theme: string, html: string): void {
     document.body.innerHTML = `<div class="${theme}" id="page" style="padding: 48px; background: var(--cpd-color-bg-canvas-default)">${html}</div>`;
 }
@@ -78,7 +74,7 @@ function color(token: string, scope: Element = get("#page")): string {
 function messageMenu(): string {
     return `
         <div class="mx_ContextualMenu" role="menu" id="menu" style="position: static">
-            <ul class="mx_IconizedContextMenu mx_IconizedContextMenu_compact">
+            <ul class="mx_IconizedContextMenu">
                 <div class="mx_IconizedContextMenu_optionList">
                     <li class="mx_AccessibleButton mx_IconizedContextMenu_item" role="menuitem" tabindex="-1" id="forward">
                         <span class="mx_IconizedContextMenu_label">Forward</span>
@@ -139,7 +135,7 @@ describe("Hover and pressed fills", () => {
     afterEach(async () => {
         document.body.innerHTML = "";
         // Out of the test's frame, so that nothing the next test draws starts hovered
-        await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+        await sendCdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
     });
 
     it.each(["cpd-theme-light", "cpd-theme-dark"])(
@@ -161,11 +157,16 @@ describe("Hover and pressed fills", () => {
     it("fills a hovered item of a light menu as strongly as a hovered room, a step further when pressed", async () => {
         themed("cpd-theme-light", messageMenu());
         const menu = getComputedStyle(get("#menu")).backgroundColor;
+        const roomListHover = contrastOver(
+            color("--cpd-color-bg-action-tertiary-hovered"),
+            getComputedStyle(get("#page")).backgroundColor,
+        );
 
         const hovered = contrastOver(await hoveredFill(get("#forward")), menu);
         const pressed = contrastOver(await pressedFill(get("#forward")), menu);
 
         expect(hovered).toBeGreaterThanOrEqual(1.1);
+        expect(Math.abs(hovered - roomListHover)).toBeLessThan(0.02);
         expect(pressed).toBeGreaterThanOrEqual(1.2);
     });
 

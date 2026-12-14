@@ -90,6 +90,7 @@ describe("MessageEventPreview", () => {
         });
 
         describe("round video notes", () => {
+            const noteKeys = ["org.interferolog.circle", "m.circle"];
             const mkNote = (content: Record<string, unknown>, sender = userId): MatrixEvent =>
                 mkEvent({
                     event: true,
@@ -99,14 +100,11 @@ describe("MessageEventPreview", () => {
                     content: { msgtype: "m.video", body: "Video message.mp4", url: "mxc://server/note", ...content },
                 });
 
-            it.each(["org.interferolog.circle", "m.circle"])(
-                "names a note marked with %s a video message, after its sender in a group",
-                (key) => {
-                    expect(preview.getTextFor(mkNote({ [key]: true }))).toBe(`${userId}: Video message`);
-                },
-            );
+            it.each(noteKeys)("names a note marked with %s a video message, after its sender in a group", (key) => {
+                expect(preview.getTextFor(mkNote({ [key]: true }))).toBe(`${userId}: Video message`);
+            });
 
-            it.each(["org.interferolog.circle", "m.circle"])(
+            it.each(noteKeys)(
                 "names a note marked with %s a video message on its own where messages take no sender",
                 (key) => {
                     const own = mkNote({ [key]: true }, MatrixClientPeg.safeGet().getSafeUserId());
@@ -125,7 +123,7 @@ describe("MessageEventPreview", () => {
                 expect(preview.getTextFor(note)).toBe(`${userId}: Video message`);
             });
 
-            it.each(["org.interferolog.circle", "m.circle"])("keeps the file name of a video with %s false", (key) => {
+            it.each(noteKeys)("keeps the file name of a video with %s false", (key) => {
                 expect(preview.getTextFor(mkNote({ [key]: false }))).toBe(`${userId}: Video message.mp4`);
             });
 

@@ -41,7 +41,7 @@ export interface AttachMenuViewModelProps {
      */
     roomUpload: RoomUploadViewModel;
     /**
-     * Whether polls can be created here. Element doesn't allow polls in threads.
+     * Whether polls can be created here.
      */
     showPolls: boolean;
     /**

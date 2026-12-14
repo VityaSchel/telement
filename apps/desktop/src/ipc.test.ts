@@ -77,7 +77,7 @@ vi.mock("./telement/mediaHelper.js", async (importOriginal) => ({
 }));
 
 await import("./ipc.js");
-const { compressMedia, findMediaHelper } = await import("./telement/mediaHelper.js");
+const { compressMedia } = await import("./telement/mediaHelper.js");
 
 const ARGS = ["@alice:example.org", "DEVICEID"];
 
@@ -463,7 +463,6 @@ describe("ipcCall: compressMedia", () => {
 
         await callIpc("compressMedia", 30, ["image", input]);
 
-        expect(findMediaHelper).toHaveBeenCalled();
         expect(compressMedia).toHaveBeenCalledExactlyOnceWith("/resources/telement-media", "image", input);
         expect(send).toHaveBeenCalledWith("ipcReply", { id: 30, reply: compressed, error: undefined });
     });

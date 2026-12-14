@@ -12,20 +12,23 @@ import { WYSIWYG_EDITOR_STATE_STORAGE_PREFIX } from "../../components/views/room
 
 /** Emits a room's ID when the room's draft may have changed */
 const emitter = new TypedEventEmitter<string, Record<string, () => void>>();
-// Every room row in view listens for its own room
-emitter.setMaxListeners(0);
 
 let listeningToOtherTabs = false;
 
+/** Read when used: the composers that define these import this module, so they aren't set yet when it loads. */
+function draftKeyPrefixes(): string[] {
+    return [EDITOR_STATE_STORAGE_PREFIX, WYSIWYG_EDITOR_STATE_STORAGE_PREFIX];
+}
+
 /** The local storage keys of a room's drafts in its main timeline. Thread drafts have the thread's ID after these. */
 function draftKeys(roomId: string): string[] {
-    return [EDITOR_STATE_STORAGE_PREFIX + roomId, WYSIWYG_EDITOR_STATE_STORAGE_PREFIX + roomId];
+    return draftKeyPrefixes().map((prefix) => prefix + roomId);
 }
 
 /** Another tab saved or cleared a draft. */
 function onStorage(event: StorageEvent): void {
     if (event.storageArea !== localStorage || !event.key) return;
-    for (const prefix of [EDITOR_STATE_STORAGE_PREFIX, WYSIWYG_EDITOR_STATE_STORAGE_PREFIX]) {
+    for (const prefix of draftKeyPrefixes()) {
         if (event.key.startsWith(prefix)) emitter.emit(event.key.slice(prefix.length));
     }
 }

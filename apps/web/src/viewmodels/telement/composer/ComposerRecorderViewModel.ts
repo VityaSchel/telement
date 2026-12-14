@@ -18,6 +18,7 @@ import {
 } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../languageHandler";
+import { formatSeconds } from "../../../DateUtils";
 import SettingsStore from "../../../settings/SettingsStore";
 import { SettingLevel } from "../../../settings/SettingLevel";
 import MediaDeviceHandler, { MediaDeviceKindEnum } from "../../../MediaDeviceHandler";
@@ -27,12 +28,11 @@ import { type VoiceMessageRecording } from "../../../audio/VoiceMessageRecording
 import { VoiceRecordingStore } from "../../../stores/VoiceRecordingStore";
 import Modal from "../../../Modal";
 import ErrorDialog from "../../../components/views/dialogs/ErrorDialog";
-import QuestionDialog from "../../../components/views/dialogs/QuestionDialog";
 import defaultDispatcher from "../../../dispatcher/dispatcher";
 import { type TimelineRenderingType } from "../../../contexts/RoomContext";
 import {
+    MIN_RECORDING_SECONDS,
     VIDEO_NOTE_MAX_SECONDS,
-    VIDEO_NOTE_MIN_SECONDS,
     VideoNoteRecorder,
     VideoNoteRecorderError,
     VideoNoteRecorderEvent,
@@ -43,7 +43,7 @@ import { showRecorderError } from "../../../telement/video-notes/showRecorderErr
 import { askForRecordingAccess, getRecordingAccess } from "../../../telement/video-notes/recordingAccess";
 import { type MediaAccessKind } from "../../../BasePlatform";
 import { showHoldLongerToast } from "../../../telement/video-notes/holdLongerToast";
-import { VideoNoteBodyViewModel } from "../message-body/VideoNoteBodyViewModel";
+import { askQuestion } from "../../../telement/dialogs/askQuestion";
 
 /** How long the button has to be held to record, as in Telegram; a shorter press is a click. */
 export const HOLD_MS = 350;
@@ -87,11 +87,6 @@ export function formatRecordingTime(seconds: number): string {
     return `${minutes}:${String(wholeSeconds).padStart(2, "0")},${String(hundredths % 100).padStart(2, "0")}`;
 }
 
-function formatAnnouncedTime(seconds: number): string {
-    const whole = Math.floor(seconds);
-    return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
-}
-
 /** What each mode records with. */
 const DEVICES: Record<RecordMode, MediaAccessKind[]> = {
     [RecordMode.VOICE]: ["microphone"],
@@ -133,17 +128,14 @@ export class ComposerRecorderViewModel
     private voiceLevel = 0;
     private ticker: ReturnType<typeof setInterval> | null = null;
     private modeHintTimer: ReturnType<typeof setTimeout> | null = null;
-    private announcedSeconds = 0;
     private askingToDiscard = false;
-    /** While it is being found out whether a mode's devices can be used, the user being asked if need be. */
+    /** Set while checking, or asking for, access to a mode's devices. */
     private checkingAccess = false;
 
     public constructor(props: ComposerRecorderViewModelProps) {
         const mode = ComposerRecorderViewModel.storedMode();
         super(props, {
             ...ComposerRecorderViewModel.idleSnapshot(mode),
-            mode,
-            label: ComposerRecorderViewModel.label(mode),
             modeHint: undefined,
             modeAnnouncement: undefined,
         });
@@ -192,10 +184,10 @@ export class ComposerRecorderViewModel
         }
     }
 
-    private static idleSnapshot(
-        mode: RecordMode,
-    ): Omit<ComposerRecorderViewSnapshot, "mode" | "label" | "modeHint" | "modeAnnouncement"> {
+    private static idleSnapshot(mode: RecordMode): Omit<ComposerRecorderViewSnapshot, "modeHint" | "modeAnnouncement"> {
         return {
+            mode,
+            label: ComposerRecorderViewModel.label(mode),
             phase: RecordPhase.IDLE,
             recording: false,
             sendLabel:
@@ -207,6 +199,7 @@ export class ComposerRecorderViewModel
             dragX: 0,
             dragY: 0,
             lockProgress: 0,
+            cancelProgress: 0,
             recordingTime: formatRecordingTime(0),
             recordingHint: _t("telement|composer|slide_to_cancel"),
             slideToCancel: true,
@@ -225,6 +218,10 @@ export class ComposerRecorderViewModel
 
     private get phase(): RecordPhase {
         return this.snapshot.current.phase;
+    }
+
+    private get isLocked(): boolean {
+        return this.phase === RecordPhase.LOCKED || this.phase === RecordPhase.STOPPED;
     }
 
     /** Keeps the composer's thread, reply and room current. */
@@ -254,7 +251,12 @@ export class ComposerRecorderViewModel
         } else if (dragUp >= LOCK_DRAG_PX) {
             this.lock();
         } else {
-            this.snapshot.merge({ dragX, dragY: 0 - dragUp, lockProgress: dragUp / LOCK_DRAG_PX });
+            this.snapshot.merge({
+                dragX,
+                dragY: 0 - dragUp,
+                lockProgress: dragUp / LOCK_DRAG_PX,
+                cancelProgress: -dragX / CANCEL_DRAG_PX,
+            });
         }
     };
 
@@ -287,16 +289,14 @@ export class ComposerRecorderViewModel
 
     /**
      * The shortcut that switches between voice and video, pressed in the room or the thread (Settings › Keyboard).
-     * @returns whether it switched, which it doesn't while the button is pressed or records.
      */
-    public onSwitchShortcut = (): boolean => {
-        if (this.phase !== RecordPhase.IDLE || this.press || this.checkingAccess) return false;
+    public onSwitchShortcut = (): void => {
+        if (this.phase !== RecordPhase.IDLE || this.press || this.checkingAccess) return;
         void this.toggleMode("shortcut");
-        return true;
     };
 
     public onSend = (): void => {
-        if (this.phase === RecordPhase.LOCKED || this.phase === RecordPhase.STOPPED) void this.send();
+        if (this.isLocked) void this.send();
     };
 
     public onStop = (): void => {
@@ -317,7 +317,7 @@ export class ComposerRecorderViewModel
             this.cancel();
             return true;
         }
-        if (key === "Enter" && (this.phase === RecordPhase.LOCKED || this.phase === RecordPhase.STOPPED)) {
+        if (key === "Enter" && this.isLocked) {
             void this.send();
             return true;
         }
@@ -329,18 +329,17 @@ export class ComposerRecorderViewModel
      * @returns whether the click was used.
      */
     public onClickOutside = (): boolean => {
-        if (this.phase !== RecordPhase.LOCKED && this.phase !== RecordPhase.STOPPED) return false;
+        if (!this.isLocked) return false;
         if (this.askingToDiscard) return true;
         this.askingToDiscard = true;
-        const { finished } = Modal.createDialog(QuestionDialog, {
+        void askQuestion({
             title:
                 this.mode === RecordMode.VIDEO
                     ? _t("telement|composer|discard_video_message")
                     : _t("telement|composer|discard_voice_message"),
             button: _t("telement|composer|discard"),
             danger: true,
-        });
-        void finished.then(([discard]: [boolean?]) => {
+        }).then((discard) => {
             this.askingToDiscard = false;
             if (discard) this.cancel();
         });
@@ -364,11 +363,7 @@ export class ComposerRecorderViewModel
         if ((await this.checkAccess(mode)) === "denied" || this.isDisposed) return;
 
         void SettingsStore.setValue("VideoNotes.recordVideo", null, SettingLevel.DEVICE, mode === RecordMode.VIDEO);
-        this.snapshot.merge({
-            ...ComposerRecorderViewModel.idleSnapshot(mode),
-            mode,
-            label: ComposerRecorderViewModel.label(mode),
-        });
+        this.snapshot.merge(ComposerRecorderViewModel.idleSnapshot(mode));
         this.showModeHint(by);
     }
 
@@ -439,7 +434,6 @@ export class ComposerRecorderViewModel
             return;
         }
 
-        this.announcedSeconds = 0;
         this.snapshot.merge({
             ...ComposerRecorderViewModel.idleSnapshot(mode),
             phase: locked ? RecordPhase.LOCKED : RecordPhase.HOLDING,
@@ -450,7 +444,6 @@ export class ComposerRecorderViewModel
         });
 
         PlaybackManager.instance.pauseAllExcept();
-        VideoNoteBodyViewModel.pausePlayingWithSound();
 
         const started = mode === RecordMode.VIDEO ? await this.startVideo() : await this.startVoice();
         if (!started) {
@@ -551,7 +544,7 @@ export class ComposerRecorderViewModel
     }
 
     private announcement(seconds: number): string {
-        const time = formatAnnouncedTime(seconds);
+        const time = formatSeconds(Math.floor(seconds), { minutesMinLength: 1 });
         return this.mode === RecordMode.VIDEO
             ? _t("telement|composer|recording_video", { time })
             : _t("telement|composer|recording_voice", { time });
@@ -564,13 +557,13 @@ export class ComposerRecorderViewModel
 
     private tick = (): void => {
         const seconds = this.elapsedSeconds;
-        const announced = Math.floor(seconds / ANNOUNCE_EVERY_SECONDS) * ANNOUNCE_EVERY_SECONDS;
-        if (announced !== this.announcedSeconds) this.announcedSeconds = announced;
         this.snapshot.merge({
             recordingTime: formatRecordingTime(seconds),
             level: this.videoRecorder ? this.videoRecorder.level : this.voiceLevel,
             cameraProgress: seconds / VIDEO_NOTE_MAX_SECONDS,
-            recordingAnnouncement: this.announcement(this.announcedSeconds),
+            recordingAnnouncement: this.announcement(
+                Math.floor(seconds / ANNOUNCE_EVERY_SECONDS) * ANNOUNCE_EVERY_SECONDS,
+            ),
         });
     };
 
@@ -581,6 +574,7 @@ export class ComposerRecorderViewModel
             dragX: 0,
             dragY: 0,
             lockProgress: 0,
+            cancelProgress: 0,
             ...this.lockedLabels(true),
         });
     }
@@ -596,6 +590,7 @@ export class ComposerRecorderViewModel
             dragX: 0,
             dragY: 0,
             lockProgress: 0,
+            cancelProgress: 0,
             level: 0,
             recordingRunning: false,
             recordingTime: formatRecordingTime(VIDEO_NOTE_MAX_SECONDS),
@@ -603,7 +598,7 @@ export class ComposerRecorderViewModel
             cameraStream: undefined,
             ...this.lockedLabels(true),
             recordingAnnouncement: _t("telement|composer|recording_stopped", {
-                time: formatAnnouncedTime(VIDEO_NOTE_MAX_SECONDS),
+                time: formatSeconds(VIDEO_NOTE_MAX_SECONDS, { minutesMinLength: 1 }),
             }),
         });
         void this.stoppedVideo.then((recording) => {
@@ -646,24 +641,22 @@ export class ComposerRecorderViewModel
             }
             if (!recording) return tooShort();
             sendVideoNote({ client, room, recording, relation, replyToEvent });
+            if (replyToEvent) {
+                defaultDispatcher.dispatch({ action: "reply_to_event", event: null, context: timelineRenderingType });
+            }
+            defaultDispatcher.dispatch({ action: "scroll_to_bottom", timelineRenderingType });
         } else if (voiceRecording) {
             voiceRecording.off(RecordingState.Ended, this.onVoiceEnded);
             await voiceRecording.stop();
-            if (voiceRecording.durationSeconds < VIDEO_NOTE_MIN_SECONDS) {
+            if (voiceRecording.durationSeconds < MIN_RECORDING_SECONDS) {
                 await VoiceRecordingStore.instance.disposeRecording(this.voiceRecordingId);
                 return tooShort();
             }
             // The voice message tile replies and clears the reply itself
             await this.props.sendVoiceRecording();
-            return;
         } else {
-            return tooShort();
+            tooShort();
         }
-
-        if (replyToEvent) {
-            defaultDispatcher.dispatch({ action: "reply_to_event", event: null, context: timelineRenderingType });
-        }
-        defaultDispatcher.dispatch({ action: "scroll_to_bottom", timelineRenderingType });
     }
 
     private cancel(): void {
@@ -692,11 +685,9 @@ export class ComposerRecorderViewModel
         this.stoppedVideo = null;
         if (this.posterUrl) URL.revokeObjectURL(this.posterUrl);
         this.posterUrl = null;
-        if (this.voiceRecording) {
-            if (!keepVoice && this.phase !== RecordPhase.IDLE) {
-                this.voiceRecording.off(RecordingState.Ended, this.onVoiceEnded);
-                void VoiceRecordingStore.instance.disposeRecording(this.voiceRecordingId);
-            }
+        if (this.voiceRecording && !keepVoice) {
+            this.voiceRecording.off(RecordingState.Ended, this.onVoiceEnded);
+            void VoiceRecordingStore.instance.disposeRecording(this.voiceRecordingId);
         }
         this.voiceRecording = null;
         this.voiceLevel = 0;

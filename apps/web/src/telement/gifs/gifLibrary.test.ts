@@ -10,6 +10,7 @@ import { EventType, type MatrixClient, MatrixEvent, MsgType } from "matrix-js-sd
 import type { MediaEventContent } from "matrix-js-sdk/src/types";
 
 import { MediaEventHelper } from "../../utils/MediaEventHelper";
+import { accountDataClient } from "../../test/telement/accountDataClient";
 import { findSavedGifOfMessage, isGifMessage, keepSentGif, saveGifFromMessage } from "./gifLibrary";
 import { getSavedGifs, SAVED_GIFS_EVENT_TYPE, type SavedGif } from "./savedGifs";
 
@@ -36,19 +37,12 @@ function message(content: object, type: string = EventType.RoomMessage): MatrixE
 }
 
 describe("the user's GIF copies", () => {
-    let accountData: Map<string, MatrixEvent>;
     let client: MatrixClient;
+    let setContent: (type: string, content: object) => void;
 
     beforeEach(() => {
-        accountData = new Map();
-        client = {
-            getAccountData: (type: string) => accountData.get(type),
-            setAccountData: vi.fn(async (type: string, content: object) => {
-                accountData.set(type, new MatrixEvent({ type, content }));
-                return {};
-            }),
-            uploadContent: vi.fn(async () => ({ content_uri: "mxc://example.org/copy" })),
-        } as unknown as MatrixClient;
+        ({ client, setContent } = accountDataClient());
+        client.uploadContent = vi.fn(async () => ({ content_uri: "mxc://example.org/copy" }));
     });
 
     describe("isGifMessage", () => {
@@ -122,10 +116,7 @@ describe("the user's GIF copies", () => {
                 info: INFO,
             };
             const older: SavedGif = { url: "mxc://x/older", body: "GIF", info: { ...INFO, size: 1 } };
-            accountData.set(
-                SAVED_GIFS_EVENT_TYPE,
-                new MatrixEvent({ type: SAVED_GIFS_EVENT_TYPE, content: { gifs: [older] } }),
-            );
+            setContent(SAVED_GIFS_EVENT_TYPE, { gifs: [older] });
 
             await keepSentGif(client, content, file);
             expect(client.uploadContent).toHaveBeenCalledWith(file, { type: "image/gif", includeFilename: false });

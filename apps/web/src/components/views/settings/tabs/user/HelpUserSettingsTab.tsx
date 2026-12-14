@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { type JSX, type ReactNode } from "react";
 import { logger } from "matrix-js-sdk/src/logger";
-import { ActionRowView, ValueRowList } from "@element-hq/web-shared-components";
+import { ActionRowView, SettingsRowList } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../../../languageHandler";
 import SdkConfig from "../../../../../SdkConfig";
@@ -198,11 +198,7 @@ export default class HelpUserSettingsTab extends React.Component<IProps, IState>
                                         </ExternalLink>
                                     ),
                                     terms: (sub) => (
-                                        <ExternalLink
-                                            href="https://www.gnu.org/licenses/lgpl-3.0.html"
-                                            rel="noreferrer noopener"
-                                            target="_blank"
-                                        >
+                                        <ExternalLink href="https://www.gnu.org/licenses/lgpl-3.0.html">
                                             {sub}
                                         </ExternalLink>
                                     ),
@@ -288,7 +284,7 @@ export default class HelpUserSettingsTab extends React.Component<IProps, IState>
                         )}
                         {/* Telement: rows ending the card, the access token's showing it under it, and a red text row, as
                             Telegram's Clear cache */}
-                        <ValueRowList>
+                        <SettingsRowList>
                             <ActionRowView
                                 kind="default"
                                 navigation
@@ -311,7 +307,7 @@ export default class HelpUserSettingsTab extends React.Component<IProps, IState>
                             <ActionRowView kind="critical" onClick={this.onClearCacheAndReload}>
                                 {_t("setting|help_about|clear_cache_reload")}
                             </ActionRowView>
-                        </ValueRowList>
+                        </SettingsRowList>
                     </SettingsSubsection>
                 </SettingsSection>
             </SettingsTab>

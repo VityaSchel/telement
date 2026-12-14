@@ -24,6 +24,8 @@ import markerStyles from "../../../../res/css/components/views/location/_Marker.
 import beaconStyles from "../../../../res/css/components/views/messages/_MBeaconBody.pcss?raw";
 import locationStyles from "../../../../res/css/views/messages/_MLocationBody.pcss?raw";
 import replyPreviewStyles from "../../../../res/css/views/rooms/_ReplyPreview.pcss?raw";
+import commonStyles from "../../../../res/css/_common.pcss?raw";
+import { toBrowserCss } from "../../../test/telement/browserCss";
 
 const SENDER_COLOUR = "rgb(0, 128, 0)";
 
@@ -98,7 +100,7 @@ describe("ReplyPreview styles", () => {
                 ${markerStyles}
                 ${beaconStyles}
                 ${locationStyles}
-                ${replyPreviewStyles}
+                ${toBrowserCss(replyPreviewStyles, commonStyles)}
             }
         `;
         document.head.append(stylesheet);

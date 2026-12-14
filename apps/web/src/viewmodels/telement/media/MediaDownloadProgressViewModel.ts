@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import {
     BaseViewModel,
-    type MediaDownloadProgressViewActions,
+    type MediaDownloadProgressViewModel as MediaDownloadProgressViewModelInterface,
     type MediaDownloadProgressViewSnapshot,
 } from "@element-hq/web-shared-components";
 
@@ -43,7 +43,7 @@ export interface MediaDownloadProgressViewModelProps {
  */
 export class MediaDownloadProgressViewModel
     extends BaseViewModel<MediaDownloadProgressViewSnapshot, MediaDownloadProgressViewModelProps>
-    implements MediaDownloadProgressViewActions
+    implements MediaDownloadProgressViewModelInterface
 {
     /** The last progress seen of each file, so that a file whose download ended counts as complete. */
     private readonly seen = new Map<string, MediaDownloadProgress>();

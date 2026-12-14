@@ -33,13 +33,6 @@ Please see LICENSE files in the repository root for full details.
         flex-shrink: 0;
         border-block-end: var(--cpd-border-width-1) solid $separator;
 
-        /* BaseCard sizes its icon buttons with --BaseCard_header-button-size, and Compound would draw their icons 3/4
-           of that: 24px icons, as in the room header. Compound puts its class first; Headers.test.browser.ts fails
-           when an upgrade renames it. */
-        [class^="_icon-button_"] {
-            padding: calc((var(--BaseCard_header-button-size) - var(--cpd-space-6x)) / 2);
-        }
-
         > h2 {
             margin: 0 44px;
             font: var(--cpd-font-body-sm-semibold);
@@ -105,6 +98,13 @@ Please see LICENSE files in the repository root for full details.
         align-items: center;
         gap: var(--cpd-space-3x);
         flex-shrink: 0;
+    }
+
+    /* BaseCard sizes its icon buttons with --BaseCard_header-button-size, and Compound would draw their icons 3/4
+       of that: 24px icons, as in the room header. Compound puts its class first; Headers.test.browser.ts fails
+       when an upgrade renames it. */
+    :is(.mx_BaseCard_header, .mx_BaseCard_controls) [class^="_icon-button_"] {
+        padding: calc((var(--BaseCard_header-button-size) - var(--cpd-space-6x)) / 2);
     }
 
     .mx_AutoHideScrollbar {

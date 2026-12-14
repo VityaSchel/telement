@@ -18,19 +18,22 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { helperBinFolder } from "../src/telement/mediaHelper.ts";
+import { helperBinFolder, NATIVE_BIN_DIR } from "../src/telement/mediaHelper.ts";
 
 /** Visual C++ Redistributable 14.44.35211, which Microsoft keeps under its checksum. */
 const PACKAGE_SHA256 = "cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b";
 const PACKAGE_URL = `https://download.visualstudio.microsoft.com/download/pr/3d45ef10-4d79-4d96-ba6f-3b0615ee9602/${PACKAGE_SHA256.toUpperCase()}/VC_redist.x64.exe`;
 /** The cabinet with the x64 files, in the last of the cabinets that follow the installer's program. */
-const X64_FILES = "a12";
+const X64_CABINET = "a12";
 const DLL_IN_CABINET = "vcruntime140.dll_amd64";
 const DLL_SHA256 = "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066";
 
 export const WINDOWS_RUNTIME_FILE = "vcruntime140.dll";
 
-const BIN_DIR = path.join(import.meta.dirname, "..", "native", "bin");
+/** Where the runtime is in a folder of the media helper's builds, by default native/bin. */
+export function windowsRuntimePath(binDir = NATIVE_BIN_DIR): string {
+    return path.join(binDir, helperBinFolder("win32", "x64"), WINDOWS_RUNTIME_FILE);
+}
 
 /** The start of a cabinet file: its signature and four reserved zeros. Its size follows. */
 const CABINET_START = Buffer.from("MSCF\0\0\0\0", "latin1");
@@ -53,7 +56,7 @@ function readFromCabinet(cabinet: string, file: string): Buffer {
 }
 
 async function main(): Promise<void> {
-    const output = path.join(BIN_DIR, helperBinFolder("win32", "x64"), WINDOWS_RUNTIME_FILE);
+    const output = windowsRuntimePath();
     if (fs.existsSync(output)) {
         checkSha256(fs.readFileSync(output), DLL_SHA256, output);
         return;
@@ -69,9 +72,9 @@ async function main(): Promise<void> {
     try {
         const cabinet = path.join(temporaryDir, "packages.cab");
         fs.writeFileSync(cabinet, lastCabinet(program));
-        const x64Files = path.join(temporaryDir, "x64.cab");
-        fs.writeFileSync(x64Files, readFromCabinet(cabinet, X64_FILES));
-        const dll = readFromCabinet(x64Files, DLL_IN_CABINET);
+        const x64Cabinet = path.join(temporaryDir, "x64.cab");
+        fs.writeFileSync(x64Cabinet, readFromCabinet(cabinet, X64_CABINET));
+        const dll = readFromCabinet(x64Cabinet, DLL_IN_CABINET);
         checkSha256(dll, DLL_SHA256, DLL_IN_CABINET);
         fs.mkdirSync(path.dirname(output), { recursive: true });
         fs.writeFileSync(output, dll);
@@ -81,7 +84,7 @@ async function main(): Promise<void> {
     }
 }
 
-// Whether this is run, rather than imported, as packaging.ts does, also from code that isn't in a file
+// Run as a script, not imported by packaging.ts, which `node --eval` also loads, leaving argv[1] unset
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === import.meta.filename) {
     main().catch((error) => {
         console.error(error);

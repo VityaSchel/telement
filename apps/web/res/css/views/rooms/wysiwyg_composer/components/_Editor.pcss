@@ -62,7 +62,9 @@ Please see LICENSE files in the repository root for full details.
         }
 
         blockquote {
-            @mixin quoteLine;
+            @mixin quoteLine $blockquote-bar-color;
+            border-left: none;
+            padding: 0 var(--cpd-space-3x);
             color: #777;
 
             margin-block-start: 0;

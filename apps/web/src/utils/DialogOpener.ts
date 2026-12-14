@@ -21,7 +21,6 @@ import SpacePreferencesDialog from "../components/views/dialogs/SpacePreferences
 import SpaceSettingsDialog from "../components/views/dialogs/SpaceSettingsDialog";
 import InviteDialog from "../components/views/dialogs/InviteDialog";
 import AddExistingToSpaceDialog from "../components/views/dialogs/AddExistingToSpaceDialog";
-import { type ButtonEvent } from "../components/views/elements/AccessibleButton";
 import { showAddExistingSubspace, showCreateNewRoom } from "./space";
 import { SDKContextClass } from "../contexts/SDKContextClass";
 
@@ -122,9 +121,7 @@ export class DialogOpener {
                 const { finished } = Modal.createDialog(
                     AddExistingToSpaceDialog,
                     {
-                        onCreateRoomClick: (ev: ButtonEvent) => {
-                            void showCreateNewRoom(space);
-                        },
+                        onCreateRoomClick: () => void showCreateNewRoom(space),
                         onAddSubspaceClick: () => showAddExistingSubspace(space),
                         space,
                     },

@@ -8,24 +8,31 @@ Please see LICENSE files in the repository root for full details.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
+// eslint-disable-next-line no-restricted-imports
+import searchFieldViewStyles from "../../../../packages/shared-components/src/telement/core/SearchFieldView/SearchFieldView.module.css?raw";
+import fontSizes from "../../res/css/_font-sizes.pcss?raw";
 import userSelectStyles from "../../res/css/telement/_UserSelect.pcss?raw";
+import eventTileStyles from "../../res/css/views/rooms/_EventTile.pcss?raw";
+import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
+import { moduleCss, toBrowserCss } from "../test/telement/browserCss";
 
-// Selection rules as Compound, the shared components and Element declare them, in the cascade layers the app loads
-// them into.
+// The search field's and the message's selection rules are the real stylesheets, in the cascade layers the app loads
+// them into; the chip's is a stand-in.
 const upstreamStyles = `
 @layer compound-web, shared-components, app-web;
 
 @layer compound-web {
+    /* A library rule that makes a chip's text selectable, which Telement's rules must override; Compound itself
+       declares none */
     .compoundChip { user-select: text; }
 }
 
 @layer shared-components {
-    .searchFieldInput { user-select: text; }
+    ${moduleCss(searchFieldViewStyles, "SearchFieldView")}
 }
 
 @layer app-web {
-    .mx_EventTile_spoiler_content { pointer-events: none; }
-    .mx_EventTile_spoiler.visible > .mx_EventTile_spoiler_content { user-select: auto; pointer-events: auto; }
+    ${toBrowserCss(eventTileStyles, fontSizes, lightTheme)}
     ${userSelectStyles}
 }
 `;
@@ -45,12 +52,12 @@ async function selectedByTripleClick(id: string): Promise<string> {
     return document.getSelection()!.toString().trim();
 }
 
-/** Each element's computed `user-select` by its id, so that a failure names the elements that are wrong. */
-function userSelectOf(ids: string[]): Record<string, string> {
-    return Object.fromEntries(ids.map((id) => [id, getComputedStyle(byId(id)).userSelect]));
+/** Expects each element's computed `user-select` to be the value, by its id, so that a failure names the wrong ones. */
+function expectUserSelect(ids: string[], value: string): void {
+    expect(Object.fromEntries(ids.map((id) => [id, getComputedStyle(byId(id)).userSelect]))).toEqual(
+        Object.fromEntries(ids.map((id) => [id, value])),
+    );
 }
-
-const all = (ids: string[], value: string): Record<string, string> => Object.fromEntries(ids.map((id) => [id, value]));
 
 describe("Telement's text selection", () => {
     beforeAll(() => {
@@ -70,7 +77,7 @@ describe("Telement's text selection", () => {
 
     it("keeps the text of buttons, menu items, tabs, chips, rows and labels from being selected", () => {
         render(`
-            <button id="button"><span id="buttonLabel">Invite</span></button>
+            <button id="button"><span>Invite</span></button>
             <div class="mx_AccessibleButton" id="accessibleButton">Settings</div>
             <div role="button" id="roleButton">Expand</div>
             <ul role="menu">
@@ -79,14 +86,17 @@ describe("Telement's text selection", () => {
                 <li role="menuitemradio" id="menuRadio">Newest first</li>
             </ul>
             <div role="tablist"><button role="tab" id="tab">Appearance</button></div>
-            <label class="compoundChip" id="chip"><input type="checkbox" />Unread</label>
+            <label class="compoundChip" id="chip"><input type="checkbox" id="chipCheckbox" />Unread</label>
             <div role="listbox"><div role="option" id="row">Design team</div></div>
-            <label id="checkboxLabel"><input type="checkbox" /><span id="checkboxText">Show typing</span></label>
+            <label id="checkboxLabel"><input type="checkbox" /><span>Show typing</span></label>
+            <div role="checkbox" id="roleCheckbox">Mute</div>
             <div role="switch" id="switch">Notifications</div>
             <div role="radio" id="radio">Light</div>
             <div role="gridcell" id="cell">👍</div>
             <div role="treeitem" id="space">Studio</div>
             <details><summary id="summary">Advanced</summary></details>
+            <select id="select"><option id="option">Newest</option></select>
+            <div role="slider" id="slider">50%</div>
         `);
 
         const controls = [
@@ -100,13 +110,19 @@ describe("Telement's text selection", () => {
             "chip",
             "row",
             "checkboxLabel",
+            "roleCheckbox",
             "switch",
             "radio",
             "cell",
             "space",
             "summary",
+            "select",
+            "option",
+            "slider",
         ];
-        expect(userSelectOf(controls)).toEqual(all(controls, "none"));
+        expectUserSelect(controls, "none");
+        // A checkbox is not a text field, so it doesn't take back the selection its label turns off
+        expect(getComputedStyle(byId("chipCheckbox")).userSelect).not.toBe("text");
     });
 
     it("selects nothing when the reader triple-clicks a control or what it holds", async () => {
@@ -137,26 +153,21 @@ describe("Telement's text selection", () => {
             </div>
         `);
 
-        expect(userSelectOf(["body", "link", "spoiler", "spoilerText", "summary"])).toEqual(
-            all(["body", "link", "spoiler", "spoilerText", "summary"], "auto"),
-        );
+        expectUserSelect(["body", "link", "spoiler", "spoilerText", "summary"], "auto");
         // The spoiler's text is in what the reader selects across the message
         expect(await selectedByTripleClick("body")).toMatch(/^Meet at the usual place\s+at noon$/);
     });
 
     it("keeps text fields and composers selectable, also inside a control such as a search field's label", async () => {
         render(`
-            <label id="searchField"><input class="searchFieldInput" id="search" value="design" /></label>
+            <label id="searchField"><input class="SearchFieldView_input" id="search" value="design" /></label>
             <label id="nameField">Name <input id="name" value="Alice" /></label>
             <div role="button" id="dropTarget"><textarea id="topic">Mockups</textarea></div>
-            <div contenteditable="true" id="composer">A draft</div>
+            <div class="mx_AccessibleButton"><div contenteditable="true" id="composer">A draft</div></div>
         `);
 
-        expect(userSelectOf(["searchField", "nameField", "dropTarget"])).toEqual(
-            all(["searchField", "nameField", "dropTarget"], "none"),
-        );
-        expect(userSelectOf(["search", "name", "topic"])).toEqual(all(["search", "name", "topic"], "text"));
-        expect(getComputedStyle(byId("composer")).userSelect).not.toBe("none");
+        expectUserSelect(["searchField", "nameField", "dropTarget"], "none");
+        expectUserSelect(["search", "name", "topic", "composer"], "text");
 
         await userEvent.tripleClick(byId("name"));
         const name = byId("name") as HTMLInputElement;

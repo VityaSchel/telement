@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX, useId, useRef } from "react";
+import React, { type JSX, type ReactNode, useId, useRef } from "react";
 import classNames from "classnames";
 import { DownloadIcon, PlusIcon, StickerIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
@@ -90,74 +90,69 @@ interface StickerPackListViewProps {
 }
 
 interface ImportRowProps {
+    label: string;
+    /** The line under the label, which describes its button. */
+    description: ReactNode;
+    onClick: () => void;
+    /** Anything else the row holds, such as a hidden file input. */
+    children?: ReactNode;
+}
+
+/**
+ * A row that imports packs: its label in the accent, as the Create a pack row's, over a line saying what it does. The
+ * label is the button that starts the import.
+ */
+function ImportRow({ label, description, onClick, children }: Readonly<ImportRowProps>): JSX.Element {
+    const descriptionId = useId();
+    return (
+        <div className={classNames(rowStyles.row, rowStyles.twoLine, styles.importRow)} data-settings-row="">
+            <DownloadIcon className={styles.importIcon} aria-hidden />
+            <span className={rowStyles.text}>
+                <button
+                    type="button"
+                    className={classNames(rowStyles.label, styles.importButton)}
+                    aria-describedby={descriptionId}
+                    onClick={onClick}
+                >
+                    {label}
+                </button>
+                <span id={descriptionId} className={classNames(rowStyles.description, styles.importDescription)}>
+                    {description}
+                </span>
+            </span>
+            {children}
+        </div>
+    );
+}
+
+interface BotImportRowProps {
     bot: string;
     onImport: (file: File) => void;
 }
 
 /**
- * The Import from your Telegram account row: its label in the accent, as the Create a pack row's, over a line saying it
- * signs in to import the stickers and saved GIFs. The label is the button that opens the dialog.
+ * The bot's row, "Import a zip from @bot", over a line saying to send a sticker to the bot, whose name links to the bot
+ * in Telegram, underlined with the external icon as every link that leaves the app. The label is the button that picks
+ * the zip, and the whole row takes its clicks but for the link's.
  */
-function AccountImportRow({ onImport }: Readonly<{ onImport: () => void }>): JSX.Element {
-    const descriptionId = useId();
-    return (
-        <div className={classNames(rowStyles.row, rowStyles.twoLine, styles.importRow)} data-settings-row="">
-            <DownloadIcon className={styles.importIcon} aria-hidden />
-            <span className={rowStyles.text}>
-                <button
-                    type="button"
-                    className={classNames(rowStyles.label, styles.importButton)}
-                    aria-describedby={descriptionId}
-                    onClick={onImport}
-                >
-                    {_t("telement|stickers|import_from_account")}
-                </button>
-                <span id={descriptionId} className={classNames(rowStyles.description, styles.importDescription)}>
-                    {_t("telement|stickers|import_from_account_description")}
-                </span>
-            </span>
-        </div>
-    );
-}
-
-/**
- * The bot's row, "Import a zip from @bot": its label in the accent, as the Create a pack row's, over a line saying to
- * send a sticker to the bot, whose name links to the bot in Telegram, underlined with the external icon as every link
- * that leaves the app. The label is the button that picks the zip, and the whole row takes its clicks but for the
- * link's.
- */
-function ImportRow({ bot, onImport }: Readonly<ImportRowProps>): JSX.Element {
+function BotImportRow({ bot, onImport }: Readonly<BotImportRowProps>): JSX.Element {
     const input = useRef<HTMLInputElement>(null);
-    const descriptionId = useId();
     return (
-        <div className={classNames(rowStyles.row, rowStyles.twoLine, styles.importRow)} data-settings-row="">
-            <DownloadIcon className={styles.importIcon} aria-hidden />
-            <span className={rowStyles.text}>
-                <button
-                    type="button"
-                    className={classNames(rowStyles.label, styles.importButton)}
-                    aria-describedby={descriptionId}
-                    onClick={() => input.current?.click()}
-                >
-                    {_t("telement|stickers|import_zip_from_bot", { bot })}
-                </button>
-                <span id={descriptionId} className={classNames(rowStyles.description, styles.importDescription)}>
-                    {_t(
-                        "telement|stickers|import_from_telegram_description",
-                        { bot },
-                        {
-                            a: (username) => (
-                                <ExternalLink
-                                    className={styles.botLink}
-                                    href={`https://t.me/${encodeURIComponent(bot)}`}
-                                >
-                                    {username}
-                                </ExternalLink>
-                            ),
-                        },
-                    )}
-                </span>
-            </span>
+        <ImportRow
+            label={_t("telement|stickers|import_zip_from_bot", { bot })}
+            description={_t(
+                "telement|stickers|import_from_telegram_description",
+                { bot },
+                {
+                    a: (username) => (
+                        <ExternalLink className={styles.botLink} href={`https://t.me/${encodeURIComponent(bot)}`}>
+                            {username}
+                        </ExternalLink>
+                    ),
+                },
+            )}
+            onClick={() => input.current?.click()}
+        >
             <input
                 ref={input}
                 type="file"
@@ -169,15 +164,16 @@ function ImportRow({ bot, onImport }: Readonly<ImportRowProps>): JSX.Element {
                     event.currentTarget.value = "";
                 }}
             />
-        </div>
+        </ImportRow>
     );
 }
 
 /**
  * A list of sticker packs on a settings card, as Telegram lists its sticker sets: an optional "Create a pack" row in
- * the accent at the top, and optional "Import from your Telegram account" and "Import a zip from @bot" rows under it, then each pack as a 52px row with its 36px icon, its name and a second line, which opens the
- * pack, and a text button at its end (Delete in red, Remove, Edit or Add in the accent). Packs that can move are
- * dragged to another place, or moved with Alt and the up and down arrow keys.
+ * the accent at the top, and optional "Import from your Telegram account" and "Import a zip from @bot" rows under it,
+ * then each pack as a 52px row with its 36px icon, its name and a second line, which opens the pack, and a text button
+ * at its end (Delete in red, Remove, Edit or Add in the accent). Packs that can move are dragged to another place, or
+ * moved with Alt and the up and down arrow keys.
  */
 export function StickerPackListView({ vm }: Readonly<StickerPackListViewProps>): JSX.Element {
     const { createLabel, importBot, accountImport, packs, emptyText, busyId } = useViewModel(vm);
@@ -191,8 +187,14 @@ export function StickerPackListView({ vm }: Readonly<StickerPackListViewProps>):
                     {createLabel}
                 </ActionRowView>
             )}
-            {accountImport && vm.importFromAccount && <AccountImportRow onImport={vm.importFromAccount} />}
-            {importBot && vm.importZip && <ImportRow bot={importBot} onImport={vm.importZip} />}
+            {accountImport && vm.importFromAccount && (
+                <ImportRow
+                    label={_t("telement|stickers|import_from_account")}
+                    description={_t("telement|stickers|import_from_account_description")}
+                    onClick={vm.importFromAccount}
+                />
+            )}
+            {importBot && vm.importZip && <BotImportRow bot={importBot} onImport={vm.importZip} />}
             {packs.length === 0 && !createLabel && emptyText && (
                 <p className={classNames(rowStyles.row, styles.empty)}>{emptyText}</p>
             )}

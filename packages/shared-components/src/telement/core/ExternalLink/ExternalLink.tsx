@@ -12,7 +12,10 @@ import { PopOutIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import styles from "./ExternalLink.module.css";
 
-/** The props of {@link ExternalLink}: those of Compound's `Link` but its kind and size, as it takes the sentence's. */
+/**
+ * Compound's `Link` props without `kind` and `size`, which come from the sentence, and `target`, which is always a
+ * new tab.
+ */
 export type ExternalLinkProps = Omit<ComponentProps<typeof Link>, "kind" | "size" | "target"> & {
     href: string;
 };

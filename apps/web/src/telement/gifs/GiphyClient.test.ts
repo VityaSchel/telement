@@ -10,7 +10,7 @@ Please see LICENSE files in the repository root for full details.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GiphyClient, type GiphyPage, GiphySession } from "./GiphyClient";
-import { GiphyError, type GiphyErrorKind } from "./GiphyError";
+import { GiphyError, type GiphyErrorReason } from "./GiphyError";
 import { GIPHY_FIELDS } from "./parseGiphyResponse";
 
 const KEY = "test-key";
@@ -186,7 +186,7 @@ describe("GiphyClient", () => {
     });
 
     describe("errors", () => {
-        it.each<[number, GiphyErrorKind]>([
+        it.each<[number, GiphyErrorReason]>([
             [401, "badKey"],
             [403, "badKey"],
             [429, "rateLimited"],
@@ -195,28 +195,28 @@ describe("GiphyClient", () => {
             [414, "unavailable"],
             [500, "unavailable"],
             [503, "unavailable"],
-        ])("tell a %i apart as %s", async (status, kind) => {
+        ])("tell a %i apart as %s", async (status, reason) => {
             fetchMock.mockResolvedValueOnce(
                 answer({ data: [], meta: { status, msg: "Error", response_id: "" } }, status),
             );
-            expect(await failure(client.search("cat"))).toMatchObject({ kind, status });
+            expect(await failure(client.search("cat"))).toMatchObject({ reason, status });
         });
 
         it("take an error's status from the body when GIPHY answers it with a 200", async () => {
             fetchMock.mockResolvedValueOnce(answer({ data: [], meta: { status: 403, msg: "Forbidden" } }));
-            expect(await failure(client.trending())).toMatchObject({ kind: "badKey", status: 403 });
+            expect(await failure(client.trending())).toMatchObject({ reason: "badKey", status: 403 });
         });
 
         it("treat GIPHY's stand-in response for an outage, a 200 with an empty response ID, as unavailable", async () => {
             fetchMock.mockResolvedValueOnce(page({ responseId: "" }));
-            expect(await failure(client.trending())).toMatchObject({ kind: "unavailable", status: 200 });
+            expect(await failure(client.trending())).toMatchObject({ reason: "unavailable", status: 200 });
         });
 
         it("treat an answer that isn't JSON as unavailable", async () => {
             fetchMock.mockResolvedValueOnce(
                 new Response("<html></html>", { headers: { "Content-Type": "text/html" } }),
             );
-            expect(await failure(client.trending())).toMatchObject({ kind: "unavailable" });
+            expect(await failure(client.trending())).toMatchObject({ reason: "unavailable" });
         });
 
         it("stop every request once GIPHY has rejected the key", async () => {
@@ -226,7 +226,7 @@ describe("GiphyClient", () => {
             await failure(client.trending());
 
             const otherClient = new GiphyClient(KEY, { session });
-            expect(await failure(otherClient.search("cat"))).toMatchObject({ kind: "badKey" });
+            expect(await failure(otherClient.search("cat"))).toMatchObject({ reason: "badKey" });
             expect(fetchMock).toHaveBeenCalledTimes(1);
         });
 
@@ -234,14 +234,14 @@ describe("GiphyClient", () => {
             vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
             fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
             const error = await failure(client.trending());
-            expect(error.kind).toBe("offline");
+            expect(error.reason).toBe("offline");
             expect(error.cause).toBeInstanceOf(TypeError);
         });
 
         it("are unavailable when a request fails while online", async () => {
             vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
             fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-            expect(await failure(client.trending())).toMatchObject({ kind: "unavailable" });
+            expect(await failure(client.trending())).toMatchObject({ reason: "unavailable" });
         });
 
         it("count a request failing after a burst as rate limited, as a 429 may come without CORS headers", async () => {
@@ -250,8 +250,8 @@ describe("GiphyClient", () => {
             for (const offset of [50, 100, 150, 200]) await client.search("cat", { offset });
             fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
 
-            expect(await failure(client.search("cat", { offset: 250 }))).toMatchObject({ kind: "rateLimited" });
-            expect(await failure(client.search("cat", { offset: 250 }))).toMatchObject({ kind: "rateLimited" });
+            expect(await failure(client.search("cat", { offset: 250 }))).toMatchObject({ reason: "rateLimited" });
+            expect(await failure(client.search("cat", { offset: 250 }))).toMatchObject({ reason: "rateLimited" });
             expect(fetchMock).toHaveBeenCalledTimes(5);
         });
 
@@ -262,7 +262,7 @@ describe("GiphyClient", () => {
             vi.advanceTimersByTime(60_000);
             fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
 
-            expect(await failure(client.search("cat", { offset: 250 }))).toMatchObject({ kind: "unavailable" });
+            expect(await failure(client.search("cat", { offset: 250 }))).toMatchObject({ reason: "unavailable" });
         });
     });
 
@@ -277,7 +277,7 @@ describe("GiphyClient", () => {
         async function waitForCooldown(ms: number): Promise<void> {
             const calls = fetchMock.mock.calls.length;
             vi.advanceTimersByTime(ms - 1);
-            expect(await failure(client.search("cat", { offset: 50 }))).toMatchObject({ kind: "rateLimited" });
+            expect(await failure(client.search("cat", { offset: 50 }))).toMatchObject({ reason: "rateLimited" });
             expect(fetchMock).toHaveBeenCalledTimes(calls);
             vi.advanceTimersByTime(1);
         }
@@ -288,7 +288,7 @@ describe("GiphyClient", () => {
 
             for (const minutes of [1, 2, 4, 8, 15, 15]) {
                 await waitForCooldown(minutes * 60_000);
-                expect(await failure(client.trending())).toMatchObject({ kind: "rateLimited", status: 429 });
+                expect(await failure(client.trending())).toMatchObject({ reason: "rateLimited", status: 429 });
             }
             expect(fetchMock).toHaveBeenCalledTimes(7);
         });
@@ -315,7 +315,7 @@ describe("GiphyClient", () => {
                 failure(client.search("dog")),
             ]);
             await waitForCooldown(60_000);
-            expect(await failure(client.trending())).toMatchObject({ kind: "rateLimited", status: 429 });
+            expect(await failure(client.trending())).toMatchObject({ reason: "rateLimited", status: 429 });
             await waitForCooldown(120_000);
             expect(fetchMock).toHaveBeenCalledTimes(4);
         });
@@ -325,7 +325,7 @@ describe("GiphyClient", () => {
             await failure(client.trending());
 
             const otherClient = new GiphyClient(KEY, { session });
-            expect(await failure(otherClient.search("dog"))).toMatchObject({ kind: "rateLimited" });
+            expect(await failure(otherClient.search("dog"))).toMatchObject({ reason: "rateLimited" });
             expect(fetchMock).toHaveBeenCalledTimes(1);
             const otherSession = new GiphyClient(KEY, { session: new GiphySession() });
             await expect(otherSession.search("dog")).resolves.toBeDefined();

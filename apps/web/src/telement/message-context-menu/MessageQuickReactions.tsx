@@ -51,8 +51,8 @@ function getOwnReactions(reactions: Relations | null | undefined, userId: string
 }
 
 /**
- * Telegram's quick reactions above the message menu: the six emoji the user reacts with most and a button that opens
- * the full reaction picker. Choosing an emoji adds the reaction, or removes the user's own, and closes the menu.
+ * Telegram's quick reactions above the message menu (see getQuickReactions) and a button that opens the full reaction
+ * picker. Choosing an emoji adds the reaction, or removes the user's own, and closes the menu.
  */
 export function MessageQuickReactions({
     mxEvent,
@@ -87,9 +87,8 @@ export function MessageQuickReactions({
         onFinished();
     };
 
-    // The menu moves through its items with the up and down keys and closes on left and right. In the row, left and
-    // right move along it in its reading direction, down goes to the menu's first item and up stays, as the row is
-    // the top of the menu.
+    // In the row, left and right move along it in reading order instead of closing the menu, down moves to the menu's
+    // first item, and up does nothing, as the row is the menu's top.
     const onKeyDown = (ev: KeyboardEvent<HTMLDivElement>): void => {
         const row = ev.currentTarget;
         const action = getKeyBindingsManager().getAccessibilityAction(ev);

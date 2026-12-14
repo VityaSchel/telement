@@ -19,6 +19,7 @@ import SettingsStore from "../../../settings/SettingsStore";
 import { UIFeature } from "../../../settings/UIFeature";
 import { SDKContextClass } from "../../../contexts/SDKContextClass";
 import { DateSeparatorViewModel } from "./DateSeparatorViewModel";
+import { _t } from "../../../languageHandler";
 
 vi.mock("../../../Modal");
 vi.mock("../../../settings/SettingsStore");
@@ -59,13 +60,10 @@ describe("DateSeparatorViewModel", () => {
     const watchCallbacks = new Map<string, (...args: any[]) => void>();
     const mockTimestampToEvent = vi.fn();
 
-    const hasTestId = (node: React.ReactNode, testId: string): boolean => {
-        if (!React.isValidElement<{ children?: React.ReactNode }>(node)) return false;
-        const props = node.props as { "children"?: React.ReactNode; "data-testid"?: string };
-        if (props["data-testid"] === testId) return true;
-
-        const children = React.Children.toArray(props.children);
-        return children.some((child) => hasTestId(child, testId));
+    const textOf = (node: React.ReactNode): string => {
+        if (typeof node === "string" || typeof node === "number") return String(node);
+        if (!React.isValidElement<{ children?: React.ReactNode }>(node)) return "";
+        return React.Children.toArray(node.props.children).map(textOf).join("");
     };
 
     const createViewModel = (
@@ -231,26 +229,22 @@ describe("DateSeparatorViewModel", () => {
         expect(dispatcher.dispatch).not.toHaveBeenCalled();
     });
 
-    it("shows an error dialog for generic errors", async () => {
-        mockTimestampToEvent.mockRejectedValue(new Error("Boom"));
+    it.each([
+        [
+            "generic",
+            new Error("Boom"),
+            (): string => "An error occured while trying to find and jump to the given date.",
+        ],
+        ["connection", new ConnectionError("offline"), (): string => _t("room|error_jump_to_date_connection")],
+    ])("shows an error dialog for %s errors", async (_kind, error, message) => {
+        mockTimestampToEvent.mockRejectedValue(error);
         const vm = createViewModel();
 
         await vm.pickDate(nowDate.getTime() - HOUR_MS);
 
         expect(Modal.createDialog).toHaveBeenCalled();
         const [, params] = vi.mocked(Modal.createDialog).mock.calls.at(-1)!;
-        expect(hasTestId((params as any).description, "jump-to-date-error-content")).toBe(true);
-    });
-
-    it("shows an error dialog for connection errors", async () => {
-        mockTimestampToEvent.mockRejectedValue(new ConnectionError("offline"));
-        const vm = createViewModel();
-
-        await vm.pickDate(nowDate.getTime() - HOUR_MS);
-
-        expect(Modal.createDialog).toHaveBeenCalled();
-        const [, params] = vi.mocked(Modal.createDialog).mock.calls.at(-1)!;
-        expect(hasTestId((params as any).description, "jump-to-date-error-content")).toBe(true);
+        expect(textOf((params as any).description)).toContain(message());
     });
 
     describe("snapshot labels", () => {
@@ -350,30 +344,6 @@ describe("DateSeparatorViewModel", () => {
             await flushPromisesWithFakeTimers();
 
             expect(Modal.createDialog).not.toHaveBeenCalled();
-        });
-
-        it("shows error dialog when non-networking error occurs", async () => {
-            mockTimestampToEvent.mockRejectedValue(new Error("Fake error in test"));
-            const vm = createViewModel();
-
-            await vm.onLastWeekPicked();
-            await flushPromisesWithFakeTimers();
-
-            expect(Modal.createDialog).toHaveBeenCalled();
-            const [, params] = vi.mocked(Modal.createDialog).mock.calls.at(-1)!;
-            expect(hasTestId((params as any).description, "jump-to-date-error-content")).toBe(true);
-        });
-
-        it("shows error dialog when networking error occurs", async () => {
-            mockTimestampToEvent.mockRejectedValue(new ConnectionError("Fake connection error in test"));
-            const vm = createViewModel();
-
-            await vm.onLastWeekPicked();
-            await flushPromisesWithFakeTimers();
-
-            expect(Modal.createDialog).toHaveBeenCalled();
-            const [, params] = vi.mocked(Modal.createDialog).mock.calls.at(-1)!;
-            expect(hasTestId((params as any).description, "jump-to-date-error-content")).toBe(true);
         });
     });
 });

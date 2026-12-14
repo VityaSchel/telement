@@ -47,7 +47,7 @@ describe("RoomProfileSetting", () => {
                 avatar.compareDocumentPosition(screen.getByLabelText(field)) & Node.DOCUMENT_POSITION_FOLLOWING,
             ).toBeTruthy();
         }
-        // The profile's first and last children, which the settingsProfile mixin lays out
+        // The profile's first and last children, which .mx_RoomProfileSettings_profile lays out
         expect(avatar.matches(".mx_RoomProfileSettings_profile > :first-child")).toBe(true);
         expect(
             screen

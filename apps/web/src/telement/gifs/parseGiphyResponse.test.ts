@@ -45,7 +45,6 @@ describe("parseGiphyResponse", () => {
                 id: "abc",
                 title: "Happy Dance GIF by Foo",
                 altText: "A cat dancing",
-                username: "foo",
                 images: {
                     fixed_height: {
                         url: media("abc", "200.gif"),
@@ -142,7 +141,7 @@ describe("parseGiphyResponse", () => {
 
     it("asks GIPHY only for the fields it reads", () => {
         expect(GIPHY_FIELDS).toBe(
-            "id,title,alt_text,username,images.fixed_height,images.fixed_height_still,images.fixed_width," +
+            "id,title,alt_text,images.fixed_height,images.fixed_height_still,images.fixed_width," +
                 "images.fixed_width_still,images.original,images.original_still,images.downsized_medium,images.downsized",
         );
     });

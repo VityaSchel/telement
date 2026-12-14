@@ -26,12 +26,19 @@ const MessagePlayerViewWrapperImpl = ({
     next,
     close,
     openMessage,
-    ...rest
+    sender,
+    kind,
+    time,
+    hasPrevious,
+    hasNext,
 }: MessagePlayerViewProps): JSX.Element => {
     const [playing, setPlaying] = useState(initialPlaying);
     const [speed, setSpeedState] = useState(initialSpeed);
     const [progress, setProgress] = useState(initialProgress);
-    const snapshot = useMemo(() => ({ ...rest, playing, speed, progress }), [rest, playing, speed, progress]);
+    const snapshot = useMemo(
+        () => ({ sender, kind, time, hasPrevious, hasNext, playing, speed, progress }),
+        [sender, kind, time, hasPrevious, hasNext, playing, speed, progress],
+    );
     const actions = useMemo(
         () => ({
             togglePlay: (): void => {

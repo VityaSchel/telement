@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React, { type JSX } from "react";
-import { Avatar, DialogFooterButton, DialogFooterView, ValueRowList } from "@element-hq/web-shared-components";
+import { Avatar, DialogFooterButton, DialogFooterView, SettingsRowList } from "@element-hq/web-shared-components";
 import { EventType, type RoomMember, type RoomState, RoomStateEvent, type Room } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
 import { throttle, get, set } from "lodash";
@@ -231,7 +231,12 @@ export default class RolesRoomSettingsTab extends React.Component<IProps, RolesR
         plContent = objectClone(plContent);
 
         if (powerLevelKey.startsWith(EVENTS_LEVEL_PREFIX)) {
-            set(plContent, ["events", powerLevelKey.slice(EVENTS_LEVEL_PREFIX.length)], value);
+            const eventType = powerLevelKey.slice(EVENTS_LEVEL_PREFIX.length);
+            set(plContent, ["events", eventType], value);
+            // Telement: sticker packs follow the same rule under both of their names, for clients reading either
+            if (eventType === ImagePackEventType.Stable) {
+                set(plContent, ["events", ImagePackEventType.Unstable], value);
+            }
         } else {
             set(plContent, powerLevelKey.split("."), value);
         }
@@ -246,32 +251,6 @@ export default class RolesRoomSettingsTab extends React.Component<IProps, RolesR
                 description: _t("room_settings|permissions|error_changing_pl_reqs_description"),
             });
 
-            // Rethrow so that the PowerSelector can roll back
-            throw e;
-        }
-    };
-
-    /**
-     * Telement: sets who may change the room's sticker packs under both of their names in one change, so that clients
-     * reading either name follow the same rule.
-     */
-    private onStickerPackLevelChanged = async (value: number): Promise<void> => {
-        const plEvent = this.props.room.currentState.getStateEvents(EventType.RoomPowerLevels, "");
-        const plContent = objectClone(plEvent?.getContent<RoomPowerLevelsEventContent>() ?? {});
-        plContent.events = {
-            ...plContent.events,
-            [ImagePackEventType.Stable]: value,
-            [ImagePackEventType.Unstable]: value,
-        };
-
-        try {
-            await this.context.sendStateEvent(this.props.room.roomId, EventType.RoomPowerLevels, plContent);
-        } catch (e) {
-            logger.error(e);
-            Modal.createDialog(ErrorDialog, {
-                title: _t("room_settings|permissions|error_changing_pl_reqs_title"),
-                description: _t("room_settings|permissions|error_changing_pl_reqs_description"),
-            });
             // Rethrow so that the row puts the previous level back
             throw e;
         }
@@ -509,11 +488,7 @@ export default class RolesRoomSettingsTab extends React.Component<IProps, RolesR
                         usersDefault={defaultUserLevel}
                         maxValue={currentUserLevel}
                         disabled={!canChangeLevels || currentUserLevel < eventsLevels[eventType]}
-                        onChange={(level) =>
-                            eventType === ImagePackEventType.Stable
-                                ? this.onStickerPackLevelChanged(level)
-                                : this.onPowerLevelsChanged(level, EVENTS_LEVEL_PREFIX + eventType)
-                        }
+                        onChange={(level) => this.onPowerLevelsChanged(level, EVENTS_LEVEL_PREFIX + eventType)}
                     />
                 );
             })
@@ -536,10 +511,10 @@ export default class RolesRoomSettingsTab extends React.Component<IProps, RolesR
                             }
                         >
                             {/* Telement: one under another without gaps, as Telegram lists its rows */}
-                            <ValueRowList>
+                            <SettingsRowList>
                                 {powerSelectors}
                                 {eventPowerSelectors}
-                            </ValueRowList>
+                            </SettingsRowList>
                         </SettingsFieldset>
                     )}
                 </SettingsSection>

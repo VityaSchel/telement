@@ -15,9 +15,8 @@ Please see LICENSE files in the repository root for full details.
 }
 
 /*
- * A frosted pill on a colored wallpaper (tokens.css), as the date pills and informational rows are drawn on it: a line
- * of text 4px from its top and bottom, so 24px tall as a date pill is for 13px text, rounded by half that height, which
- * a pill that wraps keeps, and the primary text color.
+ * A frosted pill on a colored wallpaper (tokens.css): a line of text 4px from its top and bottom, rounded by half a
+ * one-line pill's height, which a wrapped pill keeps.
  */
 @define-mixin wallpaperPill {
     inline-size: fit-content;
@@ -55,14 +54,14 @@ Please see LICENSE files in the repository root for full details.
             padding-block: var(--cpd-space-1x);
         }
 
-        /* A collapsed summary is a pill, as an informational row is, 4px from the pills around it (the timeline's rows
-           are flex items, whose margins add up): in its text's size,
-           so that its line and the avatars beside it are as tall as a row's, its 14px avatars as far from its start as
-           from its top and bottom, its text in the primary color, and "Expand" in it at the same weight as the date */
+        /* A collapsed summary is a pill like an informational row, 4px from the pills around it (flex items' margins
+           add up) */
         .mx_GenericEventListSummary[data-layout="bubble"][data-expanded="false"] {
             margin-block: var(--cpd-space-0-5x);
         }
 
+        /* In the text's size, so the line and its 14px avatars are as tall as a row's, the avatars as far from the
+           start as from the top and bottom, and "Expand" as heavy as the date */
         .mx_GenericEventListSummary[data-layout="bubble"][data-expanded="false"] > .mx_EventTile_line {
             @mixin wallpaperPill;
             padding-inline: calc((var(--cpd-space-6x) - 14px) / 2) var(--cpd-space-2x);
@@ -93,7 +92,7 @@ Please see LICENSE files in the repository root for full details.
         /* The typing notice: the avatars stay in the avatar column, and the label is a pill at the start of the bubble
            column, as another person's message would be */
         .mx_WhoIsTypingTile_avatars {
-            --WhoIsTypingTile_bubble-label-inset: calc(49px - 9px);
+            --WhoIsTypingTile_bubble-label-inset: var(--WhoIsTypingTile_bubble-start);
         }
 
         .mx_WhoIsTypingTile_label {

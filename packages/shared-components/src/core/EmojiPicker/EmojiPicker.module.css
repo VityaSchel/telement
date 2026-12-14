@@ -41,13 +41,13 @@
 }
 
 /*
- * The anchors share the picker's width, so they stay on one line. They sit as far from the top as from the sides, so
- * the picker's corners are concentric with them; the selected one's indicator takes the space below.
+ * Tabs share the width on one line, inset as far from the top as from the sides (see .picker); the selected tab's line
+ * takes the space below.
  */
 .header {
     display: flex;
     padding: var(--cpd-space-2x) var(--cpd-space-2x) var(--cpd-space-1x);
-    /* The divider, which the menus the picker opens in move a step further in dark themes (_common.pcss) */
+    /* Menus lighten this divider in dark themes (_common.pcss) */
     border-bottom: 1px solid var(--cpd-color-separator-primary);
 }
 
@@ -69,12 +69,6 @@
     color: var(--cpd-color-text-primary);
     display: inline-block;
 
-    /*
-     * These have 'text' in them because they're emoji, but it doesn't make sense for the user
-     * to be able to select it
-     */
-    user-select: none;
-
     &:not(:disabled) {
         cursor: pointer;
     }
@@ -94,11 +88,7 @@
     }
 }
 
-/*
- * Frequently Used is Compound's outline history icon rather than an emoji, so it takes the icon colors of an icon
- * button: secondary, primary when hovered, and the disabled color while there are no recent emoji yet. Its circle is
- * drawn about as big as the emoji beside it.
- */
+/* Frequently Used is an icon, not an emoji: an icon button's colors, in a circle sized like the emoji beside it */
 .anchorWithIcon {
     color: var(--cpd-color-icon-secondary);
 

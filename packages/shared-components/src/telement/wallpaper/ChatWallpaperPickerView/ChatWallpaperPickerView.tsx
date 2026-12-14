@@ -62,12 +62,7 @@ function presetName(preset: ChatWallpaperPresetId): string {
     }
 }
 
-/**
- * The chat wallpapers to choose from, as a row of tiles that wraps: each a small preview of the wallpaper in the current
- * theme's colors, with its name under it, and None as the page's color with a crossed-out circle. The chosen tile has
- * an accent ring and a check. The tiles are radio buttons of one group: Tab reaches the chosen one and the arrow keys
- * choose another.
- */
+/** The chat wallpapers to choose from: one radio group of tiles, each previewing its wallpaper in the current theme. */
 export function ChatWallpaperPickerView({ vm, className }: Readonly<ChatWallpaperPickerViewProps>): JSX.Element {
     const { selected, patternUrl } = useViewModel(vm);
     const name = useId();

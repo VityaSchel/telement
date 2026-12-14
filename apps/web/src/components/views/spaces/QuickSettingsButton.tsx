@@ -15,10 +15,7 @@ import { _t } from "../../../languageHandler";
 import defaultDispatcher from "../../../dispatcher/dispatcher";
 import { Action } from "../../../dispatcher/actions";
 
-/**
- * Settings button at the bottom of the space panel. Telement opens the settings dialog directly instead of
- * Element's quick settings menu, which only offered a theme switcher besides "All settings".
- */
+/** Settings button at the bottom of the space panel. Opens Settings directly; Element's quick settings menu is gone. */
 const QuickSettingsButton: React.FC<{
     isPanelCollapsed: boolean;
 }> = ({ isPanelCollapsed = false }) => {

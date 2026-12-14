@@ -22,18 +22,9 @@ import {
     RadioControl,
     RadioInput,
     SettingsToggleInput,
+    Text,
     ToggleControl,
 } from "@vector-im/compound-web";
-import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
-import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
-import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
-import compoundLightSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-semantic.css?raw";
-import compoundLightHcTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-hc-base.css?raw";
-import compoundLightHcSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-hc-semantic.css?raw";
-import compoundDarkTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-base.css?raw";
-import compoundDarkSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-semantic.css?raw";
-import compoundDarkHcTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-base.css?raw";
-import compoundDarkHcSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-semantic.css?raw";
 import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 import EditIcon from "@vector-im/compound-design-tokens/assets/web/icons/edit";
 // The package doesn't export its stylesheets on their own
@@ -90,14 +81,13 @@ import securityTabStyles from "../../res/css/views/settings/tabs/user/_SecurityU
 import sidebarTabStyles from "../../res/css/views/settings/tabs/user/_SidebarUserSettingsTab.pcss?raw";
 import headingStyles from "../../res/css/views/typography/_Heading.pcss?raw";
 import compoundOverrides from "../../res/css/telement/_CompoundOverrides.pcss?raw";
-import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
-import lightHcTheme from "../../res/themes/light-high-contrast/css/_light-high-contrast.pcss?raw";
-import darkTheme from "../../res/themes/dark/css/_dark.pcss?raw";
 import imageSizeNormal from "../../res/img/element-icons/settings/img-size-normal.svg?raw";
 import imageSizeLarge from "../../res/img/element-icons/settings/img-size-large.svg?raw";
-import { cornerRadii, toBrowserCss } from "../test/telement/browserCss";
-import { composite, contrastOver, hoveredFill, mouseButton, tokenColor } from "../test/telement/computedStyle";
+import { cornerRadii, moduleCss, toBrowserCss } from "../test/telement/browserCss";
+import { compositeColor, contrastOver, hoveredFill, mouseButton, tokenColor } from "../test/telement/computedStyle";
 import { loadInter } from "../test/telement/fonts";
+import { box, get, renderSettingsPanel } from "../test/telement/settingsDialog";
+import { COMPOUND_TOKENS, THEMES } from "../test/telement/themes";
 
 /** In the order _components.pcss imports them, after _common.pcss, as in the app's bundle. */
 const APP_STYLES = [
@@ -147,21 +137,8 @@ const APP_STYLES = [
     compoundOverrides,
 ];
 
-/** Each theme's class with the theme stylesheets it is built from, in the order its entry point imports them. */
-const THEMES: [string, string[]][] = [
-    ["cpd-theme-light", [lightTheme]],
-    ["cpd-theme-dark", [lightTheme, darkTheme]],
-    ["cpd-theme-light-hc", [lightTheme, lightHcTheme]],
-    ["cpd-theme-dark-hc", [lightTheme, darkTheme]],
-];
-
 const isDark = (theme: string): boolean => theme.startsWith("cpd-theme-dark");
 const isHighContrast = (theme: string): boolean => theme.endsWith("-hc");
-
-/** A CSS module's stylesheet with its local class names prefixed by the module's name, as the library build does. */
-function moduleCss(source: string, name: string): string {
-    return source.replace(/\.(-?[_a-zA-Z][\w-]*)/g, `.${name}_$1`);
-}
 
 let stylesheet: HTMLStyleElement;
 let removeInter: () => void;
@@ -177,9 +154,7 @@ beforeAll(async () => {
     stylesheet.textContent = `
         @layer compound-tokens, compound-web, shared-components, app-web;
         @layer compound-tokens {
-            ${compoundBase} ${compoundSemantic}
-            ${compoundLightTheme} ${compoundLightSemantic} ${compoundDarkTheme} ${compoundDarkSemantic}
-            ${compoundLightHcTheme} ${compoundLightHcSemantic} ${compoundDarkHcTheme} ${compoundDarkHcSemantic}
+            ${COMPOUND_TOKENS}
         }
         @layer compound-web { ${compoundStyles} }
         @layer shared-components {
@@ -210,56 +185,15 @@ afterEach(() => {
  * @returns The theme's container, where its colors resolve.
  */
 function renderTab(theme: string, sections: string, dir: "ltr" | "rtl" = "ltr"): HTMLElement {
-    return renderPanel(
+    return renderSettingsPanel(
         theme,
         `<div class="mx_SettingsTab"><div class="mx_SettingsTab_sections">${sections}</div></div>`,
-        dir,
+        { dir },
     );
 }
 
-/**
- * Renders `tab`, a tab's own markup, in the user settings dialog's tab panel, as BaseDialog and TabbedView lay it out,
- * in a container of the theme.
- * @returns The theme's container, where its colors resolve.
- */
-function renderPanel(theme: string, tab: string, dir: "ltr" | "rtl" = "ltr"): HTMLElement {
-    document.body.innerHTML = `
-        <div class="${theme}" dir="${dir}" style="--emoji-font-family: ''; font-family: Inter">
-            <div class="mx_Dialog" style="width: 932px; height: 680px; box-sizing: border-box">
-                <div class="mx_UserSettingsDialog" role="dialog">
-                    <div class="mx_SettingsDialog_content">
-                        <div class="mx_TabbedView mx_TabbedView_tabsOnLeft">
-                            <ul class="mx_TabbedView_tabLabels" role="tablist">
-                                <li class="mx_AccessibleButton mx_TabbedView_tabLabel mx_TabbedView_tabLabel_active" role="tab">
-                                    <span class="mx_TabbedView_tabLabel_text">Account</span>
-                                </li>
-                            </ul>
-                            <div class="mx_TabbedView_tabPanel" role="tabpanel">
-                                <div class="mx_AutoHideScrollbar mx_TabbedView_tabPanelContent">
-                                    ${tab}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    `;
-    return document.querySelector<HTMLElement>(`.${theme}`)!;
-}
-
-function get(selector: string): HTMLElement {
-    const element = document.querySelector<HTMLElement>(selector);
-    if (!element) throw new Error(`nothing matches ${selector}`);
-    return element;
-}
-
-function box(selector: string): DOMRect {
-    return get(selector).getBoundingClientRect();
-}
-
 /** Where the first line of text in an element starts and ends, as drawn. */
-function textBox(selector: string): DOMRect {
+function firstLineBox(selector: string): DOMRect {
     const range = document.createRange();
     range.selectNodeContents(get(selector));
     return range.getClientRects()[0];
@@ -321,6 +255,21 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
             "12px",
             "16px",
         ]);
+    }
+
+    /** A button at a row's end: its label 16px from the card's end, its 36px pill 8px from it, on the row's middle. */
+    function expectRowEndButton(
+        button: string,
+        row: string,
+        card: DOMRect,
+        colorToken: string,
+        container: HTMLElement,
+    ): void {
+        const pill = box(button);
+        expect(card.right - firstLineBox(button).right).toBeCloseTo(16, 0);
+        expect([pill.height, card.right - pill.right]).toEqual([36, 8]);
+        expect((pill.top + pill.bottom) / 2).toBe((box(row).top + box(row).bottom) / 2);
+        expect(getComputedStyle(get(button)).color).toBe(tokenColor(colorToken, container));
     }
 
     it("puts the tab on a gray pane from the tabs' top, its first corner rounded like the cards, 16px around them", () => {
@@ -407,7 +356,7 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
         for (const id of ["#keyboard-label", "#keyboard-help"]) {
             const style = getComputedStyle(get(id));
             expect([style.fontSize, style.fontWeight, style.color]).toEqual(["13px", "400", secondary]);
-            expect(textBox(id).left - card.left).toBe(16);
+            expect(firstLineBox(id).left - card.left).toBe(16);
         }
         expectCard("#keyboard-card", container);
         expect(card.top - box("#keyboard-label").bottom).toBe(8);
@@ -568,7 +517,7 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
         const card = box("#access-card");
 
         expectCard("#access-card", container);
-        expect(textBox("#access-label").left - card.left).toBe(16);
+        expect(firstLineBox("#access-label").left - card.left).toBe(16);
         expect(card.top - box("#access-label").bottom).toBe(8);
         expect(box("#access-help").top - card.bottom).toBe(8);
         expect(getComputedStyle(get("#access-help")).fontSize).toBe("13px");
@@ -581,11 +530,11 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
         ]);
         // The nested label, row and help stay on the outer card's content edge
         const edge = contentBox("#find-card").left;
-        expect([textBox("#server-label").left, box("#server-row").left, textBox("#server-help").left]).toEqual([
-            edge,
-            edge,
-            edge,
-        ]);
+        expect([
+            firstLineBox("#server-label").left,
+            box("#server-row").left,
+            firstLineBox("#server-help").left,
+        ]).toEqual([edge, edge, edge]);
     });
 
     it("draws a new-style section's content on a card, as Encryption's panels", () => {
@@ -600,7 +549,7 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
 
         expectCard("#storage-card", container);
         expect(box("#storage-help").top - box("#storage-card").bottom).toBe(8);
-        expect(textBox("#storage-help").left - box("#storage-card").left).toBe(16);
+        expect(firstLineBox("#storage-help").left - box("#storage-card").left).toBe(16);
     });
 
     it("labels the integration manager with its heading and name, its toggle on a card and its texts as help", () => {
@@ -632,7 +581,7 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
             expect([style.fontSize, style.fontWeight, style.color]).toEqual(["13px", "400", secondary]);
         }
         expectCard(".mx_SetIntegrationManager_toggle", container);
-        expect(textBox("#manager-title").left - card.left).toBe(16);
+        expect(firstLineBox("#manager-title").left - card.left).toBe(16);
         expect(card.top - box("#manager-label").bottom).toBe(8);
         expect(box("#manager-help").top - card.bottom).toBe(8);
         expect(box("#manager-explainer").top - box("#manager-help").bottom).toBe(8);
@@ -838,8 +787,8 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
                 "400",
                 tokenColor("--cpd-color-text-secondary", container),
             ]);
-            expect(textBox("#name").left - box("#avatar").right).toBe(16);
-            expect(textBox("#username-text").left).toBe(textBox("#name").left);
+            expect(firstLineBox("#name").left - box("#avatar").right).toBe(16);
+            expect(firstLineBox("#username-text").left).toBe(firstLineBox("#name").left);
             expect(box("#username").top - box("#name").bottom).toBe(2);
             expect(Math.abs((box("#name").top + box("#username").bottom) / 2 - middle(box("#avatar")))).toBeLessThan(
                 0.5,
@@ -862,7 +811,7 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
 
             expect(box("#username").height).toBeCloseTo(line, 1);
             expect(middle(box("#copy"))).toBeCloseTo(middle(box("#username")), 1);
-            expect(box("#copy").left - textBox("#username-text").right).toBe(4);
+            expect(box("#copy").left - firstLineBox("#username-text").right).toBe(4);
         });
 
         it("turns the name into a 36px field, its label on its border, centered with the username on the photo", () => {
@@ -874,7 +823,7 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
             expect(input.left - box("#avatar").right).toBe(16);
             expect(middle(label)).toBeCloseTo(input.top + 0.5, 0);
             expect(box("#username").top - input.bottom).toBe(4);
-            expect(textBox("#username-text").left).toBe(input.left);
+            expect(firstLineBox("#username-text").left).toBe(input.left);
             expect(Math.abs((input.top + box("#username").bottom) / 2 - middle(box("#avatar")))).toBeLessThan(0.5);
             // The label floating on the field's border stays well inside the card
             expect(label.top - box("#account-content").top).toBeGreaterThanOrEqual(8);
@@ -899,7 +848,7 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
             const cardBox = box("#account-content");
 
             expect(cardBox.right - box("#avatar").right).toBe(16);
-            expect(box("#avatar").left - textBox("#name").right).toBe(16);
+            expect(box("#avatar").left - firstLineBox("#name").right).toBe(16);
             expect(box("#edit").left - cardBox.left).toBe(16);
         });
 
@@ -947,16 +896,8 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
                 <div class="mx_BetaCard" id="beta"><div class="mx_BetaCard_columns" id="beta-content">Video rooms</div></div>`,
             ),
         );
-        const beta = getComputedStyle(get("#beta"));
 
-        expect(beta.backgroundColor).toBe(cardColor(container));
-        expect(cornerRadii(get("#beta"))).toEqual({ x: 12, y: 12 });
-        expect([beta.paddingTop, beta.paddingRight, beta.paddingBottom, beta.paddingLeft]).toEqual([
-            "12px",
-            "16px",
-            "12px",
-            "16px",
-        ]);
+        expectCard("#beta", container);
         // Its content on the content edge of the card above it, which starts where it does
         const labsText = get("#labs-text");
         expect(get("#beta").getBoundingClientRect().left).toBe(labsText.getBoundingClientRect().left);
@@ -1061,8 +1002,7 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
 
         /** The lowest contrast of the row's secondary text, the value and the Matrix ID, on its fill over the card. */
         function textContrast(fill: string): number {
-            const [red, green, blue] = composite(fill, getComputedStyle(get("#users-card")).backgroundColor);
-            const ground = `rgb(${red}, ${green}, ${blue})`;
+            const ground = compositeColor(getComputedStyle(get("#users-card")).backgroundColor, fill);
             return Math.min(
                 ...["#role", "#user-id"].map((id) => contrastOver(getComputedStyle(get(id)).color, ground)),
             );
@@ -1135,7 +1075,6 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
                         `<div class="mx_SettingsDropdown">
                             <label class="mx_SettingsDropdown_label">Start</label>
                             <div class="mx_Dropdown">
-                                <span class="mx_Dropdown_label" aria-hidden="true">Start</span>
                                 <div class="mx_AccessibleButton mx_Dropdown_input mx_no_textinput" role="button" id="startup-input">
                                     <div class="mx_Dropdown_option">No</div>
                                 </div>
@@ -1396,7 +1335,7 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
                 ${buttons}
             </form>
         `;
-        /** The group's card around what its list (ValueRowList) holds. */
+        /** The group's card around what its list (SettingsRowList) holds. */
         function renderList(rows: string): DOMRect {
             renderTab(
                 theme,
@@ -1425,19 +1364,13 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
             expect(box("#second").top).toBe(box("#first").bottom);
             expect(box("#add").top).toBe(box("#second").bottom);
             expect(card.bottom - box("#add").bottom).toBe(4);
-            expect(textBox("#first-text").left - card.left).toBe(16);
-            expect(textBox("#add .SettingsRow_label").left - card.left).toBe(16);
-            expect(card.right - textBox("#first-Remove").right).toBeCloseTo(16, 0);
+            expect(firstLineBox("#first-text").left - card.left).toBe(16);
+            expect(firstLineBox("#add .SettingsRow_label").left - card.left).toBe(16);
             // The button is the 36px text button of the dialogs' footers, in the menus' red, its pill as far from the
             // card's side as from its top
-            expect(box("#first-Remove").height).toBe(36);
-            expect(card.right - box("#first-Remove").right).toBe(8);
+            expectRowEndButton("#first-Remove", "#first", card, "--cpd-color-text-critical-primary", get("#card"));
             expect(box("#first-Remove").top - card.top).toBe(8);
-            const style = getComputedStyle(get("#first-Remove"));
-            expect(style.color).toBe(tokenColor("--cpd-color-text-critical-primary", get("#card")));
-            expect(style.backgroundColor).toBe("rgba(0, 0, 0, 0)");
-            // Centered on its row
-            expect((box("#first-Remove").top + box("#first-Remove").bottom) / 2).toBe(box("#first").top + 22);
+            expect(getComputedStyle(get("#first-Remove")).backgroundColor).toBe("rgba(0, 0, 0, 0)");
         });
 
         it("break a long address rather than running under its button", () => {
@@ -1508,19 +1441,13 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
                 ),
             );
             const card = box("#language-card");
-            const remove = box("#en-remove");
 
             expect([box("#languages").left, box("#languages").right]).toEqual([card.left + 16, card.right - 16]);
             expect([box("#en").height, box("#de").height]).toEqual([44, 44]);
             expect(box("#de").top).toBe(box("#en").bottom);
-            expect(textBox("#en-label").left - card.left).toBe(16);
+            expect(firstLineBox("#en-label").left - card.left).toBe(16);
             expect(getComputedStyle(get("#en-label")).fontSize).toBe("15px");
-            expect(card.right - textBox("#en-remove").right).toBeCloseTo(16, 0);
-            expect([remove.height, card.right - remove.right]).toEqual([36, 8]);
-            expect((remove.top + remove.bottom) / 2).toBe((box("#en").top + box("#en").bottom) / 2);
-            expect(getComputedStyle(get("#en-remove")).color).toBe(
-                tokenColor("--cpd-color-text-critical-primary", container),
-            );
+            expectRowEndButton("#en-remove", "#en", card, "--cpd-color-text-critical-primary", container);
         });
     });
 
@@ -1560,19 +1487,13 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
                 ),
             );
             const card = box("#personal-card");
-            const remove = box("#spam-Remove");
 
             expect(getComputedStyle(get("#rules")).listStyleType).toBe("none");
             expect([box("#rules").left, box("#rules").right]).toEqual([card.left + 16, card.right - 16]);
             expect([box("#spam").height, box("#evil").height]).toEqual([44, 44]);
             expect(box("#evil").top).toBe(box("#spam").bottom);
-            expect(textBox("#spam-name").left - card.left).toBe(16);
-            expect(card.right - textBox("#spam-Remove").right).toBeCloseTo(16, 0);
-            expect([remove.height, card.right - remove.right]).toEqual([36, 8]);
-            expect((remove.top + remove.bottom) / 2).toBe((box("#spam").top + box("#spam").bottom) / 2);
-            expect(getComputedStyle(get("#spam-Remove")).color).toBe(
-                tokenColor("--cpd-color-text-critical-primary", container),
-            );
+            expect(firstLineBox("#spam-name").left - card.left).toBe(16);
+            expectRowEndButton("#spam-Remove", "#spam", card, "--cpd-color-text-critical-primary", container);
         });
 
         it("ends a list's row with View rules in the accent, then Unsubscribe in red on the card's edge", () => {
@@ -1596,11 +1517,14 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
             const card = box("#lists-card");
 
             expect(box("#shared").height).toBe(44);
-            expect(card.right - textBox("#shared-Unsubscribe").right).toBeCloseTo(16, 0);
+            expect(card.right - firstLineBox("#shared-Unsubscribe").right).toBeCloseTo(16, 0);
             expect(card.right - box("#shared-Unsubscribe").right).toBe(8);
             // The labels are as far apart as a dialog footer's, the pills 8px apart
             expect(box("#shared-Unsubscribe").left - box("#shared-View-rules").right).toBe(8);
-            expect(textBox("#shared-Unsubscribe").left - textBox("#shared-View-rules").right).toBeCloseTo(24, 0);
+            expect(firstLineBox("#shared-Unsubscribe").left - firstLineBox("#shared-View-rules").right).toBeCloseTo(
+                24,
+                0,
+            );
             expect(getComputedStyle(get("#shared-View-rules")).color).toBe(
                 tokenColor("--cpd-color-text-action-accent", container),
             );
@@ -1637,21 +1561,16 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
                 ),
             );
             const card = box("#ignored-card");
-            const unignore = box("#bob-unignore");
 
             expect([box("#bob").height, box("#carol").height]).toEqual([44, 44]);
             expect(box("#bob").top - card.top).toBe(4);
             expect(box("#carol").top).toBe(box("#bob").bottom);
             expect(card.bottom - box("#carol").bottom).toBe(4);
-            expect(textBox("#bob-id").left - card.left).toBe(16);
+            expect(firstLineBox("#bob-id").left - card.left).toBe(16);
             const id = getComputedStyle(get("#bob-id"));
             expect([id.fontSize, id.color]).toEqual(["15px", tokenColor("--cpd-color-text-primary", container)]);
             expect(id.fontFeatureSettings).toContain('"calt" 0');
-            expect(card.right - textBox("#bob-unignore").right).toBeCloseTo(16, 0);
-            expect([unignore.height, card.right - unignore.right, unignore.top - card.top]).toEqual([36, 8, 8]);
-            expect(getComputedStyle(get("#bob-unignore")).color).toBe(
-                tokenColor("--cpd-color-text-action-accent", container),
-            );
+            expectRowEndButton("#bob-unignore", "#bob", card, "--cpd-color-text-action-accent", container);
         });
     });
 
@@ -1746,18 +1665,11 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
             expect(avatar.top - box("#bob").top).toBe(box("#bob").bottom - avatar.bottom);
         });
 
+        // oxlint-disable-next-line vitest/expect-expect -- expectRowEndButton makes the assertions
         it("end each row with Unban in red, its label on the card's edge and its pill 8px from the card's side", () => {
             const container = renderBanned(bannedUser("bob", "Bob", "@bob:example.org"));
-            const card = box("#card");
-            const unban = box("#bob-unban");
 
-            expect(card.right - textBox("#bob-unban").right).toBeCloseTo(16, 0);
-            expect(unban.height).toBe(36);
-            expect(card.right - unban.right).toBe(8);
-            expect((unban.top + unban.bottom) / 2).toBe((box("#bob").top + box("#bob").bottom) / 2);
-            expect(getComputedStyle(get("#bob-unban")).color).toBe(
-                tokenColor("--cpd-color-text-critical-primary", container),
-            );
+            expectRowEndButton("#bob-unban", "#bob", box("#card"), "--cpd-color-text-critical-primary", container);
         });
     });
 
@@ -1937,7 +1849,7 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
                 expect(cornerRadii(get(card))).toEqual({ x: 8, y: 8 });
                 expect([radio.left - cardBox.left, radio.top - cardBox.top]).toEqual([12, 12]);
                 expect([radio.width, radio.height]).toEqual([20, 20]);
-                expect(textBox(label).left - radio.right).toBe(12);
+                expect(firstLineBox(label).left - radio.right).toBe(12);
                 expect(getComputedStyle(get(label)).fontSize).toBe("15px");
                 expect(getComputedStyle(get(label)).fontWeight).toBe("500");
                 // The 1px separator ends the header
@@ -2124,7 +2036,13 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
                     "Link new device",
                     `<div class="mx_LoginWithQRSection">
                         <div class="mx_AccessibleButton mx_AccessibleButton_hasKind mx_AccessibleButton_kind_primary">Show QR code</div>
-                        <p class="_typography_6v6n8_153 _font-body-sm-regular_6v6n8_31" id="unsupported">Not supported by your account provider</p>
+                        ${renderToStaticMarkup(
+                            createElement(
+                                Text,
+                                { size: "sm", id: "unsupported" },
+                                "Not supported by your account provider",
+                            ),
+                        )}
                     </div>`,
                     "Use a QR code to sign in to another device and set up secure messaging.",
                 ),
@@ -2196,14 +2114,14 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
 
                 for (const value of ["default", "all"]) {
                     const ring = box(`#${value} input + div`);
-                    const label = textBox(`#${value} .mx_StyledRadioButton_content`);
-                    const description = textBox(`#${value}-description`);
+                    const label = firstLineBox(`#${value} .mx_StyledRadioButton_content`);
+                    const description = firstLineBox(`#${value}-description`);
                     expect(inset(ring)).toBe(0);
                     expect(inset(label) - inset(ring) - ring.width).toBe(12);
                     expect(inset(description)).toBe(inset(label));
                     // On the label's line as the Security tab's join rules put their radios
                     const joinRing = box("#join input + div");
-                    const joinLabel = textBox("#join .mx_StyledRadioButton_content");
+                    const joinLabel = firstLineBox("#join .mx_StyledRadioButton_content");
                     expect(ring.top - label.top).toBe(joinRing.top - joinLabel.top);
                 }
             },

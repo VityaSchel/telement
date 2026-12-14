@@ -17,6 +17,7 @@ import defaultDispatcher from "../../../dispatcher/dispatcher";
 import { type ViewRoomPayload } from "../../../dispatcher/payloads/ViewRoomPayload";
 import { setPlaybackSpeed } from "../../../telement/media/playbackSpeed";
 import { type MessagePlayer, MessagePlayerEvent } from "../../../telement/player/MessagePlayer";
+import { getSenderName } from "../../../utils/event/getSenderName";
 
 export interface MessagePlayerViewModelProps {
     /** The player whose track the pane shows. */
@@ -29,7 +30,7 @@ function snapshotOf(player: MessagePlayer): MessagePlayerViewSnapshot {
     const duration = track?.durationSeconds ?? 0;
     const position = track?.positionSeconds ?? 0;
     return {
-        sender: track ? (track.event.sender?.name ?? track.event.getSender() ?? "") : "",
+        sender: track ? getSenderName(track.event) : "",
         kind: track?.kind ?? "voice",
         playing: track?.playing ?? false,
         progress: duration > 0 ? Math.min(1, position / duration) : 0,

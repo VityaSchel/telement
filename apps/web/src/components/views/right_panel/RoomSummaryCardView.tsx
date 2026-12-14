@@ -150,8 +150,7 @@ const RoomSummaryCardView: React.FC<IProps> = ({ room, permalinkCreator }) => {
                     </Badge>
                 )}
 
-                {/* Telement: until it is known which of the three it is, the badge keeps its place, unseen, rather than
-                    showing one that then turns into another */}
+                {/* Telement: hidden in place until the state is known, so no badge turns into another */}
                 {vm.isRoomEncrypted !== false && vm.e2eStatus !== E2EStatus.Warning && (
                     <Badge
                         kind="green"
@@ -212,8 +211,7 @@ const RoomSummaryCardView: React.FC<IProps> = ({ room, permalinkCreator }) => {
 
                 {(vm.showPeople || !vm.isVideoRoom) && <Separator />}
 
-                {/* Telement: the people and the threads are panes of their own, opened from the room header, whose people
-                    button is missing only in a DM */}
+                {/* Telement: People and Threads open from the room header, which lacks People only in a DM */}
                 {vm.showPeople && (
                     <RovingMenuItem
                         Icon={UserProfileIcon}

@@ -15,6 +15,7 @@ import { useI18n } from "../../core/i18n/i18nContext";
 import { ComposeMenuView, OptionMenuView, SpaceMenuView } from "./menu";
 import { RoomListSyncStatusView, type RoomListSyncStatus } from "../../telement/room-list/RoomListSyncStatusView";
 import styles from "./RoomListHeaderView.module.css";
+import { controlIconButtonProps } from "../../telement/core/controlIconButtonProps";
 
 /**
  * The available sorting options for the room list.
@@ -138,8 +139,6 @@ export function RoomListHeaderView({ vm }: Readonly<RoomListHeaderViewProps>): J
         >
             <Flex className={styles.container} justify="space-between" align="center" gap="var(--cpd-space-3x)">
                 <Flex className={styles.title} align="center" gap="var(--cpd-space-1x)">
-                    {/* While the list may be out of date, its status takes the title's place, as in Telegram; the
-                        title stays the heading for assistive technologies */}
                     {syncStatus && <RoomListSyncStatusView status={syncStatus} />}
                     <H1 size="sm" title={title} className={syncStatus ? styles.visuallyHidden : undefined}>
                         {title}
@@ -151,9 +150,7 @@ export function RoomListHeaderView({ vm }: Readonly<RoomListHeaderViewProps>): J
                     {canCreate &&
                         (canOnlyStartChat ? (
                             <IconButton
-                                // A 36px control with a 24px icon, like the room header's
-                                size="var(--tl-control-size)"
-                                style={{ padding: "var(--cpd-space-1-5x)" }}
+                                {...controlIconButtonProps}
                                 onClick={(e) => vm.createChatRoom(e.nativeEvent)}
                                 tooltip={_t("action|start_chat")}
                             >

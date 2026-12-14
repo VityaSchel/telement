@@ -80,33 +80,29 @@ function renderClickableItemElement(
     );
 }
 
-// ─── Variant definitions ─────────────────────────────────────────────────────
+// ─── Test suite ──────────────────────────────────────────────────────────────
 
-interface ListTestVariant {
-    name: string;
-    /** Build the JSX element for the given items and props. */
-    createComponent: (
+const virtuosoWrapper = ({ children }: PropsWithChildren): React.JSX.Element => (
+    <VirtuosoMockContext.Provider value={{ viewportHeight: 400, itemHeight: 56 }}>
+        {children}
+    </VirtuosoMockContext.Provider>
+);
+
+describe("FlatVirtualizedList", () => {
+    const mockGetItemComponent = vi.fn();
+    const mockIsItemFocusable = vi.fn();
+
+    const defaultItems: TestItemWithSeparator[] = [
+        { id: "1", name: "Item 1" },
+        SEPARATOR_ITEM,
+        { id: "2", name: "Item 2" },
+        { id: "3", name: "Item 3" },
+    ];
+
+    const getListComponent = (
         items: TestItemWithSeparator[],
-        mockGetItemComponent: any,
-        mockIsItemFocusable: any,
-        extraProps?: Record<string, unknown>,
-    ) => React.JSX.Element;
-    /** Wire up the default `getItemComponent` mock (simple items, no onFocus). */
-    setupDefaultMock: (mockGetItemComponent: any, getItems: () => TestItemWithSeparator[]) => void;
-    /** Wire up the `getItemComponent` mock for the click-after-scroll test. */
-    setupClickTestMock: (mockGetItemComponent: any, mockOnClick: any, getItems: () => TestItemWithSeparator[]) => void;
-    /** Number of ArrowDown key presses after initial focus to reach the first regular item. */
-    stepsToFirstItem: number;
-    /** CSS selector matching all elements that participate in keyboard navigation. */
-    navigableSelector: string;
-}
-
-const flatVariant: ListTestVariant = {
-    name: "FlatVirtualizedList",
-    stepsToFirstItem: 0,
-    navigableSelector: ".mx_item",
-
-    createComponent(items, mockGetItemComponent, mockIsItemFocusable, extraProps = {}) {
+        extraProps: Record<string, unknown> = {},
+    ): React.JSX.Element => {
         const props: FlatVirtualizedListProps<TestItemWithSeparator, any> = {
             items,
             "getItemComponent": mockGetItemComponent,
@@ -118,56 +114,6 @@ const flatVariant: ListTestVariant = {
             ...extraProps,
         };
         return <FlatVirtualizedList {...props} />;
-    },
-
-    setupDefaultMock(mockGetItemComponent, _getItems) {
-        mockGetItemComponent.mockImplementation(
-            (index: number, item: TestItemWithSeparator, context: VirtualizedListContext<any>) =>
-                renderItemElement(index, item, context),
-        );
-    },
-
-    setupClickTestMock(mockGetItemComponent, mockOnClick, _getItems) {
-        mockGetItemComponent.mockImplementation(
-            (
-                index: number,
-                item: TestItemWithSeparator,
-                context: VirtualizedListContext<any>,
-                onFocus: (item: TestItemWithSeparator, e: React.FocusEvent) => void,
-            ) => renderClickableItemElement(index, item, context, onFocus, () => mockOnClick(item)),
-        );
-    },
-};
-
-// ─── Shared test suite ───────────────────────────────────────────────────────
-
-const virtuosoWrapper = ({ children }: PropsWithChildren): React.JSX.Element => (
-    <VirtuosoMockContext.Provider value={{ viewportHeight: 400, itemHeight: 56 }}>
-        {children}
-    </VirtuosoMockContext.Provider>
-);
-
-describe.each<ListTestVariant>([flatVariant])("$name", (variant) => {
-    const mockGetItemComponent = vi.fn();
-    const mockIsItemFocusable = vi.fn();
-
-    const defaultItems: TestItemWithSeparator[] = [
-        { id: "1", name: "Item 1" },
-        SEPARATOR_ITEM,
-        { id: "2", name: "Item 2" },
-        { id: "3", name: "Item 3" },
-    ];
-
-    /** Tracks whichever items were most recently passed to render / rerender,
-     *  so a variant's mock can look them up by index. */
-    let currentItems: TestItemWithSeparator[] = defaultItems;
-
-    const getListComponent = (
-        items: TestItemWithSeparator[],
-        extraProps: Record<string, unknown> = {},
-    ): React.JSX.Element => {
-        currentItems = items;
-        return variant.createComponent(items, mockGetItemComponent, mockIsItemFocusable, extraProps);
     };
 
     const renderListWithHeight = (
@@ -180,8 +126,10 @@ describe.each<ListTestVariant>([flatVariant])("$name", (variant) => {
 
     beforeEach(() => {
         vi.clearAllMocks();
-        currentItems = defaultItems;
-        variant.setupDefaultMock(mockGetItemComponent, () => currentItems);
+        mockGetItemComponent.mockImplementation(
+            (index: number, item: TestItemWithSeparator, context: VirtualizedListContext<any>) =>
+                renderItemElement(index, item, context),
+        );
         mockIsItemFocusable.mockImplementation((item: TestItemWithSeparator) => item !== SEPARATOR_ITEM);
     });
 
@@ -201,21 +149,12 @@ describe.each<ListTestVariant>([flatVariant])("$name", (variant) => {
         });
     });
 
-    /** Press ArrowDown the required number of times to move from the initial
-     *  focus target to the first regular item. */
-    const navigateToFirstItem = (container: Element): void => {
-        for (let i = 0; i < variant.stepsToFirstItem; i++) {
-            fireEvent.keyDown(container, { code: "ArrowDown" });
-        }
-    };
-
     describe("Keyboard Navigation", () => {
         it("should handle ArrowDown key navigation", () => {
             renderListWithHeight();
             const container = screen.getByRole("grid");
 
             fireEvent.focus(container);
-            navigateToFirstItem(container);
             fireEvent.keyDown(container, { code: "ArrowDown" });
 
             // ArrowDown should skip the non-focusable item at index 1 and go to index 2
@@ -231,7 +170,6 @@ describe.each<ListTestVariant>([flatVariant])("$name", (variant) => {
 
             // First focus and navigate down past separator
             fireEvent.focus(container);
-            navigateToFirstItem(container);
             fireEvent.keyDown(container, { code: "ArrowDown" });
 
             // Then navigate back up
@@ -249,7 +187,6 @@ describe.each<ListTestVariant>([flatVariant])("$name", (variant) => {
 
             // First focus and navigate to a later item
             fireEvent.focus(container);
-            navigateToFirstItem(container);
             fireEvent.keyDown(container, { code: "ArrowDown" });
             fireEvent.keyDown(container, { code: "ArrowDown" });
 
@@ -257,7 +194,7 @@ describe.each<ListTestVariant>([flatVariant])("$name", (variant) => {
             fireEvent.keyDown(container, { code: "Home" });
 
             // Verify focus moved to the very first navigable element
-            const allNav = container.querySelectorAll(variant.navigableSelector);
+            const allNav = container.querySelectorAll(".mx_item");
             expectTabIndex(allNav[0], "0");
             // Check that other navigable elements are not focused
             for (let i = 1; i < allNav.length; i++) {
@@ -276,7 +213,7 @@ describe.each<ListTestVariant>([flatVariant])("$name", (variant) => {
             fireEvent.keyDown(container, { code: "End" });
 
             // Verify focus moved to last visible navigable element
-            const allNav = container.querySelectorAll(variant.navigableSelector);
+            const allNav = container.querySelectorAll(".mx_item");
             const lastIndex = allNav.length - 1;
             expectTabIndex(allNav[lastIndex], "0");
             // Check that other navigable elements are not focused
@@ -289,9 +226,8 @@ describe.each<ListTestVariant>([flatVariant])("$name", (variant) => {
             renderListWithHeight();
             const container = screen.getByRole("grid");
 
-            // First focus on the list and navigate to first item
+            // First focus on the list, which focuses the first item
             fireEvent.focus(container);
-            navigateToFirstItem(container);
 
             // Then press PageDown to jump down by viewport size
             fireEvent.keyDown(container, { code: "PageDown" });
@@ -308,16 +244,15 @@ describe.each<ListTestVariant>([flatVariant])("$name", (variant) => {
             renderListWithHeight();
             const container = screen.getByRole("grid");
 
-            // First focus, navigate to first item, then End
+            // First focus, then End
             fireEvent.focus(container);
-            navigateToFirstItem(container);
             fireEvent.keyDown(container, { code: "End" });
 
             // Then press PageUp to jump up by viewport size
             fireEvent.keyDown(container, { code: "PageUp" });
 
-            // Verify focus moved up – use the variant's navigable selector.
-            const allNav = container.querySelectorAll(variant.navigableSelector);
+            // Verify focus moved up
+            const allNav = container.querySelectorAll(".mx_item");
             // PageUp should move back to the first navigable element since we only have a few items
             expectTabIndex(allNav[0], "0");
             const lastIndex = allNav.length - 1;
@@ -329,7 +264,6 @@ describe.each<ListTestVariant>([flatVariant])("$name", (variant) => {
             const container = screen.getByRole("grid");
 
             fireEvent.focus(container);
-            navigateToFirstItem(container);
 
             // Store initial state - first item should be focused
             const initialItems = container.querySelectorAll(".mx_item");
@@ -391,7 +325,6 @@ describe.each<ListTestVariant>([flatVariant])("$name", (variant) => {
             const container = screen.getByRole("grid");
 
             fireEvent.focus(container);
-            navigateToFirstItem(container);
             fireEvent.keyDown(container, { code: "ArrowDown" });
 
             // Verify it skipped the non-focusable item at index 1
@@ -439,7 +372,7 @@ describe.each<ListTestVariant>([flatVariant])("$name", (variant) => {
             fireEvent.focus(container);
 
             // Verify first navigable element gets focus
-            const allNav = container.querySelectorAll(variant.navigableSelector);
+            const allNav = container.querySelectorAll(".mx_item");
             expectTabIndex(allNav[0], "0");
             // Other navigable elements should not be focused
             for (let i = 1; i < allNav.length; i++) {
@@ -453,7 +386,6 @@ describe.each<ListTestVariant>([flatVariant])("$name", (variant) => {
 
             // Focus and navigate to simulate previous usage
             fireEvent.focus(container);
-            navigateToFirstItem(container);
             fireEvent.keyDown(container, { code: "ArrowDown" });
 
             // Verify item 2 is focused (ArrowDown skips separator)
@@ -504,14 +436,20 @@ describe.each<ListTestVariant>([flatVariant])("$name", (variant) => {
 
             const mockOnClick = vi.fn();
 
-            variant.setupClickTestMock(mockGetItemComponent, mockOnClick, () => currentItems);
+            mockGetItemComponent.mockImplementation(
+                (
+                    index: number,
+                    item: TestItemWithSeparator,
+                    context: VirtualizedListContext<any>,
+                    onFocus: (item: TestItemWithSeparator, e: React.FocusEvent) => void,
+                ) => renderClickableItemElement(index, item, context, onFocus, () => mockOnClick(item)),
+            );
 
             const { container } = renderListWithHeight({ items: largerItems });
             const listContainer = screen.getByRole("grid");
 
-            // Step 1: Focus the list initially and navigate to the first regular item
+            // Step 1: Focus the list initially, which focuses the first item
             fireEvent.focus(listContainer);
-            navigateToFirstItem(listContainer);
 
             // Verify first item is focused and tabIndexKey is set to first item
             let items = container.querySelectorAll(".mx_item");

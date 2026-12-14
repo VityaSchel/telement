@@ -16,6 +16,15 @@ const STARTUP = "===== starting =====";
 /** The startup line as written to the log file. */
 const STARTUP_LINE = String.raw`\S+ I ===== starting =====\n`;
 
+/** The log files' contents, oldest line first. */
+function logged(dir: string): string {
+    return [ROTATED_LOG_FILE_NAME, LOG_FILE_NAME]
+        .map((name) => path.join(dir, name))
+        .filter((file) => fs.existsSync(file))
+        .map((file) => fs.readFileSync(file, "utf8"))
+        .join("");
+}
+
 function makeConsole(): Console {
     return { log: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } as unknown as Console;
 }
@@ -38,50 +47,50 @@ describe("MainProcessLog", () => {
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
-    it("writes console output to the log file and still passes it to the console", async () => {
+    it("writes console output to the log file and still passes it to the console", () => {
         log.start(dir, STARTUP);
         fakeConsole.warn("Something odd", { count: 2 });
 
         expect(original.warn).toHaveBeenCalledWith("Something odd", { count: 2 });
-        expect(await log.read()).toMatch(
+        expect(logged(dir)).toMatch(
             new RegExp(String.raw`^${STARTUP_LINE}\d{4}-\d\d-\d\dT[\d:.]+Z W Something odd \{ count: 2 \}\n$`),
         );
     });
 
-    it("writes the cause of an error", async () => {
+    it("writes the cause of an error", () => {
         log.start(dir, STARTUP);
         fakeConsole.error("Failed:", new Error("top", { cause: new Error("underlying") }));
 
-        const lines = await log.read();
+        const lines = logged(dir);
         expect(lines).toContain(" E Failed: Error: top");
         expect(lines).toContain("[cause]: Error: underlying");
     });
 
-    it("writes lines logged before it was started", async () => {
+    it("writes lines logged before it was started", () => {
         fakeConsole.log("early");
         log.start(dir, STARTUP);
         fakeConsole.log("late");
 
-        const lines = await log.read();
+        const lines = logged(dir);
         expect(lines).toMatch(new RegExp(String.raw`^${STARTUP_LINE}\S+ I early\n\S+ I late\n$`));
     });
 
-    it("appends to an existing log file", async () => {
+    it("appends to an existing log file", () => {
         fs.writeFileSync(path.join(dir, LOG_FILE_NAME), "from last run\n");
         log.start(dir, STARTUP);
         fakeConsole.log("this run");
 
-        expect(await log.read()).toMatch(new RegExp(String.raw`^from last run\n${STARTUP_LINE}\S+ I this run\n$`));
+        expect(logged(dir)).toMatch(new RegExp(String.raw`^from last run\n${STARTUP_LINE}\S+ I this run\n$`));
     });
 
-    it("moves a full log file aside and reads both, oldest first", async () => {
+    it("moves a full log file aside and reads both, oldest first", () => {
         fs.writeFileSync(path.join(dir, LOG_FILE_NAME), "x".repeat(5 * 1024 * 1024) + "\n");
         fs.writeFileSync(path.join(dir, ROTATED_LOG_FILE_NAME), "oldest\n");
         log.start(dir, STARTUP);
         fakeConsole.log("newest");
 
         expect(fs.readFileSync(path.join(dir, LOG_FILE_NAME), "utf8")).toMatch(/ I newest\n$/);
-        const lines = await log.read();
+        const lines = logged(dir);
         expect(lines.startsWith("xxx")).toBe(true);
         expect(lines).not.toContain("oldest");
         expect(lines).toMatch(/ I newest\n$/);
@@ -96,7 +105,7 @@ describe("MainProcessLog", () => {
         expect(fs.readFileSync(path.join(dir, LOG_FILE_NAME), "utf8")).toMatch(/^\S+ I next\n$/);
     });
 
-    it("clears the log files and keeps logging", async () => {
+    it("clears the log files and keeps logging", () => {
         fs.writeFileSync(path.join(dir, ROTATED_LOG_FILE_NAME), "older\n");
         log.start(dir, STARTUP);
         fakeConsole.log("before clearing");
@@ -105,7 +114,7 @@ describe("MainProcessLog", () => {
         fakeConsole.log("after clearing");
 
         expect(fs.existsSync(path.join(dir, ROTATED_LOG_FILE_NAME))).toBe(false);
-        expect(await log.read()).toMatch(/^\S+ I after clearing\n$/);
+        expect(logged(dir)).toMatch(/^\S+ I after clearing\n$/);
     });
 
     it("writes the startup line when the log file had to be moved aside first", () => {
@@ -115,11 +124,11 @@ describe("MainProcessLog", () => {
         expect(fs.readFileSync(path.join(dir, LOG_FILE_NAME), "utf8")).toMatch(new RegExp(`^${STARTUP_LINE}$`));
     });
 
-    it("removes tokens from the lines it writes", async () => {
+    it("removes tokens from the lines it writes", () => {
         log.start(dir, STARTUP);
         fakeConsole.log("Opening URL: ", "element://vector/webapp/?loginToken=syl_abc_123&other=1#/home");
 
-        const lines = await log.read();
+        const lines = logged(dir);
         expect(lines).toContain("Opening URL:  element://vector/webapp/?loginToken=xxxxx&other=1#/home");
         expect(lines).not.toContain("syl_abc_123");
         // The token is still passed to the console unchanged.
@@ -129,9 +138,10 @@ describe("MainProcessLog", () => {
         );
     });
 
-    it("reads nothing before it is started", async () => {
+    it("writes nothing before it is started", () => {
         fakeConsole.log("early");
-        expect(await log.read()).toBe("");
+        expect(fs.existsSync(path.join(dir, LOG_FILE_NAME))).toBe(false);
+        expect(fs.existsSync(path.join(dir, ROTATED_LOG_FILE_NAME))).toBe(false);
     });
 
     it("keeps passing output to the console when the log file can't be opened", () => {

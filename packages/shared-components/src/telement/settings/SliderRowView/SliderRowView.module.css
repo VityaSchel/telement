@@ -5,10 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-/*
- * On the card's content edge, where a settings row's label and value are (SettingsRow.module.css), its label's line as far
- * from the card's edge as a 44px row's would be in a text row: 8px inside the row, which a card puts 4px from its top.
- */
+/* On the card's content edge like the other settings rows (SettingsRow.module.css), with the label 8px inside the row */
 .row {
     display: grid;
     grid-template-columns: 1fr auto;

@@ -33,6 +33,7 @@ const meta = {
         recordingHint: "Slide to cancel",
         slideToCancel: true,
         dragX: 0,
+        cancelProgress: 0,
         recordingRunning: true,
         recordingAnnouncement: "Recording a video message, 0:00",
     },
@@ -43,9 +44,9 @@ type Story = StoryObj<typeof meta>;
 
 export const Holding: Story = {};
 
-/** The hint fades as it follows the pointer towards cancelling, which axe reads as too little contrast. */
+/** The hint fades as it follows the pointer toward canceling, which axe reads as too little contrast. */
 export const SlidingToCancel: Story = {
-    args: { dragX: -60 },
+    args: { dragX: -60, cancelProgress: 0.5 },
     parameters: { a11y: { config: { rules: [{ id: "color-contrast", enabled: false }] } } },
 };
 

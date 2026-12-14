@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React from "react";
 import { composeStories } from "@storybook/react-vite";
-import { act, fireEvent, render, screen } from "@test-utils";
+import { fireEvent, render, screen } from "@test-utils";
 import { describe, expect, it, vi } from "vitest";
 // The layout assertions need the real spacing tokens, Compound's pill radius and Telement's radius tokens
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
@@ -19,28 +19,15 @@ import { EmojiPicker } from "../../../../core/EmojiPicker";
 import {
     ComposerDrawerView,
     type ComposerDrawerViewActions,
-    type ComposerDrawerViewModel,
     type ComposerDrawerViewSnapshot,
 } from "./ComposerDrawerView";
+import { TestViewModel } from "../../../../test/utils/TestViewModel";
 
 const { EmojiTab, SearchableTab } = composeStories(stories);
 
-class TestDrawerViewModel implements ComposerDrawerViewModel {
-    private readonly listeners = new Set<() => void>();
+class TestDrawerViewModel extends TestViewModel<ComposerDrawerViewSnapshot> implements ComposerDrawerViewActions {
     public readonly dock = vi.fn();
-    public readonly onTabSelected = vi.fn<NonNullable<ComposerDrawerViewActions["onTabSelected"]>>((id) => {
-        this.snapshot = { ...this.snapshot, activeTab: id };
-        act(() => this.listeners.forEach((listener) => listener()));
-    });
-
-    public constructor(private snapshot: ComposerDrawerViewSnapshot) {}
-
-    public getSnapshot = (): ComposerDrawerViewSnapshot => this.snapshot;
-
-    public subscribe = (listener: () => void): (() => void) => {
-        this.listeners.add(listener);
-        return () => this.listeners.delete(listener);
-    };
+    public readonly onTabSelected = vi.fn((id: string) => this.snapshot.merge({ activeTab: id }));
 }
 
 const createVm = (changes: Partial<ComposerDrawerViewSnapshot> = {}): TestDrawerViewModel =>

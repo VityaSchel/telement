@@ -14,25 +14,21 @@ import englishOverrides from "./overrides.en.json";
 
 /** Telement's English for one upstream translation key. */
 export interface EnglishOverride {
-    /**
-     * Upstream's English when the override was written. englishOverrides.test.ts fails once upstream's en_EN.json says
-     * something else, so that an upstream change to the string is reviewed rather than hidden by the override.
-     */
+    /** Upstream's English the override was written against; englishOverrides.test.ts fails when upstream changes it. */
     upstream: Translation;
     /** The English Telement shows instead: sentence case, wording or punctuation. */
     telement: Translation;
 }
 
 /**
- * Telement's English for upstream translation keys, keyed by translation key. They live here rather than in
- * en_EN.json because every upstream merge takes upstream's en_EN.json as it is.
+ * Telement's English for upstream strings, by translation key. Kept out of en_EN.json, which every upstream merge
+ * replaces.
  */
 export const ENGLISH_OVERRIDES: Readonly<Record<string, EnglishOverride>> = englishOverrides;
 
 /**
- * Registers {@link ENGLISH_OVERRIDES} over the English strings, for apps/web and shared-components alike.
- * Registering en_EN.json again brings back upstream's text, so call this after every registration of English.
- * Other languages keep their own translations; they only show these texts where they fall back to English.
+ * Registers {@link ENGLISH_OVERRIDES} over the English of apps/web and shared-components. Call it after every
+ * registration of en_EN.json, which brings back upstream's text.
  */
 export function registerEnglishOverrides(): void {
     const translations = {};

@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type ContextType } from "react";
+import React from "react";
 import { type Room } from "matrix-js-sdk/src/matrix";
 import { KnownMembership } from "matrix-js-sdk/src/types";
 import { ActionRowView } from "@element-hq/web-shared-components";
@@ -13,7 +13,6 @@ import { ActionRowView } from "@element-hq/web-shared-components";
 import { _t } from "../../../../../languageHandler";
 import RoomProfileSettings from "../../../room_settings/RoomProfileSettings";
 import dis from "../../../../../dispatcher/dispatcher";
-import MatrixClientContext from "../../../../../contexts/MatrixClientContext";
 import { SettingsSubsection } from "../../shared/SettingsSubsection";
 import SettingsTab from "../SettingsTab";
 import { SettingsSection } from "../../shared/SettingsSection";
@@ -22,22 +21,7 @@ interface IProps {
     room: Room;
 }
 
-interface IState {
-    isRoomPublished: boolean;
-}
-
-export default class GeneralRoomSettingsTab extends React.Component<IProps, IState> {
-    public static contextType = MatrixClientContext;
-    declare public context: ContextType<typeof MatrixClientContext>;
-
-    public constructor(props: IProps) {
-        super(props);
-
-        this.state = {
-            isRoomPublished: false, // loaded async
-        };
-    }
-
+export default class GeneralRoomSettingsTab extends React.Component<IProps> {
     private onLeaveClick = (): void => {
         dis.dispatch({
             action: "leave_room",
@@ -50,7 +34,7 @@ export default class GeneralRoomSettingsTab extends React.Component<IProps, ISta
 
         let leaveSection;
         if (room.getMyMembership() === KnownMembership.Join) {
-            // Telement: a red text row alone on its card, as Telegram's Leave, without a label saying it again
+            // Telement: Leave as a red row alone on its card, as in Telegram, with no heading repeating it
             leaveSection = (
                 <SettingsSubsection>
                     <ActionRowView kind="critical" onClick={this.onLeaveClick}>

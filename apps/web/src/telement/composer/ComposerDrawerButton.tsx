@@ -28,7 +28,7 @@ import {
 } from "./composerDrawerPane";
 import { type StickersTabProps } from "./StickersTab";
 
-interface ComposerDrawerButtonProps extends Omit<StickersTabProps, "onFinished"> {
+export interface ComposerDrawerButtonProps extends Omit<StickersTabProps, "onFinished"> {
     /**
      * Inserts an emoji into the composer.
      */
@@ -51,10 +51,9 @@ function ComposerDrawerPopover({ onClose, onDock, ...drawerProps }: ComposerDraw
 }
 
 /**
- * Whether the drawer's focus lock looks after the focused element: not in one of Compound's menus opened from the
- * drawer, such as a sticker's or a GIF's, which keeps the focus itself while it is open and gives it back when it
- * closes. The lock would otherwise pull the focus back into the drawer, and the two would fight forever, freezing the
- * app, when the menu is opened from the keyboard and focuses its first item.
+ * Whether the drawer's focus lock manages the element: not inside a Compound menu opened from the drawer, such as a
+ * sticker's, which manages the focus itself. Otherwise the lock and a menu opened from the keyboard pull the focus back
+ * and forth forever, freezing the app.
  */
 function isOutsideMenu(element: HTMLElement): boolean {
     return !element.closest("[data-radix-menu-content]");
@@ -95,12 +94,7 @@ export function ComposerDrawerButton({ menuPosition, ...drawerProps }: ComposerD
         // Above the composer like its other menus, with the drawer's end on the end of the button that opened it
         const position = menuPosition ? { ...menuPosition, right: besideButton.right } : besideButton;
         drawer = (
-            <ContextMenu
-                {...position}
-                menuClassName="mx_TelementComposerDrawer_menu"
-                onFinished={closeMenu}
-                managed={false}
-            >
+            <ContextMenu {...position} menuClassName="mx_ComposerDrawer_menu" onFinished={closeMenu} managed={false}>
                 <FocusLock returnFocus whiteList={isOutsideMenu}>
                     <ComposerDrawerPopover
                         {...drawerProps}

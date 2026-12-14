@@ -38,10 +38,7 @@ function paint(canvas: HTMLCanvasElement | null, colors: ChatWallpaperColors, ph
     context.putImageData(image, 0, 0);
 }
 
-/**
- * Paints a gradient into a canvas, and moves it to each new step over half a second, one frame at a time. Between
- * steps nothing runs. A step that comes while the gradient is still moving starts from where the gradient is.
- */
+/** Paints the gradient, animating it to each new step from wherever it is; nothing runs between steps. */
 function useGradient(
     canvas: RefObject<HTMLCanvasElement | null>,
     colors: ChatWallpaperColors | undefined,

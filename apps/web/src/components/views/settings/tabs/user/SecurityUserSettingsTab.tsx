@@ -7,7 +7,12 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React, { type JSX, type ReactNode } from "react";
-import { ActionRowView, DialogFooterButton, DialogFooterView, ValueRowList } from "@element-hq/web-shared-components";
+import {
+    ActionRowView,
+    DialogFooterButton,
+    DialogFooterView,
+    SettingsRowList,
+} from "@element-hq/web-shared-components";
 import { sleep } from "matrix-js-sdk/src/utils";
 import { type Room, RoomEvent, type EmptyObject } from "matrix-js-sdk/src/matrix";
 import { KnownMembership, type Membership } from "matrix-js-sdk/src/types";
@@ -257,7 +262,7 @@ export default class SecurityUserSettingsTab extends React.Component<EmptyObject
             <SettingsSubsection heading={_t("settings|security|bulk_options_section")}>
                 {/* Telement: text rows one under the other, as Telegram's one-off actions, Reject all in red; the one
                     under way shows a spinner at its end */}
-                <ValueRowList>
+                <SettingsRowList>
                     <ActionRowView
                         kind="accent"
                         onClick={this.onAcceptAllInvitesClicked}
@@ -274,7 +279,7 @@ export default class SecurityUserSettingsTab extends React.Component<EmptyObject
                     >
                         {_t("settings|security|bulk_options_reject_all_invites", { invitedRooms: invitedRoomIds.size })}
                     </ActionRowView>
-                </ValueRowList>
+                </SettingsRowList>
             </SettingsSubsection>
         );
     }
@@ -336,14 +341,7 @@ export default class SecurityUserSettingsTab extends React.Component<EmptyObject
                     <InviteAvatarsAccountSetting />
                     <InviteRulesAccountSetting />
                 </SettingsSubsection>
-                {/* The choices are a group of their own, labelled above their card */}
-                <SettingsSubsection
-                    heading={_t("settings|media_preview|media_preview_label")}
-                    description={_t("settings|media_preview|media_preview_description")}
-                    legacy={false}
-                >
-                    <MediaPreviewAccountSettings />
-                </SettingsSubsection>
+                <MediaPreviewAccountSettings />
                 {discoverySection}
             </SettingsSection>
         );

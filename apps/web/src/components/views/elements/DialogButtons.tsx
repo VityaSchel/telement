@@ -63,8 +63,8 @@ function isDestructive(className?: string): boolean {
 /**
  * Basic container for buttons in modal dialogs.
  *
- * Telement: the shared dialog footer (DialogFooterView), Telegram's accent text buttons with Cancel before the action and
- * a "danger" one in red. The buttons keep their classes for the callers and tests that look them up.
+ * Telement: renders the shared DialogFooterView; a "danger" or "warning" class draws its button in red. The buttons
+ * keep their classes for callers and tests that look them up.
  */
 export default class DialogButtons extends React.Component<IProps> {
     public static defaultProps: Partial<IProps> = {
@@ -82,10 +82,7 @@ export default class DialogButtons extends React.Component<IProps> {
         if (this.props.hasCancel) {
             cancelButton = (
                 <DialogFooterButton
-                    // important: the default type is 'submit' and this button comes before the
-                    // primary in the DOM so will get form submissions unless we make it not a submit.
                     data-testid="dialog-cancel-button"
-                    type="button"
                     onClick={this.onCancelClick}
                     className={this.props.cancelButtonClass}
                     destructive={isDestructive(this.props.cancelButtonClass)}

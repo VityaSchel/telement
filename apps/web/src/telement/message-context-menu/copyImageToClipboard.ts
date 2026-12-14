@@ -44,14 +44,11 @@ async function toPng(picture: Blob): Promise<Blob> {
  * the clipboard while the click that asked for it is being handled.
  *
  * @param picture - The picture, which may still be downloading.
- * @returns Whether the picture was copied.
  */
-export async function copyImageToClipboard(picture: Promise<Blob>): Promise<boolean> {
+export async function copyImageToClipboard(picture: Promise<Blob>): Promise<void> {
     try {
         await navigator.clipboard.write([new ClipboardItem({ [PNG]: picture.then(toPng) })]);
-        return true;
     } catch (error) {
         logger.warn("Could not copy the picture to the clipboard", error);
-        return false;
     }
 }

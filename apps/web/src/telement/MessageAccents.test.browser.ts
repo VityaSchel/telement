@@ -17,16 +17,6 @@ import {
     LinkIcon,
     PlaySolidIcon,
 } from "@vector-im/compound-design-tokens/assets/web/icons";
-import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
-import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
-import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
-import compoundLightSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-semantic.css?raw";
-import compoundDarkTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-base.css?raw";
-import compoundDarkSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-semantic.css?raw";
-import compoundLightHcTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-hc-base.css?raw";
-import compoundLightHcSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-hc-semantic.css?raw";
-import compoundDarkHcTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-base.css?raw";
-import compoundDarkHcSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-semantic.css?raw";
 import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 
 // The package's built bundle needs Node's `process`, so the views' DOM is written out below and their stylesheets are
@@ -63,8 +53,9 @@ import eventTileStyles from "../../res/css/views/rooms/_EventTile.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
 import darkTheme from "../../res/themes/dark/css/_dark.pcss?raw";
 import lightHighContrastTheme from "../../res/themes/light-high-contrast/css/_light-high-contrast.pcss?raw";
-import { toBrowserCss } from "../test/telement/browserCss";
-import { tokenColor } from "../test/telement/computedStyle";
+import { moduleCss, toBrowserCss, unglobal } from "../test/telement/browserCss";
+import { contrastOver, tokenColor } from "../test/telement/computedStyle";
+import { COMPOUND_TOKENS } from "../test/telement/themes";
 
 interface Theme {
     name: string;
@@ -131,35 +122,6 @@ const APP_STYLES = [
     pollOptionStyles,
     radioStyles,
 ].join("\n");
-
-/**
- * A CSS module with its local class names prefixed by the module's name, as the library build names them, so that
- * several modules' `.root` don't collide.
- */
-function moduleCss(source: string, name: string): string {
-    const globals: string[] = [];
-    return source
-        .replace(/:global\(([^)]*)\)/g, (_match, selector: string) => `@global${globals.push(selector) - 1}@`)
-        .replace(/\.(-?[_a-zA-Z][\w-]*)/g, `.${name}_$1`)
-        .replace(/@global(\d+)@/g, (_match, index: string) => globals[Number(index)]);
-}
-
-function channels(color: string): number[] {
-    return color.match(/\d+(\.\d+)?/g)!.map(Number);
-}
-
-/** WCAG's contrast ratio between two opaque `rgb()` colors. */
-function contrast(first: string, second: string): number {
-    const luminance = (color: string): number => {
-        const [red, green, blue] = channels(color).map((channel) => {
-            const value = channel / 255;
-            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    };
-    const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a);
-    return (lighter + 0.05) / (darker + 0.05);
-}
 
 const icon = (Icon: typeof CheckIcon, props: Record<string, unknown> = {}): string =>
     renderToStaticMarkup(createElement(Icon, { width: 20, height: 20, ...props }));
@@ -299,14 +261,12 @@ describe("Voice, audio, poll and file controls", () => {
         stylesheet.textContent = `
             @layer compound-tokens, compound-web, shared-components, app-web;
             @layer compound-tokens {
-                ${compoundBase} ${compoundSemantic}
-                ${compoundLightTheme} ${compoundLightSemantic} ${compoundDarkTheme} ${compoundDarkSemantic}
-                ${compoundLightHcTheme} ${compoundLightHcSemantic} ${compoundDarkHcTheme} ${compoundDarkHcSemantic}
+                ${COMPOUND_TOKENS}
             }
             @layer compound-web { ${compoundStyles} }
             @layer shared-components {
                 ${telementTokens}
-                ${eventTileViewStyles.replace(/:global\(([^)]*)\)/g, "$1")}
+                ${unglobal(eventTileViewStyles)}
                 ${moduleCss(textualBodyStyles, "TextualBody")}
                 ${moduleCss(mediaBodyStyles, "MediaBody")}
                 ${moduleCss(audioPlayerViewStyles, "AudioPlayerView")}
@@ -350,7 +310,7 @@ describe("Voice, audio, poll and file controls", () => {
             expect(fill(play)).toBe(theme.fill);
             expect(fill(play)).toBe(tokenColor("--cpd-color-bg-accent-rest", list));
             expect(glyph(play)).toBe(WHITE);
-            expect(contrast(WHITE, theme.fill)).toBeGreaterThanOrEqual(theme.minimumContrast);
+            expect(contrastOver(WHITE, theme.fill)).toBeGreaterThanOrEqual(theme.minimumContrast);
 
             // Compound's icon button turns its glyph to the primary icon color when hovered; the button's own fill
             // takes the accent's hover step, as nothing else shows that it can be clicked
@@ -367,7 +327,7 @@ describe("Voice, audio, poll and file controls", () => {
             expect(fill(played)).toBe(tokenColor("--cpd-color-icon-accent-primary", list));
             expect(fill(rest)).toBe(tokenColor("--cpd-color-gray-600", list));
             // A line, not text: 3:1 on the bubble
-            expect(contrast(fill(played), fill(list.querySelector(".line")))).toBeGreaterThanOrEqual(3);
+            expect(contrastOver(fill(played), fill(list.querySelector(".line")))).toBeGreaterThanOrEqual(3);
         });
 
         it("fills an audio's play button with the accent and draws its seek bar's played part in it, on a gray track", () => {
@@ -388,12 +348,12 @@ describe("Voice, audio, poll and file controls", () => {
 
             expect(fill(radio)).toBe(theme.fill);
             expect(getComputedStyle(radio).borderTopColor).toBe(theme.radioRing);
-            expect(contrast(theme.radioRing, fill(list.querySelector(".line")))).toBeGreaterThanOrEqual(3);
+            expect(contrastOver(theme.radioRing, fill(list.querySelector(".line")))).toBeGreaterThanOrEqual(3);
             expect(getComputedStyle(radio.querySelector("svg")!).color).toBe(WHITE);
             // Nothing white sits on a bar, so it is a line's accent, which stays clear of the bubble in every theme
             for (const bar of list.querySelectorAll(".mx_PollOption_popularityAmount")) {
                 expect(fill(bar)).toBe(theme.line);
-                expect(contrast(fill(bar), fill(list.querySelector(".line")))).toBeGreaterThanOrEqual(3);
+                expect(contrastOver(fill(bar), fill(list.querySelector(".line")))).toBeGreaterThanOrEqual(3);
             }
             for (const track of list.querySelectorAll(".mx_PollOption_popularityBackground")) {
                 expect(fill(track)).toBe(tokenColor("--cpd-color-alpha-gray-400", list));
@@ -442,7 +402,7 @@ describe("Voice, audio, poll and file controls", () => {
                 expect(fill(square)).toBe(theme.fill);
                 expect(getComputedStyle(square.querySelector("svg")!).color).toBe(WHITE);
                 expect(getComputedStyle(square).borderTopColor).toBe(TRANSPARENT);
-                expect(contrast(WHITE, theme.fill)).toBeGreaterThanOrEqual(theme.minimumContrast);
+                expect(contrastOver(WHITE, theme.fill)).toBeGreaterThanOrEqual(theme.minimumContrast);
             },
         );
 

@@ -76,7 +76,7 @@ describe("third-party notices", () => {
         return collectNotices({
             webappDir: path.join(repositoryDir, "webapp"),
             desktopDir: path.join(repositoryDir, "apps", "desktop"),
-            textsDir: path.join(repositoryDir, "notices"),
+            noticesDir: path.join(repositoryDir, "notices"),
             overrides: { notices: {}, contents: {}, unused: {}, origins: {}, rustPackages: [], ...overrides },
             crates: { packages: {}, crates: {}, texts: {}, ...crates },
         });

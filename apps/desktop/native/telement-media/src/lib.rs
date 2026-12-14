@@ -14,7 +14,7 @@ mod verify;
 
 pub use animation::{GifOptions, encode_gif, reencode_gif};
 pub use error::MediaError;
-pub use frames::{FRAMES_MAGIC, read_frames};
+pub use frames::read_frames;
 pub use still::{StillOptions, compress_still};
 pub use verify::verify_file;
 

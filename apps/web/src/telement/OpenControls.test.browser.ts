@@ -16,16 +16,6 @@ import {
     ReactionIcon,
     VideoCallIcon,
 } from "@vector-im/compound-design-tokens/assets/web/icons";
-import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
-import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
-import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
-import compoundLightSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-semantic.css?raw";
-import compoundDarkTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-base.css?raw";
-import compoundDarkSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-semantic.css?raw";
-import compoundLightHcTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-hc-base.css?raw";
-import compoundLightHcSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-hc-semantic.css?raw";
-import compoundDarkHcTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-base.css?raw";
-import compoundDarkHcSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-semantic.css?raw";
 import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 
 // The package doesn't export its token stylesheet on its own
@@ -37,22 +27,9 @@ import emojiButtonStyles from "../../res/css/views/rooms/_EmojiButton.pcss?raw";
 import messageComposerStyles from "../../res/css/views/rooms/_MessageComposer.pcss?raw";
 import roomHeaderStyles from "../../res/css/views/rooms/_RoomHeader.pcss?raw";
 import telegramComposerStyles from "../../res/css/telement/_TelegramComposer.pcss?raw";
-import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
-import darkTheme from "../../res/themes/dark/css/_dark.pcss?raw";
-import lightHighContrastTheme from "../../res/themes/light-high-contrast/css/_light-high-contrast.pcss?raw";
 import { toBrowserCss } from "../test/telement/browserCss";
 import { settledStyle, tokenColor } from "../test/telement/computedStyle";
-
-/**
- * Each theme's class with the theme stylesheets it is built from, in the order its entry point imports them. Dark high
- * contrast is the dark theme on a system that asks for more contrast.
- */
-const THEMES: [string, string[]][] = [
-    ["cpd-theme-light", [lightTheme]],
-    ["cpd-theme-dark", [lightTheme, darkTheme]],
-    ["cpd-theme-light-hc", [lightTheme, lightHighContrastTheme]],
-    ["cpd-theme-dark-hc", [lightTheme, darkTheme]],
-];
+import { COMPOUND_TOKENS, THEMES } from "../test/telement/themes";
 
 const APP_STYLES = [roomHeaderStyles, messageComposerStyles, emojiButtonStyles, telegramComposerStyles].join("\n");
 
@@ -71,9 +48,7 @@ beforeAll(() => {
     stylesheet.textContent = `
         @layer compound-tokens, compound-web, shared-components, app-web;
         @layer compound-tokens {
-            ${compoundBase} ${compoundSemantic}
-            ${compoundLightTheme} ${compoundLightSemantic} ${compoundDarkTheme} ${compoundDarkSemantic}
-            ${compoundLightHcTheme} ${compoundLightHcSemantic} ${compoundDarkHcTheme} ${compoundDarkHcSemantic}
+            ${COMPOUND_TOKENS}
         }
         @layer compound-web { ${compoundStyles} }
         @layer shared-components { ${telementTokens} }
@@ -148,7 +123,7 @@ function openControls(): string {
                     h(
                         IconButton,
                         {
-                            "className": "mx_TelementAttachButton",
+                            "className": "mx_AttachButton",
                             "size": "36px",
                             "aria-label": "Attachment",
                             "aria-haspopup": "menu",

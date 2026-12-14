@@ -65,12 +65,8 @@ Please see LICENSE files in the repository root for full details.
         opacity: 1;
     }
 
-    /* For enhanced visibility under contrast control. Only there, where a transparent outline is drawn: elsewhere it
-       would take the place of the focus ring. */
-    @media (forced-colors: active) {
-        &:hover .mx_SpacePanel_toggleCollapse:not(:focus-visible) {
-            outline: 1px solid transparent;
-        }
+    &:hover .mx_SpacePanel_toggleCollapse {
+        @mixin forcedColorsOutline;
     }
 
     ul {
@@ -124,8 +120,6 @@ Please see LICENSE files in the repository root for full details.
         align-items: center;
         padding: 4px 4px 4px 0;
         width: 100%;
-        /* Override the unlayered cursor: grab; rule from react-beautiful-dnd */
-        cursor: default !important;
 
         .mx_SpaceButton_selectionWrapper {
             position: relative;
@@ -188,7 +182,7 @@ Please see LICENSE files in the repository root for full details.
         }
 
         /* Hovering a space, or opening its options menu, fills it in the room list's hover gray. Whether the menu is
-           open is read from its "…" button: right-clicking a space that has no menu, such as Favourites or the "+",
+           open is read from its "…" button: right-clicking a space that has no menu, such as Other rooms or the "+",
            also adds mx_SpaceButton_hasMenuOpen, and nothing removes it again. */
         &:hover,
         &:has(.mx_SpaceButton_menuButton[aria-expanded="true"]) {
@@ -241,10 +235,8 @@ Please see LICENSE files in the repository root for full details.
                 color: var(--tl-color-on-selection);
             }
 
-            /* Its badge is inverted, as the selected room's badges are: the accent badge would vanish on the accent
-               plate. In light themes the panel is as white as the badge, so the ring takes the plate's color, which
-               the count is in, and the badge reads as a white pill outlined in it on the tile as where it hangs over
-               the panel. Dark themes keep the ring in the panel's color, so it reads as cut out of the tile there. */
+            /* Inverted, as on the selected room: an accent badge would vanish on the plate. Light themes ring it in the
+               plate's color (the panel is as white as the badge); dark themes keep the panel's color */
             .mx_SpacePanel_notificationBadge {
                 background-color: var(--tl-color-on-selection);
                 color: var(--tl-color-bg-selection);
@@ -332,10 +324,8 @@ Please see LICENSE files in the repository root for full details.
             border: 3px solid var(--cpd-color-bg-canvas-default);
         }
 
-        /* The room list's counter at its default 20px size: with its 2px ring, centered 2px inside the avatar's top
-           right corner, as Element's 16px badge was. The tiles stay 32px at every font size, so the counter keeps its
-           20px size and 11px digits too, rather than growing with the font as the room list's does, and covers no
-           more than the tile's corner. Longer counts grow it to the left. */
+        /* The room list's 20px counter with its 2px ring, 2px inside the avatar's corner; fixed at 20px and 11px digits
+           since the 32px tiles don't grow with the font */
         [data-badge-type="badge_2char"],
         [data-badge-type="badge_3char"] {
             --notification-badge-size: 20px;

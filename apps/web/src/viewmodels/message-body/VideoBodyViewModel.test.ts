@@ -75,19 +75,13 @@ describe("VideoBodyViewModel", () => {
     const createMediaEventHelper = ({
         encrypted,
         thumbnailUrl = "blob:thumbnail",
-        sourceUrl = "blob:video",
-        sourceBlob = new Blob(["video"], { type: "video/mp4" }),
     }: {
         encrypted: boolean;
         thumbnailUrl?: string | null | Promise<string | null>;
-        sourceUrl?: string | null | Promise<string | null>;
-        sourceBlob?: Blob | Promise<Blob>;
     }): MediaEventHelper =>
         ({
             media: { isEncrypted: encrypted },
             thumbnailUrl: { value: Promise.resolve(thumbnailUrl) },
-            sourceUrl: { value: Promise.resolve(sourceUrl) },
-            sourceBlob: { value: Promise.resolve(sourceBlob) },
         }) as unknown as MediaEventHelper;
 
     const createVm = (overrides?: Partial<ConstructorParameters<typeof VideoBodyViewModel>[0]>): VideoBodyViewModel =>
@@ -243,15 +237,7 @@ describe("VideoBodyViewModel", () => {
     });
 
     it("decrypts only the thumbnail of an encrypted video", async () => {
-        const sourceBlob = vi.fn();
-        const mediaEventHelper = {
-            ...createMediaEventHelper({ encrypted: true, thumbnailUrl: "blob:encrypted-poster" }),
-            sourceUrl: {
-                get value() {
-                    return sourceBlob();
-                },
-            },
-        } as unknown as MediaEventHelper;
+        const mediaEventHelper = createMediaEventHelper({ encrypted: true, thumbnailUrl: "blob:encrypted-poster" });
         const vm = createVm({
             mxEvent: createEvent({
                 content: {
@@ -271,7 +257,6 @@ describe("VideoBodyViewModel", () => {
             state: VideoBodyViewState.READY,
             poster: "blob:encrypted-poster",
         });
-        expect(sourceBlob).not.toHaveBeenCalled();
     });
 
     it("switches to the error state when the encrypted thumbnail cannot be decrypted", async () => {

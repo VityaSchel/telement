@@ -156,8 +156,7 @@ export default function UserSettingsDialog(props: IProps): JSX.Element {
     const getTabs = (): NonEmptyArray<Tab<UserTab>> => {
         const tabs: Tab<UserTab>[] = [];
 
-        // Telement: Element's tabs in the order of what people look for: the account, notifications, how the app looks
-        // and behaves, calls, then privacy, encryption and devices together, then the shortcuts reference, labs and help
+        // Telement: Element's tabs, ordered by what people look for (TELEMENT.md, "Behavior changes")
         tabs.push(
             new Tab(
                 UserTab.Account,
@@ -175,7 +174,7 @@ export default function UserSettingsDialog(props: IProps): JSX.Element {
             ),
         );
         tabs.push(new Tab(UserTab.Appearance, _td("common|appearance"), <ThemeIcon />, <AppearanceUserSettingsTab />));
-        // Telement: Telement's sticker packs and their settings (TELEMENT.md, "Stickers pane")
+        // Telement: sticker packs (TELEMENT.md, "Stickers pane")
         tabs.push(
             new Tab(UserTab.Stickers, _td("telement|stickers|title"), <StickerIcon />, <StickersUserSettingsTab />),
         );

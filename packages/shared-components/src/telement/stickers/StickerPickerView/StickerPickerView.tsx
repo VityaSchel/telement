@@ -5,19 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, {
-    type Dispatch,
-    type JSX,
-    type KeyboardEvent,
-    type MouseEvent,
-    useCallback,
-    useEffect,
-    useId,
-    useLayoutEffect,
-    useMemo,
-    useRef,
-    useState,
-} from "react";
+import React, { type JSX, type MouseEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import classNames from "classnames";
 import { Virtuoso, type Components, type VirtuosoHandle } from "react-virtuoso";
 import { Button, ContextMenu, Heading, MenuItem } from "@vector-im/compound-web";
@@ -34,23 +22,23 @@ import {
 import { type ViewModel, useViewModel } from "../../../core/viewmodel";
 import { _t } from "../../../core/i18n/i18n";
 import { AutoHideScrollbar } from "../../../core/utils/Scrollbar";
-import {
-    type IAction as RovingAction,
-    type IState as RovingState,
-    RovingGridIndexProvider,
-    RovingStateActionType,
-} from "../../../core/roving";
+import { RovingGridIndexProvider } from "../../../core/roving";
 import { RovingButton } from "../../../core/EmojiPicker/RovingButton";
 import { SearchFieldView } from "../../core/SearchFieldView";
 import { EmptyStateView } from "../../core/EmptyStateView";
-import { type StickerAnimation, StickerImage, type StickerItem } from "../StickerImage";
+import { useReleaseSearchFocus } from "../../core/pickerSearch";
+import { usePickerGrid } from "../../core/usePickerGrid";
+import { PickerNotice } from "../../core/PickerNotice";
+import { StickerImage, type StickerItem } from "../StickerImage";
+import type { MediaAnimation } from "../../core/MediaAnimation";
+import { useHoverOrFocus } from "../../core/useHoverOrFocus";
 import { StickerPackStrip, type StickerPickerTab } from "./StickerPackStrip";
 import styles from "./StickerPickerView.module.css";
 
 export type { StickerPickerTab } from "./StickerPackStrip";
 
 /** Telegram's 5 columns of 60px stickers in the 340px panel. */
-export const STICKERS_PER_ROW = 5;
+const STICKERS_PER_ROW = 5;
 const ROW_HEIGHT = 64;
 
 /**
@@ -82,11 +70,9 @@ export interface StickerPickerViewSnapshot {
     sections: StickerPickerSection[];
     /** The search query, as typed. */
     query: string;
-    /** Whether the user has no packs, favorites or recent stickers at all. */
-    empty: boolean;
     /** Whether to say, once, that stickers aren't end-to-end encrypted, as in an encrypted room. */
     showEncryptionNotice: boolean;
-    animation: StickerAnimation;
+    animation: MediaAnimation;
 }
 
 export interface StickerPickerViewActions {
@@ -118,9 +104,7 @@ type ListItem =
 
 // Stable component identities, so that Virtuoso keeps its rows on every render. The grid's rows are its direct
 // children, the headers among them, as a grid may own only rows.
-const GridList: Components<ListItem>["List"] = ({ ref, ...props }) => (
-    <div {...props} ref={ref} className={styles.list} role="grid" />
-);
+const GridList: Components<ListItem>["List"] = ({ ref, ...props }) => <div {...props} ref={ref} role="grid" />;
 
 const GridItem: Components<ListItem>["Item"] = ({ item, ...props }) => (
     <div
@@ -134,21 +118,11 @@ const GridItem: Components<ListItem>["Item"] = ({ item, ...props }) => (
 
 const gridComponents = { List: GridList, Item: GridItem };
 
-/**
- * Whether a key pressed outside the search field belongs in it: a character typed without Ctrl, Alt or Meta, or
- * Backspace while there is a query to shorten. Space is left to the focused sticker, which it sends.
- */
-function isSearchKey(event: KeyboardEvent, query: string): boolean {
-    if (event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing) return false;
-    if (event.key === "Backspace") return query !== "";
-    return [...event.key].length === 1 && event.key.trim() !== "";
-}
-
 interface StickerCellProps {
     section: StickerPickerSection;
     sticker: StickerPickerSticker;
     id: string;
-    animation: StickerAnimation;
+    animation: MediaAnimation;
     onSend: (sectionId: string, stickerId: string) => void;
 }
 
@@ -160,7 +134,7 @@ const StickerCell = React.memo(function StickerCell({
     animation,
     onSend,
 }: StickerCellProps): JSX.Element {
-    const [active, setActive] = useState(false);
+    const [active, hoverOrFocusHandlers] = useHoverOrFocus();
     return (
         <div role="gridcell" className={styles.cell} data-section-id={section.id} data-sticker-id={sticker.id}>
             <RovingButton
@@ -168,10 +142,7 @@ const StickerCell = React.memo(function StickerCell({
                 className={styles.sticker}
                 aria-label={sticker.label}
                 onClick={() => onSend(section.id, sticker.id)}
-                onMouseEnter={() => setActive(true)}
-                onMouseLeave={() => setActive(false)}
-                onFocus={() => setActive(true)}
-                onBlur={() => setActive(false)}
+                {...hoverOrFocusHandlers}
                 focusOnMouseOver
             >
                 <StickerImage sticker={sticker} animation={animation} active={active} className={styles.image} />
@@ -193,7 +164,7 @@ interface MenuTarget {
  * searches.
  */
 export function StickerPickerView({ vm }: Readonly<StickerPickerViewProps>): JSX.Element {
-    const { tabs, sections, query, empty, showEncryptionNotice, animation } = useViewModel(vm);
+    const { tabs, sections, query, showEncryptionNotice, animation } = useViewModel(vm);
     const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null);
     const [selectedTab, setSelectedTab] = useState<string | undefined>(tabs[0]?.id);
     const [showHighlight, setShowHighlight] = useState(false);
@@ -220,8 +191,6 @@ export function StickerPickerView({ vm }: Readonly<StickerPickerViewProps>): JSX
         }
         return flat;
     }, [sections]);
-
-    const collectScrollElement = useCallback((element: HTMLDivElement | null): void => setScrollElement(element), []);
 
     // A picked tab stays selected while the grid scrolls to its section, which may stop short of the top when the
     // sections after it are short, until the user scrolls themselves
@@ -307,98 +276,19 @@ export function StickerPickerView({ vm }: Readonly<StickerPickerViewProps>): JSX
         [scrollElement, vm],
     );
 
-    // Cleared with the pointer, the search gives the focus back to the strip, which still hears the keys the picker
-    // acts on. The query's end comes first, as with the emoji picker.
-    const leavingSearch = useRef(false);
+    // Cleared with the pointer, the search hands the focus to the strip
     const focusStrip = useCallback((): void => {
         pickerRef.current?.querySelector<HTMLElement>("[role=tab][tabindex='0']")?.focus({ preventScroll: true });
     }, []);
-    const releaseSearchFocus = useCallback((): void => {
-        if (query === "") focusStrip();
-        else leavingSearch.current = true;
-    }, [query, focusStrip]);
-    useLayoutEffect(() => {
-        if (leavingSearch.current) focusStrip();
-        leavingSearch.current = false;
-    }, [query, focusStrip]);
+    const releaseSearchFocus = useReleaseSearchFocus(query, focusStrip);
 
-    const getGridCell = useCallback((node?: Element): Element | undefined => node?.parentElement ?? undefined, []);
-    const getRow = useCallback(
-        (node?: Element): Element | undefined => getGridCell(node)?.parentElement ?? undefined,
-        [getGridCell],
-    );
-    const getRovingNode = useCallback((cell: Element): HTMLElement | undefined => {
-        const node = cell.children[0];
-        return node instanceof HTMLElement ? node : undefined;
-    }, []);
-
-    const onKeyDown = useCallback(
-        (event: KeyboardEvent, state: RovingState, dispatch: Dispatch<RovingAction>): void => {
-            const search = searchRef.current;
-            if (search && event.target !== search && isSearchKey(event, query)) {
-                search.focus();
-                search.setSelectionRange(search.value.length, search.value.length);
-                return;
-            }
-
-            // Down from the strip goes to the stickers, up to the search field below it, as Tab can't reach it in a
-            // menu
-            const tab = event.target instanceof HTMLElement ? event.target.closest("[role=tab]") : null;
-            if (tab && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-                if (event.key === "ArrowUp") search?.focus();
-                else if (state.nodes.length > 0) {
-                    setShowHighlight(true);
-                    const entry = state.activeNode ?? state.nodes[0];
-                    entry.focus();
-                }
-                event.preventDefault();
-                event.stopPropagation();
-                return;
-            }
-
-            if (state.activeNode && ["ArrowDown", "ArrowRight", "ArrowLeft", "ArrowUp"].includes(event.key)) {
-                if (!showHighlight) {
-                    setShowHighlight(true);
-                    if (state.nodes.length > 0) {
-                        dispatch({ type: RovingStateActionType.SetFocus, payload: { node: state.nodes[0] } });
-                    }
-                    event.preventDefault();
-                    event.stopPropagation();
-                }
-            }
-        },
-        [query, showHighlight],
-    );
-
-    // While typing in the search, the arrows move the highlighted sticker without taking the focus from the field
-    const shouldMoveFocus = useCallback((): boolean => document.activeElement !== searchRef.current, []);
-
-    const onGridNavigation = useCallback(
-        (_event: KeyboardEvent, focusNode: HTMLElement, state: RovingState): void => {
-            if (getRow(state.activeNode) !== getRow(focusNode)) {
-                focusNode.scrollIntoView({ behavior: "auto", block: "center", inline: "center" });
-            }
-        },
-        [getRow],
-    );
-
-    const onEnterSearch = useCallback((): void => {
-        if (!showHighlight) return;
-        scrollElement?.querySelector<HTMLElement>('[role="gridcell"] [tabindex="0"]')?.click();
-    }, [showHighlight, scrollElement]);
-
-    const onSearchKeyDown = useCallback(
-        (event: KeyboardEvent, onKeyDownHandler: (event: KeyboardEvent) => void): void => {
-            if (event.key === "Enter") {
-                onEnterSearch();
-                event.preventDefault();
-                event.stopPropagation();
-            } else {
-                onKeyDownHandler(event);
-            }
-        },
-        [onEnterSearch],
-    );
+    const { gridProps, onSearchKeyDown } = usePickerGrid({
+        searchRef,
+        query,
+        showHighlight,
+        setShowHighlight,
+        scrollElement,
+    });
 
     // The menu is the grid's: right-clicking a sticker names it, and anywhere else opens nothing
     const onGridContextMenu = useCallback(
@@ -451,7 +341,7 @@ export function StickerPickerView({ vm }: Readonly<StickerPickerViewProps>): JSX
             return item.stickers.map((sticker) => (
                 <StickerCell
                     key={sticker.id}
-                    // The section is part of the ID, as a sticker can be among the favorites, the recent ones and its pack
+                    // A sticker can be in Favorites, Recent and its pack, so the section is part of its ID
                     id={`${stickerIdBase}-${item.section.id}-${sticker.id}`}
                     section={item.section}
                     sticker={sticker}
@@ -463,7 +353,7 @@ export function StickerPickerView({ vm }: Readonly<StickerPickerViewProps>): JSX
         [animation, stickerIdBase, vm],
     );
 
-    if (empty) {
+    if (tabs.length === 0) {
         return (
             <section ref={pickerRef} className={styles.picker} aria-label={_t("telement|stickers|title")}>
                 <EmptyStateView
@@ -510,15 +400,7 @@ export function StickerPickerView({ vm }: Readonly<StickerPickerViewProps>): JSX
     }
 
     return (
-        <RovingGridIndexProvider
-            getGridCell={getGridCell}
-            getRow={getRow}
-            getRovingNode={getRovingNode}
-            handleInputFields
-            moveFocus={shouldMoveFocus}
-            onGridNavigation={onGridNavigation}
-            onKeyDown={onKeyDown}
-        >
+        <RovingGridIndexProvider {...gridProps}>
             {({ onKeyDownHandler }) => (
                 <section
                     ref={pickerRef}
@@ -531,36 +413,23 @@ export function StickerPickerView({ vm }: Readonly<StickerPickerViewProps>): JSX
                         selectedTab={selectedTab}
                         onTabSelected={onTabSelected}
                         controlsId={items.length > 0 ? gridId : undefined}
-                        endButton={
-                            <button
-                                type="button"
-                                className={styles.createPack}
-                                aria-label={_t("telement|stickers|create_pack")}
-                                title={_t("telement|stickers|create_pack")}
-                                onClick={vm.createPack}
-                            >
-                                <PlusIcon aria-hidden />
-                            </button>
-                        }
+                        endButton={{
+                            label: _t("telement|stickers|create_pack"),
+                            icon: <PlusIcon aria-hidden />,
+                            onClick: vm.createPack,
+                        }}
                     />
                     {/* As in Telegram, the search below the strip scrolls away with the stickers */}
                     <AutoHideScrollbar
                         className={classNames(styles.body, { [styles.bodyShowHighlight]: showHighlight })}
-                        wrappedRef={collectScrollElement}
+                        wrappedRef={setScrollElement}
                     >
                         {showEncryptionNotice && (
-                            <div className={styles.notice} role="note">
-                                <LockOffIcon aria-hidden className={styles.noticeIcon} />
-                                <span className={styles.noticeText}>{_t("telement|stickers|encryption_notice")}</span>
-                                <button
-                                    type="button"
-                                    className={styles.noticeDismiss}
-                                    aria-label={_t("action|dismiss")}
-                                    onClick={vm.dismissEncryptionNotice}
-                                >
-                                    <CloseIcon aria-hidden />
-                                </button>
-                            </div>
+                            <PickerNotice
+                                Icon={LockOffIcon}
+                                text={_t("telement|stickers|encryption_notice")}
+                                onDismiss={vm.dismissEncryptionNotice}
+                            />
                         )}
                         <SearchFieldView
                             className={styles.search}

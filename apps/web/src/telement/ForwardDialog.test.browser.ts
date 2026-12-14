@@ -6,7 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page, server, userEvent } from "vitest/browser";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CheckCircleIcon, CloseIcon, SendIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
@@ -36,9 +36,10 @@ import decoratedRoomAvatarStyles from "../../res/css/views/avatars/_DecoratedRoo
 import forwardDialogStyles from "../../res/css/views/dialogs/_ForwardDialog.pcss?raw";
 import accessibleButtonStyles from "../../res/css/views/elements/_AccessibleButton.pcss?raw";
 import headingStyles from "../../res/css/views/typography/_Heading.pcss?raw";
-import { toBrowserCss } from "../test/telement/browserCss";
-import { tokenColor } from "../test/telement/computedStyle";
+import { toBrowserCss, unglobal } from "../test/telement/browserCss";
+import { compositeColor, contrast, keyboardFocus, outlineRing, tokenColor } from "../test/telement/computedStyle";
 import { loadInter } from "../test/telement/fonts";
+import { box, get, middle, renderThemed } from "../test/telement/dom";
 
 /** In the order _components.pcss imports them, Heading's last, as BaseDialog's title has to win over it. */
 const APP_STYLES = [
@@ -52,8 +53,6 @@ const APP_STYLES = [
 
 /** The size of the app window in the screenshots the dialog was measured in. */
 const WINDOW = { width: 1280, height: 800 };
-/** The browser project's own viewport (vitest.config.ts), restored for the files after this one. */
-const TEST_VIEWPORT = { width: 960, height: 720 };
 
 const THEMES = ["cpd-theme-light", "cpd-theme-dark", "cpd-theme-light-hc", "cpd-theme-dark-hc"];
 
@@ -101,11 +100,9 @@ function entry(name: string, { detail = "", active = false, state = "canSend" }:
  * field and the rooms, the first of which the arrow keys select.
  */
 function renderDialog(theme = "cpd-theme-light", dir = "ltr"): void {
-    const stage = document.createElement("div");
-    stage.className = theme;
-    // The theme defines the emoji font, which the app's font stack refers to; without it, Compound's font tokens fail
-    stage.style.cssText = "--emoji-font-family: ''; font-family: Inter";
-    stage.innerHTML = `
+    renderThemed(
+        theme,
+        `
         <div class="mx_Dialog_wrapper">
             <div class="mx_Dialog_border">
                 <div class="mx_Dialog" data-testid="body" dir="${dir}">
@@ -142,8 +139,8 @@ function renderDialog(theme = "cpd-theme-light", dir = "ltr"): void {
                 </div>
             </div>
         </div>
-    `;
-    document.body.append(stage);
+    `,
+    );
 }
 
 const ROOMS = [
@@ -153,20 +150,6 @@ const ROOMS = [
     entry("Read only", { state: "noPermission" }),
     entry("Project 10", { state: "sent" }),
 ].join("");
-
-function get(selector: string): HTMLElement {
-    const element = document.querySelector<HTMLElement>(selector);
-    if (!element) throw new Error(`nothing matches ${selector}`);
-    return element;
-}
-
-function box(selector: string): DOMRect {
-    return get(selector).getBoundingClientRect();
-}
-
-function middle({ top, height }: DOMRect): number {
-    return top + height / 2;
-}
 
 function row(name: string): HTMLElement {
     return get(`[data-testid="${name}"]`);
@@ -192,31 +175,6 @@ function dialogColor(token: string): string {
     return tokenColor(token, get("[data-testid=body]"));
 }
 
-function channels(color: string): number[] {
-    return color.match(/\d+(\.\d+)?/g)!.map(Number);
-}
-
-/** WCAG's contrast ratio between two opaque `rgb()` colors. */
-function contrast(first: string, second: string): number {
-    const luminance = (color: string): number => {
-        const [red, green, blue] = channels(color).map((channel) => {
-            const value = channel / 255;
-            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    };
-    const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a);
-    return (lighter + 0.05) / (darker + 0.05);
-}
-
-/** The color `top`, which may be translucent, drawn over the opaque `bottom`, as an opaque `rgb()` color. */
-function over(top: string, bottom: string): string {
-    const [red, green, blue, alpha = 1] = channels(top);
-    const under = channels(bottom);
-    const mixed = [red, green, blue].map((channel, i) => Math.round(channel * alpha + under[i] * (1 - alpha)));
-    return `rgb(${mixed.join(", ")})`;
-}
-
 let stylesheet: HTMLStyleElement;
 let unloadInter: () => void;
 
@@ -233,7 +191,7 @@ describe("The Forward dialog", () => {
             }
             @layer shared-components {
                 ${telementTokens}
-                ${eventTileViewStyles.replace(/:global\(([^)]*)\)/g, "$1")}
+                ${unglobal(eventTileViewStyles)}
             }
             @layer app-web {
                 body { margin: 0; }
@@ -247,7 +205,9 @@ describe("The Forward dialog", () => {
     afterAll(async () => {
         stylesheet.remove();
         unloadInter();
-        await page.viewport(TEST_VIEWPORT.width, TEST_VIEWPORT.height);
+        // The browser project's own viewport, for the files after this one
+        const { viewport } = server.config.browser;
+        await page.viewport(viewport.width, viewport.height);
     });
 
     afterEach(async () => {
@@ -417,7 +377,7 @@ describe("The Forward dialog", () => {
             }
         });
 
-        it("show the selected row's plane, in the pressed fill, while the search field has the focus", async () => {
+        it("show the selected row's plane, in the pressed fill, while the search field has the focus", () => {
             renderDialog();
             const selected = row("Media and more");
 
@@ -436,7 +396,6 @@ describe("The Forward dialog", () => {
             await userEvent.tab();
 
             expect(document.activeElement).toBe(sendButton("Media and more"));
-            get("[data-testid=search]").blur();
             expect(getComputedStyle(sendButton("Media and more")).opacity).toBe("1");
             expect(fill(row("Media and more"))).toBe(dialogColor("--cpd-color-bg-action-secondary-hovered"));
         });
@@ -450,9 +409,7 @@ describe("The Forward dialog", () => {
 
             expect(document.activeElement).toBe(button);
             expect(getComputedStyle(button).outlineStyle).toBe("none");
-            expect(`${rowStyle.outlineStyle} ${rowStyle.outlineWidth} ${rowStyle.outlineOffset}`).toBe(
-                "solid 2px -2px",
-            );
+            expect(outlineRing(rowStyle)).toBe("solid 2px -2px");
             expect(rowStyle.outlineColor).toBe(dialogColor("--cpd-color-border-focused"));
         });
 
@@ -465,12 +422,9 @@ describe("The Forward dialog", () => {
                 </div>`,
             );
             const overflow = get("[data-testid=overflow]");
-            await userEvent.keyboard("{Shift}");
-            overflow.focus();
-            const style = getComputedStyle(overflow);
+            const style = await keyboardFocus(overflow);
 
-            expect(overflow.matches(":focus-visible")).toBe(true);
-            expect(`${style.outlineStyle} ${style.outlineWidth} ${style.outlineOffset}`).toBe("solid 2px -2px");
+            expect(outlineRing(style)).toBe("solid 2px -2px");
             expect(style.borderRadius).toBe("8px");
         });
 
@@ -521,8 +475,8 @@ describe("The Forward dialog", () => {
             const surface = fill(get("[data-testid=body]"));
             const plane = sendButton("Media and more");
             const circleOverRow = (): [string, string] => {
-                const behind = over(fill(row("Media and more")), surface);
-                return [behind, over(fill(plane), behind)];
+                const behind = compositeColor(surface, fill(row("Media and more")));
+                return [behind, compositeColor(behind, fill(plane))];
             };
 
             get("[data-testid=search]").focus();

@@ -10,7 +10,7 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import React from "react";
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 import { logger } from "matrix-js-sdk/src/logger";
@@ -297,7 +297,13 @@ describe("<VoiceUserSettingsTab />", () => {
 
         it("follows the devices as they come and go", async () => {
             const target = new EventTarget();
+            // happy-dom has no navigator.mediaDevices, so there may be nothing to put back
+            const saved = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
             Object.defineProperty(navigator, "mediaDevices", { value: target, configurable: true });
+            onTestFinished(() => {
+                if (saved) Object.defineProperty(navigator, "mediaDevices", saved);
+                else delete (navigator as { mediaDevices?: MediaDevices }).mediaDevices;
+            });
             render(getComponent());
             await flushPromises();
             expect(deviceRow("Audio Output")).toHaveTextContent("DeviceNo Audio Outputs detected");

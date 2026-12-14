@@ -15,20 +15,12 @@ import { logger } from "matrix-js-sdk/src/logger";
 
 import SettingsStore from "../../../settings/SettingsStore";
 import { type TimelineRenderingType } from "../../../contexts/RoomContext";
-import {
-    type ComposerMessage,
-    emojiOfMessage,
-    ImagePackStore,
-    ImagePackStoreEvent,
-    normalizeEmoji,
-    readStickerEmoji,
-    sendSticker,
-    stickerAnimation,
-    type StickerEntry,
-    stickerEntry,
-    stickerMatchesEmoji,
-    watchStickerAnimation,
-} from "../../../telement/stickers";
+import { type ComposerMessage, emojiOfMessage } from "../../../telement/stickers/messageEmoji";
+import { ImagePackStore, ImagePackStoreEvent } from "../../../telement/stickers/ImagePackStore";
+import { normalizeEmoji, readStickerEmoji, stickerMatchesEmoji } from "../../../telement/stickers/stickerEmoji";
+import { sendSticker } from "../../../telement/stickers/sendSticker";
+import { type StickerEntry, stickerEntry } from "../../../telement/stickers/stickerCollections";
+import { animationMode, watchAnimationMode } from "../../../telement/media/animationMode";
 import { getComposerReply } from "../../../telement/composer/composerReplies";
 import { packsInStripOrder, stickerItem } from "./stickerItem";
 
@@ -64,16 +56,20 @@ export class StickerSuggestionsViewModel
 {
     private readonly store: ImagePackStore;
     private message: ComposerMessage | null = null;
-    private messageKey = "";
+    private lastMessageKey = "";
     private dismissed = false;
     private entries = new Map<string, StickerEntry>();
 
     public constructor(props: StickerSuggestionsViewModelProps) {
-        super(props, { stickers: [], selectedId: null, animation: stickerAnimation() });
+        super(props, { stickers: [], selectedId: null, animation: animationMode("Stickers.loopAnimated") });
         this.store = ImagePackStore.of(props.client);
 
         this.disposables.trackListener(this.store, ImagePackStoreEvent.Update, this.update);
-        this.disposables.track(watchStickerAnimation(() => this.snapshot.merge({ animation: stickerAnimation() })));
+        this.disposables.track(
+            watchAnimationMode("Stickers.loopAnimated", () =>
+                this.snapshot.merge({ animation: animationMode("Stickers.loopAnimated") }),
+            ),
+        );
         const settingWatcher = SettingsStore.watchSetting("Stickers.suggestByEmoji", null, this.update);
         this.disposables.track(() => SettingsStore.unwatchSetting(settingWatcher));
     }
@@ -84,9 +80,9 @@ export class StickerSuggestionsViewModel
      */
     public setMessage = (message: ComposerMessage | null): void => {
         const key = messageKey(message);
-        if (key === this.messageKey) return;
+        if (key === this.lastMessageKey) return;
         this.message = message;
-        this.messageKey = key;
+        this.lastMessageKey = key;
         this.dismissed = false;
         this.snapshot.merge({ selectedId: null });
         this.update();

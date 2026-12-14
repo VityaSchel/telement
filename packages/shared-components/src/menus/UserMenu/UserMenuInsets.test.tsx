@@ -15,6 +15,7 @@ import { afterEach, describe, it, expect } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import * as stories from "./UserMenu.stories.tsx";
+import { tokenColor } from "../../test/utils/styles";
 
 const { Default, Open } = composeStories(stories);
 
@@ -43,8 +44,7 @@ describe("User menu insets", () => {
             expect(getComputedStyle(item).borderRadius).toBe("8px");
             if (index > 0) expect(rect.top).toBe(items[index - 1].getBoundingClientRect().bottom);
 
-            // A 16px icon as far from the item's start as from its top, 16px from the menu's edge, and the label in
-            // regular text 12px after it
+            // A 16px icon 16px from the menu's edge, and the label in regular text 10px after it
             const icon = item.querySelector("svg")!.getBoundingClientRect();
             expect(icon.width).toBe(16);
             expect(icon.left - edge.left).toBe(16);
@@ -117,19 +117,10 @@ describe("User menu insets", () => {
         render(<Default />);
         const trigger = screen.getByRole("button", { name: "User menu" });
         const avatar = trigger.firstElementChild!.firstElementChild!;
-        const probe = (token: string): string => {
-            const element = document.createElement("div");
-            element.style.color = `var(${token})`;
-            document.body.append(element);
-            const color = getComputedStyle(element).color;
-            element.remove();
-            return color;
-        };
-
         expect(getComputedStyle(avatar).boxShadow).toBe("none");
         await userEvent.hover(trigger);
         expect(getComputedStyle(avatar).boxShadow).toBe(
-            `${probe("--cpd-color-bg-action-tertiary-hovered")} 0px 0px 0px 2px`,
+            `${tokenColor("--cpd-color-bg-action-tertiary-hovered")} 0px 0px 0px 2px`,
         );
     });
 

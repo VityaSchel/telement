@@ -13,6 +13,7 @@ import { _t } from "../../../../../languageHandler";
 import { useSettingValue } from "../../../../../hooks/useSettings";
 import SettingsStore from "../../../../../settings/SettingsStore";
 import { SettingLevel } from "../../../../../settings/SettingLevel";
+import { SettingsSubsection } from "../../shared/SettingsSubsection";
 
 /**
  * Telement: the "Hide avatars of room and inviter" toggle on its own, so that it stays in "Moderation and safety" while
@@ -47,7 +48,8 @@ export const InviteAvatarsAccountSetting: React.FC = () => {
 
 /**
  * The choices of media to show in the timeline, for the account or for one room. Telement: they are a group of their
- * own, so the group's label ("Show media in timeline") and help are its subsection's heading and description.
+ * own, labelled above their card, so the group's label ("Show media in timeline") and help are its subsection's heading
+ * and description.
  */
 export const MediaPreviewAccountSettings: React.FC<{ roomId?: string }> = ({ roomId }) => {
     const currentMediaPreview = useSettingValue("mediaPreviewConfig", roomId);
@@ -104,58 +106,64 @@ export const MediaPreviewAccountSettings: React.FC<{ roomId?: string }> = ({ roo
     );
 
     return (
-        <Root className="mx_MediaPreviewAccountSetting_Form">
-            {/* Explict label here because htmlFor is not supported for linking to radiogroups */}
-            <Field
-                id="mx_media_previews"
-                role="radiogroup"
-                name="media_previews"
-                aria-label={_t("settings|media_preview|media_preview_label")}
-            >
-                <InlineField
-                    name="media_preview_off"
-                    className="mx_MediaPreviewAccountSetting_Radio"
-                    control={
-                        <RadioInput
-                            id="mx_media_previews_off"
-                            checked={currentMediaPreview.media_previews === MediaPreviewValue.Off}
-                            onChange={mediaPreviewOnChangeOff}
-                        />
-                    }
+        <SettingsSubsection
+            heading={_t("settings|media_preview|media_preview_label")}
+            description={_t("settings|media_preview|media_preview_description")}
+            legacy={false}
+        >
+            <Root className="mx_MediaPreviewAccountSetting_Form">
+                {/* Explict label here because htmlFor is not supported for linking to radiogroups */}
+                <Field
+                    id="mx_media_previews"
+                    role="radiogroup"
+                    name="media_previews"
+                    aria-label={_t("settings|media_preview|media_preview_label")}
                 >
-                    <Label htmlFor="mx_media_previews_off">{_t("settings|media_preview|hide_media")}</Label>
-                </InlineField>
-                {!roomId && (
                     <InlineField
-                        name="mx_media_previews_private"
+                        name="media_preview_off"
                         className="mx_MediaPreviewAccountSetting_Radio"
                         control={
                             <RadioInput
-                                id="mx_media_previews_private"
-                                checked={currentMediaPreview.media_previews === MediaPreviewValue.Private}
-                                onChange={mediaPreviewOnChangePrivate}
+                                id="mx_media_previews_off"
+                                checked={currentMediaPreview.media_previews === MediaPreviewValue.Off}
+                                onChange={mediaPreviewOnChangeOff}
                             />
                         }
                     >
-                        <Label htmlFor="mx_media_previews_private">
-                            {_t("settings|media_preview|show_in_private")}
-                        </Label>
+                        <Label htmlFor="mx_media_previews_off">{_t("settings|media_preview|hide_media")}</Label>
                     </InlineField>
-                )}
-                <InlineField
-                    name="media_preview_on"
-                    className="mx_MediaPreviewAccountSetting_Radio"
-                    control={
-                        <RadioInput
-                            id="mx_media_previews_on"
-                            checked={currentMediaPreview.media_previews === MediaPreviewValue.On}
-                            onChange={mediaPreviewOnChangeOn}
-                        />
-                    }
-                >
-                    <Label htmlFor="mx_media_previews_on">{_t("settings|media_preview|show_media")}</Label>
-                </InlineField>
-            </Field>
-        </Root>
+                    {!roomId && (
+                        <InlineField
+                            name="mx_media_previews_private"
+                            className="mx_MediaPreviewAccountSetting_Radio"
+                            control={
+                                <RadioInput
+                                    id="mx_media_previews_private"
+                                    checked={currentMediaPreview.media_previews === MediaPreviewValue.Private}
+                                    onChange={mediaPreviewOnChangePrivate}
+                                />
+                            }
+                        >
+                            <Label htmlFor="mx_media_previews_private">
+                                {_t("settings|media_preview|show_in_private")}
+                            </Label>
+                        </InlineField>
+                    )}
+                    <InlineField
+                        name="media_preview_on"
+                        className="mx_MediaPreviewAccountSetting_Radio"
+                        control={
+                            <RadioInput
+                                id="mx_media_previews_on"
+                                checked={currentMediaPreview.media_previews === MediaPreviewValue.On}
+                                onChange={mediaPreviewOnChangeOn}
+                            />
+                        }
+                    >
+                        <Label htmlFor="mx_media_previews_on">{_t("settings|media_preview|show_media")}</Label>
+                    </InlineField>
+                </Field>
+            </Root>
+        </SettingsSubsection>
     );
 };

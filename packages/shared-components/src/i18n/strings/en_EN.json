@@ -286,7 +286,8 @@
         },
         "media": {
             "cancel_download": "Cancel download",
-            "save_as": "Save as…"
+            "save_as": "Save as…",
+            "view_profile": "View profile"
         },
         "message_status": {
             "failed": "Failed to send",
@@ -318,9 +319,7 @@
             "draft_preview": "<label>Draft:</label> %(draft)s",
             "message_preview": "<sender>%(senderName)s:</sender> %(message)s",
             "more_options": {
-                "notifications": "Notifications",
-                "pin": "Pin",
-                "unpin": "Unpin"
+                "notifications": "Notifications"
             },
             "search_with_shortcut": "Search (%(shortcut)s)",
             "sync_status": {
@@ -485,11 +484,9 @@
             "playback_speed": "Playback speed",
             "playback_speed_value": "Playback speed: %(rate)s",
             "position": "%(currentTime)s of %(duration)s",
-            "save_as": "Save as…",
             "seek": "Playback position",
             "title": "Video view",
             "unmute": "Unmute",
-            "view_profile": "View profile",
             "volume": "Volume"
         },
         "wallpaper": {

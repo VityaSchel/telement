@@ -6,7 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ChevronDownIcon, CopyIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
@@ -29,6 +29,7 @@ import lightTheme from "../../../res/themes/light/css/_light.pcss?raw";
 import darkTheme from "../../../res/themes/dark/css/_dark.pcss?raw";
 import { cornerRadii, toBrowserCss } from "../../test/telement/browserCss";
 import { tokenColor } from "../../test/telement/computedStyle";
+import { screenColor } from "../../test/telement/paintedPixels";
 
 /** Each theme's class with the theme stylesheets it is built from, in the order its entry point imports them. */
 const THEMES: [string, string[]][] = [
@@ -67,7 +68,7 @@ function menuHtml({ withReactions = true, hidden = false, label = "Copy text" } 
                         </div>`
                         : ""
                 }
-                <ul role="none" class="mx_IconizedContextMenu mx_MessageContextMenu mx_IconizedContextMenu_compact"
+                <ul role="none" class="mx_IconizedContextMenu mx_MessageContextMenu"
                     data-list>
                     <div class="mx_IconizedContextMenu_optionList">
                         <li class="mx_AccessibleButton mx_IconizedContextMenu_item" role="menuitem" tabindex="-1">
@@ -91,24 +92,6 @@ function render(theme: string, html: string, dir = "ltr"): HTMLElement {
 
 const part = (container: HTMLElement, name: string): HTMLElement => container.querySelector(`[data-${name}]`)!;
 const rectOf = (element: Element): DOMRect => element.getBoundingClientRect();
-
-/** The page as drawn, to read the color of a pixel at a point in CSS pixels as "r g b". */
-async function screenshot(): Promise<(x: number, y: number) => string> {
-    const image = new Image();
-    image.src = `data:image/png;base64,${await page.screenshot({ base64: true, save: false })}`;
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const context = canvas.getContext("2d")!;
-    context.drawImage(image, 0, 0);
-    const scale = image.width / document.documentElement.clientWidth;
-    return (x, y) =>
-        context
-            .getImageData(x * scale, y * scale, 1, 1)
-            .data.slice(0, 3)
-            .join(" ");
-}
 
 let stylesheet: HTMLStyleElement;
 
@@ -280,10 +263,9 @@ describe("The message menu's quick reactions", () => {
             const surface = getComputedStyle(part(container, "pill")).backgroundColor.match(/\d+/g)!.join(" ");
             // Between two reactions that are not the user's own, inside the pill's padding at its top and bottom
             const x = rectOf(part(container, "pill").children[3]).left;
-            const pixel = await screenshot();
 
-            expect(pixel(x, pill.top + 2)).toBe(surface);
-            expect(pixel(x, pill.bottom - 2)).toBe(surface);
+            expect((await screenColor(x, pill.top + 2)).join(" ")).toBe(surface);
+            expect((await screenColor(x, pill.bottom - 2)).join(" ")).toBe(surface);
         });
 
         it("fill the user's own reactions as their reactions under a message, and highlight others as menu items", async () => {

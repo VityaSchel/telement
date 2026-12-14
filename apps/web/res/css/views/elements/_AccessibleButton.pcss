@@ -43,9 +43,7 @@ Please see LICENSE files in the repository root for full details.
             .mx_AccessibleButton_kind_secondary,
             .mx_AccessibleButton_kind_danger,
             .mx_AccessibleButton_kind_danger_outline,
-            .mx_AccessibleButton_kind_primary_sm,
-            .mx_AccessibleButton_kind_danger_sm,
-            .mx_AccessibleButton_kind_link_sm
+            .mx_AccessibleButton_kind_primary_sm
         ) {
             min-block-size: var(--tl-control-size);
             /* Keeps the label centered where a local rule makes the button a block */
@@ -58,20 +56,6 @@ Please see LICENSE files in the repository root for full details.
             color: var(--cpd-color-text-on-solid-primary);
             background-color: var(--cpd-color-bg-action-primary-rest);
             border: 1px solid var(--cpd-color-bg-action-primary-rest);
-        }
-
-        &.mx_AccessibleButton_kind_danger_sm {
-            color: var(--cpd-color-text-on-solid-primary);
-            background-color: var(--cpd-color-bg-critical-primary);
-            border: 1px solid var(--cpd-color-bg-critical-primary);
-        }
-
-        &.mx_AccessibleButton_kind_link_sm {
-            padding-block: var(--cpd-space-1x);
-            padding-inline: var(--cpd-space-5x);
-            color: var(--cpd-color-text-primary);
-            text-decoration: none;
-            font-weight: var(--cpd-font-weight-semibold);
         }
 
         &.mx_AccessibleButton_kind_icon,
@@ -139,7 +123,7 @@ Please see LICENSE files in the repository root for full details.
         }
     }
 
-    &:is(.mx_AccessibleButton_kind_danger, .mx_AccessibleButton_kind_danger_sm):not(.mx_AccessibleButton_disabled) {
+    &.mx_AccessibleButton_kind_danger:not(.mx_AccessibleButton_disabled) {
         @media (hover) {
             &:hover {
                 border-color: var(--cpd-color-bg-critical-hovered);
@@ -184,7 +168,7 @@ Please see LICENSE files in the repository root for full details.
         }
     }
 
-    &:is(.mx_AccessibleButton_kind_secondary, .mx_AccessibleButton_kind_link_sm):not(.mx_AccessibleButton_disabled) {
+    &.mx_AccessibleButton_kind_secondary:not(.mx_AccessibleButton_disabled) {
         @media (hover) {
             &:hover {
                 background-color: var(--cpd-color-bg-subtle-secondary);
@@ -242,7 +226,6 @@ Please see LICENSE files in the repository root for full details.
             .mx_AccessibleButton_kind_primary,
             .mx_AccessibleButton_kind_primary_sm,
             .mx_AccessibleButton_kind_danger,
-            .mx_AccessibleButton_kind_danger_sm,
             .mx_AccessibleButton_kind_icon_primary
         ) {
             color: var(--cpd-color-text-disabled);
@@ -264,7 +247,6 @@ Please see LICENSE files in the repository root for full details.
             .mx_AccessibleButton_kind_secondary,
             .mx_AccessibleButton_kind_link,
             .mx_AccessibleButton_kind_link_inline,
-            .mx_AccessibleButton_kind_link_sm,
             .mx_AccessibleButton_kind_danger_inline,
             .mx_AccessibleButton_kind_content_inline
         ) {

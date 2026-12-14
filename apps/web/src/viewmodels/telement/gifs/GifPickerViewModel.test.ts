@@ -14,18 +14,16 @@ import { type Room } from "matrix-js-sdk/src/matrix";
 import SettingsStore from "../../../settings/SettingsStore";
 import { SettingLevel } from "../../../settings/SettingLevel";
 import { TimelineRenderingType } from "../../../contexts/RoomContext";
-import NonUrgentToastStore from "../../../stores/NonUrgentToastStore";
-import {
-    GiphyError,
-    type GiphyGif,
-    type GiphyPage,
-    SAVED_GIFS_EVENT_TYPE,
-    type SavedGif,
-} from "../../../telement/gifs";
+import { GiphyError } from "../../../telement/gifs/GiphyError";
+import { type GiphyGif } from "../../../telement/gifs/parseGiphyResponse";
+import { type GiphyPage } from "../../../telement/gifs/GiphyClient";
+import { SAVED_GIFS_EVENT_TYPE, type SavedGif } from "../../../telement/gifs/savedGifs";
 import { GifDownloadError } from "../../../telement/gifs/downloadGifFile";
 import { sendGif, sendSavedGif } from "../../../telement/gifs/sendGif";
+import { showShortToast } from "../../../telement/toast/showShortToast";
 import {
     makeRoom,
+    persistAccountData,
     setAccountData,
     setUpStickerTestClient,
     type StickerTestClient,
@@ -52,6 +50,7 @@ vi.mock("../../../telement/gifs/GiphyClient", () => ({
         public search = giphy.search;
     },
 }));
+vi.mock("../../../telement/toast/showShortToast");
 vi.mock("../../../telement/gifs/sendGif", () => ({
     sendGif: vi.fn(() => Promise.resolve(undefined)),
     sendSavedGif: vi.fn(() => Promise.resolve(undefined)),
@@ -108,19 +107,14 @@ describe("GifPickerViewModel", () => {
 
     const shown = (): string[] => vm.getSnapshot().gifs.map((gif) => gif.label);
 
-    const toasts = (): string[] =>
-        vi.mocked(NonUrgentToastStore.instance.addToast).mock.calls.map(([toast]) => {
-            // The toast is a function component rendering its text
-            const renderToast = toast as unknown as () => { props: { children: string } };
-            return renderToast().props.children;
-        });
+    const toasts = (): string[] => vi.mocked(showShortToast).mock.calls.map(([text]) => text);
 
     beforeEach(() => {
         test = setUpStickerTestClient();
         chat = makeRoom(test, CHAT, { name: "Movie night" });
         giphy.trending.mockResolvedValue(page(["dance", "cat", "dog"]));
         giphy.search.mockImplementation(async (query) => page([`${query}-1`, `${query}-2`]));
-        vi.spyOn(NonUrgentToastStore.instance, "addToast");
+        vi.mocked(showShortToast).mockClear();
     });
 
     afterEach(() => {
@@ -404,10 +398,7 @@ describe("GifPickerViewModel", () => {
 
     it("has a menu only on the user's GIFs, which removes one with a toast, as the message menu does", async () => {
         setAccountData(test, SAVED_GIFS_EVENT_TYPE, { gifs: [savedGif("a"), savedGif("bb"), savedGif("ccc")] });
-        vi.mocked(test.client.setAccountData).mockImplementation(async (type, content) => {
-            setAccountData(test, type, content);
-            return {};
-        });
+        persistAccountData(test);
         createVm();
         const [, second] = vm.getSnapshot().gifs;
 
@@ -470,28 +461,32 @@ describe("GifPickerViewModel", () => {
         expect(setValue).toHaveBeenCalledWith("Gifs.privacyNoticeDismissed", null, SettingLevel.ACCOUNT, true);
     });
 
-    it("plays GIFs as Autoplay GIFs and the system's reduced motion say", () => {
+    it("plays GIFs as Autoplay GIFs and the system's reduced motion say, following their changes", async () => {
         const getValue = SettingsStore.getValue.bind(SettingsStore);
         let autoplay = true;
         vi.spyOn(SettingsStore, "getValue").mockImplementation((name, ...rest) =>
             name === "autoplayGifs" ? autoplay : getValue(name, ...rest),
         );
         let reducedMotion = false;
+        let onMotionChange: (() => void) | undefined;
         vi.spyOn(window, "matchMedia").mockImplementation(
             (query) =>
                 ({
                     matches: reducedMotion && query.includes("reduce"),
-                    addEventListener: vi.fn(),
+                    addEventListener: (_type: string, listener: () => void) => {
+                        onMotionChange = listener;
+                    },
                     removeEventListener: vi.fn(),
                 }) as unknown as MediaQueryList,
         );
 
         expect(createVm().getSnapshot().animation).toBe("loop");
-        vm.dispose();
         autoplay = false;
-        expect(createVm().getSnapshot().animation).toBe("hover");
-        vm.dispose();
+        await SettingsStore.setValue("autoplayGifs", null, SettingLevel.DEVICE, false);
+        expect(vm.getSnapshot().animation).toBe("hover");
         reducedMotion = true;
-        expect(createVm().getSnapshot().animation).toBe("still");
+        onMotionChange?.();
+        expect(vm.getSnapshot().animation).toBe("still");
+        await SettingsStore.setValue("autoplayGifs", null, SettingLevel.DEVICE, null);
     });
 });

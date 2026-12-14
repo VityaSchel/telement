@@ -14,7 +14,6 @@ import { EventType, type MatrixClient, type MatrixEvent, MsgType, type Room } fr
 import { mkEvent, mkRoom, stubClient } from "test-utils";
 
 import MessageEvent from "../../components/views/messages/MessageEvent";
-import { VideoBodyFactory } from "../../components/views/messages/MBodyFactory";
 import MatrixClientContext from "../../contexts/MatrixClientContext";
 import SettingsStore from "../../settings/SettingsStore";
 import { RoomPermalinkCreator } from "../../utils/permalinks/Permalinks";
@@ -108,10 +107,10 @@ describe("MessageEvent with round video notes", () => {
         expect(result.queryByTestId("video-note-body")).toBeNull();
     });
 
-    it("keeps an ordinary video when the caller chose the video renderer, as reply quotes do", () => {
-        const result = renderEvent(createEvent({}), { [MsgType.Video]: VideoBodyFactory });
+    it("renders a note with the caller's video body when it chooses one, as reply quotes do", () => {
+        const result = renderEvent(createEvent({}), { [MsgType.Video]: () => <div data-testid="quote-body" /> });
 
-        expect(result.getByTestId("video-body")).toBeInTheDocument();
+        expect(result.getByTestId("quote-body")).toBeInTheDocument();
         expect(result.queryByTestId("video-note-body")).toBeNull();
     });
 });

@@ -15,6 +15,7 @@ import { type ViewModel, useViewModel } from "../../core/viewmodel";
 import { Flex } from "../../core/utils/Flex";
 import { useI18n } from "../../core/i18n/i18nContext";
 import { SearchFieldView } from "../../telement/core/SearchFieldView";
+import { controlIconButtonProps } from "../../telement/core/controlIconButtonProps";
 
 export interface RoomListSearchViewSnapshot {
     /**
@@ -139,7 +140,6 @@ export function RoomListSearchView({ vm }: Readonly<RoomListSearchViewProps>): J
             gap="var(--cpd-space-2x)"
             align="center"
         >
-            {/* Telement: Telegram's search field, whose results take the chat list's place while it is in use */}
             <SearchFieldView
                 id="room-list-search-field"
                 ref={field}
@@ -159,8 +159,7 @@ export function RoomListSearchView({ vm }: Readonly<RoomListSearchViewProps>): J
             {/* Plain 36px icon buttons with 24px icons, transparent until hovered like the room list header's */}
             {displayDialButton && (
                 <IconButton
-                    size="var(--tl-control-size)"
-                    style={{ padding: "var(--cpd-space-1-5x)" }}
+                    {...controlIconButtonProps}
                     aria-label={_t("left_panel|open_dial_pad")}
                     onClick={vm.onDialPadClick}
                 >
@@ -169,8 +168,7 @@ export function RoomListSearchView({ vm }: Readonly<RoomListSearchViewProps>): J
             )}
             {displayExploreButton && (
                 <IconButton
-                    size="var(--tl-control-size)"
-                    style={{ padding: "var(--cpd-space-1-5x)" }}
+                    {...controlIconButtonProps}
                     aria-label={_t("action|explore_rooms")}
                     onClick={vm.onExploreClick}
                 >

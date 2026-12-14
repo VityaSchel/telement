@@ -13,6 +13,7 @@ import { act, fireEvent, render, screen } from "test-utils-rtl";
 import { type MatrixEvent, type Room } from "matrix-js-sdk/src/matrix";
 
 import SettingsStore from "../../settings/SettingsStore";
+import { FLOATING_DATE_IDLE_MS } from "../../viewmodels/telement/room/FloatingDateViewModel";
 import { measureTimelinePosition } from "./measureTimelinePosition";
 import { TimelineFloatingDate } from "./TimelineFloatingDate";
 
@@ -64,7 +65,7 @@ describe("TimelineFloatingDate", () => {
         expect(isVisible()).toBe(true);
         expect(screen.getByText("Wednesday")).toBeInTheDocument();
 
-        await act(() => vi.advanceTimersByTime(1000));
+        await act(() => vi.advanceTimersByTime(FLOATING_DATE_IDLE_MS));
 
         expect(isVisible()).toBe(false);
     });

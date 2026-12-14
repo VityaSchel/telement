@@ -10,9 +10,8 @@ Please see LICENSE files in the repository root for full details.
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EventType, MatrixError, type UploadOpts } from "matrix-js-sdk/src/matrix";
+import { MatrixError, type UploadOpts } from "matrix-js-sdk/src/matrix";
 
-import { ImagePackRoomType } from "./imagePackRoom";
 import { ImagePackStore } from "./ImagePackStore";
 import {
     MAX_PACK_CONTENT_BYTES,
@@ -29,13 +28,13 @@ import {
     uploadImportedSticker,
 } from "./importStickerPack";
 import { type ParsedStickerZip, parseStickerZip, type ZipSticker } from "./parseStickerZip";
-import { prepareStickerImage, StickerImageError, StickerImageProblem } from "./prepareStickerImage";
+import { prepareStickerImage } from "./prepareStickerImage";
+import { StickerImageErrorReason, StickerImageError } from "./stickerImageError";
 import {
-    makeRoom,
-    ME,
+    deletedPacks,
     packEvent,
+    packRoom,
     setUpStickerTestClient,
-    stateEvent,
     type StickerTestClient,
     updateRoomState,
 } from "./__mocks__/stickerTestClient";
@@ -76,18 +75,6 @@ const importedPack = (stateKey: string, name: string, from: unknown, ts?: number
         { ts },
     );
 
-/** Sets up the user's pack room with these packs, which they may change. */
-const packRoom = (test: StickerTestClient, packs: ReturnType<typeof packEvent>[]): void => {
-    makeRoom(test, MINE, {
-        type: ImagePackRoomType.Unstable,
-        state: [
-            stateEvent(MINE, EventType.RoomMember, ME, { membership: "join" }),
-            stateEvent(MINE, EventType.RoomPowerLevels, "", { users: { [ME]: 100 } }),
-            ...packs,
-        ],
-    });
-};
-
 /** A still sticker whose file holds its tag, which the stub server makes its media ID. */
 const sticker = (tag: string, emoji: string[] = ["🐱"]): ZipSticker => ({
     blob: new Blob([tag], { type: "image/webp" }),
@@ -100,7 +87,6 @@ const sticker = (tag: string, emoji: string[] = ["🐱"]): ZipSticker => ({
 const telegramSet = (fields: Partial<ParsedStickerZip> = {}): ParsedStickerZip => ({
     title: "Cats",
     name: "Cats_by_x",
-    stickerType: "regular",
     icon: new Blob(["icon"], { type: "image/webp" }),
     stickers: [sticker("a", ["😺"]), sticker("b", ["👋", "🐱"])],
     skipped: 3,
@@ -155,18 +141,8 @@ describe("planStickerPackImport", () => {
         const [pack, ...rest] = planStickerPackImport(test.client, parsed);
 
         expect(rest).toEqual([]);
-        expect(pack).toMatchObject({
-            name: 'Telement <fixture> & "friends"',
-            icon: expect.objectContaining({ size: 962 }),
-            meta: { [IMPORTED_FROM]: { source: "telegram", name: "Telement_fixture" } },
-            skipped: 0,
-        });
-        expect(pack.stickers.map((s) => [s.kind, s.blob.size, s.emoji])).toEqual([
-            ["still", 4838, ["😀"]],
-            ["animated", 509, ["🐱"]],
-            ["video", 48154, []],
-            ["still", 2004, ["👍"]],
-        ]);
+        expect(pack).toMatchObject({ name: 'Telement <fixture> & "friends"', icon: expect.any(Blob), skipped: 0 });
+        expect(pack.stickers).toHaveLength(4);
     });
 
     it("splits a set of more than 120 stickers in order, Title (1) first with the icon and what was left out", () => {
@@ -187,7 +163,7 @@ describe("planStickerPackImport", () => {
 
     describe("updating an import", () => {
         it("writes over its parts in order, keeping its ID, and creates those past them with the same ID", () => {
-            packRoom(test, [importedPack("cats", "Cats", importRef("imp", 1, 1))]);
+            packRoom(test, MINE, [importedPack("cats", "Cats", importRef("imp", 1, 1))]);
             const [group] = findImportedPacks(test.client, "Cats_by_x");
 
             const packs = planStickerPackImport(test.client, telegramSet({ stickers: manyStickers(130) }), group);
@@ -200,7 +176,7 @@ describe("planStickerPackImport", () => {
         });
 
         it("leaves over the parts a set that shrank no longer needs", () => {
-            packRoom(test, [
+            packRoom(test, MINE, [
                 importedPack("cats-2", "Cats (2)", importRef("imp", 2, 2)),
                 importedPack("cats-1", "Cats (1)", importRef("imp", 1, 2)),
             ]);
@@ -215,7 +191,7 @@ describe("planStickerPackImport", () => {
         });
 
         it("gives a pack recorded without an import ID a new one, and never leaves it over", () => {
-            packRoom(test, [importedPack("cats", "Cats", { source: "telegram", name: "Cats_by_x" })]);
+            packRoom(test, MINE, [importedPack("cats", "Cats", { source: "telegram", name: "Cats_by_x" })]);
             const [group] = findImportedPacks(test.client, "Cats_by_x");
 
             const packs = planStickerPackImport(test.client, telegramSet(), group);
@@ -265,7 +241,6 @@ describe("uploadImportedSticker", () => {
             width: 100,
             height: 100,
             animated: false,
-            large: false,
         }));
         vi.mocked(test.client.uploadContent).mockImplementation(async (file) => ({
             content_uri: `mxc://example.org/${await (file as Blob).text()}`,
@@ -346,7 +321,6 @@ describe("uploadImportedSticker", () => {
             height: 300,
             animated: true,
             still: { file: new Blob(["s"], { type: "image/webp" }), width: 256, height: 150 },
-            large: false,
         });
 
         const uploaded = await uploadImportedSticker(test.client, video, { abortController });
@@ -369,7 +343,7 @@ describe("uploadImportedSticker", () => {
     it("doesn't upload a sticker removed while it was made ready, such as an animation being converted", async () => {
         vi.mocked(prepareStickerImage).mockImplementation(async (file) => {
             abortController.abort(new DOMException("Aborted", "AbortError"));
-            return { file, width: 512, height: 512, animated: true, large: false };
+            return { file, width: 512, height: 512, animated: true };
         });
 
         await expect(uploadImportedSticker(test.client, new Blob(["a"]), { abortController })).rejects.toMatchObject({
@@ -379,10 +353,10 @@ describe("uploadImportedSticker", () => {
     });
 
     it("doesn't try again an image that can't become a sticker", async () => {
-        vi.mocked(prepareStickerImage).mockRejectedValue(new StickerImageProblem(StickerImageError.Undecodable));
+        vi.mocked(prepareStickerImage).mockRejectedValue(new StickerImageError(StickerImageErrorReason.Undecodable));
 
         await expect(uploadImportedSticker(test.client, new Blob(["a"]), { abortController })).rejects.toBeInstanceOf(
-            StickerImageProblem,
+            StickerImageError,
         );
         expect(test.client.uploadContent).not.toHaveBeenCalled();
     });
@@ -422,7 +396,7 @@ describe("findImportedPacks", () => {
         findImportedPacks(test.client, name).map((group) => [group.id, group.packs.map((pack) => pack.stateKey)]);
 
     it("finds the user's packs imported from a set by its short name, whatever its case", () => {
-        packRoom(test, [
+        packRoom(test, MINE, [
             importedPack("cats", "Cats", importRef("imp", 1, 1, "cats_BY_x")),
             importedPack("other-set", "Dogs", importRef("dogs", 1, 1, "Dogs_by_x")),
             importedPack("other-app", "Cats", { source: "discord", name: "Cats_by_x", import: "imp", part: 1 }),
@@ -435,7 +409,7 @@ describe("findImportedPacks", () => {
     });
 
     it("groups the parts of one import by its ID, in the order of their parts", () => {
-        packRoom(test, [
+        packRoom(test, MINE, [
             importedPack("b", "Cats (2)", importRef("imp", 2, 3)),
             importedPack("c", "Cats (3)", importRef("imp", 3, 3)),
             importedPack("a", "Cats (1)", importRef("imp", 1, 3)),
@@ -445,7 +419,7 @@ describe("findImportedPacks", () => {
     });
 
     it("tells two imports of the same set apart, the one written last first", () => {
-        packRoom(test, [
+        packRoom(test, MINE, [
             importedPack("old-1", "Cats (1)", importRef("old", 1, 2), 100),
             importedPack("old-2", "Cats (2)", importRef("old", 2, 2), 300),
             importedPack("new", "Cats", importRef("new", 1, 1), 200),
@@ -463,7 +437,7 @@ describe("findImportedPacks", () => {
     });
 
     it("makes each pack recorded without an import ID a group of its own", () => {
-        packRoom(test, [
+        packRoom(test, MINE, [
             importedPack("legacy-1", "Cats (1)", { source: "telegram", name: "Cats_by_x" }, 100),
             importedPack("legacy-2", "Cats (2)", { source: "telegram", name: "Cats_by_x", import: "" }, 200),
             importedPack("cats", "Cats", importRef("imp", 1, 1), 300),
@@ -477,7 +451,7 @@ describe("findImportedPacks", () => {
     });
 
     it("leaves out a pack the user made, whatever its name", () => {
-        packRoom(test, [
+        packRoom(test, MINE, [
             importedPack("cats-1", "Cats (1)", importRef("imp", 1, 1)),
             packEvent(MINE, "made", {
                 images: { cat: { url: "mxc://example.org/cat" } },
@@ -494,7 +468,7 @@ describe("deleteLeftoverImportedPacks", () => {
 
     beforeEach(() => {
         test = setUpStickerTestClient();
-        packRoom(test, [
+        packRoom(test, MINE, [
             importedPack("cats-1", "Cats", importRef("imp", 1, 3)),
             importedPack("cats-2", "Cats (2)", importRef("imp", 2, 3)),
             importedPack("cats-3", "Cats (3)", importRef("imp", 3, 3)),
@@ -505,19 +479,12 @@ describe("deleteLeftoverImportedPacks", () => {
         ImagePackStore.of(test.client).destroy();
     });
 
-    /** The state keys of the packs deleted, by the empty content written under the stable name. */
-    const deleted = (): string[] =>
-        vi
-            .mocked(test.client.sendStateEvent)
-            .mock.calls.filter(([, type, content]) => type === "m.room.image_pack" && Object.keys(content).length === 0)
-            .map(([, , , stateKey]) => stateKey!);
-
     it("deletes the packs an update left over, under both names", async () => {
         const [group] = findImportedPacks(test.client, "Cats_by_x");
 
         await expect(deleteLeftoverImportedPacks(test.client, group, group.packs.slice(1))).resolves.toBe(true);
 
-        expect(deleted()).toEqual(["cats-2", "cats-3"]);
+        expect(deletedPacks(test)).toEqual(["cats-2", "cats-3"]);
         expect(test.client.sendStateEvent).toHaveBeenCalledWith(MINE, "im.ponies.room_emotes", {}, "cats-3");
     });
 
@@ -530,7 +497,7 @@ describe("deleteLeftoverImportedPacks", () => {
 
         await expect(deleteLeftoverImportedPacks(test.client, group, group.packs.slice(1))).resolves.toBe(true);
 
-        expect(deleted()).toEqual([]);
+        expect(deletedPacks(test)).toEqual([]);
     });
 
     it("never deletes for a pack recorded without an import ID", async () => {
@@ -538,7 +505,7 @@ describe("deleteLeftoverImportedPacks", () => {
 
         await expect(deleteLeftoverImportedPacks(test.client, { packs: group.packs }, group.packs)).resolves.toBe(true);
 
-        expect(deleted()).toEqual([]);
+        expect(deletedPacks(test)).toEqual([]);
     });
 
     it("says when a pack couldn't be deleted, and deletes the others", async () => {

@@ -11,23 +11,15 @@ import { VideoNoteBodyView } from "@element-hq/web-shared-components";
 import { useTypedEventEmitterState } from "../../hooks/useEventEmitter";
 import { VideoNoteBodyViewModel } from "../../viewmodels/telement/message-body/VideoNoteBodyViewModel";
 import { MessagePlayer, MessagePlayerEvent } from "./MessagePlayer";
-import { getVideoNoteAnchor, VideoNoteTrack, watchVideoNoteAnchor } from "./VideoNoteTrack";
-
-/** The element of this one's that scrolls, such as the timeline a message is in. */
-function scrollingAncestor(element: HTMLElement): HTMLElement | null {
-    for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
-        if (/auto|scroll/.test(getComputedStyle(ancestor).overflowY)) return ancestor;
-    }
-    return null;
-}
+import { VideoNoteTrack } from "./VideoNoteTrack";
+import { getVideoNoteAnchor, watchVideoNoteAnchor } from "./videoNoteAnchor";
 
 /**
- * The area the playing note floats in a corner of: the timeline its message is in while its chat is open, else the
- * timeline of the chat open now, else the main area under the player's pane, as on the home screen.
+ * The area the playing note floats in a corner of when its message's timeline isn't shown: the timeline of the chat
+ * open now, else the main area under the player's pane, as on the home screen.
  */
 function floatingBounds(): DOMRect | null {
-    const anchor = getVideoNoteAnchor();
-    const timeline = (anchor && scrollingAncestor(anchor)) ?? document.querySelector(".mx_RoomView_messagePanel");
+    const timeline = document.querySelector(".mx_RoomView_messagePanel");
     if (timeline) return timeline.getBoundingClientRect();
     const main = document.querySelector(".mx_RoomView_wrapper")?.getBoundingClientRect();
     if (!main) return null;

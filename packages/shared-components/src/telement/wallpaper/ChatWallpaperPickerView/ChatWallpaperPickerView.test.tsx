@@ -13,7 +13,6 @@ import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.
 import "../../tokens.css";
 
 import { act, render, screen } from "@test-utils";
-import { BaseViewModel } from "../../../core/viewmodel/BaseViewModel";
 import {
     ChatWallpaperPickerView,
     type ChatWallpaperPickerViewActions,
@@ -21,6 +20,8 @@ import {
 } from "./ChatWallpaperPickerView";
 import { type ChatWallpaperPresetId } from "../presets";
 import * as stories from "./ChatWallpaperPickerView.stories";
+import { tokenColor } from "../../../test/utils/styles";
+import { TestViewModel } from "../../../test/utils/TestViewModel";
 
 const { BlueChosen } = composeStories(stories);
 
@@ -28,24 +29,14 @@ const NAMES = ["Blue", "Meadow", "Lavender", "Peach", "Pattern only", "None"];
 
 /** A view model of the picker that chooses what it is asked to, with the action to assert on. */
 class TestPickerViewModel
-    extends BaseViewModel<ChatWallpaperPickerViewSnapshot, undefined>
+    extends TestViewModel<ChatWallpaperPickerViewSnapshot>
     implements ChatWallpaperPickerViewActions
 {
     public constructor(selected: ChatWallpaperPresetId = "none") {
-        super(undefined, { selected, patternUrl: "pattern.svg" });
+        super({ selected, patternUrl: "pattern.svg" });
     }
 
     public select = vi.fn((selected: ChatWallpaperPresetId) => this.snapshot.merge({ selected }));
-}
-
-/** What a color token resolves to in the document. */
-function tokenColor(token: string): string {
-    const probe = document.createElement("div");
-    probe.style.color = `var(${token})`;
-    document.body.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
 }
 
 function preview(id: ChatWallpaperPresetId): HTMLElement {

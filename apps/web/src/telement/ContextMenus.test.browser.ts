@@ -22,6 +22,7 @@ import networkDropdownStyles from "../../res/css/views/directory/_NetworkDropdow
 import readReceiptGroupStyles from "../../res/css/views/rooms/_ReadReceiptGroup.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
 import { toBrowserCss } from "../test/telement/browserCss";
+import { keyboardFocus, outlineRing, textBox } from "../test/telement/computedStyle";
 
 /** Compound's RadioInput, sized as its stylesheet sizes it */
 function radio(className: string, checked: boolean): string {
@@ -94,19 +95,9 @@ function rectOf(element: Element): DOMRect {
     return element.getBoundingClientRect();
 }
 
-function textLeft(element: Element): number {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    return range.getBoundingClientRect().left;
-}
-
 /** Focuses the item as the keyboard does, so that it matches :focus-visible, and returns its focus ring. */
 async function keyboardFocusRing(item: HTMLElement): Promise<string> {
-    await userEvent.keyboard("{Shift}");
-    item.focus();
-    expect(item.matches(":focus-visible")).toBe(true);
-    const style = getComputedStyle(item);
-    return `${style.outlineStyle} ${style.outlineWidth} ${style.outlineOffset}`;
+    return outlineRing(await keyboardFocus(item));
 }
 
 let stylesheet: HTMLStyleElement;
@@ -153,14 +144,14 @@ describe("Legacy context menus", () => {
                 expect(getComputedStyle(item).borderRadius).toBe("8px");
             }
             // The group's title starts where the options' radios do
-            expect(textLeft(document.querySelector("#header span")!) - menu.left).toBe(16);
+            expect(textBox(document.querySelector("#header span")!).left - menu.left).toBe(16);
             for (const id of ["matrix", "irc", "add"]) {
                 const option = document.getElementById(id)!;
                 const marker = rectOf(option.firstElementChild!);
                 expect([marker.width, marker.left - menu.left]).toEqual([20, 16]);
-                expect(textLeft(option.querySelector("span")!) - marker.right).toBe(10);
+                expect(textBox(option.querySelector("span")!).left - marker.right).toBe(10);
             }
-            // The separator keeps the rows 4px clear of it, as the menu's edge does
+            // The separator keeps the rows 2px clear of it
             const divider = rectOf(document.getElementById("divider")!);
             expect(divider.top - rectOf(document.getElementById("irc")!).bottom).toBe(2);
             expect(rectOf(document.getElementById("add")!).top - divider.bottom).toBe(2);
@@ -186,7 +177,7 @@ describe("Legacy context menus", () => {
             const people = [...document.querySelectorAll<HTMLElement>(".mx_ReadReceiptGroup_person")];
 
             expect(getComputedStyle(menuElement).borderRadius).toBe("12px");
-            expect(textLeft(title) - menu.left).toBe(16);
+            expect(textBox(title).left - menu.left).toBe(16);
             expect(getComputedStyle(title).fontWeight).toBe("600");
             expect(getComputedStyle(title).borderBottomStyle).toBe("solid");
             expect(rectOf(people[0]).top - rectOf(title).bottom).toBe(2);
@@ -197,7 +188,7 @@ describe("Legacy context menus", () => {
                 expect(getComputedStyle(person).borderRadius).toBe("8px");
                 const avatar = rectOf(person.querySelector(".mx_BaseAvatar")!);
                 expect(avatar.left - menu.left).toBe(16);
-                expect(textLeft(person.querySelector("p")!) - avatar.right).toBe(10);
+                expect(textBox(person.querySelector("p")!).left - avatar.right).toBe(10);
                 // The time ends where the row's content does, and a long name gives way to it
                 expect(menu.right - rectOf(person.querySelector(".mx_ReadReceiptGroup_secondary")!).right).toBe(16);
             }
@@ -230,14 +221,14 @@ describe("Legacy context menus", () => {
                 expect(menu.right - rectOf(item).right).toBe(4);
                 expect(rectOf(item).height).toBe(32);
                 expect(getComputedStyle(item).borderRadius).toBe("8px");
-                expect(textLeft(item) - menu.left).toBe(16);
+                expect(textBox(item).left - menu.left).toBe(16);
             }
         });
 
         it("highlights the hovered item and draws the focus ring inside its highlight", async () => {
             renderLegacyCallMenu();
             const [hold, transfer] = document.querySelectorAll<HTMLElement>(".mx_LegacyCallContextMenu_item");
-            const rest = getComputedStyle(transfer).backgroundColor;
+            const rest = getComputedStyle(hold).backgroundColor;
 
             await userEvent.hover(hold);
             expect(getComputedStyle(hold).backgroundColor).not.toBe(rest);

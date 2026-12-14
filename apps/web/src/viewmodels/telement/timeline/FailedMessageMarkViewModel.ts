@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 import { EventStatus, type MatrixClient, type MatrixEvent } from "matrix-js-sdk/src/matrix";
 import {
     BaseViewModel,
-    type FailedMessageMarkViewActions,
+    type FailedMessageMarkViewModel as FailedMessageMarkViewModelInterface,
     type FailedMessageMarkViewSnapshot,
 } from "@element-hq/web-shared-components";
 
@@ -30,7 +30,7 @@ export interface FailedMessageMarkViewModelProps {
  */
 export class FailedMessageMarkViewModel
     extends BaseViewModel<FailedMessageMarkViewSnapshot, FailedMessageMarkViewModelProps>
-    implements FailedMessageMarkViewActions
+    implements FailedMessageMarkViewModelInterface
 {
     public constructor(props: FailedMessageMarkViewModelProps) {
         super(props, { menuOpen: false });

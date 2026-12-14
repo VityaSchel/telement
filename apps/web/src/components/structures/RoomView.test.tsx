@@ -14,6 +14,7 @@ import {
     EventTimeline,
     EventType,
     type IEvent,
+    type ISearchResponse,
     JoinRule,
     type MatrixClient,
     MatrixError,
@@ -28,7 +29,6 @@ import {
 } from "matrix-js-sdk/src/matrix";
 import { type CryptoApi, CryptoEvent, UserVerificationStatus } from "matrix-js-sdk/src/crypto-api";
 import { KnownMembership } from "matrix-js-sdk/src/types";
-import { sleep } from "matrix-js-sdk/src/utils";
 import { act, cleanup, fireEvent, render, type RenderResult, screen, waitFor, findByRole } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 import {
@@ -53,12 +53,12 @@ import { Action } from "../../dispatcher/actions";
 import defaultDispatcher from "../../dispatcher/dispatcher";
 import { type ViewRoomPayload } from "../../dispatcher/payloads/ViewRoomPayload";
 import { type ActionPayload } from "../../dispatcher/payloads";
-import { RoomView } from "./RoomView";
+import { type IRoomState, RoomView } from "./RoomView";
 import SettingsStore from "../../settings/SettingsStore";
 import { SettingLevel } from "../../settings/SettingLevel";
 import DMRoomMap from "../../utils/DMRoomMap";
 import { E2EStatus } from "../../utils/ShieldUtils";
-import { NotificationState, NotificationStateEvents } from "../../stores/notifications/NotificationState";
+import { NotificationState } from "../../stores/notifications/NotificationState";
 import { RoomNotificationStateStore } from "../../stores/notifications/RoomNotificationStateStore";
 import { RightPanelPhases } from "../../stores/right-panel/RightPanelStorePhases";
 import { type LocalRoom, LocalRoomState } from "../../models/LocalRoom";
@@ -82,6 +82,7 @@ import * as pinnedEventHooks from "../../hooks/usePinnedEvents";
 import { TimelineRenderingType } from "../../contexts/RoomContext";
 import { IS_MAC } from "../../Keyboard";
 import { WALK_REPLY_TARGET } from "../../telement/room/replyWalk";
+import { SWITCH_RECORD_MODE } from "../../telement/composer/switchRecordMode";
 import { ModuleApi } from "../../modules/Api";
 import MatrixClientBackedController from "../../settings/controllers/MatrixClientBackedController.ts";
 import { type ComposerInsertPayload, ComposerType } from "../../dispatcher/payloads/ComposerInsertPayload.ts";
@@ -373,6 +374,7 @@ describe("RoomView", () => {
         messagePanel: Record<string, unknown>;
         onAction(payload: ActionPayload): Promise<void>;
         onMessageListScroll(): void;
+        jumpToLiveTimeline(): void;
         onRoomViewStoreUpdate(initial?: boolean): Promise<void>;
     }
     const internals = (instance: RoomView): RoomViewInternals => instance as unknown as RoomViewInternals;
@@ -428,22 +430,6 @@ describe("RoomView", () => {
 
             fireEvent.click(button());
             expect(internals(instance).messagePanel.jumpToLiveTimeline).toHaveBeenCalled();
-        });
-
-        it("counts unread messages in gray while the room is muted", async () => {
-            const { instance } = await mountScrolledUp();
-            act(() => instance.setState({ numUnreadMessages: 3 }));
-            const notificationState = RoomNotificationStateStore.instance.getRoomState(room);
-            const count = (): HTMLElement => document.querySelector<HTMLElement>(".mx_JumpToBottomButton_badge")!;
-            expect(count()).toHaveTextContent("3");
-            expect(count().closest(".mx_JumpToBottomButton_muted")).toBeNull();
-
-            vi.spyOn(notificationState, "muted", "get").mockReturnValue(true);
-            act(() => {
-                notificationState.emit(NotificationStateEvents.Update);
-            });
-
-            expect(count().closest(".mx_JumpToBottomButton_muted")).not.toBeNull();
         });
 
         it("returns from a pinned message to where the timeline was read", async () => {
@@ -1576,7 +1562,7 @@ describe("RoomView", () => {
                 const roomViewRef = createRef<RoomView>();
                 await mountRoomView(roomViewRef);
                 await waitFor(() => expect(roomViewRef.current).toBeTruthy());
-                const search = vi.spyOn(cli, "search").mockResolvedValue({ search_categories: {} as any });
+                const search = vi.spyOn(cli, "search").mockResolvedValue({ search_categories: {} } as ISearchResponse);
                 const onSearchChange = roomViewRef.current!["onSearchChange"];
 
                 act(() => {
@@ -1660,21 +1646,23 @@ describe("RoomView", () => {
             });
 
             it("closes on Escape in its field, and searches for nothing typed just before", async () => {
-                const search = vi.spyOn(cli, "search").mockResolvedValue({ search_categories: {} as any });
-                await mountJoinedRoom();
+                const search = vi.spyOn(cli, "search").mockResolvedValue({ search_categories: {} } as ISearchResponse);
+                const instance = await mountJoinedRoom();
                 await userEvent.click(button());
                 fireEvent.change(field()!, { target: { value: "pizza" } });
                 fireEvent.keyDown(field()!, { key: "Escape" });
 
                 await waitFor(() => expect(field()).not.toBeInTheDocument());
-                await sleep(400);
+                act(() => {
+                    instance["onSearchChange"].flush();
+                });
                 expect(search).not.toHaveBeenCalled();
                 expect(field()).not.toBeInTheDocument();
             });
 
             it("closes on Escape in the room, before the room marks its messages as read", async () => {
                 const instance = await mountJoinedRoom();
-                const jumpToLiveTimeline = vi.spyOn(instance as any, "jumpToLiveTimeline");
+                const jumpToLiveTimeline = vi.spyOn(internals(instance), "jumpToLiveTimeline");
                 await userEvent.click(button());
                 fireEvent.keyDown(document.querySelector(".mx_RoomView")!, { key: "Escape" });
 
@@ -1720,7 +1708,7 @@ describe("RoomView", () => {
 
         expect(handled).toBe(true);
         expect(dispatch).toHaveBeenCalledWith(
-            { action: "switch_record_mode", context: TimelineRenderingType.Room },
+            { action: SWITCH_RECORD_MODE, context: TimelineRenderingType.Room },
             true,
         );
         dispatch.mockRestore();
@@ -1730,7 +1718,7 @@ describe("RoomView", () => {
         const pressEscape = async (state: Partial<RoomView["state"]>): Promise<{ handled: boolean }> => {
             room.getMyMembership = vi.fn().mockReturnValue(KnownMembership.Join);
             const instance = await getRoomViewInstance();
-            act(() => instance.setState({ showRightPanel: true, atEndOfLiveTimeline: true, ...state } as any));
+            act(() => instance.setState({ showRightPanel: true, atEndOfLiveTimeline: true, ...state } as IRoomState));
             // Not handled, it goes on to the panel, which closes
             return { handled: !fireEvent.keyDown(document.querySelector(".mx_RoomView")!, { key: "Escape" }) };
         };

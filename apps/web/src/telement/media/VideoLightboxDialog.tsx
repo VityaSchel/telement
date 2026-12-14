@@ -6,16 +6,14 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React, { type JSX, useRef } from "react";
-import FocusLock from "react-focus-lock";
 import { type MatrixEvent } from "matrix-js-sdk/src/matrix";
 import { VideoLightboxView, useCreateAutoDisposedViewModel, useViewModel } from "@element-hq/web-shared-components";
 
 import Modal from "../../Modal";
-import MessageContextMenu from "../../components/views/context_menus/MessageContextMenu";
-import { aboveLeftOf } from "../../components/structures/ContextMenu";
 import { type MediaEventHelper } from "../../utils/MediaEventHelper";
 import { type RoomPermalinkCreator } from "../../utils/permalinks/Permalinks";
 import { VideoLightboxViewModel } from "../../viewmodels/telement/media/VideoLightboxViewModel";
+import { MessageLightbox } from "./MessageLightbox";
 
 interface VideoLightboxDialogProps {
     /** The video message. */
@@ -43,22 +41,17 @@ export function VideoLightboxDialog({
         () => new VideoLightboxViewModel({ mxEvent, mediaEventHelper, permalinkCreator, videoRef, onFinished }),
     );
     useViewModel(vm);
-    const optionsAnchor = vm.optionsAnchor;
 
     return (
-        // The lock's own element must not change the layout: the view fills the lightbox itself.
-        <FocusLock returnFocus={true} lockProps={{ style: { display: "contents" } }}>
+        <MessageLightbox
+            mxEvent={mxEvent}
+            optionsAnchor={vm.optionsAnchor}
+            permalinkCreator={permalinkCreator}
+            closeOptions={vm.closeOptions}
+            onFinished={onFinished}
+        >
             <VideoLightboxView vm={vm} videoRef={videoRef} />
-            {optionsAnchor && (
-                <MessageContextMenu
-                    {...aboveLeftOf(optionsAnchor)}
-                    mxEvent={mxEvent}
-                    permalinkCreator={permalinkCreator}
-                    onFinished={vm.closeOptions}
-                    onCloseDialog={onFinished}
-                />
-            )}
-        </FocusLock>
+        </MessageLightbox>
     );
 }
 

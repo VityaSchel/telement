@@ -70,11 +70,6 @@ exports[`<PollHistory /> > renders a list of active polls when there are polls i
   <div
     class="mx_PollHistory_content"
   >
-    <h2
-      class="mx_Heading_h2 mx_PollHistory_header"
-    >
-      Polls
-    </h2>
     <div
       class="mx_PollHistoryList"
     >

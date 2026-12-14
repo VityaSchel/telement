@@ -25,22 +25,22 @@ import { getEmojiRegex } from "../../../HtmlUtils";
 import { type TimelineRenderingType } from "../../../contexts/RoomContext";
 import {
     clearRecentStickers,
+    removeRecentSticker,
+    type StickerEntry,
+    stickerEntry,
+} from "../../../telement/stickers/stickerCollections";
+import {
     type ImagePack,
     ImagePackSource,
     ImagePackStore,
     ImagePackStoreEvent,
-    moveLegacyPack,
-    normalizeEmoji,
-    readStickerEmoji,
-    removeRecentSticker,
-    sendSticker,
-    showStickerToast,
-    stickerAnimation,
-    type StickerEntry,
-    stickerEntry,
-    toggleFavoriteSticker,
-    watchStickerAnimation,
-} from "../../../telement/stickers";
+} from "../../../telement/stickers/ImagePackStore";
+import { moveLegacyPack } from "../../../telement/stickers/stickerPackActions";
+import { normalizeEmoji, readStickerEmoji } from "../../../telement/stickers/stickerEmoji";
+import { sendSticker } from "../../../telement/stickers/sendSticker";
+import { toggleFavoriteSticker } from "../../../telement/stickers/toggleFavoriteSticker";
+import { showShortToast } from "../../../telement/toast/showShortToast";
+import { animationMode, watchAnimationMode } from "../../../telement/media/animationMode";
 import { packIcon, packsInStripOrder, stickerItem } from "./stickerItem";
 import { openStickerPackSheet } from "../../../telement/stickers/StickerPackSheet";
 import { openPackEditor } from "../../../telement/stickers/openPackEditor";
@@ -63,7 +63,6 @@ export interface StickerPickerViewModelProps {
     onFinished: () => void;
 }
 
-const FAVORITES = "favorites";
 const RECENT = "recent";
 const RESULTS = "results";
 
@@ -100,15 +99,18 @@ export class StickerPickerViewModel
             tabs: [],
             sections: [],
             query: "",
-            empty: false,
             showEncryptionNotice: false,
-            animation: stickerAnimation(),
+            animation: animationMode("Stickers.loopAnimated"),
         });
         this.store = ImagePackStore.of(props.client);
         this.update();
 
         this.disposables.trackListener(this.store, ImagePackStoreEvent.Update, this.update);
-        this.disposables.track(watchStickerAnimation(() => this.snapshot.merge({ animation: stickerAnimation() })));
+        this.disposables.track(
+            watchAnimationMode("Stickers.loopAnimated", () =>
+                this.snapshot.merge({ animation: animationMode("Stickers.loopAnimated") }),
+            ),
+        );
         const noticeWatcher = SettingsStore.watchSetting("Stickers.encryptionNoticeDismissed", null, this.update);
         this.disposables.track(() => SettingsStore.unwatchSetting(noticeWatcher));
     }
@@ -124,15 +126,10 @@ export class StickerPickerViewModel
             ...stickerItem(client, id, entry),
             favorite: favoriteUrls.has(entry.url),
         });
-        const listSection = (
-            id: string,
-            kind: "favorites" | "recent",
-            title: string,
-            list: StickerEntry[],
-        ): SectionEntries => {
+        const listSection = (kind: "favorites" | "recent", title: string, list: StickerEntry[]): SectionEntries => {
             const entries = new Map(list.map((entry) => [entry.url, entry]));
             return {
-                section: { id, kind, title, stickers: [...entries].map(([url, entry]) => toSticker(url, entry)) },
+                section: { id: kind, kind, title, stickers: [...entries].map(([url, entry]) => toSticker(url, entry)) },
                 entries,
             };
         };
@@ -153,28 +150,28 @@ export class StickerPickerViewModel
         };
 
         const all: SectionEntries[] = [
-            ...(favorites.length > 0
-                ? [listSection(FAVORITES, "favorites", _t("telement|stickers|favorites"), favorites)]
-                : []),
-            ...(recent.length > 0 ? [listSection(RECENT, "recent", _t("telement|stickers|recent"), recent)] : []),
+            ...(favorites.length > 0 ? [listSection("favorites", _t("telement|stickers|favorites"), favorites)] : []),
+            ...(recent.length > 0 ? [listSection("recent", _t("telement|stickers|recent"), recent)] : []),
             ...packs.map(packSection),
         ];
-        const shown = this.query.trim() === "" ? all : this.findMatches(all, packs, toSticker);
+        const shown = this.query.trim() === "" ? all : this.findMatches(all, toSticker);
         this.sectionEntries = new Map(shown.map((entries) => [entries.section.id, entries]));
 
-        const tabs: StickerPickerTab[] = all.map(({ section, pack }) => ({
-            id: section.id,
-            kind: section.kind === "pack" ? "pack" : section.kind === "favorites" ? "favorites" : "recent",
-            label: section.title ?? "",
-            iconSrc: pack ? packIcon(client, pack).src : undefined,
-            round: pack ? packIcon(client, pack).round : undefined,
-        }));
+        const tabs: StickerPickerTab[] = all.map(({ section, pack }) => {
+            const icon = pack && packIcon(client, pack);
+            return {
+                id: section.id,
+                kind: section.kind === "pack" ? "pack" : section.kind === "favorites" ? "favorites" : "recent",
+                label: section.title ?? "",
+                iconSrc: icon?.src,
+                round: icon?.round,
+            };
+        });
 
         this.snapshot.merge({
             tabs,
             sections: shown.map(({ section }) => section),
             query: this.query,
-            empty: all.length === 0,
             showEncryptionNotice:
                 room.hasEncryptionStateEvent() && !SettingsStore.getValue("Stickers.encryptionNoticeDismissed"),
         });
@@ -186,7 +183,6 @@ export class StickerPickerViewModel
      */
     private findMatches(
         all: SectionEntries[],
-        packs: ImagePack[],
         toSticker: (id: string, entry: StickerEntry) => StickerPickerSticker,
     ): SectionEntries[] {
         const query = this.query.trim();
@@ -200,7 +196,7 @@ export class StickerPickerViewModel
                       .map((emoji) => emoji.unicode)
             ).map(normalizeEmoji),
         );
-        const textMatches = typedEmoji.length === 0 && lowerQuery !== "";
+        const textMatches = typedEmoji.length === 0;
 
         const entries = new Map<string, StickerEntry>();
         for (const { entries: sectionStickers } of all) {
@@ -228,10 +224,7 @@ export class StickerPickerViewModel
                 entries,
             });
         }
-        const packNames = new Set(
-            packs.filter((pack) => pack.name?.toLowerCase().includes(lowerQuery)).map((pack) => pack.key),
-        );
-        results.push(...all.filter(({ pack }) => pack && packNames.has(pack.key)));
+        results.push(...all.filter(({ pack }) => pack?.name?.toLowerCase().includes(lowerQuery)));
         return results;
     }
 
@@ -275,10 +268,10 @@ export class StickerPickerViewModel
 
     public clearRecent = (): void => {
         clearRecentStickers(this.props.client)
-            .then(() => showStickerToast(_t("telement|stickers|recent_cleared")))
+            .then(() => showShortToast(_t("telement|stickers|recent_cleared")))
             .catch((e) => {
                 logger.warn("Failed to clear the recent stickers", e);
-                showStickerToast(_t("telement|stickers|recent_clear_failed"));
+                showShortToast(_t("telement|stickers|recent_clear_failed"));
             });
     };
 
@@ -321,11 +314,11 @@ export class StickerPickerViewModel
     public runSectionAction = (sectionId: string): void => {
         const pack = this.sectionEntries.get(sectionId)?.pack;
         if (pack?.source !== ImagePackSource.Legacy) return;
-        moveLegacyPack(this.props.client, pack, _t("telement|stickers|legacy_pack_copy_name"))
-            .then(() => showStickerToast(_t("telement|stickers|legacy_pack_moved")))
+        moveLegacyPack(this.props.client, pack)
+            .then(() => showShortToast(_t("telement|stickers|legacy_pack_moved")))
             .catch((e) => {
                 logger.error("Failed to move the legacy sticker pack", e);
-                showStickerToast(_t("telement|stickers|legacy_pack_move_failed"));
+                showShortToast(_t("telement|stickers|legacy_pack_move_failed"));
             });
     };
 }

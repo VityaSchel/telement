@@ -28,18 +28,14 @@ Please see LICENSE files in the repository root for full details.
         background-color: var(--tl-color-bg-floating);
         box-shadow: var(--tl-shadow-floating);
     }
-
-    /* A window this narrow may end before the widest results do */
-    .results {
-        max-inline-size: min(480px, 80vw);
-    }
 }
 
 /*
  * The results, a menu 4px under the field, as a dropdown's menu opens under its field: 12px corners and 32px rows
  * without gaps, their highlight inset 4px and rounded by 8, their text 16px from the menu's edges (TELEMENT.md, "Radius
- * and spacing"). It is at least as wide as the field and grows with the longest result up to 480px, cutting longer
- * ones short, and scrolls after eight and a half rows. Like every menu it is a floating surface.
+ * and spacing"). It is at least as wide as the field and grows with the longest result up to 480px, or 80% of a
+ * narrower window, cutting longer ones short, and scrolls after eight and a half rows. Like every menu it is a floating
+ * surface.
  */
 .results {
     position: absolute;
@@ -49,7 +45,7 @@ Please see LICENSE files in the repository root for full details.
     box-sizing: border-box;
     inline-size: max-content;
     min-inline-size: 100%;
-    max-inline-size: 480px;
+    max-inline-size: min(480px, 80vw);
     max-block-size: calc(var(--tl-menu-row-size) * 8.5 + var(--tl-inset-menu));
     margin: 0;
     padding: var(--tl-inset-menu) 0;
@@ -96,7 +92,7 @@ Please see LICENSE files in the repository root for full details.
 
 @media (forced-colors: active) {
     .active {
-        outline: 2px solid Highlight;
-        outline-offset: -2px;
+        outline: var(--cpd-border-width-2) solid Highlight;
+        outline-offset: calc(-1 * var(--cpd-border-width-2));
     }
 }

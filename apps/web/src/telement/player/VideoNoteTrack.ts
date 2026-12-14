@@ -15,7 +15,6 @@ export interface PlayableVideoNote {
     readonly playing: boolean;
     readonly currentTimeSeconds: number;
     readonly durationSeconds: number;
-    readonly isDisposed: boolean;
     subscribe(listener: () => void): () => void;
     resume(): void;
     pause(): void;
@@ -27,6 +26,8 @@ export interface PlayableVideoNote {
 
 /** How many tiles show each note, which the player keeps while it plays even once they all went. */
 const tileHolds = new WeakMap<PlayableVideoNote, number>();
+/** The notes the player's track plays. */
+const playedNotes = new WeakSet<PlayableVideoNote>();
 
 /**
  * A round video message as the player plays it: its view model, which the player keeps while it plays, so that it
@@ -34,17 +35,13 @@ const tileHolds = new WeakMap<PlayableVideoNote, number>();
  */
 export class VideoNoteTrack implements PlayerTrack {
     public readonly kind = "video";
-    private released = false;
     private readonly unsubscribe: () => void;
 
-    /**
-     * @param note The note's view model.
-     * @param listener Told of what happens to it.
-     */
     public constructor(
         public readonly note: PlayableVideoNote,
         listener: PlayerTrackListener,
     ) {
+        playedNotes.add(note);
         this.unsubscribe = note.subscribe(() => listener.onTrackChange(this));
     }
 
@@ -80,52 +77,23 @@ export class VideoNoteTrack implements PlayerTrack {
     public setRate(): void {}
 
     public release(): void {
-        if (this.released) return;
-        this.released = true;
+        playedNotes.delete(this.note);
         this.unsubscribe();
         this.note.stop();
         if (!tileHolds.get(this.note)) this.note.dispose();
     }
 }
 
-/** A tile shows the note. */
+/** Counts a tile that shows the note. */
 export function holdVideoNote(note: PlayableVideoNote): void {
     tileHolds.set(note, (tileHolds.get(note) ?? 0) + 1);
 }
 
 /**
- * A tile no longer shows the note, which goes unless the player plays it.
- * @param playedByPlayer Whether the player's track is this note.
+ * Uncounts a tile that showed the note, and disposes of it once no tile shows it and the player doesn't play it.
  */
-export function releaseVideoNote(note: PlayableVideoNote, playedByPlayer: boolean): void {
+export function releaseVideoNote(note: PlayableVideoNote): void {
     const holds = (tileHolds.get(note) ?? 1) - 1;
     tileHolds.set(note, holds);
-    if (holds <= 0 && !playedByPlayer && !note.isDisposed) note.dispose();
-}
-
-type AnchorListener = () => void;
-const anchors: HTMLElement[] = [];
-const anchorListeners = new Set<AnchorListener>();
-
-/**
- * The place of the playing note in the timeline, where the player's circle goes: the one shown last, as when its thread
- * opens beside the timeline.
- */
-export function getVideoNoteAnchor(): HTMLElement | null {
-    return anchors.at(-1) ?? null;
-}
-
-/** A tile shows the place of the playing note, or no longer does. */
-export function setVideoNoteAnchor(element: HTMLElement, shown: boolean): void {
-    const index = anchors.indexOf(element);
-    if (shown && index < 0) anchors.push(element);
-    else if (!shown && index >= 0) anchors.splice(index, 1);
-    else return;
-    for (const listener of anchorListeners) listener();
-}
-
-/** Calls back whenever the playing note's place changes. */
-export function watchVideoNoteAnchor(listener: AnchorListener): () => void {
-    anchorListeners.add(listener);
-    return () => anchorListeners.delete(listener);
+    if (holds <= 0 && !playedNotes.has(note)) note.dispose();
 }

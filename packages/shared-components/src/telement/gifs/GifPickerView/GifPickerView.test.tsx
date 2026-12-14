@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 import React from "react";
 import userEvent from "@testing-library/user-event";
 import { userEvent as browserUser } from "vitest/browser";
-import { act, fireEvent, render, screen, waitFor, within } from "@test-utils";
+import { fireEvent, render, screen, waitFor, within } from "@test-utils";
 import { describe, expect, it, vi } from "vitest";
 // The layout assertions need the real spacing tokens and Telement's radius and control size tokens
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
@@ -21,6 +21,7 @@ import {
     type GifPickerViewSnapshot,
 } from "./GifPickerView";
 import { gifImage, MOCK_GIF_TABS, mockGifs } from "../gifs-mock";
+import { TestViewModel } from "../../../test/utils/TestViewModel";
 
 const SNAPSHOT: GifPickerViewSnapshot = {
     tabs: MOCK_GIF_TABS,
@@ -34,8 +35,7 @@ const SNAPSHOT: GifPickerViewSnapshot = {
     animation: "loop",
 };
 
-class TestGifPickerViewModel implements GifPickerViewModel {
-    private readonly listeners = new Set<() => void>();
+class TestGifPickerViewModel extends TestViewModel<GifPickerViewSnapshot> implements GifPickerViewModel {
     public readonly selectTab = vi.fn<GifPickerViewActions["selectTab"]>();
     public readonly search = vi.fn<GifPickerViewActions["search"]>((query) => this.update({ query }));
     public readonly submitSearch = vi.fn();
@@ -44,20 +44,6 @@ class TestGifPickerViewModel implements GifPickerViewModel {
     public readonly loadMore = vi.fn();
     public readonly retry = vi.fn();
     public readonly dismissPrivacyNotice = vi.fn();
-
-    public constructor(private snapshot: GifPickerViewSnapshot) {}
-
-    public getSnapshot = (): GifPickerViewSnapshot => this.snapshot;
-
-    public subscribe = (listener: () => void): (() => void) => {
-        this.listeners.add(listener);
-        return () => this.listeners.delete(listener);
-    };
-
-    public update(changes: Partial<GifPickerViewSnapshot>): void {
-        this.snapshot = { ...this.snapshot, ...changes };
-        act(() => this.listeners.forEach((listener) => listener()));
-    }
 }
 
 const renderPicker = (changes: Partial<GifPickerViewSnapshot> = {}) => {
@@ -335,6 +321,10 @@ describe("GifPickerView", () => {
 
         await waitFor(() => expect(vm.loadMore).toHaveBeenCalled());
         vm.update({ more: "loading" });
+        const gridId = screen.getByRole("textbox", { name: "Search GIFs" }).getAttribute("aria-controls")!;
+        // A row of gray cells after the GIFs, hidden from assistive technologies
+        const loadingRow = document.getElementById(gridId)!.querySelector("[aria-hidden]");
+        expect(loadingRow?.children).toHaveLength(3);
         expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
         vm.update({ more: "failed" });
         await userEvent.click(screen.getByRole("button", { name: "Retry" }));

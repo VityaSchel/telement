@@ -16,6 +16,7 @@ import { getMockClientWithEventEmitter, mockClientMethodsUser, mockClientMethods
 
 import SetIdServer from "./SetIdServer";
 import MatrixClientContext from "../../../contexts/MatrixClientContext";
+import { hasModuleClass } from "../../../test/telement/moduleClass";
 
 describe("<SetIdServer />", () => {
     const userId = "@alice:server.org";
@@ -64,7 +65,7 @@ describe("<SetIdServer />", () => {
             const { container, getByRole } = render(getComponent());
             const disconnect = getByRole("button", { name: "Disconnect" });
 
-            expect(disconnect.className).toMatch(/(^|\s)_critical_/);
+            expect(hasModuleClass(disconnect, "critical")).toBe(true);
             expect(disconnect).toHaveAttribute("data-settings-row");
             expect(disconnect.previousElementSibling).toHaveClass("mx_IdentityServerPicker");
             expect(disconnect.nextElementSibling).toBeNull();

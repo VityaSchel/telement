@@ -163,9 +163,14 @@ function box(element: Element): DOMRect {
     return element.getBoundingClientRect();
 }
 
-function center(element: Element): number {
+function middleY(element: Element): number {
     const { top, height } = box(element);
     return top + height / 2;
+}
+
+/** Where the element's text starts: its left edge plus its left padding. */
+function textStart(control: Element): number {
+    return box(control).left + parseFloat(getComputedStyle(control).paddingLeft);
 }
 
 /** The outline's style, width, offset and color. */
@@ -194,13 +199,18 @@ function field(label: string, value = "", element: "input" | "textarea" = "input
 }
 
 /** Dropdown's closed input, with the chosen option and the arrow. */
-function dropdown(option: string): string {
+function dropdown(value: string): string {
     return `
         <div class="mx_AccessibleButton mx_Dropdown_input mx_no_textinput" role="button">
-            <div class="mx_Dropdown_option">${option}</div>
+            <div class="mx_Dropdown_option">${value}</div>
             <svg class="mx_Dropdown_arrow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"></svg>
         </div>
     `;
+}
+
+/** A row of an open dropdown's menu; given `highlight`, the row the arrow keys are on. */
+function option(content: string, highlight = false): string {
+    return `<li class="mx_Dropdown_option${highlight ? " mx_Dropdown_option_highlight" : ""}" role="option" tabindex="-1">${content}</li>`;
 }
 
 describe("App controls", () => {
@@ -222,7 +232,8 @@ describe("App controls", () => {
         unloadInter();
     });
 
-    afterEach(() => {
+    afterEach(async () => {
+        await userEvent.unhover(document.body);
         root?.unmount();
         root = undefined;
         document.body.innerHTML = "";
@@ -495,7 +506,7 @@ describe("App controls", () => {
                 expect(box(button).height).toBe(36);
                 expect(padding(button)).toBe("3px 19px 3px 19px");
                 expect(cornerRadii(button)).toEqual({ x: 18, y: 18 });
-                expect(center(icon)).toBe(center(button));
+                expect(middleY(icon)).toBe(middleY(button));
             }
         });
 
@@ -532,8 +543,8 @@ describe("App controls", () => {
             expect(settledStyle(editor).borderTopColor).toBe("rgba(0, 0, 0, 0)");
             expect(ring(editor)).toBe(`solid 2px -2px ${colorOf("--cpd-color-border-focused")}`);
             expect([icon.width, icon.left - box(editor).left]).toEqual([20, 13]);
-            expect(box(input).left + parseFloat(getComputedStyle(input).paddingLeft) - icon.right).toBe(8);
-            expect(center(get(".mx_AutocompleteInput_search_icon"))).toBe(center(editor));
+            expect(textStart(input) - icon.right).toBe(8);
+            expect(middleY(get(".mx_AutocompleteInput_search_icon"))).toBe(middleY(editor));
 
             const menu = box(matches);
             expect(menu.top - box(editor).bottom).toBe(4);
@@ -545,8 +556,8 @@ describe("App controls", () => {
                 expect(box(get(`#${id} .mx_AutocompleteInput_suggestion_title`)).left - menu.left).toBe(16);
             }
             // Someone already added has the darker fill
-            expect(getComputedStyle(get("#bob")).backgroundColor).not.toBe(
-                getComputedStyle(get("#alice")).backgroundColor,
+            expect(getComputedStyle(get("#bob")).backgroundColor).toBe(
+                colorOf("--cpd-color-bg-action-secondary-pressed"),
             );
         });
 
@@ -585,11 +596,11 @@ describe("App controls", () => {
                 // A pill while it holds one row, and concentric with the 24px pills 6px inside it as it grows
                 expect(cornerRadii(editorElement)).toEqual({ x: 18, y: 18 });
                 // The search text starts 12px inside the border, as in a text field
-                expect(box(input).left + parseFloat(getComputedStyle(input).paddingLeft) - editorBox.left).toBe(13);
+                expect(textStart(input) - editorBox.left).toBe(13);
                 expect(box(go).height).toBe(36);
                 expect(cornerRadii(go)).toEqual({ x: 18, y: 18 });
                 // The first row: 24px pills, or the search line, inside 5px of padding and the border
-                expect(center(go) - editorBox.top).toBe(1 + 5 + 24 / 2);
+                expect(middleY(go) - editorBox.top).toBe(1 + 5 + 24 / 2);
                 expect(box(go).left - editorBox.right).toBe(12);
             }
             for (const testId of ["one-row", "two-rows"]) {
@@ -627,10 +638,8 @@ describe("App controls", () => {
             expect(box(get(".mx_Field")).height).toBe(36);
             expect(getComputedStyle(input).paddingTop).toBe(getComputedStyle(input).paddingBottom);
             expect(getComputedStyle(input).paddingLeft).toBe("12px");
-            expect(center(label)).toBe(center(input));
-            expect(box(label).left + parseFloat(getComputedStyle(label).paddingLeft)).toBe(
-                box(input).left + parseFloat(getComputedStyle(input).paddingLeft),
-            );
+            expect(middleY(label)).toBe(middleY(input));
+            expect(textStart(label)).toBe(textStart(input));
         });
 
         it("float the label onto the middle of the top border", () => {
@@ -638,7 +647,7 @@ describe("App controls", () => {
             const border = parseFloat(getComputedStyle(get(".mx_Field")).borderTopWidth);
 
             expect(getComputedStyle(get("label")).fontSize).toBe("11px");
-            expect(center(get("label"))).toBe(box(get(".mx_Field")).top + border / 2);
+            expect(middleY(get("label"))).toBe(box(get(".mx_Field")).top + border / 2);
         });
 
         it("darken the border on hover and turn it and the label the focus color when focused", async () => {
@@ -673,6 +682,8 @@ describe("App controls", () => {
                 colorOf("--cpd-color-text-disabled"),
             );
             // Hovering a disabled field or an invalid one doesn't change its border
+            await userEvent.hover(disabled);
+            expect(settledStyle(disabled).borderTopColor).toBe(colorOf("--cpd-color-border-disabled"));
             await userEvent.hover(invalid);
             expect(settledStyle(invalid).borderTopColor).toBe(colorOf("--cpd-color-border-critical-primary"));
             expect(getComputedStyle(get("[data-testid=invalid] label")).color).toBe(
@@ -747,16 +758,14 @@ describe("App controls", () => {
                 expect(settledStyle(control).borderTopColor).toBe(colorOf("--cpd-color-border-interactive-secondary"));
                 // Floated like a legacy field's label
                 expect(getComputedStyle(label).fontSize).toBe(legacyLabel.fontSize);
-                expect(center(label)).toBe(controlBox.top + 0.5);
-                expect(box(label).left + parseFloat(getComputedStyle(label).paddingLeft)).toBe(
-                    controlBox.left + parseFloat(getComputedStyle(control).paddingLeft),
-                );
+                expect(middleY(label)).toBe(controlBox.top + 0.5);
+                expect(textStart(label)).toBe(textStart(control));
             }
 
             const reveal = box(get("[data-testid=password] button"));
             const password = box(get("[data-testid=password] input"));
             expect([reveal.width, reveal.height]).toEqual([28, 28]);
-            expect(center(get("[data-testid=password] button"))).toBe(password.top + password.height / 2);
+            expect(middleY(get("[data-testid=password] button"))).toBe(middleY(get("[data-testid=password] input")));
             expect(password.right - reveal.right).toBe(4);
             expect(box(get("[data-testid=password] button svg")).width).toBe(20);
 
@@ -802,15 +811,15 @@ describe("App controls", () => {
             for (const testId of ["phone", "alias", "export-size"]) {
                 expect(box(get(`[data-testid=${testId}]`)).height).toBe(36);
             }
-            expect(center(get("[data-testid=alias] .mx_Field_prefix"))).toBe(center(get("[data-testid=alias] input")));
-            expect(center(get("[data-testid=export-size] .mx_Field_postfix"))).toBe(
-                center(get("[data-testid=export-size] input")),
+            expect(middleY(get("[data-testid=alias] .mx_Field_prefix"))).toBe(
+                middleY(get("[data-testid=alias] input")),
+            );
+            expect(middleY(get("[data-testid=export-size] .mx_Field_postfix"))).toBe(
+                middleY(get("[data-testid=export-size] input")),
             );
         });
 
         it("start their text where dropdowns, their menus and the country code start theirs", () => {
-            const option = (content: string, highlight = false): string =>
-                `<li class="mx_Dropdown_option${highlight ? " mx_Dropdown_option_highlight" : ""}" role="option">${content}</li>`;
             const flag = `<div class="mx_Dropdown_option_emoji">🇬🇧</div>`;
             render(`
                 ${field("Name")}
@@ -833,8 +842,7 @@ describe("App controls", () => {
                 </div>
             `);
             const input = get("[placeholder=Name]");
-            const fieldInset =
-                box(input).left + parseFloat(getComputedStyle(input).paddingLeft) - box(get(".mx_Field")).left;
+            const fieldInset = textStart(input) - box(get(".mx_Field")).left;
             const inset = (content: Element, outer: Element): number => box(content).left - box(outer).left;
 
             expect(fieldInset).toBe(13);
@@ -864,18 +872,17 @@ describe("App controls", () => {
                         <div class="mx_Dropdown_option"><div class="mx_JoinRuleDropdown_invite"><svg viewBox="0 0 24 24"></svg>Invite only</div></div>
                         <svg class="mx_Dropdown_arrow" viewBox="0 0 24 24"></svg>
                         <ul class="mx_Dropdown_menu" role="listbox">
-                            <li class="mx_Dropdown_option mx_Dropdown_option_highlight" role="option"><div class="mx_JoinRuleDropdown_public"><svg viewBox="0 0 24 24"></svg>Public</div></li>
+                            ${option(`<div class="mx_JoinRuleDropdown_public"><svg viewBox="0 0 24 24"></svg>Public</div>`, true)}
                         </ul>
                     </div>
                 </div>
             `;
             render(`${field("Name")}${joinRule("ltr")}<div dir="rtl">${joinRule("rtl")}</div>`);
             const input = get(".mx_Field input");
-            const fieldInset =
-                box(input).left + parseFloat(getComputedStyle(input).paddingLeft) - box(get(".mx_Field")).left;
-            const labelBox = (option: Element): DOMRect => {
+            const fieldInset = textStart(input) - box(get(".mx_Field")).left;
+            const labelBox = (choice: Element): DOMRect => {
                 const range = document.createRange();
-                range.selectNodeContents(option.lastChild!);
+                range.selectNodeContents(choice.lastChild!);
                 return range.getBoundingClientRect();
             };
 
@@ -883,23 +890,24 @@ describe("App controls", () => {
                 const scope = `[data-testid=${testId}]`;
                 const closed = box(get(`${scope} .mx_Dropdown_input`));
                 const value = get(`${scope} .mx_Dropdown_input > .mx_Dropdown_option`);
-                const option = get(`${scope} .mx_JoinRuleDropdown_invite`);
-                const icon = box(option.querySelector("svg")!);
+                const invite = get(`${scope} .mx_JoinRuleDropdown_invite`);
+                const icon = box(invite.querySelector("svg")!);
                 const [iconInset, labelGap] =
                     testId === "ltr"
-                        ? [icon.left - closed.left, labelBox(option).left - icon.right]
-                        : [closed.right - icon.right, icon.left - labelBox(option).right];
+                        ? [icon.left - closed.left, labelBox(invite).left - icon.right]
+                        : [closed.right - icon.right, icon.left - labelBox(invite).right];
 
                 expect([iconInset, labelGap]).toEqual([fieldInset, 12]);
-                expect(icon.top + icon.height / 2).toBe(center(value));
+                expect(middleY(invite.querySelector("svg")!)).toBe(middleY(value));
                 // In the menu, the icon and the label's line share the row's middle, under the closed value's icon
                 const row = get(`${scope} .mx_Dropdown_menu .mx_Dropdown_option`);
-                const rowIcon = box(get(`${scope} .mx_JoinRuleDropdown_public svg`));
+                const rowIcon = get(`${scope} .mx_JoinRuleDropdown_public svg`);
                 expect(box(row).height).toBe(32);
-                expect([rowIcon.top + rowIcon.height / 2, center(get(`${scope} .mx_JoinRuleDropdown_public`))]).toEqual(
-                    [center(row), center(row)],
-                );
-                expect([rowIcon.left, rowIcon.right]).toEqual([icon.left, icon.right]);
+                expect([middleY(rowIcon), middleY(get(`${scope} .mx_JoinRuleDropdown_public`))]).toEqual([
+                    middleY(row),
+                    middleY(row),
+                ]);
+                expect([box(rowIcon).left, box(rowIcon).right]).toEqual([icon.left, icon.right]);
             }
         });
 
@@ -934,8 +942,6 @@ describe("App controls", () => {
         });
 
         describe("menus", () => {
-            const option = (content: string, highlight = false): string =>
-                `<li class="mx_Dropdown_option${highlight ? " mx_Dropdown_option_highlight" : ""}" role="option" tabindex="-1">${content}</li>`;
             /** An open dropdown; given a width, the input and menu take it, as SettingsDropdown's menuWidth does. */
             const openDropdown = (names: string[], width?: number): string => `
                 <div class="mx_Dropdown">
@@ -967,7 +973,7 @@ describe("App controls", () => {
                         4, 4, 32,
                     ]);
                     expect(cornerRadii(row)).toEqual({ x: 8, y: 8 });
-                    expect(center(row.firstElementChild!)).toBe(center(row));
+                    expect(middleY(row.firstElementChild!)).toBe(middleY(row));
                 }
                 expect(getComputedStyle(rows()[1]).backgroundColor).not.toBe(
                     getComputedStyle(rows()[0]).backgroundColor,
@@ -1046,7 +1052,7 @@ describe("App controls", () => {
 
                 expect(chip.height).toBe(36);
                 expect(cornerRadii(chipElement)).toEqual({ x: 18, y: 18 });
-                expect(center(chipElement)).toBe(center(get(".mx_FilteredDeviceListHeader")));
+                expect(middleY(chipElement)).toBe(middleY(get(".mx_FilteredDeviceListHeader")));
                 expect([value.top - chip.top, chip.bottom - value.bottom]).toEqual([1, 1]);
                 expect([chip.right - arrow.right, arrow.top - chip.top]).toEqual([9, 9]);
             });
@@ -1076,8 +1082,8 @@ describe("App controls", () => {
                 }
                 expect(box(get(".mx_FilterDropdown_optionSelectedIcon")).left - menu.left).toBe(16);
                 // The radio is centered on the label's line
-                expect(center(filterRows[2].querySelector(".mx_FilterDropdown_optionSelectedIcon")!)).toBe(
-                    center(filterRows[2].querySelector(".mx_FilterDropdown_optionLabel")!),
+                expect(middleY(filterRows[2].querySelector(".mx_FilterDropdown_optionSelectedIcon")!)).toBe(
+                    middleY(filterRows[2].querySelector(".mx_FilterDropdown_optionLabel")!),
                 );
                 // The highlight shows on the menu, as in the other dropdowns
                 expect(getComputedStyle(filterRows[0]).backgroundColor).not.toBe(
@@ -1112,7 +1118,7 @@ describe("App controls", () => {
 
             expect(box(get(".mx_Field")).height).toBe(36);
             expect(box(get(".mx_AccessibleButton")).height).toBe(36);
-            expect(center(get(".mx_Field"))).toBe(center(get(".mx_AccessibleButton")));
+            expect(middleY(get(".mx_Field"))).toBe(middleY(get(".mx_AccessibleButton")));
         });
 
         it("are 36px on the sign in page, in a modal padded on the grid", () => {
@@ -1149,7 +1155,7 @@ describe("App controls", () => {
                 const fields = [...document.querySelectorAll(selector)].map(
                     (element) => (element.matches(".mx_Field") ? element : element.querySelector(".mx_Field"))!,
                 );
-                return fields.slice(1).map((field, index) => spacing(fields[index], field));
+                return fields.slice(1).map((lower, index) => spacing(fields[index], lower));
             }
 
             // The 11px floated label clears the field above by about 9px
@@ -1237,7 +1243,7 @@ describe("App controls", () => {
                         <div class="mx_Dropdown_option">Invite only</div>
                         <svg class="mx_Dropdown_arrow" viewBox="0 0 24 24"></svg>
                         <ul class="mx_Dropdown_menu" role="listbox">
-                            <li class="mx_Dropdown_option mx_Dropdown_option_highlight" role="option" tabindex="-1">Public room</li>
+                            ${option("Public room", true)}
                         </ul>
                     </div>
                 </div>
@@ -1380,14 +1386,14 @@ describe("App controls", () => {
             const card = get(".mx_VerificationPanel_QRPhase_startOption");
             const spinner = get(".mx_Spinner svg");
             const title = get(".mx_VerificationPanel_QRPhase_startOption > p");
-            const middle = (element: Element): number => box(element).left + box(element).width / 2;
+            const middleX = (element: Element): number => box(element).left + box(element).width / 2;
 
-            expect(center(spinner)).toBeCloseTo(center(card), 1);
-            expect(middle(spinner)).toBeCloseTo(middle(card), 1);
-            expect(center(spinner)).toBeCloseTo(center(get(".mx_VerificationPanel_QRPhase_betweenText")), 1);
+            expect(middleY(spinner)).toBeCloseTo(middleY(card), 1);
+            expect(middleX(spinner)).toBeCloseTo(middleX(card), 1);
+            expect(middleY(spinner)).toBeCloseTo(middleY(get(".mx_VerificationPanel_QRPhase_betweenText")), 1);
             // The title stays at the top of the card, in the middle of its width
             expect(box(title).top - box(card).top).toBe(20);
-            expect(middle(title)).toBeCloseTo(middle(card), 1);
+            expect(middleX(title)).toBeCloseTo(middleX(card), 1);
             // Once the code has loaded, the card lays it out under the title as before
             expect(
                 getComputedStyle(get("[data-testid=loaded] .mx_VerificationPanel_QRPhase_startOption")).display,

@@ -25,7 +25,7 @@ import SdkConfig from "../../../../../SdkConfig";
 import { SettingsSubsection } from "../../shared/SettingsSubsection";
 import SettingsTab from "../SettingsTab";
 import { SettingsSection } from "../../shared/SettingsSection";
-import { getAllLanguagesWithLabels, getLanguageWithLabels } from "../../../../../i18n/utils";
+import { getLanguageWithLabels, getSortedLanguagesWithLabels, type Language } from "../../../../../i18n/utils";
 import PlatformPeg from "../../../../../PlatformPeg";
 import { IS_MAC } from "../../../../../Keyboard";
 import SpellCheckSettings from "../../SpellCheckSettings";
@@ -42,21 +42,16 @@ interface IState {
     readMarkerOutOfViewThresholdMs: string;
 }
 
-type Languages = Awaited<ReturnType<typeof getAllLanguagesWithLabels>>;
-
 const LanguageSection: React.FC = () => {
     const [language, setLanguage] = useState(getCurrentLanguage());
     // Telement: until the list is loaded, the current language alone, so that the row shows it from the start
-    const [languages, setLanguages] = useState<Languages>(() => [getLanguageWithLabels(language)]);
+    const [languages, setLanguages] = useState<Language[]>(() => [getLanguageWithLabels(language)]);
 
     useEffect(() => {
         let cancelled = false;
-        void getAllLanguagesWithLabels()
-            .then((langs) => langs.sort((a, b) => a.labelInTargetLanguage.localeCompare(b.labelInTargetLanguage)))
-            .catch((): Languages => [{ value: "en", label: "English", labelInTargetLanguage: "English" }])
-            .then((langs) => {
-                if (!cancelled) setLanguages(langs);
-            });
+        void getSortedLanguagesWithLabels().then((langs) => {
+            if (!cancelled) setLanguages(langs);
+        });
         return () => {
             cancelled = true;
         };

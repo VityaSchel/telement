@@ -24,9 +24,9 @@ export interface TimelineSeparatorProps {
      */
     className?: string;
     /**
-     * Optional children to render inside the timeline separator
+     * What the separator's pill holds, such as the date. Without it the pill would be drawn empty.
      */
-    children?: PropsWithChildren["children"];
+    children: PropsWithChildren["children"];
     /**
      * ARIA role for the separator container.
      * Use "none" when the separator contains interactive controls.

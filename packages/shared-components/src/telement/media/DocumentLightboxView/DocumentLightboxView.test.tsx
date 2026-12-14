@@ -286,10 +286,17 @@ describe("DocumentLightboxView", () => {
             expect(event.defaultPrevented).toBe(true);
         });
 
-        it("doesn't save on Ctrl+S when the file may not be saved or is being saved", () => {
-            const actions = renderView({ canSave: false });
-            fireEvent.keyDown(screen.getByTestId("document"), { key: "s", ctrlKey: true });
+        it.each<[string, Partial<DocumentLightboxViewSnapshot>]>([
+            ["may not be saved", { canSave: false }],
+            ["is being saved", { saving: true }],
+        ])("doesn't save on Ctrl+S when the file %s, nor lets the browser save the page", (_name, overrides) => {
+            const actions = renderView(overrides);
+
+            const event = new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true, cancelable: true });
+            screen.getByTestId("document").dispatchEvent(event);
+
             expect(actions.onSaveClick).not.toHaveBeenCalled();
+            expect(event.defaultPrevented).toBe(true);
         });
     });
 

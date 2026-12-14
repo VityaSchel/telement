@@ -84,7 +84,7 @@ export interface RoomSummaryCardState {
      */
     pinCount: number;
     /**
-     * Telement: whether the card lists the room's people, as the room header does but in a DM
+     * Telement: whether the card has a People item: only in a DM, where the room header has no people button
      */
     showPeople: boolean;
     /**
@@ -94,7 +94,7 @@ export interface RoomSummaryCardState {
     onRoomFilesClick: () => void;
     onRoomExtensionsClick: () => void;
     onRoomPinsClick: () => void;
-    onRoomSettingsClick: (ev: Event) => void;
+    onRoomSettingsClick: () => void;
     onLeaveRoomClick: () => void;
     onShareRoomClick: () => void;
     onRoomExportClick: () => Promise<void>;
@@ -130,7 +130,7 @@ export function useRoomSummaryCardViewModel(room: Room, permalinkCreator: RoomPe
 
     const roomContext = useScopedRoomContext("e2eStatus", "isRoomEncrypted");
     const e2eStatus = roomContext.e2eStatus;
-    // Telement: the room view knows before it shows the card, which would say that the room isn't encrypted until it does
+    // Telement: the room view already knows, so the badge doesn't wait for this card's own check
     const isRoomEncrypted = useIsEncrypted(cli, room) ?? roomContext.isRoomEncrypted ?? null;
     const isVideoRoom = calcIsVideoRoom(room);
 
@@ -166,7 +166,7 @@ export function useRoomSummaryCardViewModel(room: Room, permalinkCreator: RoomPe
         RightPanelStore.instance.pushCard({ phase: RightPanelPhases.PinnedMessages }, true);
     };
 
-    const onRoomSettingsClick = (ev: Event): void => {
+    const onRoomSettingsClick = (): void => {
         defaultDispatcher.dispatch({ action: "open_room_settings" });
     };
 

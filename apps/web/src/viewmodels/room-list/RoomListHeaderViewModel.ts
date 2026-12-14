@@ -137,11 +137,11 @@ export class RoomListHeaderViewModel
         });
     };
 
-    public createChatRoom = (e: Event): void => {
+    public createChatRoom = (): void => {
         defaultDispatcher.fire(Action.CreateChat);
     };
 
-    public createRoom = (e: Event): void => {
+    public createRoom = (): void => {
         void createRoom(this.activeSpace);
     };
 

@@ -53,10 +53,6 @@ export interface FileBodyViewSnapshot {
      */
     state: FileBodyViewState;
     /**
-     * Whether to render the info row (icon + label + tooltip).
-     */
-    showInfo?: boolean;
-    /**
      * Optional info label (normally the file name). Defaults to 'Attachment'.
      */
     infoLabel?: string;
@@ -140,9 +136,8 @@ function getInfoIcon(infoIcon?: FileBodyViewInfoIcon): ComponentType<React.SVGAt
  * Renders the body of a file message: its info row, which links to the source file in an export (`EXPORT`), or a
  * message for a file it can't use (`INVALID`).
  *
- * Visibility and content of the info row are driven by the snapshot's `showInfo`, `infoLabel`, `infoTooltip`,
- * `infoIcon` and `infoHref`, and its actions by `showOpen`, `openLabel`, `showInlineDownload` and `downloadLabel`.
- * Telement has no download control under the row: the message menu's "Save as…" saves the file.
+ * The content of the info row is driven by the snapshot's `infoLabel`, `infoTooltip`, `infoIcon` and `infoHref`, and its
+ * actions by `showOpen`, `openLabel`, `showInlineDownload` and `downloadLabel`.
  *
  * @example
  * ```tsx
@@ -154,7 +149,6 @@ export function FileBodyView({ vm, className }: Readonly<FileBodyViewProps>): JS
 
     const {
         state,
-        showInfo,
         infoLabel,
         infoTooltip,
         infoIcon,
@@ -216,7 +210,7 @@ export function FileBodyView({ vm, className }: Readonly<FileBodyViewProps>): JS
 
     // With actions present the tooltip moves onto the name itself, so that hovering an action shows
     // that action's tooltip rather than the file name's.
-    const infoRow = infoActions ? (
+    const info = infoActions ? (
         <MediaBody data-type="info">
             <Tooltip description={resolvedInfoTooltip} placement="right">
                 {infoButton}
@@ -228,8 +222,6 @@ export function FileBodyView({ vm, className }: Readonly<FileBodyViewProps>): JS
             <MediaBody data-type="info">{infoButton}</MediaBody>
         </Tooltip>
     );
-
-    const info = showInfo ? infoRow : null;
 
     const classes = classNames(styles.content, className);
 

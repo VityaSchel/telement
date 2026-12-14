@@ -138,13 +138,7 @@ Please see LICENSE files in the repository root for full details.
                     display: inline-block;
                     cursor: pointer;
 
-                    /* For enhanced visibility under contrast control. Only there, where a transparent outline is
-                       drawn: elsewhere it would take the place of the focus ring. */
-                    @media (forced-colors: active) {
-                        &:not(:focus-visible) {
-                            outline: 1px solid transparent;
-                        }
-                    }
+                    @mixin forcedColorsOutline;
                 }
 
                 .mx_SpaceRoomView_landing_inviteButton,

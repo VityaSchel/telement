@@ -8,8 +8,21 @@ Please see LICENSE files in the repository root for full details.
 
 /* Telement: on its section's card (_SettingsSection.pcss), with no line under it */
 .mx_RoomProfileSettings {
+    /* The profile at the top of a settings card (a room's or a space's), as Telegram's edit pages lay it out: the
+       photo at the card's start and the fields beside it, 16px apart, both 16px under the card's edge, as far as the
+       photo is from its start. In a narrow dialog the fields wrap under the photo. The account's is a header
+       (ProfileHeaderView). */
     .mx_RoomProfileSettings_profile {
-        @mixin settingsProfile;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: var(--cpd-space-4x);
+        margin-block-start: calc(var(--cpd-space-4x) - var(--cpd-space-3x));
+
+        > :last-child {
+            flex: 1 1 240px;
+            min-inline-size: 0;
+        }
 
         .mx_RoomProfileSettings_profile_controls {
             .mx_RoomProfileSettings_profile_controls_topic {

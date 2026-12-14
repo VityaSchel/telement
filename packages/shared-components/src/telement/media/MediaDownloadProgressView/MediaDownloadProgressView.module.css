@@ -8,10 +8,10 @@ Please see LICENSE files in the repository root for full details.
 /* Over a picture the disc is the dark of the play button and the time drawn over media, with a white ring and glyph,
    fixed rather than theme colors so that they read over any picture. In a player it takes the play button's colors. */
 .root {
-    --media-download-fill: rgb(0 0 0 / 55%);
-    --media-download-fill-hovered: rgb(0 0 0 / 65%);
-    --media-download-fill-pressed: rgb(0 0 0 / 75%);
-    --media-download-color: #fff;
+    --media-download-fill: var(--tl-color-bg-media-overlay);
+    --media-download-fill-hovered: var(--tl-color-bg-media-overlay-hovered);
+    --media-download-fill-pressed: var(--tl-color-bg-media-overlay-pressed);
+    --media-download-color: var(--tl-color-on-media-overlay);
 
     position: relative;
     display: inline-flex;
@@ -53,8 +53,8 @@ Please see LICENSE files in the repository root for full details.
     }
 
     &:focus-visible {
-        outline: 2px solid var(--cpd-color-border-focused);
-        outline-offset: 2px;
+        outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
+        outline-offset: var(--cpd-border-width-2);
     }
 
     svg {

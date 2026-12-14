@@ -512,15 +512,6 @@ export default class ElectronPlatform extends BasePlatform {
         }
     }
 
-    public async canMakeGifs(): Promise<boolean> {
-        try {
-            return (await this.ipc.call("hasMediaHelper")) === true;
-        } catch (e) {
-            logger.warn("Couldn't ask for the media helper", e);
-            return false;
-        }
-    }
-
     public async makeGifFromFrames(
         width: number,
         height: number,

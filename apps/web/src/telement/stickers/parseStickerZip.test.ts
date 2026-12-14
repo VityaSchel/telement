@@ -16,7 +16,7 @@ import {
     MAX_STICKER_ZIP_ENTRIES,
     MAX_STICKER_ZIP_ENTRY_BYTES,
     parseStickerZip,
-    StickerZipError,
+    StickerZipErrorReason,
 } from "./parseStickerZip";
 import {
     buildZip,
@@ -28,8 +28,7 @@ import {
     telegramStickersZip,
 } from "./__mocks__/telegramStickersZip";
 
-const problem = (reason: StickerZipError, fields: object = {}): object =>
-    expect.objectContaining({ reason, ...fields });
+const problem = (reason: StickerZipErrorReason): object => expect.objectContaining({ reason });
 
 /**
  * A zip made by the telegram-stickers-zip bot's own code (its `stickerzip.Build` and `WriteZip`): the set
@@ -62,7 +61,6 @@ describe("parseStickerZip", () => {
         expect(parsed).toMatchObject({
             title: 'Telement <fixture> & "friends"',
             name: "Telement_fixture",
-            stickerType: "regular",
             skipped: 0,
         });
         expect(parsed.stickers.map(({ blob, ...sticker }) => [blob.type, sticker])).toEqual([
@@ -113,7 +111,6 @@ describe("parseStickerZip", () => {
         expect(parsed).toMatchObject({
             title: "Tiny <3",
             name: "Tiny",
-            stickerType: "custom_emoji",
             icon: undefined,
             stickers: [
                 { emoji: ["🎉"], kind: "animated", width: 100, height: 100 },
@@ -158,14 +155,14 @@ describe("parseStickerZip", () => {
             ],
             ["text", new Blob(["PK but not really a zip at all"])],
         ])("%s, which isn't a zip", async (_, file) => {
-            await expect(parseStickerZip(file)).rejects.toEqual(problem(StickerZipError.NotZip));
+            await expect(parseStickerZip(file)).rejects.toEqual(problem(StickerZipErrorReason.NotZip));
         });
 
         it("a zip without manifest.json", async () => {
             await expect(parseStickerZip(zipOf({ name: "001.webp", data: fakeWebp("1") }))).rejects.toEqual(
-                problem(StickerZipError.NoManifest),
+                problem(StickerZipErrorReason.NoManifest),
             );
-            await expect(parseStickerZip(zipOf())).rejects.toEqual(problem(StickerZipError.NoManifest));
+            await expect(parseStickerZip(zipOf())).rejects.toEqual(problem(StickerZipErrorReason.NoManifest));
         });
 
         it.each([
@@ -184,7 +181,7 @@ describe("parseStickerZip", () => {
                 manifest instanceof Uint8Array || typeof manifest === "string" ? manifest : JSON.stringify(manifest);
             const zip = zipOf({ name: "manifest.json", data: json }, { name: "001.webp", data: fakeWebp("1") });
 
-            await expect(parseStickerZip(zip)).rejects.toEqual(problem(StickerZipError.BadManifest));
+            await expect(parseStickerZip(zip)).rejects.toEqual(problem(StickerZipErrorReason.BadManifest));
         });
 
         it.each([
@@ -192,15 +189,17 @@ describe("parseStickerZip", () => {
             ["no format", { format: undefined }],
             ["another source", { source: "discord" }],
         ])("a zip of %s", async (_, fields) => {
-            await expect(parseStickerZip(oneSticker(fields))).rejects.toEqual(problem(StickerZipError.UnknownFormat));
+            await expect(parseStickerZip(oneSticker(fields))).rejects.toEqual(
+                problem(StickerZipErrorReason.UnknownFormat),
+            );
         });
 
-        it("a version it doesn't know, saying which", async () => {
+        it("a version it doesn't know", async () => {
             await expect(parseStickerZip(oneSticker({ version: 2 }))).rejects.toEqual(
-                problem(StickerZipError.UnsupportedVersion, { version: 2 }),
+                problem(StickerZipErrorReason.UnsupportedVersion),
             );
             await expect(parseStickerZip(oneSticker({ version: "1" }))).rejects.toEqual(
-                problem(StickerZipError.UnsupportedVersion, { version: undefined }),
+                problem(StickerZipErrorReason.UnsupportedVersion),
             );
         });
 
@@ -222,7 +221,7 @@ describe("parseStickerZip", () => {
                 [name]: fakeWebp("odd"),
             });
 
-            await expect(parseStickerZip(zip)).rejects.toEqual(problem(StickerZipError.BadEntry));
+            await expect(parseStickerZip(zip)).rejects.toEqual(problem(StickerZipErrorReason.BadEntry));
         });
 
         it("two entries of the same name", async () => {
@@ -233,7 +232,7 @@ describe("parseStickerZip", () => {
                 { name: "001.webp", data: fakeWebp("evil") },
             );
 
-            await expect(parseStickerZip(zip)).rejects.toEqual(problem(StickerZipError.BadEntry));
+            await expect(parseStickerZip(zip)).rejects.toEqual(problem(StickerZipErrorReason.BadEntry));
         });
 
         it("a compression the bot doesn't use, and a stored entry whose sizes disagree", async () => {
@@ -248,8 +247,8 @@ describe("parseStickerZip", () => {
             const central = uneven.length - 22 - (46 + "001.webp".length);
             view.setUint32(central + 20, view.getUint32(central + 24, true) + 1, true);
 
-            await expect(parseStickerZip(lzma)).rejects.toEqual(problem(StickerZipError.BadEntry));
-            await expect(parseStickerZip(new Blob([uneven]))).rejects.toEqual(problem(StickerZipError.BadEntry));
+            await expect(parseStickerZip(lzma)).rejects.toEqual(problem(StickerZipErrorReason.BadEntry));
+            await expect(parseStickerZip(new Blob([uneven]))).rejects.toEqual(problem(StickerZipErrorReason.BadEntry));
         });
 
         it("a zip larger than it reads, without reading it", async () => {
@@ -257,7 +256,7 @@ describe("parseStickerZip", () => {
             Object.defineProperty(huge, "size", { value: MAX_STICKER_ZIP_BYTES + 1 });
             Object.defineProperty(huge, "arrayBuffer", { value: () => Promise.reject(new Error("read")) });
 
-            await expect(parseStickerZip(huge)).rejects.toEqual(problem(StickerZipError.TooLarge));
+            await expect(parseStickerZip(huge)).rejects.toEqual(problem(StickerZipErrorReason.TooLarge));
         });
 
         it("an entry larger than any Telegram file, before extracting it", async () => {
@@ -269,7 +268,7 @@ describe("parseStickerZip", () => {
                 { name: "001.webp", data: fakeWebp("1"), claimedSize: MAX_STICKER_ZIP_ENTRY_BYTES + 1 },
             ];
 
-            await expect(parseStickerZip(zipOf(...entries))).rejects.toEqual(problem(StickerZipError.TooLarge));
+            await expect(parseStickerZip(zipOf(...entries))).rejects.toEqual(problem(StickerZipErrorReason.TooLarge));
         });
 
         it("entries larger than a set's files together", async () => {
@@ -285,7 +284,7 @@ describe("parseStickerZip", () => {
                 })),
             );
 
-            await expect(parseStickerZip(zip)).rejects.toEqual(problem(StickerZipError.TooLarge));
+            await expect(parseStickerZip(zip)).rejects.toEqual(problem(StickerZipErrorReason.TooLarge));
         });
 
         it("more entries or stickers than a set holds", async () => {
@@ -300,8 +299,8 @@ describe("parseStickerZip", () => {
             );
             const tooManyStickers = oneSticker({ stickers: [...stickers, manifestSticker("001.webp")] });
 
-            await expect(parseStickerZip(tooManyEntries)).rejects.toEqual(problem(StickerZipError.TooLarge));
-            await expect(parseStickerZip(tooManyStickers)).rejects.toEqual(problem(StickerZipError.TooLarge));
+            await expect(parseStickerZip(tooManyEntries)).rejects.toEqual(problem(StickerZipErrorReason.TooLarge));
+            await expect(parseStickerZip(tooManyStickers)).rejects.toEqual(problem(StickerZipErrorReason.TooLarge));
         });
 
         it("a set without a sticker that can be read", async () => {
@@ -316,9 +315,9 @@ describe("parseStickerZip", () => {
                 { "001.tgs": "lottie", "002.webm": "video", "003.webp": fakeWebp("3") },
             );
 
-            await expect(parseStickerZip(unreadable)).rejects.toEqual(problem(StickerZipError.Empty));
+            await expect(parseStickerZip(unreadable)).rejects.toEqual(problem(StickerZipErrorReason.Empty));
             await expect(parseStickerZip(telegramStickersZip(telegramManifest({ stickers: [] })))).rejects.toEqual(
-                problem(StickerZipError.Empty),
+                problem(StickerZipErrorReason.Empty),
             );
         });
     });
@@ -400,21 +399,9 @@ describe("parseStickerZip", () => {
         const title = async (value: string): Promise<string> =>
             (await parseStickerZip(oneSticker({ title: value }))).title;
 
-        expect(await title("  Cats\n\tand\u0000 ‮dogs⁦ ")).toBe("Cats and dogs");
+        expect(await title("  Cats\n\tand\u0000 \u202Edogs\u2066 ")).toBe("Cats and dogs");
         expect(await title("🐱".repeat(70))).toBe("🐱".repeat(64));
         expect(await title(" \u0007 ")).toBe("Cats");
-    });
-
-    it.each([
-        ["regular", "regular"],
-        ["mask", "mask"],
-        ["custom_emoji", "custom_emoji"],
-        ["hologram", "regular"],
-        [undefined, "regular"],
-    ])("reads the set's type %s as %s", async (value, type) => {
-        await expect(parseStickerZip(oneSticker({ sticker_type: value }))).resolves.toMatchObject({
-            stickerType: type,
-        });
     });
 
     it("reads the icon of each kind, and leaves out one that is missing or not what it claims", async () => {

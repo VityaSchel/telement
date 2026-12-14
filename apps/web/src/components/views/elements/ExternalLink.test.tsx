@@ -46,7 +46,7 @@ describe("<ExternalLink />", () => {
         const { getByRole } = getComponent({ children: "Apache 2.0" });
 
         expect(getByRole("link")).toHaveAccessibleName("Apache 2.0");
-        expect(getByRole("link").querySelector(".mx_ExternalLink_iconWrapper")).toHaveTextContent("⁠");
+        expect(getByRole("link").querySelector(".mx_ExternalLink_iconWrapper")).toHaveTextContent("\u2060");
     });
 
     it("renders plain text link correctly", () => {

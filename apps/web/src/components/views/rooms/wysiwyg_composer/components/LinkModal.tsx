@@ -112,7 +112,6 @@ export const LinkModal: React.FC<LinkModalProps> = ({
                 />
 
                 <div className="mx_LinkModal_buttons">
-                    {/* Telement: Remove at the start of the shared dialog footer, in red */}
                     <DialogButtons
                         primaryButton={_t("action|save")}
                         primaryDisabled={isSaveDisabled}

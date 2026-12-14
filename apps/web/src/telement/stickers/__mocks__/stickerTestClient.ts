@@ -20,6 +20,7 @@ import {
 import { stubClient } from "test-utils";
 
 import { ImagePackEventType } from "../imagePackEvents";
+import { ImagePackRoomType } from "../imagePackRoom";
 
 export const ME = "@me:example.org";
 
@@ -129,6 +130,32 @@ export function makeRoom(
 }
 
 /**
+ * The user's pack room, joined and at power level 100, with these packs.
+ */
+export function packRoom(test: StickerTestClient, roomId: string, packs: MatrixEvent[] = []): Room {
+    return makeRoom(test, roomId, {
+        type: ImagePackRoomType.Unstable,
+        state: [
+            stateEvent(roomId, EventType.RoomMember, ME, { membership: "join" }),
+            stateEvent(roomId, EventType.RoomPowerLevels, "", { users: { [ME]: 100 } }),
+            ...packs,
+        ],
+    });
+}
+
+/**
+ * The state keys of the packs deleted, by the empty content written under the stable name.
+ */
+export function deletedPacks({ client }: StickerTestClient): string[] {
+    return vi
+        .mocked(client.sendStateEvent)
+        .mock.calls.filter(
+            ([, type, content]) => type === ImagePackEventType.Stable && Object.keys(content).length === 0,
+        )
+        .map(([, , , stateKey]) => stateKey!);
+}
+
+/**
  * Sets a room's state and tells of each event as the client does.
  */
 export function updateRoomState({ client }: StickerTestClient, room: Room, events: MatrixEvent[]): void {
@@ -155,4 +182,14 @@ export function setAccountData({ client, accountData }: StickerTestClient, type:
     accountData.set(type, event);
     client.emit(ClientEvent.AccountData, event, previous);
     return event;
+}
+
+/**
+ * Makes the client keep the account data written to it, as the server sends it back (see {@link setAccountData}).
+ */
+export function persistAccountData(test: StickerTestClient): void {
+    vi.mocked(test.client.setAccountData).mockImplementation(async (type, content) => {
+        setAccountData(test, type, content);
+        return {};
+    });
 }

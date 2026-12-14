@@ -17,15 +17,9 @@ import {
 } from "./StickerPackEditorView";
 import { useMockedViewModel } from "../../../core/viewmodel/useMockedViewModel";
 import { withViewDocs } from "../../../../.storybook/withViewDocs";
-import { ballVideoSticker, emojiImage, emojiStickers } from "../stickers-mock";
+import { ballVideoSticker, emojiImage, emojiStickers, MOOD_STICKERS } from "../stickers-mock";
 
 type StickerPackEditorViewProps = StickerPackEditorViewSnapshot & StickerPackEditorViewActions;
-
-const MOODS: StickerPackEditorSticker[] = emojiStickers(["😀", "😂", "🤣", "😭", "😉", "🤔", "😴"]).map((sticker) => ({
-    ...sticker,
-    emoji: [sticker.label],
-    status: "ready",
-}));
 
 const StickerPackEditorViewWrapperImpl = ({
     setName,
@@ -73,7 +67,7 @@ const meta = {
         iconSrc: emojiImage("😀"),
         hasOwnIcon: true,
         iconBusy: false,
-        stickers: MOODS,
+        stickers: MOOD_STICKERS,
         maxEmoji: 20,
         recentEmoji: ["😂", "👍", "❤️"],
         canAdd: true,
@@ -121,8 +115,10 @@ export const NewPack: Story = {
 /** A sticker's emoji popover, beside its tile. */
 export const EmojiPopover: Story = {
     args: {
-        stickers: MOODS.map((sticker) => (sticker.label === "😂" ? { ...sticker, emoji: ["😂", "🤣"] } : sticker)),
-        selectedId: MOODS[1].id,
+        stickers: MOOD_STICKERS.map((sticker) =>
+            sticker.label === "😂" ? { ...sticker, emoji: ["😂", "🤣"] } : sticker,
+        ),
+        selectedId: MOOD_STICKERS[1].id,
     },
 };
 
@@ -145,7 +141,7 @@ export const IconMenu: Story = {
 export const Uploading: Story = {
     args: {
         stickers: [
-            ...MOODS.slice(0, 3),
+            ...MOOD_STICKERS.slice(0, 3),
             { ...emojiStickers(["🐱"])[0], id: "new-0", emoji: [], status: "uploading", progress: 0.35 },
             { ...emojiStickers(["🐶"])[0], id: "new-1", emoji: [], status: "uploading", progress: 0.8 },
             {
@@ -205,7 +201,7 @@ export const Imported: Story = {
 export const NeedsEmoji: Story = {
     args: {
         stickers: [
-            ...MOODS,
+            ...MOOD_STICKERS,
             {
                 ...emojiStickers(["🦔"])[0],
                 id: "new-0",

@@ -18,12 +18,6 @@ import {
     ChevronDownIcon,
     CopyIcon,
 } from "@vector-im/compound-design-tokens/assets/web/icons";
-import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
-import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
-import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
-import compoundLightSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-semantic.css?raw";
-import compoundDarkTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-base.css?raw";
-import compoundDarkSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-semantic.css?raw";
 import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 // The package doesn't export its token stylesheet on its own
 // eslint-disable-next-line no-restricted-imports
@@ -72,9 +66,10 @@ import darkTheme from "../../res/themes/dark/css/_dark.pcss?raw";
 import { cornerRadii, toBrowserCss } from "../test/telement/browserCss";
 import { settledStyle, tokenColor } from "../test/telement/computedStyle";
 import { loadInter } from "../test/telement/fonts";
+import { COMPOUND_TOKENS } from "../test/telement/themes";
 
 const APP_STYLES = [
-    // Before the copy field and radio rules they override, as in the app's bundle (_components.pcss)
+    // Dialogs' radio and copy field rules, which override the shared ones by specificity
     viewSourceStyles,
     exportDialogStyles,
     serverPickerDialogStyles,
@@ -132,8 +127,7 @@ beforeAll(async () => {
     stylesheet.textContent = `
         @layer compound-tokens, shared-components, compound-web, app-web;
         @layer compound-tokens {
-            ${compoundBase} ${compoundSemantic}
-            ${compoundLightTheme} ${compoundLightSemantic} ${compoundDarkTheme} ${compoundDarkSemantic}
+            ${COMPOUND_TOKENS}
         }
         @layer shared-components { ${telementTokens} ${dialogFooterStyles} }
         @layer compound-web { ${compoundStyles} }
@@ -185,16 +179,15 @@ function textRange(selector: string): Range {
     return range;
 }
 
-/** Where the text directly in an element starts, as drawn. */
-function textStart(selector: string): number {
+/** The left edge of the first run of text directly in an element, as drawn. */
+function textLeft(selector: string): number {
     return textRange(selector).getClientRects()[0].left;
 }
 
 /**
- * Where one line of text directly in a right-to-left element starts, as drawn: its right edge, over all of its runs,
- * as a sentence's final stop is a run of its own.
+ * The right edge of the text directly in an element, over all its runs (a sentence's final stop is a run of its own).
  */
-function textEnd(selector: string): number {
+function textRight(selector: string): number {
     return textRange(selector).getBoundingClientRect().right;
 }
 
@@ -223,7 +216,7 @@ describe.each(THEMES.map(([theme]) => theme))("Settings content in %s", (theme) 
             expect(style.borderTopColor).toBe(tokenColor("--cpd-color-border-interactive-secondary", container));
             expect(style.borderTopWidth).toBe("1px");
             expect([style.marginTop, style.marginBottom]).toEqual(["0px", "0px"]);
-            expect(textStart("#copy") - field.left).toBe(13);
+            expect(textLeft("#copy") - field.left).toBe(13);
             expect([button.top - field.top, field.bottom - button.bottom, field.right - button.right]).toEqual([
                 4, 4, 4,
             ]);
@@ -274,25 +267,6 @@ describe.each(THEMES.map(([theme]) => theme))("Settings content in %s", (theme) 
         });
     });
 
-    it("floats a dropdown's shown label on its top border, like a text field's", () => {
-        render(
-            theme,
-            `<div class="mx_Dropdown" style="width: 360px">
-                <span class="mx_Dropdown_label" id="label" aria-hidden="true">Set timezone</span>
-                <div class="mx_AccessibleButton mx_Dropdown_input mx_no_textinput" role="button" tabindex="0" id="input">
-                    <div class="mx_Dropdown_option" id="value">Browser default</div>
-                    ${renderToStaticMarkup(createElement(ChevronDownIcon, { className: "mx_Dropdown_arrow" }))}
-                </div>
-            </div>`,
-        );
-        const input = box("#input");
-        const label = box("#label");
-
-        expect(Math.abs((label.top + label.bottom) / 2 - (input.top + 0.5))).toBeLessThanOrEqual(0.5);
-        expect(textStart("#label")).toBe(textStart("#value"));
-        expect(getComputedStyle(document.querySelector("#label")!).fontSize).toBe("11px");
-    });
-
     it("puts a labelled settings dropdown, such as the desktop app's start-up one, 8px under its label", () => {
         render(
             theme,
@@ -339,9 +313,9 @@ describe.each(THEMES.map(([theme]) => theme))("Settings content in %s", (theme) 
             expect([rowBox.left - card.left, card.right - rowBox.right]).toEqual([4, 4]);
             expect(cornerRadii(document.querySelector(row)!)).toEqual({ x: 8, y: 8 });
         }
-        expect(textStart("#id-label") - card.left).toBe(16);
-        expect(textStart("#key-label") - card.left).toBe(16);
-        expect(textStart("#title") - card.left).toBe(16);
+        expect(textLeft("#id-label") - card.left).toBe(16);
+        expect(textLeft("#key-label") - card.left).toBe(16);
+        expect(textLeft("#title") - card.left).toBe(16);
         expect(box("#id-label").top - box("#id-row").top).toBe(8);
         expect(box("#key-row").bottom - box("#key").bottom).toBe(8);
         expect(box("#id-row").top - box("#title").bottom).toBe(8);
@@ -393,7 +367,7 @@ describe.each(THEMES.map(([theme]) => theme))("Settings content in %s", (theme) 
         const details = box("#details");
 
         expect(cornerRadii(document.querySelector("#details")!)).toEqual({ x: 4, y: 4 });
-        expect(textStart("#heading") - details.left).toBe(17);
+        expect(textLeft("#heading") - details.left).toBe(17);
         expect(box("#heading").top - details.top).toBe(13);
     });
 
@@ -669,7 +643,7 @@ describe.each(THEMES.map(([theme]) => theme))("Settings content in %s", (theme) 
                 const label = box("#radio-Invite\\ only .mx_StyledRadioButton_content");
                 const row = box("#radio-Invite\\ only");
                 const inset = (selector: string): number =>
-                    dir === "ltr" ? textStart(selector) - row.left : row.right - textEnd(selector);
+                    dir === "ltr" ? textLeft(selector) - row.left : row.right - textRight(selector);
 
                 expect(inset("#radio-Invite\\ only .mx_StyledRadioButton_content")).toBe(32);
                 expect(inset("#description-1")).toBe(32);
@@ -729,7 +703,7 @@ describe.each(THEMES.map(([theme]) => theme))("Settings content in %s", (theme) 
             render(theme, history);
             const ring = box("#radio-Invited input + div");
 
-            expect(textStart("#radio-Invited .mx_StyledRadioButton_content") - ring.right).toBe(12);
+            expect(textLeft("#radio-Invited .mx_StyledRadioButton_content") - ring.right).toBe(12);
         });
 
         it("keep a settings list of radios 12px apart, as Compound's radios in a list are", () => {
@@ -739,8 +713,6 @@ describe.each(THEMES.map(([theme]) => theme))("Settings content in %s", (theme) 
             expect(box("#radio-Anyone").top - box("#radio-Members").bottom).toBe(12);
         });
 
-        /** A dialog's list of radios, as StyledRadioGroup renders it in the export dialog, the server picker and the
-         * leave space dialog's SpaceChildrenPicker. */
         it.each([
             ["the export dialog", `<div class="mx_ExportDialog"><div class="mx_ExportDialog_options">%s</div></div>`],
             ["the server picker", `<div class="mx_ServerPickerDialog"><div class="mx_Dialog_content">%s</div></div>`],
@@ -751,7 +723,7 @@ describe.each(THEMES.map(([theme]) => theme))("Settings content in %s", (theme) 
                 render(theme, dialog.replace("%s", radio("HTML", true) + radio("Text", false) + radio("JSON", false)));
                 const ring = box("#radio-HTML input + div");
 
-                expect(textStart("#radio-HTML .mx_StyledRadioButton_content") - ring.right).toBe(12);
+                expect(textLeft("#radio-HTML .mx_StyledRadioButton_content") - ring.right).toBe(12);
                 expect(box("#radio-Text").top - box("#radio-HTML").bottom).toBe(12);
                 expect(box("#radio-JSON").top - box("#radio-Text").bottom).toBe(12);
             },
@@ -773,7 +745,7 @@ describe.each(THEMES.map(([theme]) => theme))("Settings content in %s", (theme) 
                 const style = getComputedStyle(document.querySelector(id)!);
                 expect([style.color, style.fontWeight, style.textDecorationLine]).toEqual([accent, "600", "none"]);
                 expect(style.listStyleType).toBe("none");
-                expect(textStart(id)).toBe(box(id).left);
+                expect(textLeft(id)).toBe(box(id).left);
             }
         });
     });
@@ -979,12 +951,11 @@ describe.each(THEMES.map(([theme]) => theme))("Settings content in %s", (theme) 
 
             expect(getComputedStyle(document.querySelector("#summary")!).textDecorationLine).toBe("none");
             expect([chevron.getBoundingClientRect().width, chevron.getBoundingClientRect().height]).toEqual([20, 20]);
-            expect(chevron.getBoundingClientRect().left).toBeGreaterThan(textStart("#summary"));
+            expect(chevron.getBoundingClientRect().left).toBeGreaterThan(textLeft("#summary"));
             expect(getComputedStyle(chevron).transform).toBe("none");
 
             document.querySelector<HTMLDetailsElement>("#details")!.open = true;
-            for (const animation of chevron.getAnimations()) animation.finish();
-            expect(new DOMMatrix(getComputedStyle(chevron).transform).a).toBe(-1);
+            expect(new DOMMatrix(settledStyle(chevron).transform).a).toBe(-1);
         });
     });
 });

@@ -3,7 +3,7 @@ name = "telement-media"
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-only"
-description = "Telement Desktop's helper that compresses media before it is sent"
+description = "Telement Desktop's native helper: media compression, the Telegram import and update signature checks"
 publish = false
 
 [dependencies]
@@ -17,13 +17,13 @@ rgb = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 grammers-client = { version = "0.12", default-features = false }
-grammers-mtsender = "0.12"
-grammers-session = { version = "0.12", default-features = false }
-grammers-tl-types = "0.12"
 tokio = { version = "1", features = ["macros", "rt", "signal", "sync", "time"] }
 base64 = "0.22"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 minisign-verify = "0.3"
+
+[dev-dependencies]
+png = "0.18"
 
 [profile.release]
 codegen-units = 1

@@ -23,6 +23,7 @@ import HelpUserSettingsTab from "./HelpUserSettingsTab";
 import MatrixClientContext from "../../../../../contexts/MatrixClientContext";
 import { ElementWebExtrasApi } from "../../../../../modules/ExtrasApi";
 import type { ModuleApi } from "../../../../../modules/Api";
+import { hasModuleClass } from "../../../../../test/telement/moduleClass";
 
 describe("<HelpUserSettingsTab />", () => {
     const mockClient = getMockClientWithEventEmitter({
@@ -125,12 +126,12 @@ describe("<HelpUserSettingsTab />", () => {
             const list = token.parentElement!;
 
             expect([...list.children]).toEqual([token, clear]);
-            // A list of rows, which the card puts 4px from its edge (ValueRowList)
+            // A list of rows, which the card puts 4px from its edge (SettingsRowList)
             expect(list).toHaveAttribute("data-settings-row");
             expect(list.parentElement).toHaveClass("mx_SettingsSubsection_content");
             expect(list.parentElement!.lastElementChild).toBe(list);
             expect([token, clear].map((row) => row.hasAttribute("data-settings-row"))).toEqual([true, true]);
-            expect(clear.className).toMatch(/(^|\s)_critical_/);
+            expect(hasModuleClass(clear, "critical")).toBe(true);
         });
     });
 });

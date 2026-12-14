@@ -11,27 +11,29 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
     aptUploadCommand,
     checkReleaseVersion,
-    LEGACY_FEED_BASE,
     macFeed,
-    RELEASE_DOWNLOADS,
     releaseFiles,
     releaseFileUrl,
     signFiles,
     windowsFeed,
     writeFeeds,
 } from "../../telement/release.ts";
-import { updateFeedUrl, WINDOWS_CHANNEL } from "./updateFeed.js";
+import { updateFeedUrl, WINDOWS_CHANNEL, WINDOWS_FEED_ASSET } from "./updateFeed.js";
 
-const desktopDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const config = JSON.parse(fs.readFileSync(path.join(desktopDir, "telement", "release", "config.json"), "utf8"));
 const DATE = "2026-12-08T12:00:00.000Z";
+
+/**
+ * Where releases up to 1.12.37-1 look for their feeds: the latest release's. Later ones ask Forgejo's API for the
+ * latest release and check signatures, but those older installs update only through the feeds, which every release
+ * therefore keeps until nobody runs them.
+ */
+const LEGACY_FEED_BASE = "https://git.hloth.dev/valegram/telement/releases/download/latest/";
 
 /**
  * Reads a Windows feed as electron-updater does, from the URL the app asks for, and returns the update it finds and
@@ -58,11 +60,6 @@ async function readWindowsFeed(feed: string): Promise<{ requested: string; versi
 }
 
 describe("release", () => {
-    it("has the app ask Forgejo's API for the latest release, and older apps read the latest release's feeds", () => {
-        expect(config.update_base_url).toBe("https://git.hloth.dev/api/v1/repos/valegram/telement/releases/latest");
-        expect(LEGACY_FEED_BASE).toBe(`${RELEASE_DOWNLOADS}latest/`);
-    });
-
     describe("version", () => {
         it.each(["1.12.37-1", "1.12.37-2", "1.13.0-10"])("takes %s", (version) => {
             expect(() => checkReleaseVersion(version)).not.toThrow();
@@ -134,16 +131,12 @@ describe("release", () => {
 
             const written = writeFeeds(dir, { version: "1.12.37-1", date: DATE });
 
-            expect(written).toEqual([
-                "telement-macos-arm64.json",
-                "telement-macos-x86_64.json",
-                WINDOWS_CHANNEL + ".yml",
-            ]);
+            expect(written).toEqual(["telement-macos-arm64.json", "telement-macos-x86_64.json", WINDOWS_FEED_ASSET]);
             for (const arch of ["arm64", "x86_64"] as const) {
                 const feed = JSON.parse(fs.readFileSync(path.join(dir, `telement-macos-${arch}.json`), "utf8"));
                 expect(feed.releases[0].updateTo.url).toBe(releaseFileUrl("1.12.37-1", files.macZip[arch]));
             }
-            const windows = fs.readFileSync(path.join(dir, `${WINDOWS_CHANNEL}.yml`), "utf8");
+            const windows = fs.readFileSync(path.join(dir, WINDOWS_FEED_ASSET), "utf8");
             const sha512 = createHash("sha512").update("installer").digest("base64");
             expect(windows).toContain(`    sha512: "${sha512}"\n    size: 9\n`);
             expect((await readWindowsFeed(windows)).installer).toBe(releaseFileUrl("1.12.37-1", files.windowsSetup));

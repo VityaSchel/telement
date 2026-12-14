@@ -16,11 +16,10 @@ import compoundDarkTheme from "@vector-im/compound-design-tokens/assets/web/css/
 import compoundDarkSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-semantic.css?raw";
 import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
 import sharedComponentsStyles from "@element-hq/web-shared-components/dist/element-web-shared-components.css?raw";
-import type {
-    DocumentLightboxViewActions,
-    DocumentLightboxViewSnapshot,
-    DocumentLightboxView as DocumentLightboxViewType,
-    MockViewModel as MockViewModelType,
+import {
+    type DocumentLightboxViewSnapshot,
+    DocumentLightboxView,
+    MockViewModel,
 } from "@element-hq/web-shared-components";
 
 // The package doesn't export its token stylesheet on its own
@@ -30,11 +29,10 @@ import pdfViewerStyles from "../../../res/css/views/right_panel/_PdfViewer.pcss?
 import pdfPageStyles from "../../usercontent/pdf/index.pcss?raw";
 import { toBrowserCss } from "../../test/telement/browserCss";
 import { screenColor } from "../../test/telement/paintedPixels";
+import { documentLightboxActions } from "./documentLightbox-mocks";
 
 let stylesheet: HTMLStyleElement;
 let root: Root | undefined;
-let DocumentLightboxView: typeof DocumentLightboxViewType;
-let MockViewModel: typeof MockViewModelType;
 
 const snapshot: DocumentLightboxViewSnapshot = {
     canViewSender: false,
@@ -48,21 +46,6 @@ const snapshot: DocumentLightboxViewSnapshot = {
     hasOptions: false,
     optionsOpen: false,
     highContrast: false,
-};
-
-const noop = (): void => {};
-const actions: DocumentLightboxViewActions = {
-    onClose: noop,
-    onSaveClick: noop,
-    onOptionsClick: noop,
-    onSenderClick: noop,
-    onDateClick: noop,
-    zoomIn: noop,
-    zoomOut: noop,
-    onPageInputChange: noop,
-    onPageInputBlur: noop,
-    onPageInputCancel: noop,
-    onPageSubmit: noop,
 };
 
 /** The usercontent page with its stylesheet and one small page, which the frame shows the viewer's backdrop around. */
@@ -83,7 +66,7 @@ async function renderPdfFrame(theme: "light" | "dark"): Promise<HTMLIFrameElemen
     const container = document.createElement("div");
     container.style.cssText = "width: 960px; height: 600px; display: flex; background: #000";
     document.body.append(container);
-    const vm = Object.assign(new MockViewModel<DocumentLightboxViewSnapshot>(snapshot), actions);
+    const vm = Object.assign(new MockViewModel<DocumentLightboxViewSnapshot>(snapshot), documentLightboxActions);
     root = createRoot(container);
     flushSync(() =>
         root!.render(
@@ -111,9 +94,6 @@ async function renderPdfFrame(theme: "light" | "dark"): Promise<HTMLIFrameElemen
 
 describe("PDF frame in the document viewer", () => {
     beforeAll(async () => {
-        // The package's emoji dependency reads Node's `process`, which only the package's own tests polyfill
-        Object.assign(globalThis, { process: { env: {} } });
-        ({ DocumentLightboxView, MockViewModel } = await import("@element-hq/web-shared-components"));
         stylesheet = document.createElement("style");
         stylesheet.textContent = `
             @layer compound-tokens, compound-web, shared-components, app-web;

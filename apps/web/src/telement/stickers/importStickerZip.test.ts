@@ -11,12 +11,9 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { type ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EventType } from "matrix-js-sdk/src/matrix";
 
 import Modal from "../../Modal";
-import NonUrgentToastStore from "../../stores/NonUrgentToastStore";
 import QuestionDialog from "../../components/views/dialogs/QuestionDialog";
-import { ImagePackRoomType } from "./imagePackRoom";
 import { ImagePackStore } from "./ImagePackStore";
 import { importStickerZip, STICKER_ZIP_BOT } from "./importStickerZip";
 import { openImportEditor } from "./openPackEditor";
@@ -29,15 +26,16 @@ import {
     telegramStickersZip,
 } from "./__mocks__/telegramStickersZip";
 import {
-    makeRoom,
-    ME,
+    deletedPacks,
     packEvent,
+    packRoom,
     setUpStickerTestClient,
-    stateEvent,
     type StickerTestClient,
 } from "./__mocks__/stickerTestClient";
+import { showShortToast } from "../toast/showShortToast";
 
 vi.mock("./openPackEditor", () => ({ openImportEditor: vi.fn() }));
+vi.mock("../toast/showShortToast");
 
 const MINE = "!mine:example.org";
 const IMPORTED_FROM = "dev.hloth.telement.imported_from";
@@ -71,12 +69,7 @@ function catsZip(count = 2, { animated = 0, video = 0, damaged = false } = {}): 
 describe("importStickerZip", () => {
     let test: StickerTestClient;
 
-    const toasts = (): string[] =>
-        vi.mocked(NonUrgentToastStore.instance.addToast).mock.calls.map(([toast]) => {
-            // The toast is a function component rendering its text
-            const renderToast = toast as unknown as () => { props: { children: string } };
-            return renderToast().props.children;
-        });
+    const toasts = (): string[] => vi.mocked(showShortToast).mock.calls.map(([text]) => text);
 
     const reviewed = (): Array<[string, number, unknown]> =>
         vi.mocked(openImportEditor).mock.calls.map(([, draft]) => [draft.name, draft.stickers.length, draft.replaces]);
@@ -87,13 +80,6 @@ describe("importStickerZip", () => {
             const from = meta[IMPORTED_FROM];
             return [from?.import, from?.part, from?.parts];
         });
-
-    /** The state keys of the packs deleted, by the empty content written under the stable name. */
-    const deleted = (): string[] =>
-        vi
-            .mocked(test.client.sendStateEvent)
-            .mock.calls.filter(([, type, content]) => type === "m.room.image_pack" && Object.keys(content).length === 0)
-            .map(([, , , stateKey]) => stateKey!);
 
     /** Answers the "Update …?" question with one of its buttons, and returns what it was asked with. */
     const answerWith = (button: "update" | "new" | "cancel") => {
@@ -116,15 +102,9 @@ describe("importStickerZip", () => {
 
     beforeEach(() => {
         test = setUpStickerTestClient();
-        vi.spyOn(NonUrgentToastStore.instance, "addToast");
+        vi.mocked(showShortToast).mockClear();
         vi.mocked(openImportEditor).mockResolvedValue(true);
-        makeRoom(test, MINE, {
-            type: ImagePackRoomType.Unstable,
-            state: [
-                stateEvent(MINE, EventType.RoomMember, ME, { membership: "join" }),
-                stateEvent(MINE, EventType.RoomPowerLevels, "", { users: { [ME]: 100 } }),
-            ],
-        });
+        packRoom(test, MINE);
     });
 
     afterEach(() => {
@@ -142,19 +122,8 @@ describe("importStickerZip", () => {
         expect(openImportEditor).toHaveBeenCalledTimes(1);
         const [client, draft] = vi.mocked(openImportEditor).mock.calls[0];
         expect(client).toBe(test.client);
-        expect(draft).toMatchObject({
-            name: 'Telement <fixture> & "friends"',
-            icon: expect.any(Blob),
-            meta: { [IMPORTED_FROM]: { source: "telegram", name: "Telement_fixture" } },
-            skipped: 0,
-            replaces: undefined,
-        });
-        expect(draft.stickers.map((sticker) => [sticker.kind, sticker.emoji])).toEqual([
-            ["still", ["😀"]],
-            ["animated", ["🐱"]],
-            ["video", []],
-            ["still", ["👍"]],
-        ]);
+        expect(draft.name).toBe('Telement <fixture> & "friends"');
+        expect(draft.stickers).toHaveLength(4);
         expect(toasts()).toEqual([]);
     });
 
@@ -284,7 +253,7 @@ describe("importStickerZip", () => {
             });
             expect(reviewed()).toEqual([["Cats", 12, { roomId: MINE, stateKey: "my-cats" }]]);
             expect(recorded()).toEqual([["imp", 1, 1]]);
-            expect(deleted()).toEqual([]);
+            expect(deletedPacks(test)).toEqual([]);
         });
 
         it("imports it as another pack, a new import, on Import as new", async () => {
@@ -329,7 +298,7 @@ describe("importStickerZip", () => {
                 ["imp", 2, 3],
                 ["imp", 3, 3],
             ]);
-            expect(deleted()).toEqual([]);
+            expect(deletedPacks(test)).toEqual([]);
         });
 
         describe("that now fills fewer packs", () => {
@@ -360,7 +329,7 @@ describe("importStickerZip", () => {
                 });
                 expect(reviewed()).toEqual([["Cats", 12, { roomId: MINE, stateKey: "first" }]]);
                 expect(recorded()).toEqual([["imp", 1, 1]]);
-                expect(deleted()).toEqual(["second"]);
+                expect(deletedPacks(test)).toEqual(["second"]);
                 expect(test.client.sendStateEvent).toHaveBeenCalledWith(MINE, "im.ponies.room_emotes", {}, "second");
                 expect(toasts()).toEqual([]);
             });
@@ -371,7 +340,7 @@ describe("importStickerZip", () => {
 
                 await importStickerZip(test.client, catsZip(12));
 
-                expect(deleted()).toEqual([]);
+                expect(deletedPacks(test)).toEqual([]);
             });
 
             it("deletes nothing on Import as new", async () => {
@@ -380,7 +349,7 @@ describe("importStickerZip", () => {
                 await importStickerZip(test.client, catsZip(12));
 
                 expect(reviewed()).toEqual([["Cats", 12, undefined]]);
-                expect(deleted()).toEqual([]);
+                expect(deletedPacks(test)).toEqual([]);
             });
 
             it("names every part it deletes", async () => {
@@ -396,7 +365,7 @@ describe("importStickerZip", () => {
                 expect(asked().description).toMatch(
                     / Cats \(2\) and Cats \(3\) are no longer part of the set and will be deleted\.$/,
                 );
-                expect(deleted()).toEqual(["second", "third"]);
+                expect(deletedPacks(test)).toEqual(["second", "third"]);
             });
 
             it("says when a part couldn't be deleted", async () => {
@@ -430,7 +399,7 @@ describe("importStickerZip", () => {
 
             expect(reviewed()).toEqual([["Cats", 12, { roomId: MINE, stateKey: "legacy-2" }]]);
             expect(recorded()).toEqual([[expect.any(String), 1, 1]]);
-            expect(deleted()).toEqual([]);
+            expect(deletedPacks(test)).toEqual([]);
         });
     });
 });

@@ -19,7 +19,6 @@ import { MediaEventHelper } from "../../../utils/MediaEventHelper";
 import { type RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks";
 import { PlaybackManager } from "../../../audio/PlaybackManager";
 import { checkMediaSavingAllowed, saveMediaAs } from "../../../telement/media/saveMediaAs";
-import { VideoNoteBodyViewModel } from "../message-body/VideoNoteBodyViewModel";
 import { VideoLightboxViewModel, type VideoLightboxViewModelProps } from "./VideoLightboxViewModel";
 
 vi.mock("../../../dispatcher/dispatcher");
@@ -350,7 +349,6 @@ describe("VideoLightboxViewModel", () => {
 
         it("plays and pauses, stopping voice messages and video notes", async () => {
             const pauseAllExcept = vi.spyOn(PlaybackManager.instance, "pauseAllExcept");
-            const pauseVideoNote = vi.spyOn(VideoNoteBodyViewModel, "pausePlayingWithSound");
 
             vm!.togglePlay();
             await flush();
@@ -358,11 +356,9 @@ describe("VideoLightboxViewModel", () => {
             expect(video.play).toHaveBeenCalled();
             expect(vm!.getSnapshot().playing).toBe(true);
             expect(pauseAllExcept).toHaveBeenCalledTimes(1);
-            expect(pauseVideoNote).toHaveBeenCalledTimes(1);
 
             vm!.onMediaUpdate();
             expect(pauseAllExcept).toHaveBeenCalledTimes(1);
-            expect(pauseVideoNote).toHaveBeenCalledTimes(1);
 
             vm!.togglePlay();
             vm!.onMediaUpdate();

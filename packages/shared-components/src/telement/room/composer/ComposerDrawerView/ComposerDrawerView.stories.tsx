@@ -20,11 +20,16 @@ import { withViewDocs } from "../../../../../.storybook/withViewDocs";
 
 type ComposerDrawerViewProps = ComposerDrawerViewSnapshot & ComposerDrawerViewActions;
 
-const ComposerDrawerViewWrapperImpl = ({ onTabSelected, dock, ...snapshot }: ComposerDrawerViewProps): ReactNode => {
+const ComposerDrawerViewWrapperImpl = ({
+    onTabSelected,
+    dock,
+    children,
+    ...snapshot
+}: ComposerDrawerViewProps & { children?: ReactNode }): ReactNode => {
     const vm = useMockedViewModel(snapshot, { onTabSelected, dock });
     return (
         <ComposerDrawerView vm={vm}>
-            <div style={{ padding: 16 }}>Content of the {snapshot.activeTab} tab</div>
+            {children ?? <div style={{ padding: 16 }}>Content of the {snapshot.activeTab} tab</div>}
         </ComposerDrawerView>
     );
 };
@@ -41,6 +46,7 @@ const meta = {
             { id: "stickers", label: "Stickers" },
         ],
         activeTab: "emoji",
+        onTabSelected: fn(),
         dock: fn(),
     },
 } satisfies Meta<typeof ComposerDrawerViewWrapper>;
@@ -75,18 +81,13 @@ const SearchableTabContent = (): ReactNode => {
     );
 };
 
-const SearchableTabDrawer = ({ onTabSelected, ...snapshot }: ComposerDrawerViewProps): ReactNode => {
-    const vm = useMockedViewModel(snapshot, { onTabSelected });
-    return (
-        <ComposerDrawerView vm={vm}>
-            <SearchableTabContent />
-        </ComposerDrawerView>
-    );
-};
-
 /**
  * A tab whose content starts its own scroll container with a search field, which scrolls away with the results.
  */
 export const SearchableTab: Story = {
-    render: (args) => <SearchableTabDrawer {...args} />,
+    render: (args) => (
+        <ComposerDrawerViewWrapper {...args}>
+            <SearchableTabContent />
+        </ComposerDrawerViewWrapper>
+    ),
 };

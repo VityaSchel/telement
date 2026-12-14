@@ -15,8 +15,8 @@ import {
     HomeSolidIcon,
     OverflowHorizontalIcon,
     PlusIcon,
-    SettingsSolidIcon,
-    ThreadsSolidIcon,
+    SettingsIcon,
+    ThreadsIcon,
 } from "@vector-im/compound-design-tokens/assets/web/icons";
 import compoundTokens from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
 import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
@@ -39,6 +39,7 @@ import notificationBadgeStyles from "../../../../../../packages/shared-component
 import lightTheme from "../../../../res/themes/light/css/_light.pcss?raw";
 import darkTheme from "../../../../res/themes/dark/css/_dark.pcss?raw";
 import lightHighContrastTheme from "../../../../res/themes/light-high-contrast/css/_light-high-contrast.pcss?raw";
+import commonStyles from "../../../../res/css/_common.pcss?raw";
 import autoHideScrollbarStyles from "../../../../res/css/structures/_AutoHideScrollbar.pcss?raw";
 import quickSettingsButtonStyles from "../../../../res/css/structures/_QuickSettingsButton.pcss?raw";
 import spacePanelStyles from "../../../../res/css/structures/_SpacePanel.pcss?raw";
@@ -56,8 +57,9 @@ function renderButtons(expanded: boolean): void {
     const renderButton = (
         label: string,
         className: string,
-        icon: typeof SettingsSolidIcon,
+        icon: typeof SettingsIcon,
         labelClassName: string,
+        { indicator, iconClassName }: { indicator?: "default"; iconClassName?: string } = {},
     ): string =>
         renderToStaticMarkup(
             createElement(
@@ -65,16 +67,24 @@ function renderButtons(expanded: boolean): void {
                 {
                     "aria-label": label,
                     "className": expanded ? `${className} expanded` : className,
-                    "indicator": "default",
+                    indicator,
                 },
                 createElement(
                     Fragment,
                     null,
-                    createElement(icon, { className: `${className}_Icon` }),
+                    createElement(icon, { className: iconClassName }),
                     expanded && createElement("span", { className: labelClassName }, label),
                 ),
             ),
         );
+    const threads = renderButton(
+        "Threads",
+        "mx_ThreadsActivityCentreButton",
+        ThreadsIcon,
+        "mx_ThreadsActivityCentreButton_Text",
+        { indicator: "default", iconClassName: "mx_ThreadsActivityCentreButton_Icon" },
+    );
+    const settings = renderButton("Settings", "mx_QuickSettingsButton", SettingsIcon, "mx_QuickSettingsButton_label");
     const narrow = expanded ? "" : "mx_SpaceButton_narrow";
     document.body.innerHTML = `
         <nav class="mx_SpacePanel cpd-theme-light ${expanded ? "" : "collapsed"}"
@@ -91,10 +101,8 @@ function renderButtons(expanded: boolean): void {
                     </div>
                 </li>
             </ul>
-            <div class="mx_ThreadsActivityCentre_container">
-                ${renderButton("Threads", "mx_ThreadsActivityCentreButton", ThreadsSolidIcon, "mx_ThreadsActivityCentreButton_Text")}
-            </div>
-            ${renderButton("Settings", "mx_QuickSettingsButton", SettingsSolidIcon, "mx_QuickSettingsButton_label")}
+            <div class="mx_ThreadsActivityCentre_container">${threads}</div>
+            ${settings}
         </nav>
     `;
 }
@@ -115,8 +123,8 @@ describe("SpacePanel button styles", () => {
             ${sharedComponentsStyles}
             @layer app-web {
                 ${toBrowserCss(spacePanelStyles, lightTheme)}
-                ${toBrowserCss(quickSettingsButtonStyles, lightTheme)}
-                ${toBrowserCss(threadsActivityCentreStyles, lightTheme)}
+                ${toBrowserCss(quickSettingsButtonStyles, commonStyles, lightTheme)}
+                ${toBrowserCss(threadsActivityCentreStyles, commonStyles, lightTheme)}
             }
         `;
         document.head.append(stylesheet);
@@ -255,17 +263,31 @@ describe("SpacePanel button styles", () => {
     });
 });
 
+const BADGES = {
+    dot: { badgeClass: "dot", count: "" },
+    badge_2char: { badgeClass: "badge2Char", count: "6" },
+    badge_3char: { badgeClass: "badge3Char", count: "128" },
+};
+
+type BadgeType = keyof typeof BADGES;
+
+/** A space's notification badge as NotificationBadgeView renders it, with the badge's unhashed class names. */
+function badgeMarkup(label: string, badgeType: BadgeType, count: string): string {
+    const { badgeClass } = BADGES[badgeType];
+    return `
+        <div class="mx_SpacePanel_badgeContainer">
+            <button type="button" data-badge-type="${badgeType}" aria-label="${label}"
+                class="mx_SpacePanel_notificationBadge notificationBadge visible notification ${badgeClass}"
+            ><span class="count">${count}</span></button>
+        </div>
+    `;
+}
+
 /**
  * The collapsed space panel with Home showing a notification badge, as SpaceButton and NotificationBadgeView render
  * them (with the badge's unhashed class names), and the "+" button below it.
  */
-function renderBadge(
-    badgeType: "dot" | "badge_2char" | "badge_3char",
-    count: string,
-    selected = false,
-    theme = "cpd-theme-light",
-): void {
-    const badgeClass = { dot: "dot", badge_2char: "badge2Char", badge_3char: "badge3Char" }[badgeType];
+function renderBadge(badgeType: BadgeType, count: string, selected = false, theme = "cpd-theme-light"): void {
     // The app puts the theme's class on the body too
     document.body.className = theme;
     document.body.innerHTML = `
@@ -276,11 +298,7 @@ function renderBadge(
                         <div class="mx_SpaceButton_selectionWrapper">
                             <div class="mx_SpaceButton_avatarWrapper">
                                 <div class="mx_SpaceButton_avatarPlaceholder"><div class="mx_SpaceButton_icon"></div></div>
-                                <div class="mx_SpacePanel_badgeContainer">
-                                    <button type="button" data-badge-type="${badgeType}" aria-label="Jump to first unread room"
-                                        class="mx_SpacePanel_notificationBadge notificationBadge visible notification ${badgeClass}"
-                                    ><span class="count">${count}</span></button>
-                                </div>
+                                ${badgeMarkup("Jump to first unread room", badgeType, count)}
                             </div>
                         </div>
                     </div>
@@ -648,14 +666,6 @@ const ALL_THEMES: [string, string[]][] = [
     ["cpd-theme-dark-hc", [lightTheme, darkTheme]],
 ];
 
-const BADGES = {
-    dot: { badgeClass: "dot", count: "" },
-    badge_2char: { badgeClass: "badge2Char", count: "6" },
-    badge_3char: { badgeClass: "badge3Char", count: "128" },
-};
-
-type BadgeType = keyof typeof BADGES;
-
 /**
  * The space panel with its list of spaces in IndicatorScrollbar's scroll area, 16px under the user menu, which a plain
  * box stands in for. Home, which is first in the list, and Studio below it both have a badge.
@@ -670,7 +680,7 @@ function renderList(
         height = 400,
     }: { selected?: string; badgeType?: BadgeType; expanded?: boolean; dir?: string; height?: number } = {},
 ): void {
-    const { badgeClass, count } = BADGES[badgeType];
+    const { count } = BADGES[badgeType];
     const space = (label: string): string => `
         <li class="mx_SpaceItem ${expanded ? "" : "collapsed"}" role="treeitem" aria-selected="${label === selected}">
             <div class="mx_AccessibleButton mx_SpaceButton ${label === selected ? "mx_SpaceButton_active" : ""}
@@ -678,11 +688,7 @@ function renderList(
                 <div class="mx_SpaceButton_selectionWrapper">
                     <div class="mx_SpaceButton_avatarWrapper">
                         <div class="mx_SpaceButton_avatarPlaceholder"><div class="mx_SpaceButton_icon"></div></div>
-                        <div class="mx_SpacePanel_badgeContainer">
-                            <button type="button" data-badge-type="${badgeType}" aria-label="${label} unread"
-                                class="mx_SpacePanel_notificationBadge notificationBadge visible notification ${badgeClass}"
-                            ><span class="count">${count}</span></button>
-                        </div>
+                        ${badgeMarkup(`${label} unread`, badgeType, count)}
                     </div>
                     ${expanded ? `<span class="mx_SpaceButton_name">${label}</span>` : ""}
                 </div>

@@ -36,8 +36,8 @@ Please see LICENSE files in the repository root for full details.
     }
 
     &:focus-visible {
-        outline: 2px solid var(--cpd-color-border-focused);
-        outline-offset: -2px;
+        outline: var(--cpd-border-width-2) solid var(--cpd-color-border-focused);
+        outline-offset: calc(-1 * var(--cpd-border-width-2));
     }
 }
 

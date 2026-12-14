@@ -8,7 +8,8 @@ Please see LICENSE files in the repository root for full details.
 import { describe, expect, it } from "vitest";
 
 import { blobIsAnimated } from "../../utils/Image";
-import { preparePackIcon, prepareStickerImage, StickerImageError } from "./prepareStickerImage";
+import { preparePackIcon, prepareStickerImage } from "./prepareStickerImage";
+import { StickerImageErrorReason } from "./stickerImageError";
 import { writeWebm, type WebmFrame } from "./webmWriter";
 import { handmadeTgs } from "./__mocks__/handmadeLottie";
 
@@ -23,7 +24,7 @@ async function ballWebm(): Promise<Blob> {
     return new Blob([await response.arrayBuffer()], { type: "video/webm" });
 }
 
-/** A WebM of `count` grey frames of this size, each lasting `frameMs`, encoded by the browser without alpha. */
+/** A WebM of `count` gray frames of this size, each lasting `frameMs`, encoded by the browser without alpha. */
 async function encodedWebm(width: number, height: number, count: number, frameMs: number): Promise<Blob> {
     const chunks: EncodedVideoChunk[] = [];
     const encoder = new VideoEncoder({ output: (chunk) => chunks.push(chunk), error: (e) => fail(e) });
@@ -80,7 +81,7 @@ function animatedGif(width: number, height: number): Blob {
     const frame = [
         0x21, 0xf9, 0x04, 0x00, 0x0a, 0x00, 0x00, 0x00, 0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0x02, 0x02, 0x44, 0x01, 0x00,
     ];
-    // "GIF89a", the logical screen with a two-colour table, then the frames and the trailer
+    // "GIF89a", the logical screen with a two-color table, then the frames and the trailer
     const bytes = [
         0x47,
         0x49,
@@ -123,7 +124,7 @@ describe("prepareStickerImage", () => {
     ])("scales a still %d×%d PNG to 512 on its longest side, as WebP", async (width, height, size) => {
         const prepared = await prepareStickerImage(await drawn(width, height, "image/png"));
 
-        expect(prepared).toMatchObject({ width: size[0], height: size[1], animated: false, large: false });
+        expect(prepared).toMatchObject({ width: size[0], height: size[1], animated: false });
         expect(prepared.still).toBeUndefined();
         expect(prepared.file.type).toBe("image/webp");
         await expect(sizeOf(prepared.file)).resolves.toEqual(size);
@@ -199,7 +200,7 @@ describe("prepareStickerImage", () => {
             still: { width: 256, height: 150 },
         });
         await expect(prepareStickerImage(animatedGif(1025, 600))).rejects.toMatchObject({
-            reason: StickerImageError.TooBig,
+            reason: StickerImageErrorReason.TooBig,
         });
     });
 
@@ -208,7 +209,7 @@ describe("prepareStickerImage", () => {
 
         const prepared = await prepareStickerImage(webm);
 
-        expect(prepared).toMatchObject({ width: 512, height: 300, animated: true, large: false });
+        expect(prepared).toMatchObject({ width: 512, height: 300, animated: true });
         expect(prepared.file).toBe(webm);
         const still = prepared.still!;
         expect([still.file.type, still.width, still.height]).toEqual(["image/webp", 256, 150]);
@@ -231,8 +232,8 @@ describe("prepareStickerImage", () => {
     });
 
     it.each([
-        ["longer than 3 seconds", 64, 64, 40, 100, StickerImageError.VideoTooLong],
-        ["larger than 512px", 640, 360, 3, 100, StickerImageError.VideoTooBig],
+        ["longer than 3 seconds", 64, 64, 40, 100, StickerImageErrorReason.VideoTooLong],
+        ["larger than 512px", 640, 360, 3, 100, StickerImageErrorReason.VideoTooBig],
     ])("refuses a WebM video %s", async (_, width, height, count, frameMs, reason) => {
         await expect(prepareStickerImage(await encodedWebm(width, height, count, frameMs))).rejects.toMatchObject({
             reason,
@@ -252,7 +253,9 @@ describe("prepareStickerImage", () => {
         const frames = [{ data: new Uint8Array(64).fill(0xa5), keyFrame: true, timestamp: 0 }];
         const broken = new Blob([writeWebm({ codec: "V_VP9", width: 64, height: 64, frameDuration: 33_333, frames })]);
 
-        await expect(prepareStickerImage(broken)).rejects.toMatchObject({ reason: StickerImageError.VideoUnreadable });
+        await expect(prepareStickerImage(broken)).rejects.toMatchObject({
+            reason: StickerImageErrorReason.VideoUnreadable,
+        });
     });
 
     it("tells when an image can't be read", async () => {
@@ -260,7 +263,9 @@ describe("prepareStickerImage", () => {
             type: "image/png",
         });
 
-        await expect(prepareStickerImage(broken)).rejects.toMatchObject({ reason: StickerImageError.Undecodable });
+        await expect(prepareStickerImage(broken)).rejects.toMatchObject({
+            reason: StickerImageErrorReason.Undecodable,
+        });
     });
 });
 
@@ -290,7 +295,7 @@ describe("preparePackIcon", () => {
 
     it("refuses what isn't a PNG, WebP or GIF image, a WebM video or a TGS animation", async () => {
         await expect(preparePackIcon(await drawn(10, 10, "image/jpeg"))).rejects.toMatchObject({
-            reason: StickerImageError.UnsupportedType,
+            reason: StickerImageErrorReason.UnsupportedType,
         });
     });
 });

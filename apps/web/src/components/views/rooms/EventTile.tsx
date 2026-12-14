@@ -87,7 +87,7 @@ import {
     getEventTileReceiptState,
     type EventTileReceiptState,
 } from "../../../viewmodels/room/timeline/event-tile/EventTileReceiptState";
-import { getEventTileMessageStatus } from "../../../viewmodels/room/timeline/event-tile/EventTileMessageStatus";
+import { getEventTileMessageStatus } from "../../../telement/timeline/messageStatus";
 import {
     getEventTileThread,
     getEventTileThreadState,
@@ -96,11 +96,8 @@ import {
 import {
     eventTileActionBarFocusChange,
     eventTileBlurWithin,
-    eventTileClearHover,
     eventTileCloseContextMenu,
     eventTileFocusWithin,
-    eventTileMouseEnter,
-    eventTileMouseLeave,
     eventTileOpenContextMenu,
     initialEventTileInteractionState,
     type EventTileInteractionState,
@@ -329,7 +326,6 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
     declare public context: React.ContextType<typeof RoomContext>;
 
     private readonly id = uniqueId();
-    private staleHoverCheckActive = false;
 
     public constructor(props: EventTileProps, context: React.ContextType<typeof RoomContext>) {
         super(props, context);
@@ -451,7 +447,6 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
     }
 
     public componentWillUnmount(): void {
-        this.stopStaleHoverCheck();
         const client = MatrixClientPeg.get();
         if (client) {
             client.removeListener(RoomEvent.Receipt, this.onRoomReceipt);
@@ -475,15 +470,7 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
         if (this.props.resizeObserver && this.ref.current) this.props.resizeObserver.unobserve(this.ref.current);
     }
 
-    public componentDidUpdate(_prevProps: Readonly<EventTileProps>, prevState: Readonly<IState>): void {
-        // Some overlays, such as portalled tooltips, can interrupt the normal mouseleave path.
-        // While hover is active, verify it against the browser's real :hover state on mouse movement.
-        if (!prevState.interaction.hover && this.state.interaction.hover) {
-            this.startStaleHoverCheck();
-        } else if (prevState.interaction.hover && !this.state.interaction.hover) {
-            this.stopStaleHoverCheck();
-        }
-
+    public componentDidUpdate(): void {
         // If we're not listening for receipts and expect to be, register a listener.
         if (!this.isListeningForReceipts && this.receiptState.shouldListenForReceipts) {
             MatrixClientPeg.safeGet().on(RoomEvent.Receipt, this.onRoomReceipt);
@@ -621,7 +608,7 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
                 return false;
             }
 
-            // need to deep-compare readReceipts, and who has read the message, whose read times its menu shows
+            // need to deep-compare readReceipts and seenBy
             if (key === "readReceipts" || key === "seenBy") {
                 if (!readReceiptsEqual(objA[key], objB[key])) {
                     return false;
@@ -676,43 +663,7 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
 
     private readonly onActionBarFocusChange = (actionBarFocused: boolean): void => {
         this.setState((prevState) => ({
-            interaction: eventTileActionBarFocusChange(
-                prevState.interaction,
-                actionBarFocused,
-                this.ref.current?.matches(":hover") ?? false,
-            ),
-        }));
-    };
-
-    private startStaleHoverCheck(): void {
-        if (this.staleHoverCheckActive) return;
-        document.addEventListener("mousemove", this.onDocumentMouseMove, true);
-        this.staleHoverCheckActive = true;
-    }
-
-    private stopStaleHoverCheck(): void {
-        if (!this.staleHoverCheckActive) return;
-        document.removeEventListener("mousemove", this.onDocumentMouseMove, true);
-        this.staleHoverCheckActive = false;
-    }
-
-    private readonly onDocumentMouseMove = (): void => {
-        if (this.state.interaction.hover && !(this.ref.current?.matches(":hover") ?? false)) {
-            this.setState((prevState) => ({
-                interaction: eventTileClearHover(prevState.interaction),
-            }));
-        }
-    };
-
-    private readonly onMouseEnter = (): void => {
-        this.setState((prevState) => ({
-            interaction: eventTileMouseEnter(prevState.interaction),
-        }));
-    };
-
-    private readonly onMouseLeave = (): void => {
-        this.setState((prevState) => ({
-            interaction: eventTileMouseLeave(prevState.interaction),
+            interaction: eventTileActionBarFocusChange(prevState.interaction, actionBarFocused),
         }));
     };
 
@@ -788,7 +739,7 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
 
     private readonly onDoubleClick = (ev: React.MouseEvent): void => {
         if (ev.button !== 0 || !this.repliesOnDoubleClick || !isReplyDoubleClick(ev)) return;
-        // The message menu's Reply
+        // Same as the message menu's Reply
         dis.dispatch({
             action: "reply_to_event",
             event: this.props.mxEvent,
@@ -927,10 +878,8 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
 
     private createViewModelProps(inputs: EventTileRenderInputs = this.createRenderInputs()): EventTileViewModelProps {
         const { hasPinnedMessageBadge, hasReactionsRow, threadState, isOwnEvent } = inputs;
-        // Telement: a captioned media stays a media line, as its bubble draws the media and the caption, with the
-        // caption's timestamp, as one bubble (EventTileView.module.css)
-        // Telement: a video note being sent has no file yet, which makes it no media to MediaEventHelper, but sits
-        // without a bubble all the same
+        // Telement: captioned media and a video note still uploading (no file yet) are media lines too; the bubble
+        // draws media and caption as one
         const isProbablyMedia =
             MediaEventHelper.isEligible(this.props.mxEvent) || isVideoNote(this.props.mxEvent.getContent());
         const isEditing = !!this.props.editState;
@@ -959,16 +908,13 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
                     forExport: this.props.forExport,
                     isRedacted: this.props.isRedacted,
                 }),
-                isSelected: !!this.state.interaction.contextMenu,
                 isJumpedTo: this.props.isSelectedEvent,
                 isKeyboardTarget: this.props.isKeyboardTarget,
                 isLastInSection: this.props.lastInSection,
                 isContextual: this.props.contextual,
             },
             interaction: {
-                hover: this.state.interaction.hover,
                 showActionBarFromFocus: this.state.interaction.showActionBarFromFocus,
-                focusWithin: this.state.interaction.focusWithin,
                 isActionBarFocused: this.state.interaction.actionBarFocused,
                 hasContextMenu: !!this.state.interaction.contextMenu,
                 inhibitInteraction: this.props.inhibitInteraction,
@@ -1036,7 +982,6 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
                 link={this.state.interaction.contextMenu.link}
                 loadImage={imageSrc ? (): Promise<Blob> => this.loadContextMenuImage(imageSrc) : undefined}
                 getRelationsForEvent={this.props.getRelationsForEvent}
-                // Who has read the message, which its menu lists when its checks say it is read
                 seenBy={this.messageStatus === "read" ? this.props.seenBy : undefined}
             />
         );
@@ -1278,8 +1223,6 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
                     contextMenu: this.renderContextMenu(),
                 }}
                 refs={{ root: this.ref }}
-                onMouseEnter={this.onMouseEnter}
-                onMouseLeave={this.onMouseLeave}
                 onFocus={this.onFocusWithin}
                 onBlur={this.onBlurWithin}
                 onClick={this.onPreviewTileClick}

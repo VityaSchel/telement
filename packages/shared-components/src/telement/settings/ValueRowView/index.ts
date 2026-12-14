@@ -6,8 +6,6 @@ Please see LICENSE files in the repository root for full details.
 */
 
 export {
-    ValueRowList,
-    type ValueRowListProps,
     type ValueRowAvatar,
     type ValueRowOption,
     ValueRowView,

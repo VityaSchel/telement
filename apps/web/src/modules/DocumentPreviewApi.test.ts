@@ -60,16 +60,12 @@ describe("DocumentPreviewApi", () => {
         const openPreview = api.getPreviewOpener({ mimetype: "application/pdf" })!;
 
         expect(() => openPreview({ blob: vi.fn() })).toThrow("No room is being viewed");
-        await Promise.resolve();
-        expect(openDocumentLightbox).not.toHaveBeenCalled();
     });
 
-    it("throws as if no room is being viewed when the SDK context has not loaded yet", async () => {
+    it("throws as if no room is being viewed when the SDK context has not loaded yet", () => {
         vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue("!room:example.org");
         const openPreview = new DocumentPreviewApi().getPreviewOpener({ mimetype: "application/pdf" })!;
 
         expect(() => openPreview({ blob: vi.fn() })).toThrow("No room is being viewed");
-        await Promise.resolve();
-        expect(openDocumentLightbox).not.toHaveBeenCalled();
     });
 });

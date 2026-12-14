@@ -6,7 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { type MatrixClient, MatrixEvent } from "matrix-js-sdk/src/matrix";
+import type { MatrixClient, MatrixEvent } from "matrix-js-sdk/src/matrix";
 
 import {
     addFavoriteSticker,
@@ -20,12 +20,14 @@ import {
     getRecentStickers,
     importFavoriteStickers,
     isFavoriteSticker,
+    moveStickerSources,
     RECENT_STICKERS_EVENT_TYPE,
     removeFavoriteSticker,
     type StickerEntry,
     stickerEntry,
 } from "./stickerCollections";
 import { parseImagePackContent } from "./parseImagePack";
+import { accountDataClient } from "../../test/telement/accountDataClient";
 
 const entry = (name: string): StickerEntry => ({ url: `mxc://example.org/${name}`, body: name, info: {} });
 const urls = (entries: StickerEntry[]): string[] =>
@@ -34,20 +36,10 @@ const urls = (entries: StickerEntry[]): string[] =>
 describe("recent and favorite stickers", () => {
     let accountData: Map<string, MatrixEvent>;
     let client: MatrixClient;
-
-    const setList = (type: string, content: object): void => {
-        accountData.set(type, new MatrixEvent({ type, content }));
-    };
+    let setList: (type: string, content: object) => void;
 
     beforeEach(() => {
-        accountData = new Map();
-        client = {
-            getAccountData: (type: string) => accountData.get(type),
-            setAccountData: vi.fn(async (type: string, content: object) => {
-                setList(type, content);
-                return {};
-            }),
-        } as unknown as MatrixClient;
+        ({ client, accountData, setContent: setList } = accountDataClient());
     });
 
     describe("recents", () => {
@@ -164,6 +156,36 @@ describe("recent and favorite stickers", () => {
 
             expect(urls(getFavoriteStickers(client))).toEqual(["b"]);
             expect(accountData.has(FAVORITE_STICKERS_EVENT_TYPE)).toBe(true);
+        });
+    });
+
+    describe("moveStickerSources", () => {
+        type PackPlace = { roomId: string; stateKey: string };
+        const from: PackPlace = { roomId: "!old:example.org", stateKey: "pets" };
+        const to: PackPlace = { roomId: "!new:example.org", stateKey: "pets-shared" };
+        const other: PackPlace = { roomId: "!other:example.org", stateKey: "birds" };
+        const fromPack = (name: string, pack: PackPlace): StickerEntry => ({
+            ...entry(name),
+            source: { room_id: pack.roomId, state_key: pack.stateKey, shortcode: name },
+        });
+
+        it("points the recent and favorite stickers from the pack at its new place, and leaves the others", async () => {
+            setList(RECENT_STICKERS_EVENT_TYPE, { stickers: [fromPack("cat", from), fromPack("owl", other)] });
+            setList(FAVORITE_STICKERS_EVENT_TYPE, { stickers: [fromPack("dog", from)] });
+
+            await moveStickerSources(client, from, to);
+
+            expect(getRecentStickers(client)).toEqual([fromPack("cat", to), fromPack("owl", other)]);
+            expect(getFavoriteStickers(client)).toEqual([fromPack("dog", to)]);
+        });
+
+        it("writes nothing when no sticker is from the pack", async () => {
+            setList(RECENT_STICKERS_EVENT_TYPE, { stickers: [entry("a")] });
+            setList(FAVORITE_STICKERS_EVENT_TYPE, { stickers: [fromPack("owl", other)] });
+
+            await moveStickerSources(client, from, to);
+
+            expect(client.setAccountData).not.toHaveBeenCalled();
         });
     });
 });

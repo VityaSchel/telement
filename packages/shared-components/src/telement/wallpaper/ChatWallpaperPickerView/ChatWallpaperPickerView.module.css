@@ -5,14 +5,13 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-/* Tiles 12px apart, and rows of them 16px apart, so that a name stays with its tile rather than the one below */
+/* Rows further apart than tiles, so a name stays with its own tile */
 .picker {
     display: flex;
     flex-wrap: wrap;
     gap: var(--cpd-space-4x) var(--cpd-space-3x);
 }
 
-/* A preview over its name, 8px apart */
 .tile {
     position: relative;
     display: flex;
@@ -35,7 +34,7 @@ Please see LICENSE files in the repository root for full details.
     pointer-events: none;
 }
 
-/* A small screen's proportions, rounded as a row is, with a hairline that keeps a pale one apart from the card */
+/* The hairline keeps a pale preview apart from the card */
 .preview {
     position: relative;
     display: grid;
@@ -51,12 +50,11 @@ Please see LICENSE files in the repository root for full details.
         content: "";
         position: absolute;
         inset: 0;
-        border: 1px solid var(--cpd-color-alpha-gray-400);
+        border: var(--cpd-border-width-1) solid var(--cpd-color-alpha-gray-400);
         border-radius: inherit;
     }
 }
 
-/* The chosen one: a 2px accent ring, 2px outside */
 .input:checked + .preview {
     outline: var(--cpd-border-width-2) solid var(--cpd-color-border-accent-primary);
     outline-offset: var(--cpd-border-width-2);
@@ -69,12 +67,12 @@ Please see LICENSE files in the repository root for full details.
 }
 
 .noneIcon {
-    inline-size: 28px;
-    block-size: 28px;
+    inline-size: var(--cpd-space-7x);
+    block-size: var(--cpd-space-7x);
     color: var(--cpd-color-icon-tertiary);
 }
 
-/* A white check on an accent circle in the bottom end corner, ringed in white so that it reads on any wallpaper */
+/* Ringed in white so it reads on any wallpaper */
 .check {
     position: absolute;
     z-index: 1;
@@ -82,8 +80,8 @@ Please see LICENSE files in the repository root for full details.
     inset-inline-end: var(--cpd-space-1-5x);
     display: grid;
     place-items: center;
-    inline-size: 20px;
-    block-size: 20px;
+    inline-size: var(--cpd-space-5x);
+    block-size: var(--cpd-space-5x);
     border-radius: 50%;
     background-color: var(--cpd-color-bg-accent-rest);
     box-shadow: 0 0 0 var(--cpd-border-width-2) var(--tl-color-on-accent);

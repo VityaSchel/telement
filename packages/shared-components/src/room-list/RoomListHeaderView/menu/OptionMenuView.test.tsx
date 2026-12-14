@@ -15,6 +15,7 @@ import "@vector-im/compound-web/dist/style.css";
 
 import { OptionMenuView } from "./OptionMenuView";
 import { defaultSnapshot, MockedViewModel } from "../test-utils";
+import { tokenColor } from "../../../test/utils/styles";
 
 describe("<OptionMenuView />", () => {
     afterEach(() => {
@@ -90,10 +91,7 @@ describe("<OptionMenuView />", () => {
         expect(check.nextElementSibling).not.toBeVisible();
         const { width, height } = check.getBoundingClientRect();
         expect([width, height]).toEqual([16, 16]);
-        const textColor = document.createElement("span");
-        textColor.style.color = "var(--cpd-color-text-primary)";
-        menu.append(textColor);
-        expect(getComputedStyle(check).color).toBe(getComputedStyle(textColor).color);
+        expect(getComputedStyle(check).color).toBe(tokenColor("--cpd-color-text-primary", menu));
         for (const name of ["Latest activity", "A-Z"]) {
             expect(
                 screen.getByRole("menuitemradio", { name }).querySelector('svg:not([class*="_nav-hint_"])'),

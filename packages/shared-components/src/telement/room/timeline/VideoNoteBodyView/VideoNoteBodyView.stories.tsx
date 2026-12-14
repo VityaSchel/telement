@@ -6,6 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React, { type ReactNode } from "react";
+import { fn } from "storybook/test";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import posterImage from "../../../../../static/element.png";
@@ -83,6 +84,15 @@ const meta = {
         toggleLabel: "Play video message",
         hiddenButtonLabel: "Show video",
         errorLabel: "Error decrypting video",
+        onPreviewClick: fn(),
+        onToggle: fn(),
+        onTimeUpdate: fn(),
+        onEnded: fn(),
+        onCancelUpload: fn(),
+        onVisibilityChange: fn(),
+        onHoverChange: fn(),
+        onFloatingCornerChange: fn(),
+        onStop: fn(),
     },
 } satisfies Meta<typeof VideoNoteBodyViewWrapper>;
 
@@ -105,7 +115,7 @@ export const Small: Story = {
     args: { diameter: 150, loopPreview: true, src: undefined },
 };
 
-/** Playing with sound, grown to 360px, with the thin white ring, the time played and the speed it plays at. */
+/** Playing with sound, grown to 360px, with the thin white ring and the time played. */
 export const Playing: Story = {
     args: {
         diameter: 360,
@@ -113,7 +123,6 @@ export const Playing: Story = {
         playbackState: VideoNotePlaybackState.PLAYING,
         progress: 0.4,
         durationLabel: "0:02",
-        playbackSpeed: 1,
         toggleLabel: "Pause video message",
     },
 };
@@ -125,7 +134,6 @@ export const Paused: Story = {
         playbackState: VideoNotePlaybackState.PAUSED,
         progress: 0.4,
         durationLabel: "0:02",
-        playbackSpeed: 1,
         toggleLabel: "Play video message",
     },
 };
@@ -138,7 +146,6 @@ export const Floating: Story = {
         playbackState: VideoNotePlaybackState.PLAYING,
         progress: 0.4,
         durationLabel: "0:02",
-        playbackSpeed: 1,
         toggleLabel: "Pause video message",
         floating: { corner: VideoNoteCorner.TOP_RIGHT, stopLabel: "Stop video message" },
     },

@@ -84,21 +84,17 @@ export function EventTileView({
         slotNames.map((slotName) => renderSlot(slotName));
 
     const hasReceiptSlot = isRenderableSlot(slots.receipt);
-    // The status of your own message follows its time, so it shows only where the time does
+    // Status and pin go in the time's slot, so they show only with the time and move with it (bubble corner, media
+    // badge, end of an emote line)
     const hasStatusSlot = isRenderableSlot(slots.status) && isRenderableSlot(slots.timestamp);
-    // So does the pin of a pinned message, which precedes the time
     const hasPinSlot = isRenderableSlot(slots.pin) && isRenderableSlot(slots.timestamp);
     const timestampOverMedia = !!lineState?.timestampOverMedia;
-    // In bubbles a message's avatar sits beside the bottom of its bubble, so it follows the line. Informational and
-    // full-width rows keep it before their content.
+    // Bubble messages put the avatar after the line, beside the bubble's bottom
     const avatarFollowsLine =
         layout === "bubble" && !root.state.info && !root.state.bubbleContainer && !root.state.leftAlignedBubble;
-    // Reactions sit at the bottom of the bubble, before the time, as in Telegram. Messages drawn without a bubble, such
-    // as an emote or a picture without a caption, keep them under the message.
+    // Reactions sit inside the bubble, before the time; bubble-less messages keep them below
     const footerInLine = avatarFollowsLine && !root.state.noBubble && !timestampOverMedia;
-    // In bubbles an informational row ends its text with its time, as a bubble ends its last line, so the time follows
-    // the text. Elsewhere the time is drawn at the end of the message's last line, or in the bubble's corner after its
-    // reactions, so it ends the line: Tab reaches it after the message's links and reactions, as they are drawn.
+    // Informational bubble rows put the time right after their text; elsewhere it ends the line so Tab reaches it last
     const timestampEndsText = layout === "bubble" && !!root.state.info;
 
     const lineClassName = classNames(styles.line, classNameOverrides?.line, {
@@ -107,16 +103,14 @@ export function EventTileView({
         [styles.lineTimestampOverMedia]: timestampOverMedia,
     });
 
-    // The status sits in the time's slot, after the time, and the pin before it, so that they go wherever the time goes:
-    // the bubble's corner, the badge over a picture or the end of an emote's line.
     const renderTimestamp = (): React.ReactNode =>
         renderSlot(
             "timestamp",
             hasStatusSlot || hasPinSlot ? (
                 <>
-                    {hasPinSlot && renderSlot("pin")}
+                    {renderSlot("pin")}
                     {slots.timestamp}
-                    {hasStatusSlot && renderSlot("status")}
+                    {renderSlot("status")}
                 </>
             ) : (
                 slots.timestamp
@@ -219,8 +213,7 @@ export function EventTileView({
                 {!footerInLine && renderSlot("footer")}
             </>,
             undefined,
-            // Telement: as in the room, so that a right-click focuses the row, which gets the focus back from the menu,
-            // rather than the whole room around it
+            // Telement: focusable, so a right-click focuses the row and the menu returns focus to it
             -1,
             onContextMenu,
         );
@@ -312,8 +305,7 @@ export function EventTileView({
             {renderSlot("sender")}
             {!avatarFollowsLine && renderSlot("avatar")}
             <div id={root.id} data-testid="event-tile-line" className={lineClassName}>
-                {renderSlot("contextMenu")}
-                {renderSlots("padlock", "replyChain")}
+                {renderSlots("contextMenu", "padlock", "replyChain")}
                 {renderBody()}
                 {timestampEndsText && renderLineTimestamp()}
                 {renderSlot("actionBar")}

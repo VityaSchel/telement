@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React from "react";
 import { composeStories } from "@storybook/react-vite";
-import { fireEvent, render, screen } from "@test-utils";
+import { fireEvent, render, screen, within } from "@test-utils";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -48,8 +48,8 @@ describe("MessagePlayerView", () => {
     it("can't step past the first or last message of the chat", () => {
         render(<PausedFaster />);
         expect(screen.getByRole("button", { name: "Next message" })).toBeDisabled();
-        render(<LongName />);
-        expect(screen.getAllByRole("button", { name: "Previous message" })[1]).toBeDisabled();
+        const { container } = render(<LongName />);
+        expect(within(container).getByRole("button", { name: "Previous message" })).toBeDisabled();
     });
 
     it("changes the speed from Telegram's menu, a slider and Set to default", async () => {

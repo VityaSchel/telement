@@ -9,7 +9,7 @@ import React, { useEffect, type JSX, useContext } from "react";
 import { RoomListSearchView, useCreateAutoDisposedViewModel } from "@element-hq/web-shared-components";
 
 import { RoomListSearchViewModel } from "../../../../viewmodels/room-list/RoomListSearchViewModel";
-import { type ChatListSearchViewModel } from "../../../../viewmodels/room-list/ChatListSearchViewModel";
+import { type ChatListSearchViewModel } from "../../../../viewmodels/telement/room-list/ChatListSearchViewModel";
 import { SDKContext } from "../../../../contexts/SDKContext.ts";
 
 type RoomListSearchProps = {

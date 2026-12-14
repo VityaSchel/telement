@@ -94,7 +94,8 @@ describe("<MStickerBody/>", () => {
         expect(openStickerSheetForEvent).toHaveBeenCalledWith(cli, mediaEvent);
     });
 
-    describe("Telement", () => {
+    // Telement
+    describe("size and animation", () => {
         const sticker = (info: object, url = "mxc://server/sticker") =>
             new MatrixEvent({
                 room_id: "!room:server",

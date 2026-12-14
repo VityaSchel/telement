@@ -8,14 +8,11 @@
 
 import React, { type JSX, type PropsWithChildren } from "react";
 import { type Room } from "matrix-js-sdk/src/matrix";
-import { ValueRowList } from "@element-hq/web-shared-components";
+import { SettingsRowList } from "@element-hq/web-shared-components";
 
 import { useMatrixClientContext } from "../../../contexts/MatrixClientContext";
-import { _t } from "../../../languageHandler";
 import SettingsFieldset from "./SettingsFieldset";
-import Modal from "../../../Modal";
-import QuestionDialog from "../dialogs/QuestionDialog";
-import { warnSelfDemote } from "../right_panel/UserInfo";
+import { warnPromoteToOwnLevel, warnSelfDemote } from "../right_panel/UserInfo";
 import { mediaFromMxc } from "../../../customisations/Media";
 import { PowerLevelRow } from "../../../telement/settings/PowerLevelRow";
 
@@ -67,21 +64,7 @@ interface PowerLevelSelectorProps {
  */
 async function confirmPowerLevelChange(room: Room, isMe: boolean, value: number, myLevel: number): Promise<boolean> {
     if (isMe && value < myLevel) return warnSelfDemote(room.isSpaceRoom());
-    if (!isMe && value >= myLevel) {
-        const { finished } = Modal.createDialog(QuestionDialog, {
-            title: _t("common|warning"),
-            description: (
-                <div>
-                    {_t("user_info|promote_warning")}
-                    <br />
-                    {_t("common|are_you_sure")}
-                </div>
-            ),
-            button: _t("action|continue"),
-        });
-        const [confirmed] = await finished;
-        return !!confirmed;
-    }
+    if (!isMe && value >= myLevel) return warnPromoteToOwnLevel();
     return true;
 }
 
@@ -109,7 +92,7 @@ export function PowerLevelSelector({
 
     return (
         <SettingsFieldset legend={title}>
-            <ValueRowList>
+            <SettingsRowList>
                 {users.map((userId) => {
                     // We only want to display users with a valid power level aka an integer
                     if (!Number.isInteger(userLevels[userId])) return;
@@ -146,7 +129,7 @@ export function PowerLevelSelector({
                         />
                     );
                 })}
-            </ValueRowList>
+            </SettingsRowList>
         </SettingsFieldset>
     );
 }

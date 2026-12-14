@@ -19,7 +19,6 @@ Please see LICENSE files in the repository root for full details.
         /* Telement: laid out as a dialog is (_common.pcss): the title's line starts 16px from the top and everything
            else sits on a 24px edge, measured from the outside of the menu's 1px border. Its corners follow the 8px cards
            24px in. */
-        --dialog-close-button-size: calc(20px + 2 * var(--cpd-space-1x));
         --space-create-edge: calc(var(--cpd-space-6x) - var(--cpd-border-width-1));
         --space-create-top: calc(var(--cpd-space-4x) - var(--cpd-border-width-1));
         /* Between it and the panel, and at least between it and the edges of the window */
@@ -55,10 +54,7 @@ Please see LICENSE files in the repository root for full details.
             > h2 {
                 font: var(--cpd-font-heading-sm-semibold);
                 letter-spacing: var(--cpd-font-letter-spacing-heading-sm);
-                line-height: max(
-                    var(--dialog-close-button-size),
-                    var(--cpd-font-line-height-tight) * var(--cpd-font-size-heading-sm)
-                );
+                line-height: var(--dialog-title-line-height);
                 margin: 0 0 var(--cpd-space-4x);
             }
 
@@ -77,7 +73,6 @@ Please see LICENSE files in the repository root for full details.
            on the title's line, and the title 8px after it */
         .mx_SpaceCreateMenu_back {
             @mixin customisedCancelButton;
-            border-radius: var(--tl-radius-control);
             position: absolute;
             top: var(--space-create-top);
             inset-inline-start: var(--space-create-top);

@@ -5,14 +5,17 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import path from "node:path";
 import CssMinimizerPlugin from "css-minimizer-webpack-plugin";
 import postcss from "postcss";
 import postcssScss from "postcss-scss";
+import TerserPlugin from "terser-webpack-plugin";
+import { type Configuration, type RuleSetRule } from "webpack";
 
 import { asciiCss } from "./asciiCss";
+import makeWebpackConfig from "../../../webpack.config.ts";
 
 const APP_ROOT = path.resolve(import.meta.dirname, "../../..");
 
@@ -29,6 +32,31 @@ async function build(css: string): Promise<string> {
 /** A CSS string's characters, with its escapes read as CSS does. */
 const read = (string: string): string =>
     string.replace(/\\([\da-f]{1,6})\s?/gi, (_, code: string) => String.fromCodePoint(parseInt(code, 16)));
+
+/** The configuration `pnpm build` gives webpack, minified as outside CI's packages. */
+function productionConfig(): Configuration {
+    vi.stubEnv("CI_PACKAGE", "");
+    try {
+        return makeWebpackConfig("", { mode: "production" });
+    } finally {
+        vi.unstubAllEnvs();
+    }
+}
+
+type Rules = NonNullable<Configuration["module"]>["rules"] | RuleSetRule["oneOf"];
+
+/** The options of every use of a loader in webpack's rules, nested ones included. */
+function loaderOptions(rules: Rules, loader: string): unknown[] {
+    return (rules ?? []).flatMap((rule) => {
+        if (!rule || rule === "...") return [];
+        const uses = Array.isArray(rule.use) ? rule.use : [];
+        return [
+            ...uses.flatMap((use) => (use && typeof use === "object" && use.loader === loader ? [use.options] : [])),
+            ...loaderOptions(rule.oneOf, loader),
+            ...loaderOptions(rule.rules, loader),
+        ];
+    });
+}
 
 describe("asciiCss", () => {
     it.each(["​", "· ", "⚠️ ", "a·b", "​1", "💡 c"])("ships the content %j in ASCII, unchanged", async (text) => {
@@ -54,17 +82,21 @@ describe("asciiCss", () => {
     });
 
     it("runs on every stylesheet webpack bundles", () => {
-        const config = readFileSync(path.join(APP_ROOT, "webpack.config.ts"), "utf8");
-        const pluginLists = config.match(/"plugins": \[[^]*?\n\s*\],/g)!;
+        const loaders = loaderOptions(productionConfig().module?.rules, "postcss-loader") as {
+            postcssOptions: () => { plugins: { postcssPlugin?: string }[] };
+        }[];
 
-        expect(pluginLists).toHaveLength(config.match(/loader: "postcss-loader"/g)!.length);
-        for (const plugins of pluginLists) expect(plugins).toContain("asciiCss(),");
+        expect(loaders.length).toBeGreaterThanOrEqual(2);
+        for (const { postcssOptions } of loaders) {
+            expect(postcssOptions().plugins.map((plugin) => plugin.postcssPlugin)).toContain("telement-ascii-css");
+        }
     });
 
-    it("is matched by scripts in ASCII", () => {
-        const config = readFileSync(path.join(APP_ROOT, "webpack.config.ts"), "utf8");
+    it("builds scripts in ASCII too", () => {
+        const terser = productionConfig().optimization?.minimizer?.find((plugin) => plugin instanceof TerserPlugin);
 
-        expect(/new TerserPlugin\(\{[^]*?\n\s*\}\),/.exec(config)![0]).toContain("format: { ascii_only: true }");
+        // The plugin keeps Terser's options in a private field
+        expect(terser?.["options"].minimizer.options.format.ascii_only).toBe(true);
     });
 
     // The whole of what the app's stylesheets and the shared components' built one hold today

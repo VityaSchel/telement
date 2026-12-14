@@ -18,6 +18,7 @@ import EventIndexPeg from "../../../indexing/EventIndexPeg";
 import EventIndex from "../../../indexing/EventIndex";
 import SettingsStore from "../../../settings/SettingsStore";
 import { SettingLevel } from "../../../settings/SettingLevel";
+import { hasModuleClass } from "../../../test/telement/moduleClass";
 
 describe("<EventIndexPanel />", () => {
     getMockClientWithEventEmitter({
@@ -97,7 +98,7 @@ describe("<EventIndexPanel />", () => {
             expect(details.lastElementChild).toBe(reset);
             expect(reset.previousElementSibling).toHaveTextContent("Test error message");
             expect(reset).toHaveAttribute("data-settings-row");
-            expect(reset.className).toMatch(/(^|\s)_critical_/);
+            expect(hasModuleClass(reset, "critical")).toBe(true);
         });
 
         it("asks for confirmation when resetting seshat", async () => {

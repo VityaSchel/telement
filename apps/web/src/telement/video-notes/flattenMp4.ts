@@ -18,7 +18,7 @@ Please see LICENSE files in the repository root for full details.
 /** A flat MP4 and its length. */
 export interface FlatMp4 {
     /** The file, `ftyp moov mdat`, playable and seekable everywhere. */
-    data: Uint8Array;
+    data: Uint8Array<ArrayBuffer>;
     /** Length of the longest track, in milliseconds, from its samples. */
     durationMs: number;
 }
@@ -560,7 +560,7 @@ function mdatHeader(payloadLength: number): Uint8Array {
 }
 
 /** Rewrites a fragmented MP4, as Chromium's MediaRecorder writes it, into a flat one with correct durations. */
-export function flattenMp4(input: Uint8Array): FlatMp4 {
+export function flattenMp4(input: Uint8Array<ArrayBuffer>): FlatMp4 {
     if (input.length < 8 || fourCC(input, 4) !== "ftyp") throw new Error("Not an MP4 file: it doesn't start with ftyp");
     const file = new Mp4Source(input);
     const top = file.boxes();

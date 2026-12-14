@@ -30,7 +30,13 @@ import {
     VideoNoteRecorderEvent,
     type VideoNoteRecording,
 } from "../../../telement/video-notes/VideoNoteRecorder";
-import { ComposerRecorderViewModel, formatRecordingTime } from "./ComposerRecorderViewModel";
+import {
+    CANCEL_DRAG_PX,
+    ComposerRecorderViewModel,
+    formatRecordingTime,
+    HOLD_MS,
+    LOCK_DRAG_PX,
+} from "./ComposerRecorderViewModel";
 
 const recorders: FakeVideoRecorder[] = [];
 let nextStartError: Error | null = null;
@@ -44,10 +50,8 @@ class FakeVideoRecorder {
     public cancel = vi.fn();
     public recording: VideoNoteRecording = {
         video: new Blob(["video"], { type: "video/mp4" }),
-        mimetype: "video/mp4",
         thumbnail: new Blob(["thumb"], { type: "image/jpeg" }),
         durationMs: 3000,
-        size: 512,
     };
     public stop = vi.fn(async (): Promise<VideoNoteRecording | null> => this.recording);
     public constructor() {
@@ -101,7 +105,7 @@ describe("ComposerRecorderViewModel", () => {
 
     async function hold(): Promise<void> {
         vm.onPressStart(100, 100);
-        await vi.advanceTimersByTimeAsync(350);
+        await vi.advanceTimersByTimeAsync(HOLD_MS);
     }
 
     beforeEach(() => {
@@ -255,7 +259,7 @@ describe("ComposerRecorderViewModel", () => {
             await hold();
             vm.onKeyboardStart();
             vm.onToggleMode();
-            expect(vm.onSwitchShortcut()).toBe(false);
+            vm.onSwitchShortcut();
             expect(askForRecordingAccess).toHaveBeenCalledOnce();
 
             vi.mocked(getRecordingAccess).mockResolvedValue("granted");
@@ -374,7 +378,7 @@ describe("ComposerRecorderViewModel", () => {
 
     describe("the room's shortcut", () => {
         it("switches between video and voice, naming the mode and telling screen readers", async () => {
-            expect(vm.onSwitchShortcut()).toBe(true);
+            vm.onSwitchShortcut();
             await settle();
 
             expect(SettingsStore.setValue).toHaveBeenCalledWith(
@@ -399,9 +403,10 @@ describe("ComposerRecorderViewModel", () => {
 
         it("does nothing while the button is pressed or records", async () => {
             vm.onPressStart(100, 100);
-            expect(vm.onSwitchShortcut()).toBe(false);
-            await vi.advanceTimersByTimeAsync(350);
-            expect(vm.onSwitchShortcut()).toBe(false);
+            vm.onSwitchShortcut();
+            await vi.advanceTimersByTimeAsync(HOLD_MS);
+            vm.onSwitchShortcut();
+            await settle();
 
             expect(vm.getSnapshot()).toMatchObject({ mode: RecordMode.VIDEO, phase: RecordPhase.HOLDING });
         });
@@ -486,12 +491,12 @@ describe("ComposerRecorderViewModel", () => {
             expect(showHoldLongerToast).toHaveBeenCalledTimes(1);
         });
 
-        it("follows the pointer left and cancels past 120px", async () => {
+        it("follows the pointer left and cancels once dragged far enough", async () => {
             await hold();
 
-            vm.onPressMove(40, 100);
-            expect(vm.getSnapshot().dragX).toBe(-60);
-            vm.onPressMove(-21, 100);
+            vm.onPressMove(100 - CANCEL_DRAG_PX / 2, 100);
+            expect(vm.getSnapshot().dragX).toBe(-CANCEL_DRAG_PX / 2);
+            vm.onPressMove(100 - CANCEL_DRAG_PX - 1, 100);
             vm.onPressEnd();
             await vi.advanceTimersByTimeAsync(0);
 
@@ -500,12 +505,12 @@ describe("ComposerRecorderViewModel", () => {
             expect(vm.getSnapshot().phase).toBe(RecordPhase.IDLE);
         });
 
-        it("locks when dragged 100px up, and the round button sends it then", async () => {
+        it("locks when dragged far enough up, and the round button sends it then", async () => {
             await hold();
 
-            vm.onPressMove(100, 50);
-            expect(vm.getSnapshot()).toMatchObject({ dragY: -50, lockProgress: 0.5 });
-            vm.onPressMove(100, 0);
+            vm.onPressMove(100, 100 - LOCK_DRAG_PX / 2);
+            expect(vm.getSnapshot()).toMatchObject({ dragY: -LOCK_DRAG_PX / 2, lockProgress: 0.5 });
+            vm.onPressMove(100, 100 - LOCK_DRAG_PX);
             expect(vm.getSnapshot()).toMatchObject({
                 phase: RecordPhase.LOCKED,
                 dragY: 0,
@@ -739,6 +744,36 @@ describe("ComposerRecorderViewModel", () => {
             expect(showHoldLongerToast).toHaveBeenCalledTimes(1);
         });
 
+        it("says so when there is no microphone", async () => {
+            vi.spyOn(Modal, "createDialog").mockReturnValue({ finished: Promise.resolve([]), close: vi.fn() });
+            vi.mocked(MediaDeviceHandler.getDevices).mockResolvedValue({
+                [MediaDeviceKindEnum.AudioInput]: [],
+                [MediaDeviceKindEnum.VideoInput]: [],
+                [MediaDeviceKindEnum.AudioOutput]: [],
+            });
+            await hold();
+
+            expect(Modal.createDialog).toHaveBeenCalledExactlyOnceWith(
+                expect.anything(),
+                expect.objectContaining({ title: "No microphone found" }),
+            );
+            expect(VoiceRecordingStore.instance.startRecording).not.toHaveBeenCalled();
+            expect(vm.getSnapshot().phase).toBe(RecordPhase.IDLE);
+        });
+
+        it("says so when the microphones can't be listed", async () => {
+            vi.spyOn(Modal, "createDialog").mockReturnValue({ finished: Promise.resolve([]), close: vi.fn() });
+            vi.mocked(MediaDeviceHandler.getDevices).mockRejectedValue(new Error("No devices"));
+            await hold();
+
+            expect(Modal.createDialog).toHaveBeenCalledExactlyOnceWith(
+                expect.anything(),
+                expect.objectContaining({ title: "Unable to access your microphone" }),
+            );
+            expect(VoiceRecordingStore.instance.startRecording).not.toHaveBeenCalled();
+            expect(vm.getSnapshot().phase).toBe(RecordPhase.IDLE);
+        });
+
         it("says to hold longer when let go before the microphone started", async () => {
             vi.mocked(MediaDeviceHandler.getDevices).mockReturnValue(new Promise(() => {}));
             await hold();
@@ -777,7 +812,7 @@ describe("ComposerRecorderViewModel", () => {
 
         it("disposes a cancelled recording", async () => {
             await hold();
-            vm.onPressMove(-30, 100);
+            vm.onPressMove(100 - CANCEL_DRAG_PX, 100);
 
             expect(VoiceRecordingStore.instance.disposeRecording).toHaveBeenCalledWith("!room:example.org");
         });

@@ -9,13 +9,11 @@ Please see LICENSE files in the repository root for full details.
 import classNames from "classnames";
 import React, { type JSX, type FunctionComponent, type Key, type PropsWithChildren, type ReactNode } from "react";
 import { ChevronDownIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
-import { RadioInput } from "@vector-im/compound-web";
 
 import { MenuItemRadio } from "../../accessibility/context_menu/MenuItemRadio";
 import { type ButtonEvent } from "../views/elements/AccessibleButton";
 import ContextMenu, { aboveLeftOf, ChevronFace, ContextMenuButton, useContextMenu } from "./ContextMenu";
-
-const noop = (): void => {};
+import { MenuRadioMark } from "../../telement/menus/MenuRadioMark";
 
 export type GenericDropdownMenuOption<T> = {
     key: T;
@@ -50,15 +48,8 @@ export function GenericDropdownMenuOption<T extends Key>({
             className="mx_GenericDropdownMenu_Option mx_GenericDropdownMenu_Option--item"
             onClick={onClick}
         >
-            {/* Telement: Compound's radio marks the chosen option, as in Telement's other menus */}
             {isSelected !== undefined && (
-                <RadioInput
-                    className="mx_GenericDropdownMenu_Option--selection"
-                    aria-hidden={true}
-                    tabIndex={-1}
-                    checked={isSelected}
-                    onChange={noop}
-                />
+                <MenuRadioMark className="mx_GenericDropdownMenu_Option--selection" checked={isSelected} />
             )}
             {icon}
             <div className="mx_GenericDropdownMenu_Option--label">

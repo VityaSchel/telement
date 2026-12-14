@@ -17,6 +17,8 @@ import telementTokens from "../../../../../packages/shared-components/src/teleme
 // eslint-disable-next-line no-restricted-imports
 import videoLightboxStyles from "../../../../../packages/shared-components/src/telement/media/VideoLightboxView/VideoLightboxView.module.css?raw";
 // eslint-disable-next-line no-restricted-imports
+import viewerSenderStyles from "../../../../../packages/shared-components/src/telement/media/ViewerSender/ViewerSender.module.css?raw";
+// eslint-disable-next-line no-restricted-imports
 import messageTimestampStyles from "../../../../../packages/shared-components/src/room/timeline/event-tile/timestamp/MessageTimestampView/MessageTimestampView.module.css?raw";
 import commonStyles from "../../../res/css/_common.pcss?raw";
 import fontSizes from "../../../res/css/_font-sizes.pcss?raw";
@@ -84,7 +86,9 @@ describe("media viewers' sender", () => {
         stylesheet.textContent = `
             @layer compound-tokens, shared-components, app-web;
             @layer compound-tokens { ${compoundBase} ${compoundSemantic} ${compoundDarkTheme} ${compoundDarkSemantic} }
-            @layer shared-components { ${telementTokens} ${videoLightboxStyles} ${messageTimestampStyles} }
+            @layer shared-components {
+                ${telementTokens} ${videoLightboxStyles} ${viewerSenderStyles} ${messageTimestampStyles}
+            }
             @layer app-web {
                 ${toBrowserCss(commonStyles, fontSizes, lightTheme)}
                 ${toBrowserCss(imageViewStyles, fontSizes, lightTheme)}

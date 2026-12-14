@@ -7,12 +7,12 @@ Please see LICENSE files in the repository root for full details.
 
 import { fileURLToPath } from "node:url";
 import { type Locator, type Page } from "@playwright/test";
-import { populateLocalStorageWithCredentials, routeConfigJson } from "@element-hq/element-web-playwright-common";
+import { createNewInstance } from "@element-hq/element-web-playwright-common";
 
-import { test, expect } from "../../element-web-test";
+import { test, expect, hideReleaseAnnouncements } from "../../element-web-test";
 import { type ElementAppPage } from "../../pages/ElementAppPage";
 import { getSampleFilePath } from "../../sample-files";
-import { getRoomList } from "../left-panel/room-list-panel/utils";
+import { getRoomList, getSearchField } from "../left-panel/room-list-panel/utils";
 
 const PACK_ROOM = "Telement stickers";
 
@@ -30,6 +30,12 @@ function timelineSticker(page: Page, emoji: string): Locator {
     return page.locator(".mx_RoomView_MessageList").getByRole("button", { name: emoji, exact: true });
 }
 
+/** Opens the composer's drawer on its Stickers tab. */
+async function openStickersTab(page: Page, app: ElementAppPage): Promise<void> {
+    await app.getComposer().getByRole("button", { name: "Emoji" }).click();
+    await page.getByRole("tab", { name: "Stickers" }).click();
+}
+
 /** Gives the sticker of a tile in the pack editor an emoji, picked by its name in the emoji picker of its popover. */
 async function giveEmoji(page: Page, tile: Locator, name: string, emoji: string): Promise<void> {
     await tile.click();
@@ -42,8 +48,7 @@ async function giveEmoji(page: Page, tile: Locator, name: string, emoji: string)
 
 /** Creates the pack "Test moods" of one 😄 sticker from the drawer, which closes once it is saved. */
 async function createOneStickerPack(page: Page, app: ElementAppPage): Promise<void> {
-    await app.getComposer().getByRole("button", { name: "Emoji" }).click();
-    await page.getByRole("tab", { name: "Stickers" }).click();
+    await openStickersTab(page, app);
     await page.getByRole("region", { name: "Stickers" }).getByRole("button", { name: "Create a pack" }).click();
     const editor = page.getByRole("dialog", { name: "Create a pack" });
     await editor.getByRole("textbox", { name: "Name" }).fill("Test moods");
@@ -69,8 +74,7 @@ test.describe("Stickers", () => {
             await homeserver.csApi.request("POST", `/v3/join/${roomId}`, bob.accessToken, {});
             await app.viewRoomById(roomId);
 
-            await app.getComposer().getByRole("button", { name: "Emoji" }).click();
-            await page.getByRole("tab", { name: "Stickers" }).click();
+            await openStickersTab(page, app);
             const tab = page.getByRole("region", { name: "Stickers" });
             await expect(tab.getByText("No sticker packs yet")).toBeVisible();
             await tab.getByRole("button", { name: "Create a pack" }).click();
@@ -94,7 +98,7 @@ test.describe("Stickers", () => {
             await app.getComposer().getByRole("button", { name: "Emoji" }).click();
             await expect(tab.getByRole("heading", { name: "Test moods" })).toBeVisible();
             await expect(tab.getByRole("button", { name: "🚀", exact: true })).toBeVisible();
-            await expect(page.locator(".mx_TelementComposerDrawer")).toMatchScreenshot("drawer.png");
+            await expect(page.locator(".mx_ComposerDrawer")).toMatchScreenshot("drawer.png");
             await tab.getByRole("button", { name: "😄", exact: true }).click();
             await expect(tab).not.toBeVisible();
             await expect(timelineSticker(page, "😄")).toBeVisible();
@@ -116,16 +120,13 @@ test.describe("Stickers", () => {
             await expect(app.getComposerField()).toHaveText("");
             await expect(timelineSticker(page, "😄")).toHaveCount(2);
 
-            const bobContext = await browser.newContext({ baseURL: new URL(page.url()).origin });
-            const bobPage = await bobContext.newPage();
-            await routeConfigJson(bobContext, homeserver.baseUrl, config);
-            await populateLocalStorageWithCredentials(bobPage, bob);
+            const bobPage = await createNewInstance(browser, bob, hideReleaseAnnouncements(config));
             await bobPage.goto(`/#/room/${roomId}`);
             // A fresh session takes a while to sync
             await expect(timelineSticker(bobPage, "😄")).toHaveCount(2, { timeout: 30_000 });
             await expect(timelineSticker(bobPage, "🚀")).toHaveCount(1);
             await expect(getRoomList(bobPage).getByText("Alice: 😄 Sticker")).toBeVisible();
-            await bobContext.close();
+            await bobPage.context().close();
 
             // The pack room exists, yet neither the chat list nor its search shows it
             await expect
@@ -135,7 +136,7 @@ test.describe("Stickers", () => {
                 .toBe(true);
             await expect(getRoomList(page).getByText("Sticker room")).toBeVisible();
             await expect(getRoomList(page).getByText(PACK_ROOM)).toHaveCount(0);
-            const search = page.getByRole("search").getByRole("combobox", { name: "Search", exact: false });
+            const search = getSearchField(page);
             const chats = page.getByRole("region", { name: "Search results" }).getByRole("listbox", { name: "Chats" });
             await search.fill(PACK_ROOM);
             await expect(chats.getByRole("option").filter({ hasText: PACK_ROOM })).toHaveCount(0);
@@ -198,8 +199,7 @@ test.describe("Stickers", () => {
         await page.keyboard.press("Escape");
 
         // The video sticker goes as an m.sticker of its WebM, with its still, and loops in the chat
-        await app.getComposer().getByRole("button", { name: "Emoji" }).click();
-        await page.getByRole("tab", { name: "Stickers" }).click();
+        await openStickersTab(page, app);
         await page.getByRole("region", { name: "Stickers" }).getByRole("button", { name: "🚀", exact: true }).click();
         const sticker = timelineSticker(page, "🚀");
         await expect(sticker.locator("video")).toHaveCount(1);
@@ -281,10 +281,7 @@ test.describe("Shared sticker packs", () => {
         await expect(timelineSticker(page, "😄")).toHaveCount(2);
         await app.client.sendMessage(roomId, { msgtype: "m.text", body: link });
 
-        const bobContext = await browser.newContext({ baseURL: new URL(page.url()).origin });
-        const bobPage = await bobContext.newPage();
-        await routeConfigJson(bobContext, homeserver.baseUrl, config);
-        await populateLocalStorageWithCredentials(bobPage, bob);
+        const bobPage = await createNewInstance(browser, bob, hideReleaseAnnouncements(config));
         await bobPage.goto(`/#/room/${roomId}`);
         // A fresh session takes a while to sync
         await expect(timelineSticker(bobPage, "😄")).toHaveCount(2, { timeout: 30_000 });
@@ -313,7 +310,7 @@ test.describe("Shared sticker packs", () => {
         );
         expect(joined).toContain(roomId);
         expect(joined).not.toContain(sharedRoomId);
-        await bobContext.close();
+        await bobPage.context().close();
     });
 });
 
@@ -332,9 +329,9 @@ test.describe("The drawer docked in the side pane", () => {
         const emojiButton = app.getComposer().getByRole("button", { name: "Emoji" });
         await emojiButton.click();
         await page.getByRole("button", { name: "Keep on the side" }).click();
-        const pane = page.locator(".mx_TelementComposerDrawerCard");
+        const pane = page.locator(".mx_ComposerDrawerCard");
         await expect(pane.getByRole("heading", { name: "Stickers" })).toBeVisible();
-        await expect(page.locator(".mx_TelementComposerDrawer_menu")).toHaveCount(0);
+        await expect(page.locator(".mx_ComposerDrawer_menu")).toHaveCount(0);
         await expect(emojiButton).toHaveAttribute("aria-expanded", "true");
 
         await pane.getByRole("button", { name: "😄", exact: true }).click();
@@ -366,8 +363,6 @@ test.describe("The drawer docked in the side pane", () => {
         await pane.getByRole("button", { name: "Show above the composer" }).click();
         await expect(pane).toHaveCount(0);
         await emojiButton.click();
-        await expect(
-            page.locator(".mx_TelementComposerDrawer_menu").getByRole("tab", { name: "Stickers" }),
-        ).toBeVisible();
+        await expect(page.locator(".mx_ComposerDrawer_menu").getByRole("tab", { name: "Stickers" })).toBeVisible();
     });
 });

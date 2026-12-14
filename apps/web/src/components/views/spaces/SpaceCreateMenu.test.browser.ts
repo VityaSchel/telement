@@ -6,16 +6,6 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
-import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
-import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
-import compoundLightSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-semantic.css?raw";
-import compoundDarkTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-base.css?raw";
-import compoundDarkSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-semantic.css?raw";
-import compoundLightHcTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-hc-base.css?raw";
-import compoundLightHcSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-hc-semantic.css?raw";
-import compoundDarkHcTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-base.css?raw";
-import compoundDarkHcSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-hc-semantic.css?raw";
 // The package doesn't export its token stylesheet on its own
 // eslint-disable-next-line no-restricted-imports
 import telementTokens from "../../../../../../packages/shared-components/src/telement/tokens.css?raw";
@@ -25,11 +15,10 @@ import contextualMenuStyles from "../../../../res/css/structures/_ContextualMenu
 import spacePillButtonStyles from "../../../../res/css/structures/_SpacePillButton.pcss?raw";
 import spaceCreateMenuStyles from "../../../../res/css/views/spaces/_SpaceCreateMenu.pcss?raw";
 import accessibleButtonStyles from "../../../../res/css/views/elements/_AccessibleButton.pcss?raw";
-import lightTheme from "../../../../res/themes/light/css/_light.pcss?raw";
-import darkTheme from "../../../../res/themes/dark/css/_dark.pcss?raw";
-import lightHighContrastTheme from "../../../../res/themes/light-high-contrast/css/_light-high-contrast.pcss?raw";
 import { toBrowserCss } from "../../../test/telement/browserCss";
 import { loadInter } from "../../../test/telement/fonts";
+import { COMPOUND_TOKENS, THEMES } from "../../../test/telement/themes";
+import { renderThemed } from "../../../test/telement/dom";
 
 /** In the order _components.pcss imports them. */
 const APP_STYLES = [
@@ -38,13 +27,6 @@ const APP_STYLES = [
     spacePillButtonStyles,
     accessibleButtonStyles,
     spaceCreateMenuStyles,
-];
-
-const THEMES: [string, string[]][] = [
-    ["cpd-theme-light", [lightTheme]],
-    ["cpd-theme-dark", [lightTheme, darkTheme]],
-    ["cpd-theme-light-hc", [lightTheme, lightHighContrastTheme]],
-    ["cpd-theme-dark-hc", [lightTheme, darkTheme]],
 ];
 
 let stylesheet: HTMLStyleElement;
@@ -61,9 +43,7 @@ beforeAll(async () => {
     stylesheet.textContent = `
         @layer compound-tokens, shared-components, app-web;
         @layer compound-tokens {
-            ${compoundBase} ${compoundSemantic}
-            ${compoundLightTheme} ${compoundLightSemantic} ${compoundDarkTheme} ${compoundDarkSemantic}
-            ${compoundLightHcTheme} ${compoundLightHcSemantic} ${compoundDarkHcTheme} ${compoundDarkHcSemantic}
+            ${COMPOUND_TOKENS}
         }
         @layer shared-components { ${telementTokens} }
         @layer app-web {
@@ -107,11 +87,9 @@ const PLACEMENT: Placement = { panelEnd: 68, panelTop: 32, buttonTop: 120 };
  */
 function render(body: string, placement: Partial<Placement> = {}, theme = "cpd-theme-light"): HTMLElement {
     const { panelEnd, panelTop, buttonTop } = { ...PLACEMENT, ...placement };
-    const stage = document.createElement("div");
-    stage.className = theme;
-    // The theme defines the emoji font, which the app's font stack refers to; without it, Compound's font tokens fail
-    stage.style.cssText = "--emoji-font-family: ''; font-family: Inter";
-    stage.innerHTML = `
+    const stage = renderThemed(
+        theme,
+        `
         <div class="mx_ContextualMenu_wrapper mx_SpaceCreateMenu_wrapper" style="--space-panel-end: ${panelEnd}px;
             --space-panel-top: ${panelTop}px; --space-panel-button-top: ${buttonTop}px">
             <div class="mx_ContextualMenu_background"></div>
@@ -121,8 +99,8 @@ function render(body: string, placement: Partial<Placement> = {}, theme = "cpd-t
                 <div data-focus-lock-disabled="false">${body}</div>
             </div>
         </div>
-    `;
-    document.body.append(stage);
+    `,
+    );
     return stage.querySelector(".mx_ContextualMenu")!;
 }
 
