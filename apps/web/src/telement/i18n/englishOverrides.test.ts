@@ -51,7 +51,11 @@ function findProblems(key: string, { upstream: recorded, telement }: EnglishOver
     const upstreamForms = forms(upstream);
     const overrideForms = forms(telement);
     if (Object.keys(upstreamForms).sort().join() !== Object.keys(overrideForms).sort().join()) {
-        return [`${key}: has plural forms ${JSON.stringify(Object.keys(upstreamForms))} upstream`];
+        return [
+            typeof upstream === "string"
+                ? `${key}: has no plural forms upstream`
+                : `${key}: has plural forms ${JSON.stringify(Object.keys(upstreamForms))} upstream`,
+        ];
     }
 
     const problems: string[] = [];
@@ -94,6 +98,9 @@ describe("ENGLISH_OVERRIDES", () => {
         expect(findProblems(security, { upstream: "Security & Privacy", telement: "security & privacy" })).toEqual([
             `room_settings|security|title: starts "security & privacy" with a lower case letter`,
         ]);
+        expect(
+            findProblems(security, { upstream: "Security & Privacy", telement: { one: "Security", other: "Privacy" } }),
+        ).toEqual(["room_settings|security|title: has no plural forms upstream"]);
 
         const count = "spotlight_dialog|count_of_members";
         const countUpstream = { one: "%(count)s Member", other: "%(count)s Members" };
@@ -187,6 +194,8 @@ describe("registerEnglishOverrides", () => {
         expect(_t("settings|preferences|user_timezone")).toBe("Time zone");
         // Spelled like the Time zone row
         expect(_t("settings|preferences|publish_timezone")).toBe("Publish time zone on public profile");
+        // "Set up" is the verb, "setup" the noun
+        expect(_t("encryption|recovery_method_removed|description_2")).toContain("you can set up secure messages");
     });
 
     it("says Sign out for signing out of this device, in what asks about it too", async () => {

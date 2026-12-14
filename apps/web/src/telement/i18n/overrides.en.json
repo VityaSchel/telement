@@ -233,7 +233,7 @@
     },
     "encryption|recovery_method_removed|description_2": {
         "upstream": "If you did this accidentally, you can setup Secure Messages on this device which will re-encrypt this device's message history with a new recovery method.",
-        "telement": "If you did this accidentally, you can setup secure messages on this device which will re-encrypt this device's message history with a new recovery method."
+        "telement": "If you did this accidentally, you can set up secure messages on this device which will re-encrypt this device's message history with a new recovery method."
     },
     "encryption|recovery_method_removed|title": {
         "upstream": "Recovery Method Removed",
