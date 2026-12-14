@@ -93,6 +93,7 @@ import { isGifMessage } from "../../../telement/gifs/gifLibrary";
 import { MessageQuickReactions } from "../../../telement/message-context-menu/MessageQuickReactions";
 import { getMessageText } from "../../../telement/message-context-menu/getMessageText";
 import { SeenByMenuItem } from "../../../telement/message-context-menu/SeenByMenuItem";
+import { cancelPending, resendFailed } from "../../../telement/timeline/pendingEvents";
 
 interface IReplyInThreadButton {
     mxEvent: MatrixEvent;
@@ -353,26 +354,14 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
         this.closeMenu();
     };
 
-    /** Runs the action on the first of the message's removal, edit and itself that passes the check. */
-    private runOnPendingEvent(action: (event: MatrixEvent) => void, check: (event: MatrixEvent) => boolean): void {
-        const { mxEvent } = this.props;
-        const event = [mxEvent.localRedactionEvent(), mxEvent.replacingEvent(), mxEvent].find((ev) => ev && check(ev));
-        if (event) action(event);
-        this.closeMenu();
-    }
-
     private onResendClick = (): void => {
-        this.runOnPendingEvent(
-            (event) => void Resend.resend(MatrixClientPeg.safeGet(), event),
-            () => true,
-        );
+        resendFailed(MatrixClientPeg.safeGet(), this.props.mxEvent);
+        this.closeMenu();
     };
 
     private onCancelSendClick = (): void => {
-        this.runOnPendingEvent(
-            (event) => Resend.removeFromQueue(MatrixClientPeg.safeGet(), event),
-            (event) => canCancel(event.status),
-        );
+        cancelPending(MatrixClientPeg.safeGet(), this.props.mxEvent);
+        this.closeMenu();
     };
 
     private onHideMediaClick = (): void => {

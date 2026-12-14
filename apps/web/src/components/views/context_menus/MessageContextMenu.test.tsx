@@ -25,7 +25,7 @@ import {
     M_POLL_KIND_DISCLOSED,
     EventTimeline,
     RelationType,
-    type Relations,
+    Relations,
 } from "matrix-js-sdk/src/matrix";
 import { PollStartEvent } from "matrix-js-sdk/src/extensible_events_v1/PollStartEvent";
 import userEvent from "@testing-library/user-event";
@@ -718,6 +718,75 @@ describe("MessageContextMenu", () => {
             expect(Resend.removeFromQueue).toHaveBeenCalledWith(MatrixClientPeg.safeGet(), mxEvent);
         });
 
+        const messageWith = (
+            status: EventStatus | null,
+            editStatus: EventStatus | null,
+            removalStatus?: EventStatus,
+        ): { mxEvent: MatrixEvent; edit: MatrixEvent; removal: MatrixEvent | null } => {
+            const mxEvent = new MatrixEvent({ type: EventType.RoomMessage, content: createMessageEventContent("hi") });
+            mxEvent.setStatus(status);
+            const edit = new MatrixEvent({ type: EventType.RoomMessage, content: createMessageEventContent("hey") });
+            edit.setStatus(editStatus);
+            vi.spyOn(mxEvent, "replacingEvent").mockReturnValue(edit);
+            let removal: MatrixEvent | null = null;
+            if (removalStatus) {
+                removal = new MatrixEvent({ type: EventType.RoomRedaction, content: {} });
+                removal.setStatus(removalStatus);
+            }
+            vi.spyOn(mxEvent, "localRedactionEvent").mockReturnValue(removal);
+            return { mxEvent, edit, removal };
+        };
+
+        it("sends a failed message again, then its failed edit", () => {
+            const { mxEvent, edit } = messageWith(EventStatus.NOT_SENT, EventStatus.NOT_SENT);
+            render(<MessageContextMenu mxEvent={mxEvent} onFinished={vi.fn()} rightClick={true} />);
+
+            fireEvent.click(screen.getByRole("menuitem", { name: "Retry" }));
+
+            expect(vi.mocked(Resend.resend).mock.calls).toEqual([
+                [MatrixClientPeg.safeGet(), mxEvent],
+                [MatrixClientPeg.safeGet(), edit],
+            ]);
+        });
+
+        it.each([EventStatus.SENDING, EventStatus.SENT])(
+            "sends only the failed edit again while the message's removal is %s",
+            (removalStatus) => {
+                const { mxEvent, edit } = messageWith(null, EventStatus.NOT_SENT, removalStatus);
+                render(<MessageContextMenu mxEvent={mxEvent} onFinished={vi.fn()} rightClick={true} />);
+
+                fireEvent.click(screen.getByRole("menuitem", { name: "Retry" }));
+
+                expect(vi.mocked(Resend.resend).mock.calls).toEqual([[MatrixClientPeg.safeGet(), edit]]);
+            },
+        );
+
+        it("cancels the removal, the edit and the message that aren't sent yet, the removal first", () => {
+            const { mxEvent, edit, removal } = messageWith(
+                EventStatus.NOT_SENT,
+                EventStatus.NOT_SENT,
+                EventStatus.QUEUED,
+            );
+            render(<MessageContextMenu mxEvent={mxEvent} onFinished={vi.fn()} rightClick={true} />);
+
+            fireEvent.click(screen.getByRole("menuitem", { name: "Cancel" }));
+
+            expect(vi.mocked(Resend.removeFromQueue).mock.calls).toEqual([
+                [MatrixClientPeg.safeGet(), removal],
+                [MatrixClientPeg.safeGet(), edit],
+                [MatrixClientPeg.safeGet(), mxEvent],
+            ]);
+        });
+
+        it("cancels only the queued edit of a message whose removal is sent", () => {
+            const { mxEvent, edit } = messageWith(null, EventStatus.QUEUED, EventStatus.SENT);
+            render(<MessageContextMenu mxEvent={mxEvent} onFinished={vi.fn()} rightClick={true} />);
+
+            fireEvent.click(screen.getByRole("menuitem", { name: "Cancel" }));
+
+            expect(vi.mocked(Resend.removeFromQueue).mock.calls).toEqual([[MatrixClientPeg.safeGet(), edit]]);
+        });
+
         it("offers to cancel a message that is still being sent, but not to send it again", () => {
             const mxEvent = new MatrixEvent({ type: EventType.RoomMessage, content: createMessageEventContent("hi") });
             mxEvent.setStatus(EventStatus.QUEUED);
@@ -810,18 +879,17 @@ describe("MessageContextMenu", () => {
         }
 
         /** The message's reactions, of which the user's own is a thumbs up. */
-        function ownThumbsUp(): { reaction: MatrixEvent; reactions: Relations } {
-            const userId = MatrixClientPeg.safeGet().getSafeUserId();
+        async function ownThumbsUp(): Promise<{ reaction: MatrixEvent; reactions: Relations }> {
+            const client = MatrixClientPeg.safeGet();
             const reaction = new MatrixEvent({
                 type: EventType.Reaction,
                 room_id: roomId,
                 event_id: "$own",
-                sender: userId,
+                sender: client.getSafeUserId(),
                 content: { "m.relates_to": { rel_type: RelationType.Annotation, event_id: messageId, key: "👍" } },
             });
-            const reactions = {
-                getAnnotationsBySender: () => ({ [userId]: new Set([reaction]) }),
-            } as unknown as Relations;
+            const reactions = new Relations(RelationType.Annotation, EventType.Reaction, client);
+            await reactions.addEvent(reaction);
             return { reaction, reactions };
         }
 
@@ -856,10 +924,10 @@ describe("MessageContextMenu", () => {
             expect(onFinished).toHaveBeenCalled();
         });
 
-        it("marks the user's own reaction, and removes it when it is chosen again", () => {
+        it("marks the user's own reaction, and removes it when it is chosen again", async () => {
             const onFinished = vi.fn();
             const client = MatrixClientPeg.safeGet();
-            const { reaction, reactions } = ownThumbsUp();
+            const { reaction, reactions } = await ownThumbsUp();
 
             createMenu(
                 createMessage(),
@@ -877,9 +945,9 @@ describe("MessageContextMenu", () => {
             expect(onFinished).toHaveBeenCalled();
         });
 
-        it("doesn't let the user choose their own reaction when they cannot remove it", () => {
+        it("doesn't let the user choose their own reaction when they cannot remove it", async () => {
             const client = MatrixClientPeg.safeGet();
-            const { reactions } = ownThumbsUp();
+            const { reactions } = await ownThumbsUp();
 
             createMenu(createMessage(), { rightClick: true, reactions }, { canReact: true, canSelfRedact: false });
             const thumbsUp = screen.getByRole("menuitemcheckbox", { name: "👍" });

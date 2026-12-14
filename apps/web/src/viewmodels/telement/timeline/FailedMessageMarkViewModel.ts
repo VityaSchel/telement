@@ -5,15 +5,14 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { EventStatus, type MatrixClient, type MatrixEvent } from "matrix-js-sdk/src/matrix";
+import { type MatrixClient, type MatrixEvent } from "matrix-js-sdk/src/matrix";
 import {
     BaseViewModel,
     type FailedMessageMarkViewModel as FailedMessageMarkViewModelInterface,
     type FailedMessageMarkViewSnapshot,
 } from "@element-hq/web-shared-components";
 
-import Resend from "../../../Resend";
-import { canCancel } from "../../../utils/EventUtils";
+import { cancelPending, resendFailed } from "../../../telement/timeline/pendingEvents";
 
 /** Props for {@link FailedMessageMarkViewModel}. */
 export interface FailedMessageMarkViewModelProps {
@@ -25,8 +24,8 @@ export interface FailedMessageMarkViewModelProps {
 
 /**
  * The red mark of a message that failed to send, and its menu: Resend sends again what failed, Delete takes it out
- * of the queue. What failed is the message's removal, its edit or the message itself, as for the message menu's Retry
- * and Cancel.
+ * of the queue. What failed is the message's removal, its edit or the message itself, and both act on each of them,
+ * as the message menu's Retry and Cancel do.
  */
 export class FailedMessageMarkViewModel
     extends BaseViewModel<FailedMessageMarkViewSnapshot, FailedMessageMarkViewModelProps>
@@ -34,14 +33,6 @@ export class FailedMessageMarkViewModel
 {
     public constructor(props: FailedMessageMarkViewModelProps) {
         super(props, { menuOpen: false });
-    }
-
-    /** The message's removal, its edit and the message itself, in the order the message menu tries them. */
-    private get pendingEvents(): MatrixEvent[] {
-        const { mxEvent } = this.props;
-        return [mxEvent.localRedactionEvent(), mxEvent.replacingEvent(), mxEvent].filter(
-            (event): event is MatrixEvent => !!event,
-        );
     }
 
     /** Follows the tile to another event. */
@@ -54,12 +45,10 @@ export class FailedMessageMarkViewModel
     };
 
     public resend = (): void => {
-        const failed = this.pendingEvents.find((event) => event.status === EventStatus.NOT_SENT);
-        if (failed) void Resend.resend(this.props.client, failed);
+        resendFailed(this.props.client, this.props.mxEvent);
     };
 
     public delete = (): void => {
-        const cancellable = this.pendingEvents.find((event) => canCancel(event.status));
-        if (cancellable) Resend.removeFromQueue(this.props.client, cancellable);
+        cancelPending(this.props.client, this.props.mxEvent);
     };
 }

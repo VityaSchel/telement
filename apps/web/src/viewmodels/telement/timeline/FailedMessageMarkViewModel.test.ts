@@ -68,6 +68,42 @@ describe("FailedMessageMarkViewModel", () => {
         expect(removeFromQueue).toHaveBeenCalledWith(client, edit);
     });
 
+    it("sends a failed message again before its failed edit, and takes both out of the queue", () => {
+        const resend = vi.spyOn(Resend, "resend").mockResolvedValue();
+        const removeFromQueue = vi.spyOn(Resend, "removeFromQueue").mockImplementation(() => {});
+        const mxEvent = message(EventStatus.NOT_SENT);
+        const edit = message(EventStatus.NOT_SENT, "$edit");
+        vi.spyOn(mxEvent, "replacingEvent").mockReturnValue(edit);
+        const vm = new FailedMessageMarkViewModel({ mxEvent, client });
+        tearDownAfterTest(vm);
+
+        vm.resend();
+        vm.delete();
+
+        expect(resend.mock.calls).toEqual([
+            [client, mxEvent],
+            [client, edit],
+        ]);
+        expect(removeFromQueue.mock.calls).toEqual([
+            [client, edit],
+            [client, mxEvent],
+        ]);
+    });
+
+    it("sends the edit that failed again while the message's removal is still being sent", () => {
+        const resend = vi.spyOn(Resend, "resend").mockResolvedValue();
+        const mxEvent = message(null);
+        const edit = message(EventStatus.NOT_SENT, "$edit");
+        vi.spyOn(mxEvent, "replacingEvent").mockReturnValue(edit);
+        vi.spyOn(mxEvent, "localRedactionEvent").mockReturnValue(message(EventStatus.SENDING, "$removal"));
+        const vm = new FailedMessageMarkViewModel({ mxEvent, client });
+        tearDownAfterTest(vm);
+
+        vm.resend();
+
+        expect(resend).toHaveBeenCalledExactlyOnceWith(client, edit);
+    });
+
     it("follows the tile to another message", () => {
         const resend = vi.spyOn(Resend, "resend").mockResolvedValue();
         const vm = new FailedMessageMarkViewModel({ mxEvent: message(EventStatus.NOT_SENT), client });
