@@ -33,7 +33,7 @@ vi.mock("../../../telement/video-notes/VideoNoteUpload", async (importOriginal) 
     getVideoNoteUpload: vi.fn(),
 }));
 vi.mock("../../../telement/player/MessagePlayer", () => ({
-    MessagePlayer: { instance: { playAfter: vi.fn(), followVideoNote: vi.fn(), forgetVideoNote: vi.fn() } },
+    MessagePlayer: { instance: { followVideoNote: vi.fn(), forgetVideoNote: vi.fn() } },
 }));
 
 describe("VideoNoteBodyViewModel", () => {
@@ -61,10 +61,15 @@ describe("VideoNoteBodyViewModel", () => {
 
     const createHelper = (
         decryptSource: () => Promise<string | null> = () => Promise.resolve("blob:note"),
+        decryptThumbnail: () => Promise<string | null> = () => Promise.resolve("blob:poster"),
     ): MediaEventHelper =>
         ({
             media: { isEncrypted: true },
-            thumbnailUrl: { value: Promise.resolve("blob:poster") },
+            thumbnailUrl: {
+                get value() {
+                    return decryptThumbnail();
+                },
+            },
             sourceUrl: {
                 get value() {
                     return decryptSource();
@@ -122,6 +127,41 @@ describe("VideoNoteBodyViewModel", () => {
         expect(vm.getSnapshot()).toMatchObject({ state: VideoNoteBodyViewState.HIDDEN, diameter: 280 });
         vm.onPreviewClick();
         expect(onPreviewClick).toHaveBeenCalledTimes(1);
+    });
+
+    it("neither loops nor decrypts on screen while media is hidden", async () => {
+        const decryptSource = vi.fn(() => Promise.resolve("blob:note"));
+        const decryptThumbnail = vi.fn(() => Promise.resolve("blob:poster"));
+        const vm = createVm({
+            mediaVisible: false,
+            mxEvent: createEvent({ url: undefined, file: { url: "mxc://server/note" } }),
+            mediaEventHelper: createHelper(decryptSource, decryptThumbnail),
+        });
+        await flushPromises();
+        expect(decryptSource).not.toHaveBeenCalled();
+        expect(decryptThumbnail).not.toHaveBeenCalled();
+
+        vm.setMediaVisible(true);
+        await flushPromises();
+
+        expect(vm.getSnapshot()).toMatchObject({ src: "blob:note", poster: "blob:poster", loopPreview: true });
+    });
+
+    it("doesn't play with sound while media is hidden, and stops once it is hidden", async () => {
+        const event = createEvent();
+        const vm = createVm({ mxEvent: event, mediaVisible: false });
+
+        expect(playVideoNote(event)).toBe(true);
+        await flushPromises();
+        expect(vm.playing).toBe(false);
+        expect(MessagePlayer.instance.followVideoNote).not.toHaveBeenCalled();
+
+        vm.setMediaVisible(true);
+        await vm.onToggle();
+        vm.setMediaVisible(false);
+
+        expect(vm.playing).toBe(false);
+        expect(MessagePlayer.instance.forgetVideoNote).toHaveBeenCalledWith(vm);
     });
 
     describe("before a click", () => {
@@ -225,14 +265,64 @@ describe("VideoNoteBodyViewModel", () => {
             expect(vm.getSnapshot().seek).toBeUndefined();
         });
 
-        it("plays on when a tile showing it again brings a helper of its own for the same message", async () => {
-            const event = createEvent();
-            const vm = createVm({ mxEvent: event });
+        it("plays on when a tile showing it again brings a helper of its own, and moves to it once it stops", async () => {
+            const event = createEvent({ url: undefined, file: { url: "mxc://server/note" } });
+            const vm = createVm({ mxEvent: event, mediaEventHelper: createHelper() });
+            await flushPromises();
             await vm.onToggle();
 
-            vm.setEvent(event, createHelper());
-
+            vm.setEvent(
+                event,
+                createHelper(
+                    () => Promise.resolve("blob:tile-note"),
+                    () => Promise.resolve("blob:tile-poster"),
+                ),
+            );
             expect(vm.playing).toBe(true);
+            expect(vm.getSnapshot().src).toBe("blob:note");
+
+            vm.stop();
+            await flushPromises();
+
+            expect(vm.getSnapshot()).toMatchObject({ src: "blob:tile-note", poster: "blob:tile-poster" });
+        });
+
+        it("drops a tile's helper for the message it showed before", async () => {
+            const event = createEvent({ url: undefined, file: { url: "mxc://server/note" } });
+            const vm = createVm({ mxEvent: event, mediaEventHelper: createHelper() });
+            await flushPromises();
+            await vm.onToggle();
+
+            vm.setEvent(
+                event,
+                createHelper(() => Promise.resolve("blob:tile-note")),
+            );
+            vm.setEvent(
+                createEvent({ url: undefined, file: { url: "mxc://server/other" } }),
+                createHelper(() => Promise.resolve("blob:other")),
+            );
+            await flushPromises();
+            await vm.onToggle();
+            vm.stop();
+            await flushPromises();
+
+            expect(vm.getSnapshot().src).toBe("blob:other");
+        });
+
+        it("destroys a helper it owns once it moves to a tile's, and leaves the tile's to the tile", async () => {
+            const event = createEvent({ url: undefined, file: { url: "mxc://server/note" } });
+            const owned = { ...createHelper(), destroy: vi.fn() } as unknown as MediaEventHelper;
+            const tiles = { ...createHelper(), destroy: vi.fn() } as unknown as MediaEventHelper;
+            const vm = createVm({ mxEvent: event, mediaEventHelper: owned, ownsMediaEventHelper: true });
+            await flushPromises();
+            await vm.onToggle();
+
+            vm.setEvent(event, tiles);
+            vm.stop();
+            expect(owned.destroy).toHaveBeenCalled();
+
+            vm.dispose();
+            expect(tiles.destroy).not.toHaveBeenCalled();
         });
 
         it("destroys a helper it owns as it goes, as one the player made for it", () => {
@@ -256,7 +346,7 @@ describe("VideoNoteBodyViewModel", () => {
             expect(vm.getSnapshot()).toMatchObject({
                 diameter: 360,
                 playbackState: VideoNotePlaybackState.PLAYING,
-                durationLabel: "0:03",
+                durationLabel: "0:02",
                 progress: expect.closeTo(0.4),
                 toggleLabel: "Pause video message",
             });
@@ -269,6 +359,16 @@ describe("VideoNoteBodyViewModel", () => {
             });
             await vm.onToggle();
             expect(vm.getSnapshot().playbackState).toBe(VideoNotePlaybackState.PLAYING);
+        });
+
+        it("shows its length and the time played in whole seconds, dropping partial ones as videos do", async () => {
+            const vm = createVm({ mxEvent: createEvent({ info: { duration: 59600 } }) });
+            expect(vm.getSnapshot().durationLabel).toBe("0:59");
+
+            await vm.onToggle();
+            vm.onTimeUpdate(59.6, 59.6);
+
+            expect(vm.getSnapshot().durationLabel).toBe("0:59");
         });
 
         it("plays at the speed voice messages play at, following the player's speed menu", async () => {
@@ -321,15 +421,22 @@ describe("VideoNoteBodyViewModel", () => {
             expect(vm.getSnapshot().diameter).toBe(360);
         });
 
-        it("goes back to its size at the end and plays the next voice or video message", async () => {
-            const event = createEvent();
-            const vm = createVm({ mxEvent: event });
+        it("goes back to its size at the end and tells the player, which keeps it while the next message loads", async () => {
+            const vm = createVm();
+            const onEnd = vi.fn();
+            vm.subscribeToEnd(onEnd);
             await vm.onToggle();
 
             vm.onEnded();
 
             expect(vm.getSnapshot()).toMatchObject({ diameter: 280, playbackState: VideoNotePlaybackState.PREVIEW });
-            expect(MessagePlayer.instance.playAfter).toHaveBeenCalledWith(event);
+            expect(onEnd).toHaveBeenCalledTimes(1);
+            expect(MessagePlayer.instance.forgetVideoNote).not.toHaveBeenCalled();
+
+            // Played again from the player's pane, it starts over
+            vm.resume();
+            await flushPromises();
+            expect(vm.getSnapshot()).toMatchObject({ playbackState: VideoNotePlaybackState.PLAYING, progress: 0 });
         });
 
         it("plays from the start when the message before it ends", async () => {
@@ -452,6 +559,24 @@ describe("VideoNoteBodyViewModel", () => {
             expect(vm.getSnapshot()).toMatchObject({ src: "blob:note", playbackState: VideoNotePlaybackState.PLAYING });
         });
 
+        it("doesn't start once decrypted if the player no longer wants it", async () => {
+            autoplayVideo = false;
+            let finish!: (url: string) => void;
+            const vm = createVm({
+                mxEvent: createEvent({ url: undefined, file: { url: "mxc://server/note" } }),
+                mediaEventHelper: createHelper(() => new Promise((resolve) => (finish = resolve))),
+            });
+            const cancel = new AbortController();
+
+            const playing = vm.playFromStart(cancel.signal);
+            cancel.abort();
+            finish("blob:note");
+            await playing;
+
+            expect(vm.getSnapshot()).toMatchObject({ src: "blob:note", playbackState: VideoNotePlaybackState.PREVIEW });
+            expect(MessagePlayer.instance.followVideoNote).not.toHaveBeenCalled();
+        });
+
         it("shows an error when decrypting fails", async () => {
             autoplayVideo = false;
             const vm = createVm({
@@ -532,10 +657,11 @@ describe("VideoNoteBodyViewModel", () => {
             expect(upload.release).toHaveBeenCalled();
         });
 
-        it("shows even when media is hidden, as it is the user's own", () => {
-            expect(createVm({ mxEvent: echo(), mediaVisible: false }).getSnapshot().state).toBe(
-                VideoNoteBodyViewState.READY,
-            );
+        it("shows and loops even when media is hidden, as it is the user's own", () => {
+            expect(createVm({ mxEvent: echo(), mediaVisible: false }).getSnapshot()).toMatchObject({
+                state: VideoNoteBodyViewState.READY,
+                loopPreview: true,
+            });
         });
     });
 
@@ -545,7 +671,7 @@ describe("VideoNoteBodyViewModel", () => {
         );
     });
 
-    it("starts over with a new event", async () => {
+    it("starts over with a new event, leaving the player", async () => {
         const vm = createVm();
         await vm.onToggle();
 
@@ -555,5 +681,6 @@ describe("VideoNoteBodyViewModel", () => {
             playbackState: VideoNotePlaybackState.PREVIEW,
             durationLabel: "0:03",
         });
+        expect(MessagePlayer.instance.forgetVideoNote).toHaveBeenCalledWith(vm);
     });
 });

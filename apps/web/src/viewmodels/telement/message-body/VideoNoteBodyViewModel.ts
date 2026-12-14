@@ -10,7 +10,6 @@ import { type MatrixEvent } from "matrix-js-sdk/src/matrix";
 import { type MediaEventContent } from "matrix-js-sdk/src/types";
 import {
     BaseViewModel,
-    formatSeconds,
     VideoNoteBodyViewState,
     VideoNoteCorner,
     VideoNotePlaybackState,
@@ -35,6 +34,7 @@ import {
     type VideoNotePlayer,
 } from "../../../telement/video-notes/videoNotePlayback";
 import { getInfoDurationSeconds } from "../../../telement/media/getInfoDurationSeconds";
+import { formatVideoTime } from "../../../telement/media/formatVideoTime";
 import { MessagePlayer } from "../../../telement/player/MessagePlayer";
 import { type PlayableVideoNote } from "../../../telement/player/VideoNoteTrack";
 import { getPlaybackSpeed, watchPlaybackSpeed } from "../../../telement/media/playbackSpeed";
@@ -134,6 +134,9 @@ export class VideoNoteBodyViewModel
     private upload: VideoNoteUpload | null = null;
     private releaseUpload: (() => void) | null = null;
     private unregister: () => void;
+    /** A helper a tile brought for the note while it played, which it moves to once it stops. */
+    private pendingHelper?: MediaEventHelper;
+    private readonly endListeners = new Set<() => void>();
 
     public constructor(props: VideoNoteBodyViewModelProps) {
         const initialState: InternalState = {
@@ -190,12 +193,21 @@ export class VideoNoteBodyViewModel
         return VideoNoteBodyViewModel.getDurationSeconds(this.props, this.state) ?? 0;
     }
 
-    private static canPlay(props: VideoNoteBodyViewModelProps): boolean {
-        return !props.inhibitInteraction && !props.forExport;
+    /** Whether the note shows its video, rather than the button to show hidden media. */
+    private static showsMedia(props: VideoNoteBodyViewModelProps, upload: VideoNoteUpload | null): boolean {
+        return props.mediaVisible || !!upload;
     }
 
-    private static loopsPreview(props: VideoNoteBodyViewModelProps, state: InternalState): boolean {
-        if (!VideoNoteBodyViewModel.canPlay(props) || !state.windowVisible) return false;
+    private static canPlay(props: VideoNoteBodyViewModelProps, upload: VideoNoteUpload | null): boolean {
+        return !props.inhibitInteraction && !props.forExport && VideoNoteBodyViewModel.showsMedia(props, upload);
+    }
+
+    private static loopsPreview(
+        props: VideoNoteBodyViewModelProps,
+        state: InternalState,
+        upload: VideoNoteUpload | null,
+    ): boolean {
+        if (!VideoNoteBodyViewModel.canPlay(props, upload) || !state.windowVisible) return false;
         return state.autoplay ? state.inTimeline : state.hovered;
     }
 
@@ -225,7 +237,7 @@ export class VideoNoteBodyViewModel
             };
         }
 
-        if (!props.mediaVisible && !upload) {
+        if (!VideoNoteBodyViewModel.showsMedia(props, upload)) {
             return {
                 state: VideoNoteBodyViewState.HIDDEN,
                 diameter,
@@ -233,7 +245,7 @@ export class VideoNoteBodyViewModel
             };
         }
 
-        const loopPreview = VideoNoteBodyViewModel.loopsPreview(props, state);
+        const loopPreview = VideoNoteBodyViewModel.loopsPreview(props, state, upload);
         let src: string | undefined;
         let poster: string | undefined;
         if (upload) {
@@ -266,7 +278,7 @@ export class VideoNoteBodyViewModel
             loopPreview,
             playbackState: state.playbackState,
             progress: durationSeconds ? Math.min(state.currentTimeSeconds / durationSeconds, 1) : 0,
-            durationLabel: shownSeconds === null ? undefined : formatSeconds(shownSeconds, { minutesMinLength: 1 }),
+            durationLabel: shownSeconds === null ? undefined : formatVideoTime(shownSeconds),
             playbackSpeed: withSound ? state.playbackSpeed : undefined,
             toggleLabel:
                 state.playbackState === VideoNotePlaybackState.PLAYING
@@ -289,11 +301,13 @@ export class VideoNoteBodyViewModel
     }
 
     private updateState(changes: Partial<InternalState>): void {
-        const loopedBefore = VideoNoteBodyViewModel.loopsPreview(this.props, this.state);
+        const loopedBefore = VideoNoteBodyViewModel.loopsPreview(this.props, this.state, this.upload);
         this.state = { ...this.state, ...changes };
         this.refresh();
         // An encrypted note decrypts its video once it first has to loop
-        if (!loopedBefore && VideoNoteBodyViewModel.loopsPreview(this.props, this.state)) void this.decryptMedia();
+        if (!loopedBefore && VideoNoteBodyViewModel.loopsPreview(this.props, this.state, this.upload)) {
+            void this.decryptMedia();
+        }
     }
 
     private updateProps(changes: Partial<VideoNoteBodyViewModelProps>): void {
@@ -331,7 +345,8 @@ export class VideoNoteBodyViewModel
         const helper = this.props.mediaEventHelper;
         if (!helper || !this.isEncrypted()) return;
         const needsVideo =
-            this.state.decryptedUrl === null && VideoNoteBodyViewModel.loopsPreview(this.props, this.state);
+            this.state.decryptedUrl === null &&
+            VideoNoteBodyViewModel.loopsPreview(this.props, this.state, this.upload);
         if (this.state.decryptedThumbnailUrl !== null && !needsVideo) return;
 
         try {
@@ -379,15 +394,34 @@ export class VideoNoteBodyViewModel
     }
 
     private stopPlaying(): void {
-        if (isPlayingVideoNote(this)) setPlayingVideoNote(null);
-        this.updateState({ playbackState: VideoNotePlaybackState.PREVIEW, currentTimeSeconds: 0, seek: null });
+        this.backToLoop();
         MessagePlayer.instance.forgetVideoNote(this);
+        this.takePendingHelper();
     }
 
-    private async playFromPreview(): Promise<void> {
-        if (!VideoNoteBodyViewModel.canPlay(this.props) || this.state.fetchingSource) return;
+    private backToLoop(): void {
+        if (isPlayingVideoNote(this)) setPlayingVideoNote(null);
+        this.updateState({ playbackState: VideoNotePlaybackState.PREVIEW, currentTimeSeconds: 0, seek: null });
+    }
+
+    /**
+     * Moves to the helper a tile brought while the note played, as the tile that played it may have gone and taken
+     * its decrypted media with it.
+     */
+    private takePendingHelper(): void {
+        const helper = this.pendingHelper;
+        this.pendingHelper = undefined;
+        if (this.isDisposed || !helper || helper === this.props.mediaEventHelper) return;
+        const replaced = this.props.ownsMediaEventHelper ? this.props.mediaEventHelper : undefined;
+        this.props = { ...this.props, ownsMediaEventHelper: false };
+        this.setEvent(this.props.mxEvent, helper);
+        replaced?.destroy();
+    }
+
+    private async playFromPreview(cancel?: AbortSignal): Promise<void> {
+        if (!VideoNoteBodyViewModel.canPlay(this.props, this.upload) || this.state.fetchingSource) return;
         if (this.isEncrypted() && this.state.decryptedUrl === null) {
-            if (!(await this.decryptSourceForPlayback())) return;
+            if (!(await this.decryptSourceForPlayback()) || cancel?.aborted) return;
         }
         this.startPlaying(true);
     }
@@ -398,8 +432,15 @@ export class VideoNoteBodyViewModel
 
     public setEvent(mxEvent: MatrixEvent, mediaEventHelper?: MediaEventHelper): void {
         if (this.props.mxEvent === mxEvent && this.props.mediaEventHelper === mediaEventHelper) return;
-        // A tile showing the player's note again brings its own helper for the same message; keep playing
-        if (this.props.mxEvent === mxEvent && this.state.playbackState !== VideoNotePlaybackState.PREVIEW) return;
+        // A tile showing the player's note again brings its own helper for the same message: keep playing, and take
+        // the helper once it stops
+        if (this.props.mxEvent === mxEvent && this.state.playbackState !== VideoNotePlaybackState.PREVIEW) {
+            this.pendingHelper = mediaEventHelper;
+            return;
+        }
+        // Cleared before stopping, so that stopping doesn't bring back a helper for the message it showed before
+        this.pendingHelper = undefined;
+        this.stop();
         const eventChanged = this.props.mxEvent !== mxEvent;
         this.props = { ...this.props, mxEvent, mediaEventHelper };
         if (eventChanged) {
@@ -407,14 +448,11 @@ export class VideoNoteBodyViewModel
             this.unregister = registerVideoNote(mxEvent, this);
             this.watchUpload(getVideoNoteUpload(mxEvent) ?? null);
         }
-        if (isPlayingVideoNote(this)) setPlayingVideoNote(null);
         this.updateState({
             decryptedUrl: null,
             decryptedThumbnailUrl: null,
             error: null,
             fetchingSource: false,
-            playbackState: VideoNotePlaybackState.PREVIEW,
-            currentTimeSeconds: 0,
             loadedDurationSeconds: null,
         });
         this.loadInitialMediaIfVisible();
@@ -435,6 +473,8 @@ export class VideoNoteBodyViewModel
     public setMediaVisible(mediaVisible: boolean): void {
         if (this.props.mediaVisible === mediaVisible) return;
         this.updateProps({ mediaVisible });
+        // Hidden media has no video to play with sound
+        if (!VideoNoteBodyViewModel.canPlay(this.props, this.upload)) this.stop();
         this.loadInitialMediaIfVisible();
     }
 
@@ -472,10 +512,15 @@ export class VideoNoteBodyViewModel
         this.updateState({ currentTimeSeconds, loadedDurationSeconds });
     };
 
+    /**
+     * Goes back to the silent loop, still the player's track, so that the player keeps showing it while the next
+     * message loads.
+     */
     public onEnded = (): void => {
         if (this.state.playbackState !== VideoNotePlaybackState.PLAYING) return;
-        this.stopPlaying();
-        void MessagePlayer.instance.playAfter(this.props.mxEvent);
+        this.backToLoop();
+        this.takePendingHelper();
+        for (const listener of this.endListeners) listener();
     };
 
     public onCancelUpload = (): void => {
@@ -508,15 +553,32 @@ export class VideoNoteBodyViewModel
         }
     }
 
-    /** Plays the note with sound from the start, as the message before it ended. */
-    public playFromStart(): Promise<void> {
+    /**
+     * Plays the note with sound from the start, as the message before it ended.
+     * @param cancel Aborts once the note is no longer wanted, which keeps it from starting once it is decrypted.
+     */
+    public playFromStart(cancel?: AbortSignal): Promise<void> {
         this.stop();
-        return this.playFromPreview();
+        return this.playFromPreview(cancel);
     }
 
-    /** Plays on a note paused with sound, as the player's pane does. */
+    /** Calls `listener` when the note played to its end with sound, back in its silent loop. */
+    public subscribeToEnd(listener: () => void): () => void {
+        this.endListeners.add(listener);
+        return () => this.endListeners.delete(listener);
+    }
+
+    /**
+     * Plays on a note paused with sound, as the player's pane does, or plays it again from the start once it ended
+     * while the player still shows it.
+     */
     public resume(): void {
-        if (this.state.playbackState === VideoNotePlaybackState.PAUSED && VideoNoteBodyViewModel.canPlay(this.props)) {
+        if (this.state.playbackState === VideoNotePlaybackState.PREVIEW) {
+            void this.playFromPreview();
+        } else if (
+            this.state.playbackState === VideoNotePlaybackState.PAUSED &&
+            VideoNoteBodyViewModel.canPlay(this.props, this.upload)
+        ) {
             this.startPlaying(false);
         }
     }
