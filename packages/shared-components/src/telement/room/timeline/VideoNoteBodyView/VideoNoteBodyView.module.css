@@ -41,10 +41,12 @@ Please see LICENSE files in the repository root for full details.
 }
 
 @media (prefers-reduced-motion: no-preference) {
+    /* Its drag offset eases away with the move, so that a dropped note slides from where it was dropped */
     .floating:not(.dragging) {
         transition:
             left 0.2s ease-out,
-            top 0.2s ease-out;
+            top 0.2s ease-out,
+            transform 0.2s ease-out;
     }
 }
 
@@ -181,7 +183,7 @@ Please see LICENSE files in the repository root for full details.
 
 .upload:focus-visible {
     outline: 2px solid var(--cpd-color-border-focused);
-    outline-offset: 2px;
+    outline-offset: var(--cpd-border-width-1);
 }
 
 .uploadRing {

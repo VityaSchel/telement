@@ -26,6 +26,7 @@ import {
 } from "@vector-im/compound-design-tokens/assets/web/icons";
 import { InlineSpinner } from "@vector-im/compound-web";
 
+import { _t } from "../../../../core/i18n/i18n";
 import { type ViewModel, useViewModel } from "../../../../core/viewmodel";
 import { clamp } from "../../../../core/utils/numbers";
 import styles from "./VideoNoteBodyView.module.css";
@@ -426,7 +427,7 @@ export function VideoNoteBodyView({ vm, className, host }: Readonly<VideoNoteBod
         return (
             <div ref={rootRef} className={classNames(className, styles.root)} style={rootStyle}>
                 <div className={classNames(styles.circle, styles.loading)}>
-                    <InlineSpinner aria-label="Loading..." role="progressbar" />
+                    <InlineSpinner aria-label={_t("common|loading")} role="progressbar" />
                 </div>
             </div>
         );
@@ -439,6 +440,7 @@ export function VideoNoteBodyView({ vm, className, host }: Readonly<VideoNoteBod
 
     // A floating note is dragged by the pointer and snaps to the nearest corner; a press that doesn't move clicks it
     const onPointerDown = (event: PointerEvent<HTMLButtonElement>): void => {
+        justDragged.current = false;
         if (!floating || event.button !== 0 || !circleRef.current) return;
         drag.current = {
             pointerId: event.pointerId,
@@ -462,11 +464,12 @@ export function VideoNoteBodyView({ vm, className, host }: Readonly<VideoNoteBod
         current.moved = true;
         setDragOffset({ x: current.dx, y: current.dy });
     };
-    const onPointerUp = (): void => {
+    const endDrag = (event: PointerEvent<HTMLButtonElement>, clickFollows: boolean): void => {
         const current = drag.current;
+        if (!current || current.pointerId !== event.pointerId) return;
         drag.current = null;
-        if (!current?.moved) return;
-        justDragged.current = true;
+        if (!current.moved) return;
+        justDragged.current = clickFollows;
         const area = floatingBounds();
         if (area) {
             const { start, dx, dy } = current;
@@ -476,7 +479,7 @@ export function VideoNoteBodyView({ vm, className, host }: Readonly<VideoNoteBod
         setDragOffset(null);
     };
     const onToggleClick = (): void => {
-        // The click that ends a drag isn't a click on the note
+        // The click that follows a drag's pointerup isn't a click on the note; a cancelled drag has none
         if (justDragged.current) {
             justDragged.current = false;
             return;
@@ -537,8 +540,8 @@ export function VideoNoteBodyView({ vm, className, host }: Readonly<VideoNoteBod
                         onClick={onToggleClick}
                         onPointerDown={onPointerDown}
                         onPointerMove={onPointerMove}
-                        onPointerUp={onPointerUp}
-                        onPointerCancel={onPointerUp}
+                        onPointerUp={(event) => endDrag(event, true)}
+                        onPointerCancel={(event) => endDrag(event, false)}
                     />
                     {inPreview && loopPreview && !upload && (
                         <span className={styles.muted} aria-hidden="true">

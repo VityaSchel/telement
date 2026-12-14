@@ -8,8 +8,8 @@ Please see LICENSE files in the repository root for full details.
 import React from "react";
 import { composeStories } from "@storybook/react-vite";
 import { fireEvent, render, screen } from "@test-utils";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { commands } from "vitest/browser";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { commands, userEvent } from "vitest/browser";
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
 import "../../../tokens.css";
 
@@ -27,7 +27,8 @@ import {
 import { VideoNoteSlotView } from "./VideoNoteSlotView";
 import { TestViewModel } from "../../../../test/utils/TestViewModel";
 
-const { Preview, Looping, Small, Playing, Paused, Floating, Uploading, Hidden, ErrorState } = composeStories(stories);
+const { Preview, Looping, Small, Playing, Paused, Floating, Uploading, Hidden, Loading, ErrorState } =
+    composeStories(stories);
 
 class TestVideoNoteViewModel extends TestViewModel<VideoNoteBodyViewSnapshot> implements VideoNoteBodyViewModel {
     public readonly onPreviewClick = vi.fn<VideoNoteBodyViewActions["onPreviewClick"]>();
@@ -83,6 +84,12 @@ describe("VideoNoteBodyView", () => {
     ])("matches snapshot for %s story", (_name, Story) => {
         const { container } = render(<Story />);
         expect(container).toMatchSnapshot();
+    });
+
+    it("shows a spinner while it loads", () => {
+        render(<Loading />);
+
+        expect(screen.getByRole("progressbar", { name: "Loading…" })).toBeInTheDocument();
     });
 
     it("reveals hidden media through the preview button", () => {
@@ -293,6 +300,21 @@ describe("VideoNoteBodyView", () => {
         expect(vm.onCancelUpload).toHaveBeenCalledTimes(1);
     });
 
+    it("rings the upload's cancel button focused from the keyboard 1px outside it", async () => {
+        const vm = new TestVideoNoteViewModel({
+            ...readySnapshot,
+            upload: { progress: 0.35, cancelLabel: "Cancel sending" },
+        });
+        render(<VideoNoteBodyView vm={vm} />);
+        const cancel = screen.getByRole("button", { name: "Cancel sending" });
+
+        for (let i = 0; i < 5 && document.activeElement !== cancel; i++) await userEvent.tab();
+
+        expect(cancel.matches(":focus-visible")).toBe(true);
+        const style = getComputedStyle(cancel);
+        expect([style.outlineStyle, style.outlineWidth, style.outlineOffset]).toEqual(["solid", "2px", "1px"]);
+    });
+
     it("says when it scrolls out of the timeline and back", async () => {
         const vm = new TestVideoNoteViewModel(readySnapshot);
         render(
@@ -388,6 +410,66 @@ describe("VideoNoteBodyView", () => {
 
             fireEvent.click(screen.getByRole("button", { name: "Pause video message" }));
             expect(vm.onToggle).toHaveBeenCalledTimes(1);
+        });
+
+        it("ends a drag only for its own pointer, and takes the next click after a cancelled drag", () => {
+            const vm = new TestVideoNoteViewModel(floatingSnapshot);
+            const { circle } = renderInTimeline(vm);
+            const toggle = screen.getByRole("button", { name: "Pause video message" });
+            const start = circle.getBoundingClientRect();
+            const pointer = { pointerId: 1, clientX: start.left + 100, clientY: start.top + 100 };
+            const dropped = { ...pointer, clientX: pointer.clientX - 100, clientY: pointer.clientY + 300 };
+
+            fireEvent.pointerDown(toggle, pointer);
+            fireEvent.pointerMove(toggle, dropped);
+            fireEvent.pointerUp(toggle, { ...dropped, pointerId: 2 });
+            expect(vm.onFloatingCornerChange).not.toHaveBeenCalled();
+
+            fireEvent.pointerCancel(toggle, dropped);
+            expect(vm.onFloatingCornerChange).toHaveBeenCalledWith(VideoNoteCorner.BOTTOM_LEFT);
+
+            // No click follows a cancel, so this one is the user's
+            fireEvent.click(toggle);
+            expect(vm.onToggle).toHaveBeenCalledTimes(1);
+        });
+
+        it("slides to its corner from where it was dropped", () => {
+            // The test browser asks for reduced motion; apply the motion rules as a browser that doesn't would
+            const motion = document.createElement("style");
+            motion.textContent = [...document.styleSheets]
+                .flatMap((sheet) => [...sheet.cssRules])
+                .filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule)
+                .filter((rule) => rule.conditionText === "(prefers-reduced-motion: no-preference)")
+                .flatMap((rule) => [...rule.cssRules].map((inner) => inner.cssText))
+                .filter((rule) => rule.includes(styles.floating))
+                .join("\n");
+            document.head.append(motion);
+            onTestFinished(() => motion.remove());
+
+            const vm = new TestVideoNoteViewModel(floatingSnapshot);
+            vm.onFloatingCornerChange.mockImplementation((corner) =>
+                vm.update({ floating: { ...floatingSnapshot.floating!, corner } }),
+            );
+            const { timeline, circle } = renderInTimeline(vm);
+            const toggle = screen.getByRole("button", { name: "Pause video message" });
+            const start = circle.getBoundingClientRect();
+            const pointer = { pointerId: 1, clientX: start.left + 100, clientY: start.top + 100 };
+            const dropped = { ...pointer, clientX: pointer.clientX - 100, clientY: pointer.clientY + 300 };
+
+            fireEvent.pointerDown(toggle, pointer);
+            fireEvent.pointerMove(toggle, dropped);
+            expect(circle.getBoundingClientRect()).toMatchObject({ left: start.left - 100, top: start.top + 300 });
+
+            fireEvent.pointerUp(toggle, dropped);
+            expect(vm.onFloatingCornerChange).toHaveBeenCalledWith(VideoNoteCorner.BOTTOM_LEFT);
+            expect(circle.getBoundingClientRect()).toMatchObject({ left: start.left - 100, top: start.top + 300 });
+
+            for (const animation of circle.getAnimations()) animation.finish();
+            const bounds = timeline.getBoundingClientRect();
+            expect(circle.getBoundingClientRect()).toMatchObject({
+                left: bounds.left + 16,
+                bottom: bounds.bottom - 16,
+            });
         });
 
         it("stops from its cross", () => {
