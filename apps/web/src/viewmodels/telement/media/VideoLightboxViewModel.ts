@@ -89,7 +89,6 @@ export class VideoLightboxViewModel
         this.infoDurationSeconds = infoDurationSeconds;
 
         this.mediaEventHelper = props.mediaEventHelper ?? new MediaEventHelper(props.mxEvent);
-        if (!props.mediaEventHelper) this.disposables.track(() => this.mediaEventHelper.destroy());
 
         document.addEventListener("fullscreenchange", this.onFullscreenChange);
         this.disposables.track(() => {
@@ -100,8 +99,11 @@ export class VideoLightboxViewModel
         this.restartHideControlsTimer();
         this.disposables.track(() => clearTimeout(this.hideControlsTimer));
 
-        void this.loadVideo();
-        void this.loadPoster();
+        const loads = [this.loadVideo(), this.loadPoster()];
+        if (!props.mediaEventHelper) {
+            // A load still decrypting makes its blob: URL after the viewer closes, so the helper waits for it to revoke it.
+            this.disposables.track(() => void Promise.allSettled(loads).then(() => this.mediaEventHelper.destroy()));
+        }
         void this.checkSaving();
     }
 

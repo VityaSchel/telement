@@ -16,6 +16,7 @@ import { stubClient } from "test-utils";
 import dis from "../../../dispatcher/dispatcher";
 import { Action } from "../../../dispatcher/actions";
 import { MediaEventHelper } from "../../../utils/MediaEventHelper";
+import { cacheUploadedMedia, clearUploadedMediaCache } from "../../../utils/UploadedMediaCache";
 import { type RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks";
 import { PlaybackManager } from "../../../audio/PlaybackManager";
 import { checkMediaSavingAllowed, saveMediaAs } from "../../../telement/media/saveMediaAs";
@@ -106,6 +107,7 @@ describe("VideoLightboxViewModel", () => {
         vm?.dispose();
         vm = undefined;
         document.body.className = "";
+        clearUploadedMediaCache();
         vi.restoreAllMocks();
         vi.mocked(dis.dispatch).mockClear();
         vi.mocked(saveMediaAs).mockReset();
@@ -328,7 +330,19 @@ describe("VideoLightboxViewModel", () => {
                 src: expect.stringContaining("server/video"),
             });
             vm!.dispose();
+            await flush();
             expect(destroy).toHaveBeenCalledTimes(1);
+        });
+
+        it("revokes the video's blob: URL that its own media helper makes after the viewer closes", async () => {
+            cacheUploadedMedia("mxc://server/video", new Blob(["video"], { type: "video/mp4" }));
+            vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:video");
+            const revokeObjectURL = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+
+            createVm({ mediaEventHelper: undefined }).dispose();
+            await flush();
+
+            expect(revokeObjectURL).toHaveBeenCalledWith("blob:video");
         });
 
         it("leaves the message's media helper to the message", async () => {
