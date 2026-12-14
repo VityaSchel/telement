@@ -82,9 +82,14 @@ describe("ChatListSearchViewModel", () => {
         ];
         vi.mocked(client.getVisibleRooms).mockReturnValue(rooms);
         vi.mocked(client.getRoom).mockImplementation((id) => rooms.find((r) => r.roomId === id) ?? null);
+        // Holly's direct chat is one the user left, which m.direct still lists
+        const dmRooms: Record<string, string[]> = {
+            "@clara:example.org": ["!dm:example.org"],
+            "@holly:example.org": ["!left:example.org"],
+        };
         DMRoomMap.setShared({
             getUserIdForRoomId: (id: string) => (id === "!dm:example.org" ? "@clara:example.org" : undefined),
-            getDMRoomsForUserId: (userId: string) => (userId === "@clara:example.org" ? ["!dm:example.org"] : []),
+            getDMRoomsForUserId: (userId: string) => dmRooms[userId] ?? [],
         } as unknown as DMRoomMap);
         recentSearches = ["!design:example.org"];
         vi.spyOn(SettingsStore, "getValue").mockImplementation(((name: string) =>
@@ -132,7 +137,7 @@ describe("ChatListSearchViewModel", () => {
         expect(client.searchUserDirectory).not.toHaveBeenCalled();
     });
 
-    it("asks the server once typing stops, and leaves out the people and rooms the user already has", async () => {
+    it("shows the server's results loading from the first key, asks once typing stops, and leaves out the people and rooms the user already has", async () => {
         vi.mocked(client.searchUserDirectory).mockResolvedValue({
             limited: false,
             results: [
@@ -148,7 +153,8 @@ describe("ChatListSearchViewModel", () => {
         } as never);
         vm.setQuery("h");
         vm.setQuery("ho");
-        expect(vm.getSnapshot()).toMatchObject({ globalLoading: false, messagesLoading: false });
+        expect(vm.getSnapshot()).toMatchObject({ globalLoading: true, messagesLoading: true });
+        expect(client.searchUserDirectory).not.toHaveBeenCalled();
         await vi.advanceTimersByTimeAsync(SERVER_SEARCH_DELAY_MS);
 
         expect(client.searchUserDirectory).toHaveBeenCalledExactlyOnceWith({ term: "ho", limit: 20 });
@@ -161,12 +167,13 @@ describe("ChatListSearchViewModel", () => {
         ]);
         expect(vm.getSnapshot().global.at(-1)).toMatchObject({ title: "Holidays in Spain", subtitle: "1204 members" });
 
+        // Joined through the user's server, whose directory found the room
         vm.select("public-!spain:example.org");
         expect(defaultDispatcher.dispatch).toHaveBeenCalledWith({
             action: Action.ViewRoom,
             room_id: "!spain:example.org",
             should_peek: true,
-            via_servers: ["example.org"],
+            via_servers: ["matrix.org"],
         });
     });
 
@@ -230,12 +237,15 @@ describe("ChatListSearchViewModel", () => {
         expect(vm.getSnapshot().messagesNotice).toBe(
             "Messages of encrypted chats can be searched only in Telement Desktop.",
         );
+        vm.close();
+        expect(vm.getSnapshot().messagesNotice).toBeUndefined();
+
         vi.mocked(EventIndexPeg.get).mockReturnValue({} as never);
         vm.setQuery("y");
         expect(vm.getSnapshot().messagesNotice).toBeUndefined();
     });
 
-    it("opens a chat, remembering it among the recent searches, and closes", () => {
+    it("opens a chat, remembering it first among the recent searches as the search dialog does, and closes", () => {
         vm.setQuery("trip");
         vm.select("chat-!trip:example.org");
         expect(defaultDispatcher.dispatch).toHaveBeenCalledWith({
@@ -243,17 +253,32 @@ describe("ChatListSearchViewModel", () => {
             room_id: "!trip:example.org",
             show_room_tile: true,
         });
-        expect(recentSearches).toEqual(["!design:example.org", "!trip:example.org"]);
+        expect(recentSearches).toEqual(["!trip:example.org", "!design:example.org"]);
         expect(vm.getSnapshot()).toMatchObject({ open: false, query: "" });
+        expect(vm.getSnapshot().activeId).toBeUndefined();
+        expect(vm.onKey("Enter")).toBe(false);
+
+        vm.openResults();
+        expect(ids("recentSearches")).toEqual(["searched-!trip:example.org", "searched-!design:example.org"]);
     });
 
-    it("starts a direct chat with a person of the directory", async () => {
+    it("keeps the ten newest recent searches", () => {
+        recentSearches = Array.from({ length: 10 }, (_, n) => `!old${n}:example.org`);
+        vm.setQuery("trip");
+        vm.select("chat-!trip:example.org");
+        expect(recentSearches).toHaveLength(10);
+        expect(recentSearches[0]).toBe("!trip:example.org");
+        expect(recentSearches.at(-1)).toBe("!old8:example.org");
+    });
+
+    it("starts a direct chat with a person of the directory, also one whose direct chat the user left", async () => {
         vi.mocked(client.searchUserDirectory).mockResolvedValue({
             limited: false,
             results: [{ user_id: "@holly:example.org", display_name: "Holly" }],
         });
         vm.setQuery("holly");
         await vi.advanceTimersByTimeAsync(SERVER_SEARCH_DELAY_MS);
+        expect(ids("global")).toEqual(["person-@holly:example.org"]);
         vm.select("person-@holly:example.org");
         expect(vi.mocked(startDmOnFirstMessage).mock.calls[0][1][0].userId).toBe("@holly:example.org");
     });
@@ -269,7 +294,13 @@ describe("ChatListSearchViewModel", () => {
         expect(vm.onKey("Tab")).toBe(false);
 
         expect(vm.onKey("Escape")).toBe(true);
-        expect(vm.getSnapshot()).toMatchObject({ open: true, query: "", text: "" });
+        expect(vm.getSnapshot()).toMatchObject({
+            open: true,
+            query: "",
+            text: "",
+            globalLoading: false,
+            messagesLoading: false,
+        });
         expect(vm.onKey("Escape")).toBe(true);
         expect(vm.getSnapshot().open).toBe(false);
         expect(vm.onKey("Escape")).toBe(false);

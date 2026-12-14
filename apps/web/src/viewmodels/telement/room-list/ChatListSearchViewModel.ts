@@ -108,6 +108,8 @@ const EMPTY: ChatListSearchState = {
     messages: [],
     messagesLoading: false,
     messagesMore: false,
+    messagesNotice: undefined,
+    activeId: undefined,
     open: false,
     focusRequest: 0,
 };
@@ -184,7 +186,8 @@ export class ChatListSearchViewModel
             return;
         }
         this.resetServerResults();
-        this.snapshot.merge({ text, query, open: true });
+        // Loading from the first key, so that "No results" doesn't show while the server search waits for a pause
+        this.snapshot.merge({ text, query, open: true, globalLoading: !!query, messagesLoading: !!query });
         this.refresh();
         if (query) this.serverTimer = setTimeout(() => void this.searchServer(query), SERVER_SEARCH_DELAY_MS);
     };
@@ -280,10 +283,10 @@ export class ChatListSearchViewModel
         this.messageResults = undefined;
     }
 
+    /** Puts a room first among the recent searches, newest first as the search dialog keeps them. */
     private rememberSearch(roomId: string): void {
-        const recent = SettingsStore.getValue(RECENT_SEARCHES, null).filter((id) => id !== roomId);
-        recent.push(roomId);
-        void SettingsStore.setValue(RECENT_SEARCHES, null, SettingLevel.ACCOUNT, recent.slice(-MAX_RECENT_SEARCHES));
+        const recent = [roomId, ...SettingsStore.getValue(RECENT_SEARCHES, null).filter((id) => id !== roomId)];
+        void SettingsStore.setValue(RECENT_SEARCHES, null, SettingLevel.ACCOUNT, recent.slice(0, MAX_RECENT_SEARCHES));
     }
 
     /** The ids of the results the arrow keys go through, in the order they show. */
@@ -310,7 +313,7 @@ export class ChatListSearchViewModel
                 .filter((room) => rooms.has(room.roomId))
                 .slice(0, RECENT_CHATS)
                 .map((room) => this.roomEntry(room, "recent", false));
-            const recentSearches = [...SettingsStore.getValue(RECENT_SEARCHES, null)].reverse().flatMap((roomId) => {
+            const recentSearches = SettingsStore.getValue(RECENT_SEARCHES, null).flatMap((roomId) => {
                 const room = rooms.get(roomId);
                 return room ? [this.roomEntry(room, "searched", true)] : [];
             });
@@ -420,11 +423,13 @@ export class ChatListSearchViewModel
         ]);
         if (generation !== this.generation) return;
         const myUserId = client.getUserId();
+        // m.direct keeps the direct chats the user left, which the chats above don't show
+        const hasChatWith = (userId: string): boolean =>
+            DMRoomMap.shared()
+                .getDMRoomsForUserId(userId)
+                .some((roomId) => joined.has(roomId));
         const personEntries: Entry[] = people
-            .filter(
-                (person) =>
-                    person.user_id !== myUserId && !DMRoomMap.shared().getDMRoomsForUserId(person.user_id).length,
-            )
+            .filter((person) => person.user_id !== myUserId && !hasChatWith(person.user_id))
             .map((person) => {
                 const name = person.display_name || person.user_id;
                 return {
@@ -433,11 +438,12 @@ export class ChatListSearchViewModel
                     open: () => void startDmOnFirstMessage(client, [new DirectoryMember(person)]),
                 };
             });
+        // The public rooms come from the user's server's directory, so that server can join them
+        const directoryServer = client.getDomain();
         const roomEntries: Entry[] = rooms
             .filter((room) => !joined.has(room.room_id))
             .map((room) => {
                 const name = room.name || room.canonical_alias || room.room_id;
-                const server = room.room_id.split(":").slice(1).join(":");
                 return {
                     item: {
                         id: `public-${room.room_id}`,
@@ -450,7 +456,7 @@ export class ChatListSearchViewModel
                             room_id: room.room_id,
                             room_alias: room.canonical_alias,
                             should_peek: true,
-                            via_servers: server ? [server] : undefined,
+                            via_servers: directoryServer ? [directoryServer] : undefined,
                         }),
                 };
             });
