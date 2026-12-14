@@ -85,6 +85,7 @@ describe("ComposerRecorderViewModel", () => {
     let client: MatrixClient;
     let room: Room;
     let recordVideo: boolean;
+    let scrollOnSend: boolean;
     let sendVoiceRecording: ReturnType<typeof vi.fn<() => Promise<void>>>;
     let vm: ComposerRecorderViewModel;
 
@@ -116,8 +117,12 @@ describe("ComposerRecorderViewModel", () => {
         client = stubClient();
         room = mkStubRoom("!room:example.org", "Room", client);
         recordVideo = true;
-        vi.spyOn(SettingsStore, "getValue").mockImplementation(((name: string) =>
-            name === "VideoNotes.recordVideo" ? recordVideo : undefined) as typeof SettingsStore.getValue);
+        scrollOnSend = true;
+        vi.spyOn(SettingsStore, "getValue").mockImplementation(((name: string) => {
+            if (name === "VideoNotes.recordVideo") return recordVideo;
+            if (name === "scrollToBottomOnMessageSent") return scrollOnSend;
+            return undefined;
+        }) as typeof SettingsStore.getValue);
         vi.spyOn(SettingsStore, "setValue").mockImplementation(async (_name, _room, _level, value) => {
             recordVideo = value as boolean;
         });
@@ -465,6 +470,19 @@ describe("ComposerRecorderViewModel", () => {
                 timelineRenderingType: TimelineRenderingType.Room,
             });
             expect(vm.getSnapshot()).toMatchObject({ phase: RecordPhase.IDLE, recording: false });
+        });
+
+        it("stays where the timeline was after sending the note when the user turned off jumping to the bottom", async () => {
+            scrollOnSend = false;
+            await hold();
+
+            vm.onPressEnd();
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(sendVideoNote).toHaveBeenCalled();
+            expect(defaultDispatcher.dispatch).not.toHaveBeenCalledWith(
+                expect.objectContaining({ action: "scroll_to_bottom" }),
+            );
         });
 
         it("sends nothing when the recording was too short to keep, and says to hold longer", async () => {

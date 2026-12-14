@@ -85,6 +85,13 @@ describe("MessagePlayerViewModel", () => {
         expect(vm.getSnapshot().hasPrevious).toBe(true);
     });
 
+    it("shows the time played in whole seconds, as videos do", () => {
+        player.track = track({ positionSeconds: 59.6, durationSeconds: 100 });
+        player.emit(MessagePlayerEvent.Update);
+
+        expect(vm.getSnapshot().time).toBe("0:59");
+    });
+
     it("plays, steps, seeks, changes the speed and closes through the player", () => {
         vm.togglePlay();
         vm.previous();

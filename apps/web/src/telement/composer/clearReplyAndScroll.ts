@@ -11,15 +11,15 @@ import dis from "../../dispatcher/dispatcher";
 import SettingsStore from "../../settings/SettingsStore";
 import { TimelineRenderingType } from "../../contexts/RoomContext";
 
-/** Where and how something picked beside the composer, such as a GIF or a sticker, is sent. */
+/** Where and how something sent from beside the composer, such as a GIF, a sticker or a video message, is sent. */
 export interface ComposerSendOptions {
     /** The thread to send it in, if any. */
     threadId?: string | null;
     /** The message it replies to, if any. */
     replyTo?: MatrixEvent;
     /**
-     * Where it was picked, whose reply preview goes once it is sent: by default the thread when there is one, else the
-     * room.
+     * Where it was sent from, whose reply preview goes once it is sent: by default the thread when there is one, else
+     * the room.
      */
     context?: TimelineRenderingType;
 }

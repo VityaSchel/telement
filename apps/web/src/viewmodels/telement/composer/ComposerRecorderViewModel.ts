@@ -18,7 +18,6 @@ import {
 } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../languageHandler";
-import { formatSeconds } from "../../../DateUtils";
 import SettingsStore from "../../../settings/SettingsStore";
 import { SettingLevel } from "../../../settings/SettingLevel";
 import MediaDeviceHandler, { MediaDeviceKindEnum } from "../../../MediaDeviceHandler";
@@ -28,7 +27,6 @@ import { type VoiceMessageRecording } from "../../../audio/VoiceMessageRecording
 import { VoiceRecordingStore } from "../../../stores/VoiceRecordingStore";
 import Modal from "../../../Modal";
 import ErrorDialog from "../../../components/views/dialogs/ErrorDialog";
-import defaultDispatcher from "../../../dispatcher/dispatcher";
 import { type TimelineRenderingType } from "../../../contexts/RoomContext";
 import {
     MIN_RECORDING_SECONDS,
@@ -44,6 +42,8 @@ import { askForRecordingAccess, getRecordingAccess } from "../../../telement/vid
 import { type MediaAccessKind } from "../../../BasePlatform";
 import { showHoldLongerToast } from "../../../telement/video-notes/holdLongerToast";
 import { askQuestion } from "../../../telement/dialogs/askQuestion";
+import { formatVideoTime } from "../../../telement/media/formatVideoTime";
+import { clearReplyAndScroll } from "../../../telement/composer/clearReplyAndScroll";
 
 /** How long the button has to be held to record, as in Telegram; a shorter press is a click. */
 export const HOLD_MS = 350;
@@ -544,7 +544,7 @@ export class ComposerRecorderViewModel
     }
 
     private announcement(seconds: number): string {
-        const time = formatSeconds(Math.floor(seconds), { minutesMinLength: 1 });
+        const time = formatVideoTime(seconds);
         return this.mode === RecordMode.VIDEO
             ? _t("telement|composer|recording_video", { time })
             : _t("telement|composer|recording_voice", { time });
@@ -598,7 +598,7 @@ export class ComposerRecorderViewModel
             cameraStream: undefined,
             ...this.lockedLabels(true),
             recordingAnnouncement: _t("telement|composer|recording_stopped", {
-                time: formatSeconds(VIDEO_NOTE_MAX_SECONDS, { minutesMinLength: 1 }),
+                time: formatVideoTime(VIDEO_NOTE_MAX_SECONDS),
             }),
         });
         void this.stoppedVideo.then((recording) => {
@@ -641,10 +641,7 @@ export class ComposerRecorderViewModel
             }
             if (!recording) return tooShort();
             sendVideoNote({ client, room, recording, relation, replyToEvent });
-            if (replyToEvent) {
-                defaultDispatcher.dispatch({ action: "reply_to_event", event: null, context: timelineRenderingType });
-            }
-            defaultDispatcher.dispatch({ action: "scroll_to_bottom", timelineRenderingType });
+            clearReplyAndScroll({ replyTo: replyToEvent, context: timelineRenderingType });
         } else if (voiceRecording) {
             voiceRecording.off(RecordingState.Ended, this.onVoiceEnded);
             await voiceRecording.stop();

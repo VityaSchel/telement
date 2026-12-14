@@ -7,7 +7,6 @@ Please see LICENSE files in the repository root for full details.
 
 import {
     BaseViewModel,
-    formatSeconds,
     type MessagePlayerViewModel as MessagePlayerViewModelInterface,
     type MessagePlayerViewSnapshot,
 } from "@element-hq/web-shared-components";
@@ -15,6 +14,7 @@ import {
 import { Action } from "../../../dispatcher/actions";
 import defaultDispatcher from "../../../dispatcher/dispatcher";
 import { type ViewRoomPayload } from "../../../dispatcher/payloads/ViewRoomPayload";
+import { formatVideoTime } from "../../../telement/media/formatVideoTime";
 import { setPlaybackSpeed } from "../../../telement/media/playbackSpeed";
 import { type MessagePlayer, MessagePlayerEvent } from "../../../telement/player/MessagePlayer";
 import { getSenderName } from "../../../utils/event/getSenderName";
@@ -34,7 +34,7 @@ function snapshotOf(player: MessagePlayer): MessagePlayerViewSnapshot {
         kind: track?.kind ?? "voice",
         playing: track?.playing ?? false,
         progress: duration > 0 ? Math.min(1, position / duration) : 0,
-        time: formatSeconds(position, { minutesMinLength: 1 }),
+        time: formatVideoTime(position),
         hasPrevious: player.hasPrevious,
         hasNext: player.hasNext,
         speed: player.playbackSpeed,
