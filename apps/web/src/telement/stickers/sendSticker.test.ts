@@ -159,21 +159,27 @@ describe("sendSticker", () => {
         });
     });
 
-    it("marks a video sticker from another app as animated, and never makes the video its own thumbnail", () => {
-        const content = buildStickerContent(room, {
-            url: "mxc://example.org/clip",
-            body: "",
-            info: { w: 256, h: 256, mimetype: "video/webm" },
-        });
+    it.each([
+        ["without flags", {}],
+        ["flagged as still", { is_animated: false }],
+    ])(
+        "marks a video sticker from another app %s as animated, and never makes the video its own thumbnail",
+        (_, flags) => {
+            const content = buildStickerContent(room, {
+                url: "mxc://example.org/clip",
+                body: "",
+                info: { w: 256, h: 256, mimetype: "video/webm", ...flags },
+            });
 
-        expect(content.info).toEqual({
-            "w": 256,
-            "h": 256,
-            "mimetype": "video/webm",
-            "is_animated": true,
-            "org.matrix.msc4230.is_animated": true,
-        });
-    });
+            expect(content.info).toEqual({
+                "w": 256,
+                "h": 256,
+                "mimetype": "video/webm",
+                "is_animated": true,
+                "org.matrix.msc4230.is_animated": true,
+            });
+        },
+    );
 
     it("sends in a thread, scrolling the thread when the setting asks", async () => {
         vi.mocked(SettingsStore.getValue).mockImplementation((name) => name === "scrollToBottomOnMessageSent");

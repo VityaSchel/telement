@@ -89,12 +89,34 @@ export async function uploadPackSnapshot(client: MatrixClient, snapshot: PackSna
 /** Snapshots never change once uploaded, so each is fetched once per client. */
 const loadedByClient = new WeakMap<MatrixClient, Map<string, Promise<PackSnapshot>>>();
 
-async function fetchPackSnapshot(client: MatrixClient, url: string): Promise<PackSnapshot> {
-    const response = await mediaFromMxc(url, client).downloadSource();
+/**
+ * A snapshot's text, read up to {@link MAX_SNAPSHOT_BYTES}: a body without a Content-Length that goes past it stops
+ * downloading there rather than being read whole.
+ */
+async function readSnapshotText(response: Response): Promise<string> {
     const length = Number(response.headers.get("Content-Length"));
     if (length > MAX_SNAPSHOT_BYTES) throw new PackSnapshotError(`The snapshot is ${length} bytes`);
-    const text = await response.text();
-    if (text.length > MAX_SNAPSHOT_BYTES) throw new PackSnapshotError(`The snapshot is ${text.length} characters`);
+    if (!response.body) return "";
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    let size = 0;
+    let chunk = await reader.read();
+    while (!chunk.done) {
+        size += chunk.value.byteLength;
+        if (size > MAX_SNAPSHOT_BYTES) {
+            await reader.cancel();
+            throw new PackSnapshotError(`The snapshot is over ${MAX_SNAPSHOT_BYTES} bytes`);
+        }
+        text += decoder.decode(chunk.value, { stream: true });
+        chunk = await reader.read();
+    }
+    return text + decoder.decode();
+}
+
+async function fetchPackSnapshot(client: MatrixClient, url: string): Promise<PackSnapshot> {
+    const response = await mediaFromMxc(url, client).downloadSource();
+    const text = await readSnapshotText(response);
     let json: unknown;
     try {
         json = JSON.parse(text);

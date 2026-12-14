@@ -78,7 +78,7 @@ function stickerInfo(sticker: StickerEntry, loadedSize?: SendStickerOptions["loa
     }
 
     // Both flags, whichever the sticker had; a video sticker moves whatever it says
-    const animated = readAnimatedFlag(info) ?? (isVideoSticker(info) || undefined);
+    const animated = isVideoSticker(info) || readAnimatedFlag(info);
     if (animated !== undefined) Object.assign(info, animatedFlags(animated));
 
     // The spec asks for a thumbnail and allows the sticker itself as one; an animated sticker's would move

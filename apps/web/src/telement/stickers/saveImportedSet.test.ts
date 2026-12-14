@@ -116,7 +116,7 @@ describe("saveImportedSet", () => {
         });
     });
 
-    it("uploads four stickers at once", async () => {
+    it("uploads three stickers at once, as the pack editor does", async () => {
         let inFlight = 0;
         let most = 0;
         vi.mocked(uploadImportedSticker).mockImplementation(async () => {
@@ -126,7 +126,7 @@ describe("saveImportedSet", () => {
             return { url: "mxc://example.org/x", info: {} };
         });
         await saveImportedSet(client, set(Array.from({ length: 10 }, (_, index) => sticker(String(index)))));
-        expect(most).toBe(4);
+        expect(most).toBe(3);
         expect(createPack.mock.calls[0][0].stickers).toHaveLength(10);
     });
 });

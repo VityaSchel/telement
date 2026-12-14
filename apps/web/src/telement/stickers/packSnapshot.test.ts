@@ -111,11 +111,27 @@ describe("pack snapshots", () => {
     it.each([
         ["says it is too large", () => new Response("{}", { headers: { "Content-Length": "200000" } })],
         ["is too large", () => new Response(" ".repeat(140_000))],
+        [
+            "is too large in bytes, if not in characters",
+            () => new Response(JSON.stringify({ ...json, pad: "é".repeat(70_000) })),
+        ],
         ["isn't JSON", () => new Response("not json")],
         ["isn't a snapshot", () => new Response(JSON.stringify({ type: "org.example.other" }))],
     ])("refuses a snapshot that %s", async (_, response) => {
         downloadSource.mockImplementation(async () => response());
 
         await expect(loadPackSnapshot(client, URL, { roomId: ROOM })).rejects.toThrow(PackSnapshotError);
+    });
+
+    it("stops downloading a snapshot that doesn't say its size once it is too large", async () => {
+        const cancel = vi.fn();
+        const endless = new ReadableStream<Uint8Array>({
+            pull: (controller) => controller.enqueue(new Uint8Array(64 * 1024).fill(0x20)),
+            cancel,
+        });
+        downloadSource.mockImplementation(async () => new Response(endless));
+
+        await expect(loadPackSnapshot(client, URL, { roomId: ROOM })).rejects.toThrow(PackSnapshotError);
+        expect(cancel).toHaveBeenCalled();
     });
 });

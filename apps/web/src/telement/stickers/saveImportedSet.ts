@@ -8,15 +8,12 @@ Please see LICENSE files in the repository root for full details.
 import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
 
-import { planStickerPackImport, uploadImportedSticker } from "./importStickerPack";
+import { IMPORT_UPLOADS_AT_ONCE, planStickerPackImport, uploadImportedSticker } from "./importStickerPack";
 import { ImagePackWriter, type NewSticker } from "./ImagePackWriter";
 import { parseImagePackContent } from "./parseImagePack";
 import type { ParsedStickerZip, ZipSticker } from "./parseStickerZip";
 import { preparePackIcon } from "./prepareStickerImage";
 import { stickerEntry, type StickerEntry } from "./stickerCollections";
-
-/** Stickers made ready and uploaded at once, as the pack editor's queue does. */
-const UPLOADS_AT_ONCE = 4;
 
 /** How saving a set without review went. */
 export interface SavedSet {
@@ -56,7 +53,7 @@ export async function saveImportedSet(
     for (const draft of planStickerPackImport(client, parsed)) {
         const uploaded = new Map<ZipSticker, NewSticker>();
         const avatar = draft.icon ? uploadIcon(client, draft.icon) : Promise.resolve(undefined);
-        await forEachLimited(draft.stickers, UPLOADS_AT_ONCE, async (sticker) => {
+        await forEachLimited(draft.stickers, IMPORT_UPLOADS_AT_ONCE, async (sticker) => {
             try {
                 const { url, info } = await uploadImportedSticker(client, sticker.blob, {
                     abortController: new AbortController(),

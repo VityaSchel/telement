@@ -44,6 +44,9 @@ const RETRY_DELAY_MS = 2000;
 /** The longest wait for a retry, whatever the server asks. */
 const MAX_RETRY_DELAY_MS = 30_000;
 
+/** How many stickers an import uploads at once, so that a whole set doesn't hit the server's rate limit. */
+export const IMPORT_UPLOADS_AT_ONCE = 3;
+
 /**
  * The length of the media IDs a set is split for, before its stickers are uploaded: Synapse's are 24 characters, and
  * some servers' longer.
