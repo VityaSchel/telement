@@ -73,7 +73,7 @@ describe("RoomStickersSettingsTab", () => {
     });
 
     it("shows a member the packs to add, and who may change them", () => {
-        const room = roomAt(0, { [ImagePackEventType.Stable]: 100 });
+        const room = roomAt(0, { [ImagePackEventType.Stable]: 100, [ImagePackEventType.Unstable]: 100 });
         renderTab(room);
 
         expect(screen.queryByRole("button", { name: "Create a pack for this room" })).toBeNull();
@@ -89,6 +89,15 @@ describe("RoomStickersSettingsTab", () => {
         );
         expect(
             screen.getByText(/^People with power level 20 or more can change this room's packs\./),
+        ).toBeInTheDocument();
+    });
+
+    it("says who may change the packs under the name another client set alone, as they may", () => {
+        renderTab(roomAt(0, { [ImagePackEventType.Unstable]: 0 }));
+
+        expect(screen.getByRole("button", { name: "Create a pack for this room" })).toBeInTheDocument();
+        expect(
+            screen.getByText(/^People with power level 0 or more can change this room's packs\./),
         ).toBeInTheDocument();
     });
 });

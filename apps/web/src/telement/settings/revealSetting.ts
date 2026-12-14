@@ -102,8 +102,11 @@ function controlOf(row: HTMLElement, label?: string): HTMLElement | null {
 /**
  * Fills the row with a tint of the accent for {@link FOUND_DURATION_MS}, flashing it unless the user prefers reduced
  * motion. The fill reaches 4px from the card's sides, as a settings row's hover fill does, and is at least a row tall.
+ * @returns a function that takes the fill off at once
  */
-function flash(row: HTMLElement): void {
+function flash(row: HTMLElement): () => void {
+    // Taking the class off before the row is measured, which lays it out, restarts the flash of a row found again
+    row.classList.remove(FOUND_CLASS);
     const card = row.matches(CARD) ? row : row.closest(CARD);
     const box = row.getBoundingClientRect();
     if (card && card !== row) {
@@ -112,16 +115,20 @@ function flash(row: HTMLElement): void {
         row.style.setProperty("--mx-settings-found-end", `${cardBox.right - box.right}px`);
     }
     row.classList.add(FOUND_CLASS);
-    setTimeout(() => {
+
+    const unflash = (): void => {
+        window.clearTimeout(timer);
         row.classList.remove(FOUND_CLASS);
         for (const property of ["start", "end"]) row.style.removeProperty(`--mx-settings-found-${property}`);
-    }, FOUND_DURATION_MS);
+    };
+    const timer = window.setTimeout(unflash, FOUND_DURATION_MS);
+    return unflash;
 }
 
 /**
  * Shows a setting search found, once its tab is open: scrolls its row into the middle of the tab, flashes it and puts
  * the keyboard focus on its control. Waits for the tab to render it, as some tabs load first.
- * @returns a function that stops waiting
+ * @returns a function that stops waiting and takes the fill off
  */
 export function revealSetting(tabId: string, group?: string, label?: string): () => void {
     // A tab found by its name only opens
@@ -129,6 +136,7 @@ export function revealSetting(tabId: string, group?: string, label?: string): ()
 
     const started = Date.now();
     let timer: number | undefined;
+    let unflash: (() => void) | undefined;
 
     const attempt = (): void => {
         const panel = document.getElementById(`mx_tabpanel_${tabId}`);
@@ -139,10 +147,13 @@ export function revealSetting(tabId: string, group?: string, label?: string): ()
         }
 
         row.scrollIntoView?.({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
-        flash(row);
+        unflash = flash(row);
         controlOf(row, label)?.focus({ preventScroll: true });
     };
 
     attempt();
-    return () => window.clearTimeout(timer);
+    return () => {
+        window.clearTimeout(timer);
+        unflash?.();
+    };
 }

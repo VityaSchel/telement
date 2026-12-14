@@ -169,6 +169,30 @@ describe("revealSetting", () => {
         expect(document.querySelector(`.${FOUND_CLASS}`)).toBeNull();
     });
 
+    it("fills a row found again for two seconds from then", () => {
+        document.body.innerHTML = PANEL;
+        const stop = revealSetting("USER_PREFERENCES_TAB", "Composer", "Enable Markdown");
+        vi.advanceTimersByTime(1500);
+        stop();
+        revealSetting("USER_PREFERENCES_TAB", "Composer", "Enable Markdown");
+        vi.advanceTimersByTime(1000);
+
+        const row = document.getElementById("markdown")!;
+        expect(row.classList.contains(FOUND_CLASS)).toBe(true);
+        vi.advanceTimersByTime(FOUND_DURATION_MS);
+        expect(row.classList.contains(FOUND_CLASS)).toBe(false);
+    });
+
+    it("takes the fill off the row it found when stopped, so that the next one found is filled alone", () => {
+        document.body.innerHTML = PANEL;
+        const stop = revealSetting("USER_PREFERENCES_TAB", "Composer", "Enable Markdown");
+        stop();
+        revealSetting("USER_PREFERENCES_TAB", "Displaying time", "Set timezone");
+
+        expect([...document.querySelectorAll(`.${FOUND_CLASS}`)].map((row) => row.id)).toEqual(["timezone"]);
+        expect(document.getElementById("markdown")!.style.getPropertyValue("--mx-settings-found-start")).toBe("");
+    });
+
     it("gives up after three seconds", () => {
         revealSetting("USER_PREFERENCES_TAB", "Composer", "Enable Markdown");
         vi.advanceTimersByTime(3100);

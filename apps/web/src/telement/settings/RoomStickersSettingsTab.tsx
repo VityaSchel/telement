@@ -21,11 +21,17 @@ import {
     RoomStickerPacksViewModel,
 } from "../../viewmodels/telement/stickers/RoomStickerPacksViewModel";
 
-/** The power level a room's pack events need, as its power levels say: `state_default` (Moderator) unless named. */
+/**
+ * The power level a room's pack events need under either name, the lower one, as its power levels say:
+ * `state_default` (Moderator) unless named.
+ */
 function packEditLevel(state: RoomState): number {
     const content = state.getStateEvents(EventType.RoomPowerLevels, "")?.getContent() ?? {};
-    const level = content.events?.[ImagePackEventType.Stable] ?? content.state_default;
-    return typeof level === "number" ? level : 50;
+    const levelOf = (type: string): number => {
+        const level = content.events?.[type] ?? content.state_default;
+        return typeof level === "number" ? level : 50;
+    };
+    return Math.min(levelOf(ImagePackEventType.Stable), levelOf(ImagePackEventType.Unstable));
 }
 
 /** Who may change the room's packs, as a sentence. */

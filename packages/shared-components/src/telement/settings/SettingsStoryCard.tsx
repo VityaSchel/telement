@@ -8,29 +8,32 @@ Please see LICENSE files in the repository root for full details.
 import React, { type JSX, type ReactNode } from "react";
 
 /**
- * A settings card on the settings pane for the stories and tests of the settings rows, drawn as the app draws one
- * (settingsGroupCard in its _common.pcss): 12px corners, its content 12 × 16 inside and 16px apart, and a row at its
- * top or bottom 4px from its edge.
+ * A settings card on the settings pane, drawn as the app's settingsGroupCard (_common.pcss), for the stories and tests
+ * of the settings rows.
  */
 export function SettingsStoryCard({ children }: { children: ReactNode }): JSX.Element {
     return (
-        <div style={{ padding: 16, backgroundColor: "var(--cpd-color-gray-300)" }}>
+        <div style={{ padding: "var(--cpd-space-4x)", backgroundColor: "var(--tl-color-bg-settings-pane)" }}>
             <style>
                 {`
-                    [data-testid="card"]:has(> [data-settings-row]:first-child) { padding-top: 4px !important; }
-                    [data-testid="card"]:has(> [data-settings-row]:last-child) { padding-bottom: 4px !important; }
+                    [data-testid="card"]:has(> [data-settings-row]:first-child) {
+                        padding-top: var(--tl-inset-menu) !important;
+                    }
+                    [data-testid="card"]:has(> [data-settings-row]:last-child) {
+                        padding-bottom: var(--tl-inset-menu) !important;
+                    }
                 `}
             </style>
             <div
                 data-testid="card"
                 style={{
                     display: "grid",
-                    gap: 16,
+                    gap: "var(--cpd-space-4x)",
                     width: 480,
                     boxSizing: "border-box",
-                    padding: "12px 16px",
-                    borderRadius: 12,
-                    backgroundColor: "var(--cpd-color-bg-canvas-default)",
+                    padding: "var(--cpd-space-3x) var(--cpd-space-4x)",
+                    borderRadius: "var(--tl-radius-bubble)",
+                    backgroundColor: "var(--tl-color-bg-settings-card)",
                 }}
             >
                 {children}
