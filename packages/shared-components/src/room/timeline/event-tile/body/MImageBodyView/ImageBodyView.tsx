@@ -298,8 +298,9 @@ export function ImageBodyView({
         : undefined;
 
     const showProgress = !!progress && placeholder !== ImageBodyViewPlaceholder.NONE;
+    const showBlurhash = placeholder === ImageBodyViewPlaceholder.BLURHASH && !!blurhash;
     const placeholderNode =
-        showProgress && placeholder === ImageBodyViewPlaceholder.SPINNER
+        showProgress && !showBlurhash
             ? null
             : renderPlaceholder({
                   placeholder,
@@ -343,7 +344,7 @@ export function ImageBodyView({
             {showPlaceholder && (
                 <div
                     className={classNames(styles.placeholder, {
-                        [styles.placeholderBlurhash]: placeholder === ImageBodyViewPlaceholder.BLURHASH && !!blurhash,
+                        [styles.placeholderBlurhash]: showBlurhash,
                     })}
                 >
                     {placeholderNode}

@@ -60,6 +60,14 @@ describe("A picture's placeholder while it loads", () => {
         expect(screen.getByRole("button", { name: "Cancel download" })).toBeVisible();
     });
 
+    it("draws the ring in place of the spinner when the blurred preview has no hash to draw", () => {
+        const { container } = render(<LoadingWithProgressOverBlurhash blurhash={undefined} />);
+
+        expect(screen.getByRole("progressbar", { name: "Downloading" })).toBeVisible();
+        expect(screen.queryByRole("progressbar", { name: "Loading…" })).toBeNull();
+        expect(container.querySelector("canvas")).toBeNull();
+    });
+
     it("doesn't open the picture while the ring shows, so that the ring can be clicked, but does once it has loaded", () => {
         const { unmount } = render(<LoadingWithProgress />);
         expect(screen.queryByRole("link")).toBeNull();
