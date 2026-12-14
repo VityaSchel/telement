@@ -98,7 +98,8 @@ jobs:
                   : "${PACKAGES_TOKEN:?}"
                   cd "$WORKSPACE"
                   # The repository's index, empty before its first package
-                  listed() { curl -sf "$APT_REPOSITORY/dists/stable/main/binary-amd64/Packages" | grep -qx "Version: $VERSION"; }
+                  # grep reads all of it: -q closes the pipe on curl at the match, which pipefail counts as a failure
+                  listed() { curl -sf "$APT_REPOSITORY/dists/stable/main/binary-amd64/Packages" | grep -xF "Version: $VERSION" >/dev/null; }
                   if listed; then
                     echo "telement-desktop $VERSION is already in the apt repository, which refuses to overwrite it; skipping"
                     exit 0

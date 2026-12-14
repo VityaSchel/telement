@@ -123,8 +123,6 @@ export function useMemberListViewModel(roomId: string): MemberListViewState {
     const sdkContext = useContext(SDKContext);
     const [memberMap, setMemberMap] = useState<Map<string, MemberWithSeparator>>(new Map());
     const [isLoading, setIsLoading] = useState<boolean>(true);
-    // This is the last known total number of members in this room.
-    const [totalMemberCount, setTotalMemberCount] = useState(0);
 
     const memberCountWithout3Pid = useRoomMemberCount(room, { includeInvited: true });
 
@@ -167,13 +165,6 @@ export function useMemberListViewModel(roomId: string): MemberListViewState {
                     }
 
                     setMemberMap(newMemberMap);
-                    if (!searchQuery) {
-                        /**
-                         * Since searching for members only gives you the relevant
-                         * members matching the query, do not update the totalMemberCount!
-                         **/
-                        setTotalMemberCount(newMemberMap.size);
-                    }
                 },
                 500,
                 { leading: true, trailing: true },
@@ -271,8 +262,8 @@ export function useMemberListViewModel(roomId: string): MemberListViewState {
         isPresenceEnabled,
         isLoading,
         onInviteButtonClick,
-        // Telement: known before the members are loaded, so that the header doesn't change once they are
-        shouldShowSearch: (isLoading ? peopleCount : totalMemberCount) >= 20,
+        // Telement: the title's count, known before the members load, so that the header doesn't change once they do
+        shouldShowSearch: peopleCount >= 20,
         canInvite,
     };
 }

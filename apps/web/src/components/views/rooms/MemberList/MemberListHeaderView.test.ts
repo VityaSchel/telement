@@ -14,6 +14,7 @@ import { act, fireEvent, screen, waitFor } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 import { RoomMember, User, RoomEvent, RoomStateEvent, type RoomState } from "matrix-js-sdk/src/matrix";
 import { KnownMembership } from "matrix-js-sdk/src/types";
+import { mkThirdPartyInviteEvent } from "test-utils";
 
 import { shouldShowComponent } from "../../../../customisations/helpers/UIComponents";
 import defaultDispatcher from "../../../../dispatcher/dispatcher";
@@ -75,6 +76,16 @@ describe("MemberListHeaderView", () => {
         expect(screen.queryByPlaceholderText("Search room members")).toBeNull();
     });
 
+    it("Keeps the search box hidden for 19 people once they load, one of them invited", async () => {
+        rendered.root.unmount();
+        rendered = await renderMemberList(true, undefined, 6, [
+            mkThirdPartyInviteEvent("@alice:localhost", "user@example.com", "!room:localhost"),
+        ]);
+
+        expect(screen.getByRole("heading", { name: "People (19)" })).toBeVisible();
+        expect(screen.queryByPlaceholderText("Search room members")).toBeNull();
+    });
+
     it("Shows search box when there's more than 20 members", async () => {
         const { memberListRoom, client, reRender } = rendered;
         // Memberlist already has 6 members, add 14 more to make the total 20
@@ -89,6 +100,14 @@ describe("MemberListHeaderView", () => {
             newMember.user.lastActiveAgo = 10;
             memberListRoom.currentState.members[newMember.userId] = newMember;
         }
+        memberListRoom.currentState.getJoinedMemberCount = vi.fn().mockReturnValue(20);
+        act(() => {
+            memberListRoom.emit(RoomEvent.Summary, {
+                "m.heroes": [],
+                "m.joined_member_count": 20,
+                "m.invited_member_count": 0,
+            });
+        });
         await reRender();
         await waitFor(() => expect(screen.queryByPlaceholderText("Search room members")).toBeVisible());
     });
