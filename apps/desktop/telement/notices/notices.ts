@@ -8,6 +8,7 @@ Please see LICENSE files in the repository root for full details.
 import fs from "node:fs";
 import path from "node:path";
 
+import { isApacheLicensed } from "./crates.ts";
 import {
     listBundledPackages,
     listDependencies,
@@ -180,11 +181,7 @@ class NoticeCollector {
         const twin = override.sameAs ? this.findLicensed({ name: override.sameAs }) : undefined;
         const isChecked = override.versions?.some((checked) => isInSameRange(checked, version)) ?? true;
         const candidates = [
-            {
-                texts: this.readTexts(installed, override.extraTexts),
-                source: "its own license file",
-                origin: installed,
-            },
+            { texts: this.readTexts(installed), source: "its own license file", origin: installed },
             isChecked && { texts: this.readTexts(undefined, override.texts), source: "an override", origin: installed },
             isChecked && { texts: this.readTexts(twin), source: `the license file of ${twin?.name}`, origin: twin },
             {
@@ -200,7 +197,8 @@ class NoticeCollector {
             return undefined;
         }
 
-        const { texts, source, origin } = found;
+        const { source, origin } = found;
+        const texts = [...found.texts, ...(override.extraTexts ?? []).map((file) => this.readText(file))];
         const license = override.license ?? installed?.license ?? origin?.license ?? "license below";
         return { name, version, license, copyright: override.copyright, remark: override.remark, texts, source };
     }
@@ -238,7 +236,7 @@ class NoticeCollector {
             .map(({ name, version }) => `${name}@${version}`);
         const unknown = packages.filter((key) => !crates.packages[key]);
         if (unknown.length) {
-            const command = `node ${path.join(noticesDir, "crates.ts")} ${packages.join(" ")}`;
+            const command = `node ${path.join(noticesDir, "crates.ts")} ${unknown.join(" ")}`;
             this.problems.push(`The crates in ${unknown.join(", ")} are unknown. Run ${command}`);
         }
 
@@ -246,10 +244,11 @@ class NoticeCollector {
         return [...keys].map((key) => {
             const { name, version } = parsePackageKey(key);
             const { license, texts } = crates.crates[key];
-            // The MPL requires telling where the source code is
-            const remark = license.includes("MPL")
-                ? `Source code: https://crates.io/crates/${name}/${version}`
-                : undefined;
+            // The MPL requires telling where the source code is, unless the crate is used under Apache instead
+            const remark =
+                license.includes("MPL") && !isApacheLicensed(license)
+                    ? `Source code: https://crates.io/crates/${name}/${version}`
+                    : undefined;
             return {
                 name,
                 version,

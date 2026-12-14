@@ -115,53 +115,60 @@ async function main(keys: string[]): Promise<void> {
         return id;
     }
 
-    function listTexts({ name, license, manifest_path: manifest }: Crate): string[] {
+    function listTexts({ name, manifest_path: manifest }: Crate, license: string): string[] {
         const directory = path.dirname(manifest);
         const files = fs.readdirSync(directory).filter((file) => LICENSE_FILE.test(file));
         const addFiles = (names: string[]): string[] =>
             names.map((file) => addText(fs.readFileSync(path.join(directory, file), "utf8")));
 
-        if (isApacheLicensed(license!)) return [APACHE, ...addFiles(files.filter((file) => /^notice/i.test(file)))];
-        if (files.length) return addFiles(chooseLicenseFiles(license!, files));
+        if (isApacheLicensed(license)) return [APACHE, ...addFiles(files.filter((file) => /^notice/i.test(file)))];
+        if (files.length) return addFiles(chooseLicenseFiles(license, files));
         const text = cratesWithoutLicenseFile[name];
         if (!text) throw new Error(`${name} has no license file; name its text in rustPackages.ts`);
         return [text];
     }
 
-    for (const key of keys.toSorted()) {
-        const { name, version } = parsePackageKey(key);
-        const rustPackage = rustPackages[name];
-        if (!version || !rustPackage) throw new Error(`${key}: give a package of rustPackages.ts as <name>@<version>`);
-        const { local } = rustPackage;
-        for (const recorded of Object.keys(result.packages).filter((other) => other.startsWith(`${name}@`))) {
-            delete result.packages[recorded];
-        }
-        console.log(`Reading the crates of ${key}`);
-        let directory: string;
-        if (local) {
-            directory = path.join(repositoryDir, local);
-        } else {
-            directory = path.join(temporaryDir, key.replaceAll("/", "+"));
-            await downloadSources(rustPackage, version, directory);
+    try {
+        for (const key of keys.toSorted()) {
+            const { name, version } = parsePackageKey(key);
+            const rustPackage = rustPackages[name];
+            if (!version || !rustPackage) {
+                throw new Error(`${key}: give a package of rustPackages.ts as <name>@<version>`);
+            }
+            const { local } = rustPackage;
+            for (const recorded of Object.keys(result.packages).filter((other) => other.startsWith(`${name}@`))) {
+                delete result.packages[recorded];
+            }
+            console.log(`Reading the crates of ${key}`);
+            let directory: string;
+            if (local) {
+                directory = path.join(repositoryDir, local);
+            } else {
+                directory = path.join(temporaryDir, key.replaceAll("/", "+"));
+                await downloadSources(rustPackage, version, directory);
+            }
+
+            const crates = readMetadata(rustPackage, directory).flatMap(listBuiltInCrates);
+            const crateKeys = new Set(crates.map((crate) => `${crate.name}@${crate.version}`));
+            result.packages[key] = [...crateKeys].sort();
+            for (const crate of crates) {
+                const crateKey = `${crate.name}@${crate.version}`;
+                if (!crate.license) throw new Error(`${crateKey} has no SPDX license in its Cargo.toml`);
+                result.crates[crateKey] = { license: crate.license, texts: listTexts(crate, crate.license) };
+            }
         }
 
-        const crates = readMetadata(rustPackage, directory).flatMap(listBuiltInCrates);
-        const crateKeys = new Set(crates.map((crate) => `${crate.name}@${crate.version}`));
-        result.packages[key] = [...crateKeys].sort();
-        for (const crate of crates) {
-            result.crates[`${crate.name}@${crate.version}`] = { license: crate.license!, texts: listTexts(crate) };
-        }
+        const sort = <T>(entries: Record<string, T>): Record<string, T> =>
+            Object.fromEntries(Object.entries(entries).toSorted(([a], [b]) => (a < b ? -1 : 1)));
+        const pruned = pruneCrates(result);
+        fs.writeFileSync(
+            output,
+            JSON.stringify({ packages: sort(pruned.packages), crates: sort(pruned.crates), texts: sort(pruned.texts) }),
+        );
+        execFileSync("pnpm", ["exec", "oxfmt", output], { cwd: import.meta.dirname });
+    } finally {
+        fs.rmSync(temporaryDir, { recursive: true, force: true });
     }
-
-    const sort = <T>(entries: Record<string, T>): Record<string, T> =>
-        Object.fromEntries(Object.entries(entries).toSorted(([a], [b]) => (a < b ? -1 : 1)));
-    const pruned = pruneCrates(result);
-    fs.writeFileSync(
-        output,
-        JSON.stringify({ packages: sort(pruned.packages), crates: sort(pruned.crates), texts: sort(pruned.texts) }),
-    );
-    execFileSync("pnpm", ["exec", "oxfmt", output], { cwd: import.meta.dirname });
-    fs.rmSync(temporaryDir, { recursive: true });
 }
 
 // Whether this is run, rather than imported

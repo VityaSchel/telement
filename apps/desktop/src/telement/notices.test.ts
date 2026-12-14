@@ -231,6 +231,18 @@ describe("third-party notices", () => {
         expect(collect(overrides).notices[0]).toMatchObject({ license: "ISC", texts: ["Either", "Notice", "Extra"] });
     });
 
+    it("have the texts of an override in addition to those of another version, if the package isn't installed", () => {
+        install("one", "1.3.0", { LICENSE: "License of one 1.3.0" });
+        bundle([`webpack://app/../../${STORE}/one@1.2.0/node_modules/one/index.js`]);
+        write("notices/extra.txt", "Extra");
+
+        expect(collect({ notices: { one: { extraTexts: ["extra.txt"] } } }).notices[0]).toMatchObject({
+            version: "1.2.0",
+            texts: ["License of one 1.3.0", "Extra"],
+            source: "the license file of version 1.3.0",
+        });
+    });
+
     it("tell that overrides apply to nothing", () => {
         const { unusedOverrides } = collect({
             notices: { one: {} },
@@ -311,11 +323,12 @@ describe("third-party notices", () => {
             const { notices, problems } = collect(
                 { rustPackages: ["module"] },
                 {
-                    packages: { "module@1.0.0": ["a@1.0.0", "b@0.2.0"], "module@0.9.0": ["c@3.0.0"] },
+                    packages: { "module@1.0.0": ["a@1.0.0", "b@0.2.0", "d@1.0.0"], "module@0.9.0": ["c@3.0.0"] },
                     crates: {
                         "a@1.0.0": { license: "MIT OR Apache-2.0", texts: ["Apache-2.0.txt"] },
                         "b@0.2.0": { license: "MPL-2.0", texts: ["1234abcd"] },
                         "c@3.0.0": { license: "MIT", texts: ["1234abcd"] },
+                        "d@1.0.0": { license: "Apache-2.0 / MPL-2.0", texts: ["Apache-2.0.txt"] },
                     },
                     texts: { "1234abcd": "Mozilla Public License" },
                 },
@@ -329,6 +342,7 @@ describe("third-party notices", () => {
                     texts: ["Mozilla Public License"],
                     remark: "Source code: https://crates.io/crates/b/0.2.0",
                 }),
+                expect.objectContaining({ name: "d", version: "1.0.0", texts: ["Apache License"], remark: undefined }),
             ]);
         });
 
@@ -357,11 +371,33 @@ describe("third-party notices", () => {
             expect(outdated.problems).toEqual([expect.stringMatching(/in telement-media@0\.3\.0 are unknown/)]);
         });
 
-        it("are reported for a version that they weren't recorded for, with the command that records them", () => {
-            const { problems } = collect({ rustPackages: ["module"] }, { packages: { "module@0.9.0": [] } });
+        it("are reported for a version that they weren't recorded for, with the command that records only those", () => {
+            write(
+                "apps/desktop/native/telement-media/Cargo.toml",
+                '[package]\nname = "telement-media"\nversion = "0.3.0"\n',
+            );
+            const { problems } = collect(
+                { rustPackages: ["module", "telement-media"] },
+                { packages: { "module@0.9.0": [], "telement-media@0.3.0": [] } },
+            );
             expect(problems).toEqual([
                 expect.stringMatching(/in module@1\.0\.0 are unknown.*crates\.ts module@1\.0\.0$/),
             ]);
+        });
+
+        it("leave no downloaded sources behind when recording them fails", () => {
+            const temporaryDir = path.join(repositoryDir, "tmp");
+            fs.mkdirSync(temporaryDir);
+            const script = path.join(noticesDir, "crates.ts");
+            const env = { ...process.env, TMPDIR: temporaryDir };
+
+            const { status, stderr } = spawnSync(process.execPath, [script, "unknown@1.0.0"], {
+                encoding: "utf8",
+                env,
+            });
+            expect(status).toBe(1);
+            expect(stderr).toContain("unknown@1.0.0: give a package of rustPackages.ts as <name>@<version>");
+            expect(fs.readdirSync(temporaryDir)).toEqual([]);
         });
 
         it("leave out what no package has any longer when recorded again", () => {
