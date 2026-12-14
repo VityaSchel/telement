@@ -82,6 +82,17 @@ describe("AudioPlayerViewModel", () => {
         expect(playback.skipTo).not.toHaveBeenCalled();
     });
 
+    it("stops following the playback's time once disposed, as another view may keep the playback", () => {
+        const vm = new AudioPlayerViewModel({ playback, mediaName: "mediaName" });
+        const listener = vi.fn();
+        vm.subscribe(listener);
+
+        vm.dispose();
+        playback.clockInfo.liveData.update([20, 50]);
+
+        expect(listener).not.toHaveBeenCalled();
+    });
+
     it("should update snapshot when setProps is called with new mediaName", () => {
         const vm = tearDownAfterTest(new AudioPlayerViewModel({ playback, mediaName: "oldName" }));
         expect(vm.getSnapshot().mediaName).toBe("oldName");

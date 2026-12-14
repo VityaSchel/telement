@@ -79,12 +79,12 @@ describe("<VoiceRecordComposerTile/>", () => {
                 clockInfo: {
                     timeSeconds: 0,
                     liveData: {
-                        onUpdate: vi.fn(),
+                        onUpdate: vi.fn(() => () => {}),
                     },
                 } as unknown as PlaybackClock,
                 waveform: [1.4, 2.5, 3.6],
                 waveformData: {
-                    onUpdate: vi.fn(),
+                    onUpdate: vi.fn(() => () => {}),
                 },
                 thumbnailWaveform: [1.4, 2.5, 3.6],
             }),

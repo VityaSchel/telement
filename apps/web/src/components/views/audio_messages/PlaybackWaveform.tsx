@@ -27,6 +27,8 @@ interface IState {
  * A waveform which shows the waveform of a previously recorded recording
  */
 export default class PlaybackWaveform extends React.PureComponent<IProps, IState> {
+    private stopListening: Array<() => void> = [];
+
     public constructor(props: IProps) {
         super(props);
 
@@ -38,8 +40,15 @@ export default class PlaybackWaveform extends React.PureComponent<IProps, IState
     }
 
     public componentDidMount(): void {
-        this.props.playback.waveformData.onUpdate(this.onWaveformUpdate);
-        this.props.playback.clockInfo.liveData.onUpdate(this.onTimeUpdate);
+        this.stopListening = [
+            this.props.playback.waveformData.onUpdate(this.onWaveformUpdate),
+            this.props.playback.clockInfo.liveData.onUpdate(this.onTimeUpdate),
+        ];
+    }
+
+    // Telement: the playback outlives this view while another view of its message shows it too
+    public componentWillUnmount(): void {
+        for (const stop of this.stopListening) stop();
     }
 
     private toHeights(waveform: number[]): number[] {

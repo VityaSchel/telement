@@ -75,6 +75,15 @@ describe("SeekBar", () => {
             });
         });
 
+        it("stops following the time once it goes, while another view of the playback still shows it", () => {
+            renderResult.unmount();
+            vi.mocked(window.requestAnimationFrame).mockClear();
+
+            act(() => playback.liveData.update([playback.timeSeconds, playback.durationSeconds]));
+
+            expect(window.requestAnimationFrame).not.toHaveBeenCalled();
+        });
+
         describe("and seeking position with the slider", () => {
             beforeEach(() => {
                 const rangeInput = renderResult.container.querySelector("[type='range']");

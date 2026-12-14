@@ -6,10 +6,10 @@
  */
 
 import EventEmitter from "node:events";
-import { SimpleObservable } from "matrix-widget-api";
 import { vi, type Mock } from "vitest";
 
 import { type Playback, PlaybackState } from "../Playback";
+import { Observable } from "../Observable";
 
 /**
  * A mocked playback implementation for testing purposes.
@@ -18,8 +18,8 @@ import { type Playback, PlaybackState } from "../Playback";
 export class MockedPlayback extends EventEmitter {
     public sizeBytes = 8000;
     public rate = 1;
-    private waveformObservable = new SimpleObservable<number[]>();
-    public liveData = new SimpleObservable<number[]>();
+    private waveformObservable = new Observable<number[]>();
+    public liveData = new Observable<number[]>();
 
     public constructor(
         public currentState: PlaybackState,
@@ -49,7 +49,7 @@ export class MockedPlayback extends EventEmitter {
         return [];
     }
 
-    public get waveformData(): SimpleObservable<number[]> {
+    public get waveformData(): Observable<number[]> {
         return this.waveformObservable;
     }
 

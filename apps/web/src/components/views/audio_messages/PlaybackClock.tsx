@@ -31,6 +31,8 @@ interface IState {
  * A clock for a playback of a recording.
  */
 export default class PlaybackClock extends React.PureComponent<IProps, IState> {
+    private stopTimeUpdates?: () => void;
+
     public constructor(props: IProps) {
         super(props);
 
@@ -53,11 +55,12 @@ export default class PlaybackClock extends React.PureComponent<IProps, IState> {
 
     public componentDidMount(): void {
         this.props.playback.on(UPDATE_EVENT, this.onPlaybackUpdate);
-        this.props.playback.clockInfo.liveData.onUpdate(this.onTimeUpdate);
+        this.stopTimeUpdates = this.props.playback.clockInfo.liveData.onUpdate(this.onTimeUpdate);
     }
 
     public componentWillUnmount(): void {
         this.props.playback.off(UPDATE_EVENT, this.onPlaybackUpdate);
+        this.stopTimeUpdates?.();
     }
 
     private onPlaybackUpdate = (ev: PlaybackState): void => {

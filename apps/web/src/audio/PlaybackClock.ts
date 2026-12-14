@@ -6,10 +6,10 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import { SimpleObservable } from "matrix-widget-api";
 import { type MatrixEvent } from "matrix-js-sdk/src/matrix";
 
 import { type IDestroyable } from "../utils/IDestroyable";
+import { Observable } from "./Observable";
 
 /**
  * Tracks the position in an audio clip for the interface.
@@ -23,7 +23,7 @@ import { type IDestroyable } from "../utils/IDestroyable";
 export class PlaybackClock implements IDestroyable {
     private media?: Pick<HTMLMediaElement, "currentTime">;
     private lastCheck = 0;
-    private observable = new SimpleObservable<number[]>();
+    private observable = new Observable<number[]>();
     private timerId?: number;
     private clipDuration = 0;
     private placeholderDuration = 0;
@@ -41,7 +41,7 @@ export class PlaybackClock implements IDestroyable {
         return this.media?.currentTime || 0;
     }
 
-    public get liveData(): SimpleObservable<number[]> {
+    public get liveData(): Observable<number[]> {
         return this.observable;
     }
 

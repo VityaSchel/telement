@@ -8,8 +8,8 @@ Please see LICENSE files in the repository root for full details.
 
 import EventEmitter from "node:events";
 import { vi } from "vitest";
-import { SimpleObservable } from "matrix-widget-api";
 
+import { Observable } from "../../audio/Observable";
 import { type Playback, PlaybackState } from "../../audio/Playback";
 import { type PlaybackClock } from "../../audio/PlaybackClock";
 import { UPDATE_EVENT } from "../../stores/AsyncStore";
@@ -22,7 +22,7 @@ export const createTestPlayback = (overrides: Partial<Playback> = {}): Playback 
         thumbnailWaveform: [1, 2, 3],
         sizeBytes: 23,
         waveform: [4, 5, 6],
-        waveformData: new SimpleObservable<number[]>(),
+        waveformData: new Observable<number[]>(),
         destroy: vi.fn(),
         play: vi.fn(),
         prepare: vi.fn(),
@@ -54,7 +54,7 @@ export const createTestPlayback = (overrides: Partial<Playback> = {}): Playback 
         eventNames: eventEmitter.eventNames.bind(eventEmitter) as Playback["eventNames"],
         prependListener: eventEmitter.prependListener.bind(eventEmitter) as Playback["prependListener"],
         prependOnceListener: eventEmitter.prependOnceListener.bind(eventEmitter) as Playback["prependOnceListener"],
-        liveData: new SimpleObservable<number[]>(),
+        liveData: new Observable<number[]>(),
         durationSeconds: 31415,
         timeSeconds: 3141,
         ...overrides,
@@ -65,7 +65,7 @@ export const createTestPlaybackClock = (): PlaybackClock => {
     return {
         durationSeconds: 31,
         timeSeconds: 41,
-        liveData: new SimpleObservable<number[]>(),
+        liveData: new Observable<number[]>(),
         populatePlaceholdersFrom: vi.fn(),
         follow: vi.fn(),
         flagStart: vi.fn(),

@@ -8,7 +8,6 @@ Please see LICENSE files in the repository root for full details.
 
 // oxlint-disable-next-line no-restricted-imports
 import EventEmitter from "events";
-import { SimpleObservable } from "matrix-widget-api";
 import { logger } from "matrix-js-sdk/src/logger";
 import { clamp } from "@element-hq/web-shared-components";
 
@@ -16,6 +15,7 @@ import { UPDATE_EVENT } from "../stores/AsyncStore";
 import { arrayFastResample } from "../utils/arrays";
 import { type IDestroyable } from "../utils/IDestroyable";
 import { PlaybackClock } from "./PlaybackClock";
+import { Observable } from "./Observable";
 import { createAudioContext, decodeOgg } from "./compat";
 import { DEFAULT_WAVEFORM, PLAYBACK_WAVEFORM_SAMPLES } from "./consts";
 import { PlaybackEncoder } from "../PlaybackEncoder";
@@ -32,7 +32,7 @@ const THUMBNAIL_WAVEFORM_SAMPLES = 100; // arbitrary: [30,120]
 
 export interface PlaybackInterface {
     readonly currentState: PlaybackState;
-    readonly liveData: SimpleObservable<number[]>;
+    readonly liveData: Observable<number[]>;
     readonly timeSeconds: number;
     readonly durationSeconds: number;
     skipTo(timeSeconds: number): Promise<void>;
@@ -48,7 +48,7 @@ export class Playback extends EventEmitter implements IDestroyable, PlaybackInte
     private state = PlaybackState.Decoding;
     private element?: HTMLAudioElement;
     private resampledWaveform: number[];
-    private waveformObservable = new SimpleObservable<number[]>();
+    private waveformObservable = new Observable<number[]>();
     private readonly clock: PlaybackClock;
     private readonly fileSize: number;
     private speed = 1;
@@ -101,7 +101,7 @@ export class Playback extends EventEmitter implements IDestroyable, PlaybackInte
         return this.resampledWaveform;
     }
 
-    public get waveformData(): SimpleObservable<number[]> {
+    public get waveformData(): Observable<number[]> {
         return this.waveformObservable;
     }
 
@@ -109,7 +109,7 @@ export class Playback extends EventEmitter implements IDestroyable, PlaybackInte
         return this.clock;
     }
 
-    public get liveData(): SimpleObservable<number[]> {
+    public get liveData(): Observable<number[]> {
         return this.clock.liveData;
     }
 

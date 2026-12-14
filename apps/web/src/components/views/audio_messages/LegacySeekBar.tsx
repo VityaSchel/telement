@@ -52,6 +52,8 @@ export default class LegacySeekBar extends React.PureComponent<IProps, IState> {
         disabled: false,
     };
 
+    private stopTimeUpdates?: () => void;
+
     public constructor(props: IProps) {
         super(props);
 
@@ -61,9 +63,15 @@ export default class LegacySeekBar extends React.PureComponent<IProps, IState> {
     }
 
     public componentDidMount(): void {
-        // We don't need to de-register: the class handles this for us internally
-        this.props.playback.liveData.onUpdate(() => this.animationFrameFn.mark());
+        this.stopTimeUpdates = this.props.playback.liveData.onUpdate(this.onTimeUpdate);
     }
+
+    // Telement: the playback outlives this view while another view of its message shows it too
+    public componentWillUnmount(): void {
+        this.stopTimeUpdates?.();
+    }
+
+    private onTimeUpdate = (): void => this.animationFrameFn.mark();
 
     private doUpdate(): void {
         this.setState({
