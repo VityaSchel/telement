@@ -107,7 +107,9 @@ pub struct Session<A: TelegramApi + 'static, E: Events + 'static> {
     task: Option<JoinHandle<()>>,
     previews: Rc<RefCell<Previews>>,
     preview_task: Option<JoinHandle<()>>,
+    /// The files the command and the previews are writing, kept apart so that `cancel` deletes only the command's.
     partial: Rc<RefCell<HashSet<PathBuf>>>,
+    preview_partial: Rc<RefCell<HashSet<PathBuf>>>,
 }
 
 impl<A: TelegramApi + 'static, E: Events + 'static> Session<A, E> {
@@ -121,6 +123,7 @@ impl<A: TelegramApi + 'static, E: Events + 'static> Session<A, E> {
             previews: Rc::default(),
             preview_task: None,
             partial: Rc::default(),
+            preview_partial: Rc::default(),
         }
     }
 
@@ -143,9 +146,7 @@ impl<A: TelegramApi + 'static, E: Events + 'static> Session<A, E> {
         if let Some(task) = self.task.take() {
             task.abort();
         }
-        for path in self.partial.borrow_mut().drain() {
-            let _ = std::fs::remove_file(path);
-        }
+        remove_partial(&self.partial);
     }
 
     pub async fn handle(&mut self, command: Command) {
@@ -167,6 +168,7 @@ impl<A: TelegramApi + 'static, E: Events + 'static> Session<A, E> {
         if let Some(task) = self.preview_task.take() {
             task.abort();
         }
+        remove_partial(&self.preview_partial);
         if self.state.borrow().signed_in {
             let _ = tokio::time::timeout(LOG_OUT_TIMEOUT, self.api.log_out()).await;
             self.state.borrow_mut().signed_in = false;
@@ -206,7 +208,7 @@ impl<A: TelegramApi + 'static, E: Events + 'static> Session<A, E> {
         let api = Rc::clone(&self.api);
         let events = Rc::clone(&self.events);
         let state = Rc::clone(&self.state);
-        let partial = Rc::clone(&self.partial);
+        let partial = Rc::clone(&self.preview_partial);
         let previews = Rc::clone(&self.previews);
         let dir = self.dir.clone();
         self.preview_task = Some(tokio::task::spawn_local(async move {
@@ -434,9 +436,11 @@ impl<A: TelegramApi, E: Events> Run<'_, A, E> {
     /// the whole download; any other failure is the file's.
     async fn download_one(&self, document: Document, source: Source, tally: &Tally) -> Result<(), ApiError> {
         let path = self.dir.join(format!("{}.{}", document.id, extension(&document.mimetype)));
+        // How far the file got, so that a retry, which writes from the start again, doesn't count its bytes twice
         let counted = Cell::new(0u64);
         let progress = |written: u64| {
-            let grown = written.saturating_sub(counted.replace(written));
+            let grown = written.saturating_sub(counted.get());
+            counted.set(counted.get().max(written));
             tally.bytes.set(tally.bytes.get() + grown);
             if tally.bytes.get() - tally.told.get() >= PROGRESS_STEP_BYTES {
                 self.tell(tally);
@@ -519,6 +523,12 @@ impl<A: TelegramApi, E: Events> Run<'_, A, E> {
                 Err(error)
             }
         }
+    }
+}
+
+fn remove_partial(partial: &RefCell<HashSet<PathBuf>>) {
+    for path in partial.borrow_mut().drain() {
+        let _ = std::fs::remove_file(path);
     }
 }
 
@@ -628,6 +638,8 @@ mod tests {
         stall: Option<i64>,
         /// Documents whose first download Telegram answers with a flood wait of no seconds.
         flood_once: RefCell<HashSet<i64>>,
+        /// Documents whose first download Telegram cuts off after one chunk with a flood wait of no seconds.
+        flood_mid_file: RefCell<HashSet<i64>>,
         /// Previews that fail to download.
         fail_previews: bool,
         fail_favorites: bool,
@@ -735,8 +747,12 @@ mod tests {
             } else if document.mimetype == "video/webm" && size >= 4 {
                 data[..4].copy_from_slice(&[0x1a, 0x45, 0xdf, 0xa3]);
             }
+            let flood_mid_file = self.flood_mid_file.borrow_mut().remove(&document.id);
             for chunk in data.chunks(100_000) {
                 write(chunk).unwrap();
+                if flood_mid_file {
+                    return Err(ApiError::FloodWait(0));
+                }
             }
             Ok(())
         }
@@ -979,6 +995,26 @@ mod tests {
     }
 
     #[test]
+    fn counts_a_file_retried_after_a_flood_wait_once() {
+        local(async {
+            let mut h = harness(Fake::default());
+            h.sign_in().await;
+            h.run(Command::Library).await;
+            h.session.api.flood_mid_file.borrow_mut().insert(1);
+            let events = h.run(Command::Download { ids: vec!["1".into()] }).await;
+            assert!(events.contains(&Event::Waiting { seconds: 0 }));
+            let overshot = events
+                .iter()
+                .any(|event| matches!(event, Event::Progress { bytes, total_bytes, .. } if bytes > total_bytes));
+            assert!(!overshot, "{events:?}");
+            assert_eq!(
+                events[events.len() - 2],
+                Event::Progress { done: 1, total: 1, bytes: 300_000, total_bytes: 300_000 }
+            );
+        });
+    }
+
+    #[test]
     fn downloads_several_files_at_once() {
         local(async {
             let latency = Duration::from_millis(20);
@@ -1013,6 +1049,32 @@ mod tests {
             assert!(events.iter().any(|event| matches!(event, Event::Thumb { id, .. } if id == "101")));
             h.session.handle(Command::Cancel).await;
             assert_eq!(h.events.take().last(), Some(&Event::Cancelled));
+        });
+    }
+
+    #[test]
+    fn keeps_the_previews_files_when_the_command_is_cancelled() {
+        local(async {
+            let bare = Document { preview: None, ..document(4, "video/mp4", 5_000) };
+            let latency = Duration::from_millis(20);
+            let mut h = harness(Fake { extra_gifs: vec![bare], stall: Some(1), latency, ..Fake::default() });
+            h.sign_in().await;
+            h.run(Command::Library).await;
+            h.session.handle(Command::Download { ids: vec!["1".into()] }).await;
+            h.session.handle(Command::Thumbs { ids: vec!["4".into()] }).await;
+            tokio::task::yield_now().await;
+            h.session.handle(Command::Cancel).await;
+            if let Some(task) = h.session.preview_task.take() {
+                let _ = task.await;
+            }
+            let events = h.events.take();
+            let thumb = events.iter().find_map(|event| match event {
+                Event::Thumb { id, path, mimetype } if id == "4" => Some((path.clone(), *mimetype)),
+                _ => None,
+            });
+            let (path, mimetype) = thumb.expect("the preview was told");
+            assert!(Path::new(&path).exists(), "{events:?}");
+            assert_eq!(mimetype, "video/mp4");
         });
     }
 

@@ -102,7 +102,7 @@ mod tests {
         let (frames, last) = read_frames(Cursor::new(frames_file(6, 6, &[0.05, 0.3]))).unwrap();
         let mut output = Vec::new();
         let result = encode_gif(frames, last, gifski::Repeat::Infinite, &mut output, GifOptions::default()).unwrap();
-        assert_eq!((result.width, result.height, result.frames), (6, 6, Some(2)));
+        assert_eq!((result.width, result.height), (6, 6));
         let mut decoder = gif::DecodeOptions::new().read_info(Cursor::new(output)).unwrap();
         let mut delays = Vec::new();
         while let Some(frame) = decoder.read_next_frame().unwrap() {

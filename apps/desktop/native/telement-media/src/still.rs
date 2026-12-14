@@ -72,7 +72,7 @@ pub fn compress_still<R: BufRead + Seek, W: Write>(
     };
     output.write_all(&encoded)?;
     output.flush()?;
-    Ok(Output { width, height, size: encoded.len() as u64, mimetype, frames: None })
+    Ok(Output { width, height, size: encoded.len() as u64, mimetype })
 }
 
 fn is_animated<R: BufRead + Seek>(format: ImageFormat, input: &mut R) -> Result<bool, MediaError> {

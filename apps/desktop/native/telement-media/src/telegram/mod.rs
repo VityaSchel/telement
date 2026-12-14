@@ -56,10 +56,13 @@ pub fn run() -> std::process::ExitCode {
 async fn serve(mut commands: mpsc::UnboundedReceiver<Result<Command, ()>>) {
     let events = Rc::new(Stdout);
     let mut session = None;
+    // Listened for once, so that a signal that comes while a command is handled is still seen
+    let stop = stop_signal();
+    tokio::pin!(stop);
     loop {
         let next = tokio::select! {
             next = commands.recv() => next,
-            () = stop_signal() => None,
+            () = &mut stop => None,
         };
         let Some(command) = next else { break };
         let Ok(command) = command else {

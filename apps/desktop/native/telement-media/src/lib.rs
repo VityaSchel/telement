@@ -27,6 +27,4 @@ pub struct Output {
     pub height: u32,
     pub size: u64,
     pub mimetype: &'static str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub frames: Option<usize>,
 }

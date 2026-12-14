@@ -95,7 +95,7 @@ where
     }
 
     let mut counter = CountingWriter { inner: output, written: 0 };
-    let (frames, width, height) = thread::scope(|scope| {
+    let (width, height) = thread::scope(|scope| {
         let writing = scope.spawn(|| writer.write(&mut counter, &mut NoProgress {}));
         let collected = collect_frames(frames, last_duration, &collector);
         // The writer finishes once the collector is gone
@@ -106,25 +106,23 @@ where
         Ok::<_, MediaError>(collected)
     })?;
     counter.flush()?;
-    Ok(Output { width, height, size: counter.written, mimetype: "image/gif", frames: Some(frames) })
+    Ok(Output { width, height, size: counter.written, mimetype: "image/gif" })
 }
 
 fn collect_frames(
     frames: impl Iterator<Item = Result<TimedFrame, MediaError>>,
     last_duration: f64,
     collector: &gifski::Collector,
-) -> Result<(usize, u32, u32), MediaError> {
+) -> Result<(u32, u32), MediaError> {
     let mut pts = last_duration.max(0.02);
     let mut size = (0, 0);
-    let mut count = 0;
     for (index, frame) in frames.enumerate() {
         let (image, duration) = frame?;
         size = (image.width() as u32, image.height() as u32);
         collector.add_frame_rgba(index, image, pts)?;
         pts += duration.max(0.02);
-        count += 1;
     }
-    Ok((count, size.0, size.1))
+    Ok(size)
 }
 
 struct CountingWriter<W> {
@@ -179,7 +177,7 @@ mod tests {
         let input = write_gif(&[(0, 5), (1, 20), (2, 150)], gif::Repeat::Infinite);
         let mut output = Vec::new();
         let result = reencode_gif(Cursor::new(input), &mut output, GifOptions::default()).unwrap();
-        assert_eq!((result.width, result.height, result.frames), (8, 8, Some(3)));
+        assert_eq!((result.width, result.height), (8, 8));
         assert_eq!(result.size, output.len() as u64);
         let (delays, repeat) = decoded_delays(&output);
         assert_eq!(delays, vec![5, 20, 150]);
