@@ -142,6 +142,19 @@ describe("ReactionsRowButtonViewModel", () => {
             ]);
         });
 
+        it("are shown without avatar images in low bandwidth mode", () => {
+            const getValue = vi.spyOn(SettingsStore, "getValue").mockImplementation((name) => name === "lowBandwidth");
+            onTestFinished(() => getValue.mockRestore());
+
+            const vm = new ReactionsRowButtonViewModel(createProps());
+            tearDownAfterTest(vm);
+
+            expect(vm.getSnapshot().reactors).toEqual([
+                { id: "@alice:example.org", name: "Alice", avatarUrl: undefined },
+                { id: "@bob:example.org", name: "Bob", avatarUrl: undefined },
+            ]);
+        });
+
         it("are counted once each", () => {
             const vm = new ReactionsRowButtonViewModel(
                 createProps({

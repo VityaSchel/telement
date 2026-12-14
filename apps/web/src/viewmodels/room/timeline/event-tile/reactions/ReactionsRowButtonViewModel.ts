@@ -143,7 +143,14 @@ export class ReactionsRowButtonViewModel
             imageSrc,
             imageAlt,
             tooltipVm,
-            reactors: room ? ReactionsRowButtonViewModel.computeReactors(client, room, reactionEvents) : undefined,
+            reactors: room
+                ? ReactionsRowButtonViewModel.computeReactors(
+                      client,
+                      room,
+                      reactionEvents,
+                      SettingsStore.getValue("lowBandwidth"),
+                  )
+                : undefined,
         };
 
         return snapshot;
@@ -151,12 +158,13 @@ export class ReactionsRowButtonViewModel
 
     /**
      * Telement: the people who reacted, while there are few enough for their avatars to stand in for the count, as in
-     * Telegram.
+     * Telegram. In low bandwidth mode they show initials only, as other avatars do.
      */
     private static computeReactors(
         client: MatrixClient,
         room: Room,
         reactionEvents: MatrixEvent[],
+        lowBandwidth: boolean,
     ): ReactionsRowButtonReactor[] | undefined {
         const senders = [
             ...new Set(reactionEvents.map((event) => event.getSender()).filter((sender): sender is string => !!sender)),
@@ -166,7 +174,7 @@ export class ReactionsRowButtonViewModel
         const thumbnailSize = Math.round(REACTOR_AVATAR_SIZE_PX * window.devicePixelRatio);
         return senders.map((userId) => {
             const member = room.getMember(userId);
-            const mxcAvatarUrl = member?.getMxcAvatarUrl();
+            const mxcAvatarUrl = lowBandwidth ? undefined : member?.getMxcAvatarUrl();
             return {
                 id: userId,
                 name: member?.name || userId,
