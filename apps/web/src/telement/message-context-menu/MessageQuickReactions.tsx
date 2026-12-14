@@ -5,8 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX, type KeyboardEvent, type Ref, useMemo } from "react";
-import { EventType, type MatrixEvent, RelationType, type Relations } from "matrix-js-sdk/src/matrix";
+import React, { type JSX, type KeyboardEvent, type Ref, useMemo, useReducer } from "react";
+import { EventType, type MatrixEvent, RelationType, type Relations, RelationsEvent } from "matrix-js-sdk/src/matrix";
 import { ChevronDownIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import { MatrixClientPeg } from "../../MatrixClientPeg";
@@ -18,6 +18,7 @@ import { _t } from "../../languageHandler";
 import { getKeyBindingsManager } from "../../KeyBindingsManager";
 import { KeyBindingAction } from "../../accessibility/KeyboardShortcuts";
 import { MenuItem, MenuItemCheckbox } from "../../components/structures/ContextMenu";
+import { useTypedEventEmitter } from "../../hooks/useEventEmitter";
 import * as recent from "../../emojipicker/recent";
 import { getQuickReactions } from "./getQuickReactions";
 
@@ -65,6 +66,11 @@ export function MessageQuickReactions({
 }: Props): JSX.Element {
     const keys = useMemo(() => getQuickReactions(), []);
     const client = MatrixClientPeg.safeGet();
+    // The user may react from another session while the menu is open
+    const [, forceUpdate] = useReducer((count: number) => count + 1, 0);
+    useTypedEventEmitter(reactions ?? undefined, RelationsEvent.Add, forceUpdate);
+    useTypedEventEmitter(reactions ?? undefined, RelationsEvent.Remove, forceUpdate);
+    useTypedEventEmitter(reactions ?? undefined, RelationsEvent.Redaction, forceUpdate);
     const ownReactions = getOwnReactions(reactions, client.getSafeUserId());
 
     const onReact = (key: string): void => {
