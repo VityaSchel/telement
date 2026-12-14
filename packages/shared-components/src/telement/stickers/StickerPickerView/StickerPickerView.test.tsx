@@ -145,11 +145,13 @@ describe("StickerPickerView", () => {
 
         await userEvent.keyboard("c");
 
-        expect(screen.getByRole("textbox", { name: "Search" })).toHaveFocus();
+        const search = screen.getByRole("textbox", { name: "Search" });
+        expect(search).toHaveFocus();
         expect(vm.search).toHaveBeenLastCalledWith("c");
         vm.update({ sections: [{ id: "results", kind: "results", stickers: pickerStickers(["😺"]) }] });
         await screen.findByRole("button", { name: "😺" });
         expect(screen.queryByRole("heading")).toBeNull();
+        await waitFor(() => expect(search).toHaveAttribute("aria-activedescendant", sticker("😺").id));
         await userEvent.keyboard("[Enter]");
         expect(vm.send).toHaveBeenCalledWith("results", "0-😺");
     });
@@ -166,6 +168,21 @@ describe("StickerPickerView", () => {
         await userEvent.keyboard("[Enter]");
 
         expect(vm.send).toHaveBeenCalledWith("recent", "1-👍");
+    });
+
+    it("names the sticker the arrows mark from the search field to screen readers, and none before", async () => {
+        renderPicker();
+        await screen.findByRole("button", { name: "🥶" });
+        const search = screen.getByRole("textbox", { name: "Search" });
+
+        await userEvent.click(search);
+        expect(search).not.toHaveAttribute("aria-activedescendant");
+
+        await userEvent.keyboard("[ArrowDown]");
+        expect(search).toHaveFocus();
+        expect(search).toHaveAttribute("aria-activedescendant", sticker("😍").id);
+        await userEvent.keyboard("[ArrowRight]");
+        expect(search).toHaveAttribute("aria-activedescendant", sticker("👍").id);
     });
 
     it("moves between the strip's tabs with the arrow keys, Home and End", async () => {

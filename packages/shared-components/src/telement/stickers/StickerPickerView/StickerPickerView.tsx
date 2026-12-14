@@ -24,7 +24,7 @@ import { _t } from "../../../core/i18n/i18n";
 import { AutoHideScrollbar } from "../../../core/utils/Scrollbar";
 import { RovingGridIndexProvider } from "../../../core/roving";
 import { RovingButton } from "../../../core/EmojiPicker/RovingButton";
-import { SearchFieldView } from "../../core/SearchFieldView";
+import { PickerSearchField } from "../../core/PickerSearchField";
 import { EmptyStateView } from "../../core/EmptyStateView";
 import { useReleaseSearchFocus } from "../../core/pickerSearch";
 import { usePickerGrid } from "../../core/usePickerGrid";
@@ -431,9 +431,10 @@ export function StickerPickerView({ vm }: Readonly<StickerPickerViewProps>): JSX
                                 onDismiss={vm.dismissEncryptionNotice}
                             />
                         )}
-                        <SearchFieldView
+                        <PickerSearchField
                             className={styles.search}
                             value={query}
+                            showHighlight={showHighlight}
                             onChange={onSearch}
                             releaseFocus={releaseSearchFocus}
                             onKeyDown={(event) => onSearchKeyDown(event, onKeyDownHandler)}

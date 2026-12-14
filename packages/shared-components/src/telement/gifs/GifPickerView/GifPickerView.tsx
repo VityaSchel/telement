@@ -36,7 +36,7 @@ import { _t } from "../../../core/i18n/i18n";
 import { AutoHideScrollbar } from "../../../core/utils/Scrollbar";
 import { RovingGridIndexProvider } from "../../../core/roving";
 import { RovingButton } from "../../../core/EmojiPicker/RovingButton";
-import { SearchFieldView } from "../../core/SearchFieldView";
+import { PickerSearchField } from "../../core/PickerSearchField";
 import { EmptyStateView } from "../../core/EmptyStateView";
 import type { MediaAnimation } from "../../core/MediaAnimation";
 import { usePickerGrid } from "../../core/usePickerGrid";
@@ -431,9 +431,10 @@ export function GifPickerView({ vm }: Readonly<GifPickerViewProps>): JSX.Element
                                 onDismiss={vm.dismissPrivacyNotice}
                             />
                         )}
-                        <SearchFieldView
+                        <PickerSearchField
                             className={styles.search}
                             value={query}
+                            showHighlight={showHighlight}
                             placeholder={_t("telement|gifs|search_placeholder")}
                             maxLength={MAX_QUERY_LENGTH}
                             onChange={onSearch}
