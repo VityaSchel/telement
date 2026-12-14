@@ -366,6 +366,27 @@ describe("Dialogs", () => {
             expect([title.height, getComputedStyle(get(".mx_Dialog_title")).fontSize]).toEqual([28, "20px"]);
             expect(middle(title)).toBe(middle(box(".mx_Dialog_cancelButton")));
         });
+
+        it("keeps the body's corners and the title's line outside Modal, as E2eSetup renders it on the auth page", () => {
+            // E2eSetup puts the body straight into a Glass, without Modal's wrapper and frame
+            render(`
+                <div class="mx_AuthPage_modalContent">
+                    <div>
+                        <div class="mx_Dialog" data-testid="body">
+                            <div class="mx_InitialCryptoSetupDialog mx_Dialog_fixedWidth" role="dialog">
+                                <div class="mx_Dialog_header">
+                                    <h1 class="mx_Heading_h3 mx_Dialog_title" id="mx_BaseDialog_title">Setting up keys</h1>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `);
+
+            expect(getComputedStyle(get("[data-testid=body]")).borderTopLeftRadius).toBe("30px");
+            expect(box(".mx_Dialog_title").height).toBe(28);
+            expect(getComputedStyle(get(".mx_Dialog_header")).paddingInlineEnd).toBe("28px");
+        });
     });
 
     describe("alerts", () => {

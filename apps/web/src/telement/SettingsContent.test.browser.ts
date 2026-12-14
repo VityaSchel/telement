@@ -777,16 +777,22 @@ describe.each(THEMES.map(([theme]) => theme))("Settings content in %s", (theme) 
 
     // Light themes' fixed gray already is their separator; dark themes' raised dialogs move separators a step further
     it.runIf(theme === "cpd-theme-dark")(
-        "outlines the session card and the image size drawings with the dialog's separator",
+        "outlines the session cards, their details' dividers and the image size drawings with the dialog's separator",
         () => {
             const container = render(
                 theme,
                 `<div class="mx_DeviceSecurityCard" id="card"><div class="mx_DeviceSecurityCard_content">Unverified</div></div>
+            <div class="mx_DeviceDetails" id="details">
+                <section class="mx_DeviceDetails_section" id="section">Session</section>
+                <section class="mx_DeviceDetails_section">Push notifications</section>
+            </div>
             <label class="mx_ImageSizePanel_choice"><svg class="mx_ImageSizePanel_size" id="size"></svg></label>`,
             );
             const separator = tokenColor("--cpd-color-separator-primary", container);
 
             expect(getComputedStyle(document.querySelector("#card")!).borderTopColor).toBe(separator);
+            expect(getComputedStyle(document.querySelector("#details")!).borderTopColor).toBe(separator);
+            expect(getComputedStyle(document.querySelector("#section")!).borderBottomColor).toBe(separator);
             expect(getComputedStyle(document.querySelector("#size")!).color).toBe(separator);
         },
     );

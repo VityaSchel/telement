@@ -718,8 +718,10 @@ summary {
     }
 }
 
-/* Also the space creation menu's, which is laid out as a dialog is (_SpaceCreateMenu.pcss) */
+/* Modal's frame, the dialog's body, which E2eSetup also puts in a Glass without Modal, and the space creation menu,
+   which is laid out as a dialog is (_SpaceCreateMenu.pcss) */
 .mx_Dialog_wrapper > .mx_Dialog_border,
+.mx_Dialog,
 .mx_SpaceCreateMenu_wrapper .mx_ContextualMenu {
     /* .mx_Dialog_cancelButton, from customisedCancelButton's width and padding */
     --dialog-close-button-size: calc(20px + 2 * var(--cpd-space-1x));
