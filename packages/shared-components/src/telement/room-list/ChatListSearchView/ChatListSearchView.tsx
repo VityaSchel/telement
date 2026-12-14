@@ -74,7 +74,43 @@ export interface ChatListSearchViewProps {
 /** Keeps the focus in the search field, so that typing goes on. */
 const keepFieldFocus = (event: React.MouseEvent): void => event.preventDefault();
 
-/** A result's row, which the arrow keys can reach. */
+/** A result the arrow keys can reach, which scrolls into view once they do. */
+function Option({
+    item,
+    active,
+    vm,
+    className,
+    children,
+}: Readonly<{
+    item: ChatListSearchItem;
+    active: boolean;
+    vm: ChatListSearchViewModel;
+    className: string;
+    children: ReactNode;
+}>): JSX.Element {
+    const ref = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (active) ref.current?.scrollIntoView({ block: "nearest" });
+    }, [active]);
+    return (
+        // Keys reach the options through the field (aria-activedescendant), as in a combobox
+        // oxlint-disable-next-line jsx-a11y/click-events-have-key-events
+        <div
+            ref={ref}
+            id={item.id}
+            role="option"
+            tabIndex={-1}
+            aria-selected={active}
+            className={classNames(className, { [styles.active]: active })}
+            onClick={() => vm.select(item.id)}
+            onMouseDown={keepFieldFocus}
+        >
+            {children}
+        </div>
+    );
+}
+
+/** A result's row: its avatar, then its name with its date, and the line under it. */
 function Row({
     item,
     active,
@@ -86,23 +122,8 @@ function Row({
     vm: ChatListSearchViewModel;
     renderAvatar: ChatListSearchViewProps["renderAvatar"];
 }>): JSX.Element {
-    const ref = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-        if (active) ref.current?.scrollIntoView({ block: "nearest" });
-    }, [active]);
     return (
-        // Keys reach the rows through the field (aria-activedescendant), as in a combobox
-        // oxlint-disable-next-line jsx-a11y/click-events-have-key-events
-        <div
-            ref={ref}
-            id={item.id}
-            role="option"
-            tabIndex={-1}
-            aria-selected={active}
-            className={classNames(styles.row, { [styles.active]: active })}
-            onClick={() => vm.select(item.id)}
-            onMouseDown={keepFieldFocus}
-        >
+        <Option className={styles.row} item={item} active={active} vm={vm}>
             <span className={styles.avatar}>{renderAvatar(item, "42px")}</span>
             <span className={styles.text}>
                 <span className={styles.titleLine}>
@@ -111,7 +132,7 @@ function Row({
                 </span>
                 {item.subtitle && <span className={styles.subtitle}>{item.subtitle}</span>}
             </span>
-        </div>
+        </Option>
     );
 }
 
@@ -183,21 +204,16 @@ export function ChatListSearchView({ vm, renderAvatar, id }: Readonly<ChatListSe
                         aria-label={_t("telement|chat_search|recent_chats")}
                     >
                         {recentChats.map((item) => (
-                            // Reached from the field, as the rows are
-                            // oxlint-disable-next-line jsx-a11y/click-events-have-key-events
-                            <div
+                            <Option
                                 key={item.id}
-                                id={item.id}
-                                role="option"
-                                tabIndex={-1}
-                                aria-selected={item.id === activeId}
-                                className={classNames(styles.peer, { [styles.active]: item.id === activeId })}
-                                onClick={() => vm.select(item.id)}
-                                onMouseDown={keepFieldFocus}
+                                className={styles.peer}
+                                item={item}
+                                active={item.id === activeId}
+                                vm={vm}
                             >
                                 {renderAvatar(item, "52px")}
                                 <span className={styles.peerName}>{item.title}</span>
-                            </div>
+                            </Option>
                         ))}
                     </div>
                 )}

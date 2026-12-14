@@ -7,6 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
 import "@vector-im/compound-web/dist/style.css";
+import "../../tokens.css";
 import { render, screen } from "@test-utils";
 import { composeStories } from "@storybook/react-vite";
 import React from "react";
@@ -53,6 +54,13 @@ describe("ChatListSearchView", () => {
         expect(screen.getAllByRole("option").map((option) => option.id)).toEqual(["r1", "r2", "r3", "r4", "s1", "s2"]);
     });
 
+    it("rounds the recent chats and the results as rows, not as pills", () => {
+        render(<Recent />);
+        for (const id of ["r1", "s1"]) {
+            expect(getComputedStyle(document.getElementById(id)!).borderRadius).toBe("8px");
+        }
+    });
+
     it("lists the user's chats, then the server's people and rooms, then messages, the active one selected", () => {
         render(<Results />);
         expect(screen.getAllByRole("listbox").map((listbox) => listbox.getAttribute("aria-labelledby"))).toEqual([
@@ -91,12 +99,32 @@ describe("ChatListSearchView", () => {
         expect(field).toHaveFocus();
     });
 
-    it("clears the recent searches", async () => {
+    it("opens a recent chat and clears the recent searches", async () => {
         const user = userEvent.setup();
-        const vm = new TestViewModel({ ...empty, recentSearches: [{ id: "s1", title: "Anna" }] });
+        const vm = new TestViewModel({
+            ...empty,
+            recentChats: [{ id: "r1", title: "Boris" }],
+            recentSearches: [{ id: "s1", title: "Anna" }],
+        });
         render(<ChatListSearchView vm={vm} renderAvatar={() => null} id="results" />);
+        await user.click(screen.getByRole("option", { name: "Boris" }));
+        expect(vm.select).toHaveBeenCalledWith("r1");
         await user.click(screen.getByRole("button", { name: "Clear" }));
         expect(vm.clearRecentSearches).toHaveBeenCalled();
+    });
+
+    it("scrolls the recent chat the arrow keys reached into view", () => {
+        const recentChats = Array.from({ length: 8 }, (_, index) => ({ id: `r${index}`, title: `Chat ${index}` }));
+        const vm = new TestViewModel({ ...empty, recentChats, activeId: "r7" });
+        render(
+            <div style={{ inlineSize: 200 }}>
+                <ChatListSearchView vm={vm} renderAvatar={() => null} id="results" />
+            </div>,
+        );
+        const strip = screen.getByRole("listbox", { name: "Recent chats" }).getBoundingClientRect();
+        const active = screen.getByRole("option", { selected: true }).getBoundingClientRect();
+        expect(active.left).toBeGreaterThanOrEqual(strip.left);
+        expect(active.right).toBeLessThanOrEqual(strip.right);
     });
 
     it("loads older messages once the end of the list is in view", async () => {
