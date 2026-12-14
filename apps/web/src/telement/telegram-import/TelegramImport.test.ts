@@ -139,6 +139,12 @@ describe("TelegramImport", () => {
         expect(web.state).toEqual({ step: "unsupported", reason: "noHelper" });
     });
 
+    it("shows an error when the session can't start", async () => {
+        vi.mocked(platform.startTelegramImport).mockRejectedValue(new Error("The helper is missing"));
+        await telegram.start();
+        expect(telegram.state).toEqual({ step: "error", error: { code: "unknown" } });
+    });
+
     it("signs in with the phone number, the code and the password, showing each step's errors", async () => {
         const listener = vi.fn();
         telegram.subscribe(listener);
@@ -409,6 +415,59 @@ describe("TelegramImport", () => {
         expect(connection.end).toHaveBeenCalledTimes(1);
         emit({ event: "signedIn" });
         expect(telegram.state).toMatchObject({ step: "choosing" });
+    });
+
+    it("logs out of a session that started after the import ended", async () => {
+        let resolveStart!: (started: TelegramImportConnection) => void;
+        vi.mocked(platform.startTelegramImport).mockImplementationOnce(
+            (onEvent) =>
+                new Promise((resolve) => {
+                    emit = onEvent;
+                    resolveStart = resolve;
+                }),
+        );
+        const started = telegram.start();
+        await telegram.end();
+        expect(connection.end).not.toHaveBeenCalled();
+        resolveStart(connection as unknown as TelegramImportConnection);
+        await started;
+        expect(connection.end).toHaveBeenCalledTimes(1);
+    });
+
+    it("stops before the next set and the favorites once it ends while saving a set", async () => {
+        await signedIn();
+        emit(CATS);
+        emit({ ...CATS, set: { ...(CATS.set as object), id: "200", shortName: "Dogs" } });
+        vi.mocked(saveImportedSet).mockImplementationOnce(async () => {
+            void telegram.end();
+            return { saved: true, stickers: new Map() };
+        });
+
+        const imported = telegram.importChosen({ gifs: false, favorites: true, sets: ["100", "200"] });
+        emit({ event: "downloaded" });
+        await imported;
+
+        expect(telegramStickerSet).toHaveBeenCalledTimes(1);
+        expect(saveImportedSet).toHaveBeenCalledTimes(1);
+        expect(importTelegramFavorites).not.toHaveBeenCalled();
+        expect(telegram.state).toMatchObject({ step: "importing" });
+        expect(connection.end).toHaveBeenCalledTimes(1);
+    });
+
+    it("saves no set that it was reading when it ended", async () => {
+        await signedIn();
+        emit(CATS);
+        vi.mocked(telegramStickerSet).mockImplementationOnce(async (set) => {
+            void telegram.end();
+            return { title: set.title, name: set.shortName, stickers: [], skipped: 0 };
+        });
+
+        const imported = telegram.importChosen({ gifs: false, favorites: true, sets: ["100"] });
+        emit({ event: "downloaded" });
+        await imported;
+
+        expect(saveImportedSet).not.toHaveBeenCalled();
+        expect(importTelegramFavorites).not.toHaveBeenCalled();
     });
 
     it("tells a session that stopped by itself", async () => {

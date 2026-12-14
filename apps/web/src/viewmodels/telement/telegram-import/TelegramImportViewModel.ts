@@ -248,6 +248,8 @@ export class TelegramImportViewModel
     }
 
     public useQr = (): void => {
+        // The code of the sign-in that was cancelled no longer logs in; the helper sends a new one
+        this.qr = undefined;
         this.telegram.useQr();
     };
 

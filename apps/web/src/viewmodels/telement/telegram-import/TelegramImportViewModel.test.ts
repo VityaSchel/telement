@@ -111,6 +111,17 @@ describe("TelegramImportViewModel", () => {
         );
     });
 
+    it("shows no QR code of the cancelled sign-in on going back to the QR code", async () => {
+        telegram.set({ step: "qr", url: "tg://login?token=AAA" });
+        await vi.waitFor(() => expect(screen()).toMatchObject({ signIn: { kind: "qr", qrSrc: expect.any(String) } }));
+        vm.usePhone();
+        telegram.set({ step: "phone", pending: false });
+        vm.useQr();
+        expect(telegram.useQr).toHaveBeenCalled();
+        telegram.set({ step: "qr" });
+        expect(screen()).toMatchObject({ signIn: { kind: "qr", qrSrc: undefined } });
+    });
+
     it("switches to the phone number, starting with the locale's calling code, and sends it whole", () => {
         telegram.set({ step: "qr" });
         vm.usePhone();

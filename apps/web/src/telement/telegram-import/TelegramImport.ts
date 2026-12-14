@@ -142,8 +142,16 @@ export class TelegramImport {
         if (this.current.step !== "idle" || this.ended) return;
         if (!this.platform) return this.set({ step: "unsupported", reason: "noHelper" });
         this.set({ step: "starting" });
-        const started = await this.platform.startTelegramImport(this.onEvent);
+        let started: Awaited<ReturnType<BasePlatform["startTelegramImport"]>>;
+        try {
+            started = await this.platform.startTelegramImport(this.onEvent);
+        } catch (e) {
+            logger.warn("Couldn't start the Telegram import", e);
+            return this.set({ step: "error", error: { code: "unknown" } });
+        }
         if (typeof started === "string") return this.set({ step: "unsupported", reason: started });
+        // Closed while it started, so end() had no session to log out
+        if (this.ended) return this.endSession(started);
         this.connection = started;
     }
 
@@ -185,7 +193,8 @@ export class TelegramImport {
 
     /**
      * Downloads and imports what the user chose: saved GIFs, then each set as new packs without review, then favorite
-     * stickers, which may be of those sets. Skips GIFs and favorites imported before; logs out when done.
+     * stickers, which may be of those sets. Skips GIFs and favorites imported before; logs out when done. Once the
+     * import ends, as when the dialog closes, it stops before the next set or the favorites.
      */
     public async importChosen(choice: TelegramImportChoice): Promise<void> {
         const library = this.library;
@@ -234,9 +243,12 @@ export class TelegramImport {
                 done = gifs.length;
             }
             for (const set of sets) {
+                // Closing the dialog stops the import before it uploads or saves anything more
+                if (this.ended) return;
                 // Where the count stands once the set is done, whichever of its stickers could be read and uploaded
                 const after = done + (set.stickers?.length ?? 0);
                 const parsed = await telegramStickerSet(set, take);
+                if (this.ended) return;
                 const savedSet =
                     parsed &&
                     (await saveImportedSet(this.client, parsed, () =>
@@ -248,6 +260,7 @@ export class TelegramImport {
                 done = after;
                 this.set({ step: "importing", done, total });
             }
+            if (this.ended) return;
             if (favorites) {
                 result.favorites = await importTelegramFavorites(this.client, favorites, saved, take, () =>
                     this.set({ step: "importing", done: ++done, total }),
@@ -268,10 +281,14 @@ export class TelegramImport {
         if (this.ended) return;
         this.ended = true;
         this.download?.reject({ code: CANCELLED });
-        await this.connection?.end().catch((e) => logger.warn("Couldn't end the Telegram session", e));
+        await this.endSession(this.connection);
         for (const url of this.thumbs.values()) URL.revokeObjectURL(url);
         this.thumbs.clear();
         this.emit();
+    }
+
+    private async endSession(connection: TelegramImportConnection | undefined): Promise<void> {
+        await connection?.end().catch((e) => logger.warn("Couldn't end the Telegram session", e));
     }
 
     private set(state: TelegramImportState): void {
