@@ -17,6 +17,16 @@ function getPlayer(page: Page): Locator {
     return page.getByRole("region", { name: "Player" });
 }
 
+/** Plays the message from its tile and waits until the player shows. */
+async function startPlayer(message: Locator): Promise<void> {
+    // A click while the timeline still lays out can miss the button, and once the message plays it reads Pause
+    await expect(async () => {
+        const play = message.getByRole("button", { name: "Play", exact: true });
+        if (await play.isVisible()) await play.click();
+        await expect(getPlayer(message.page())).toBeVisible({ timeout: 1000 });
+    }).toPass();
+}
+
 /** How far the player's message has played, from 0 to 1000. */
 function position(player: Locator): Promise<number> {
     return player
@@ -41,10 +51,7 @@ test.describe("Player", () => {
             const first = page.getByTestId("timeline").locator(`.mx_EventTile[data-event-id="${firstId}"]`);
             const player = getPlayer(page);
             await expect(player).toHaveCount(0);
-            await expect(async () => {
-                await first.getByRole("button", { name: "Play", exact: true }).click();
-                await expect(player).toBeVisible({ timeout: 1000 });
-            }).toPass();
+            await startPlayer(first);
 
             // Under the header, with who sent it and what it is
             await expect(player).toContainText("LeoVoice message");
@@ -91,10 +98,7 @@ test.describe("Player", () => {
         await app.viewRoomById(roomId);
         const first = page.getByTestId("timeline").locator(`.mx_EventTile[data-event-id="${firstId}"]`);
         const player = getPlayer(page);
-        await expect(async () => {
-            await first.getByRole("button", { name: "Play", exact: true }).click();
-            await expect(player).toBeVisible({ timeout: 1000 });
-        }).toPass();
+        await startPlayer(first);
 
         await player.getByRole("button", { name: "Playback speed: 1x" }).click();
         const slider = page.getByRole("dialog", { name: "Playback speed" }).getByRole("slider");

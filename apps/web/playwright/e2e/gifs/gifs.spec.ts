@@ -85,18 +85,24 @@ interface PictureContent {
     [key: string]: unknown;
 }
 
-/** The content of the room's last message. */
-function lastMessageContent(app: ElementAppPage, roomId: string): Promise<PictureContent> {
-    return app.client.evaluate(
-        (client, roomId) =>
-            client
-                .getRoom(roomId)!
-                .getLiveTimeline()
-                .getEvents()
-                .findLast((event) => event.getType() === "m.room.message")!
-                .getContent(),
-        roomId,
-    );
+/**
+ * The content of the room's last message, once the server has it: the timeline shows a message while it is still
+ * being sent, before it joins the room's live timeline.
+ */
+async function lastMessageContent(app: ElementAppPage, roomId: string): Promise<PictureContent> {
+    const read = (): Promise<PictureContent | null> =>
+        app.client.evaluate(
+            (client, roomId) =>
+                client
+                    .getRoom(roomId)!
+                    .getLiveTimeline()
+                    .getEvents()
+                    .findLast((event) => event.getType() === "m.room.message")
+                    ?.getContent() ?? null,
+            roomId,
+        );
+    await expect.poll(read).not.toBeNull();
+    return (await read())!;
 }
 
 test.describe("GIFs", () => {
@@ -206,20 +212,6 @@ test.describe("GIFs", () => {
             .getByRole("button", { name: "Bounce 1 GIF by Telement" })
             .click();
         await expect(page.locator(".mx_RoomView_MessageList").getByRole("img", { name: "GIF" })).toBeVisible();
-        // The GIF shows while its message is still being sent, before the message joins the room's timeline
-        await expect
-            .poll(() =>
-                app.client.evaluate(
-                    (client, roomId) =>
-                        client
-                            .getRoom(roomId)!
-                            .getLiveTimeline()
-                            .getEvents()
-                            .some((event) => event.getType() === "m.room.message"),
-                    roomId,
-                ),
-            )
-            .toBe(true);
 
         const content = await lastMessageContent(app, roomId);
         expect(content.file).toMatchObject({ url: expect.stringMatching(/^mxc:\/\//), key: expect.anything() });
