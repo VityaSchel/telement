@@ -148,6 +148,8 @@ export class VideoNoteUpload extends TypedEventEmitter<VideoNoteUploadEvent, Vid
         } catch (error) {
             if (abortController.signal.aborted || error instanceof UploadCanceledError) return;
             logger.error("Unable to upload a video note", error);
+            // Resend uploads both files again, so stop the one still uploading.
+            abortController.abort();
             this.room.updatePendingEvent(this.event, EventStatus.NOT_SENT);
             this.setState("failed");
             return;

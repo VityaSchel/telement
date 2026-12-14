@@ -16,6 +16,7 @@ import {
     Room,
     THREAD_RELATION_TYPE,
 } from "matrix-js-sdk/src/matrix";
+import { logger } from "matrix-js-sdk/src/logger";
 import { flushPromises, mkEvent, stubClient } from "test-utils";
 
 import { uploadFile, UploadFailedError } from "../../ContentMessages";
@@ -208,6 +209,7 @@ describe("sendVideoNote", () => {
         await flushPromises();
         expect(upload.state).toBe("failed");
         expect(upload.event.status).toBe(EventStatus.NOT_SENT);
+        expect(pending[1].signal.aborted).toBe(true);
 
         pending = [];
         void Resend.resend(client, upload.event);
@@ -264,5 +266,22 @@ describe("sendVideoNote", () => {
             "!dm:example.org",
             expect.objectContaining({ url: "mxc://example.org/video", body: "Video message.mp4" }),
         );
+    });
+
+    it("logs a failed upload into a new direct message", async () => {
+        const logError = vi.spyOn(logger, "error").mockImplementation(() => {});
+        const localRoom = new LocalRoom(`${LOCAL_ROOM_ID_PREFIX}dm`, client, client.getSafeUserId());
+
+        sendVideoNote({ client, room: localRoom, recording });
+
+        const send = vi.mocked(doMaybeLocalRoomAction).mock.lastCall![1];
+        const sent = send("!dm:example.org");
+        pending[0].reject(new UploadFailedError(new Error("offline")));
+        await sent;
+        expect(logError).toHaveBeenCalledWith(
+            "Unable to send a video note to a new direct message",
+            expect.any(UploadFailedError),
+        );
+        expect(client.sendMessage).not.toHaveBeenCalled();
     });
 });

@@ -13,6 +13,7 @@ import {
     THREAD_RELATION_TYPE,
 } from "matrix-js-sdk/src/matrix";
 import { type RoomMessageEventContent } from "matrix-js-sdk/src/types";
+import { logger } from "matrix-js-sdk/src/logger";
 
 import { uploadFile } from "../../ContentMessages";
 import { attachMentions, attachRelation } from "../../utils/messages";
@@ -61,14 +62,18 @@ export function sendVideoNote({
         void doMaybeLocalRoomAction(
             room.roomId,
             async (roomId) => {
-                const [video, thumbnail] = await Promise.all([
-                    uploadFile(client, roomId, recording.video),
-                    uploadFile(client, roomId, recording.thumbnail),
-                ]);
-                return client.sendMessage(
-                    roomId,
-                    withUploadedFiles(content, video, thumbnail) as RoomMessageEventContent,
-                );
+                try {
+                    const [video, thumbnail] = await Promise.all([
+                        uploadFile(client, roomId, recording.video),
+                        uploadFile(client, roomId, recording.thumbnail),
+                    ]);
+                    await client.sendMessage(
+                        roomId,
+                        withUploadedFiles(content, video, thumbnail) as RoomMessageEventContent,
+                    );
+                } catch (error) {
+                    logger.error("Unable to send a video note to a new direct message", error);
+                }
             },
             client,
         );
