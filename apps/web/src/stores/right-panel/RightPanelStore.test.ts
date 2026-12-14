@@ -10,7 +10,7 @@ Please see LICENSE files in the repository root for full details.
 
 import { vi, describe, it, expect, afterEach, beforeEach, type MockedObject } from "vitest";
 import { type MatrixClient, type MatrixEvent, RoomMember } from "matrix-js-sdk/src/matrix";
-import { stubClient } from "test-utils";
+import { mkStubRoom, stubClient } from "test-utils";
 
 import { MatrixClientPeg } from "../../MatrixClientPeg";
 import DMRoomMap from "../../utils/DMRoomMap";
@@ -50,7 +50,7 @@ describe("RightPanelStore", () => {
         SettingsStore.reset();
     });
 
-    const viewRoom = async (roomId: string, oldRoomId: string | null = null) => {
+    const viewRoom = async (roomId: string | null, oldRoomId: string | null = null) => {
         const roomChanged = new Promise<void>((resolve) => {
             const ref = defaultDispatcher.register((payload) => {
                 if (payload.action === Action.ActiveRoomChanged && payload.newRoomId === roomId) {
@@ -299,7 +299,14 @@ describe("RightPanelStore", () => {
     });
 
     describe("Telement: the docked composer drawer", () => {
+        const spaceId = "!space:example.org";
+
         beforeEach(async () => {
+            const space = mkStubRoom(spaceId, "Space", cli);
+            vi.mocked(space.isSpaceRoom).mockReturnValue(true);
+            vi.mocked(cli.getRoom).mockImplementation((roomId) =>
+                roomId === spaceId ? space : mkStubRoom(roomId, "Chat", cli),
+            );
             await SettingsStore.setValue("ComposerDrawer.docked", null, SettingLevel.DEVICE, true);
             await viewRoom("!1:example.org");
         });
@@ -342,8 +349,41 @@ describe("RightPanelStore", () => {
             expect(store.currentCardForRoom("!2:example.org").phase).toBe(RightPanelPhases.ThreadPanel);
         });
 
+        it.each([
+            ["the home page", null],
+            ["a space", spaceId],
+        ])("stays open across %s", async (_, betweenRoomId) => {
+            setCard("!1:example.org", RightPanelPhases.ComposerDrawer);
+
+            await viewRoom(betweenRoomId, "!1:example.org");
+            await viewRoom("!2:example.org", betweenRoomId);
+
+            expect(store.isComposerDrawerOpen("!2:example.org")).toBe(true);
+        });
+
+        it.each([
+            ["the home page", null],
+            ["a space", spaceId],
+        ])("stays closed across %s, even in a chat where it was left open", async (_, betweenRoomId) => {
+            setCard("!2:example.org", RightPanelPhases.ComposerDrawer);
+            setCard("!1:example.org", RightPanelPhases.ComposerDrawer);
+            store.hide("!1:example.org");
+
+            await viewRoom(betweenRoomId, "!1:example.org");
+            await viewRoom("!2:example.org", betweenRoomId);
+
+            expect(store.isComposerDrawerOpen("!2:example.org")).toBe(false);
+        });
+
+        it("doesn't open in a space, which has no composer", async () => {
+            setCard("!1:example.org", RightPanelPhases.ComposerDrawer);
+
+            await viewRoom(spaceId, "!1:example.org");
+
+            expect(store.isOpenForRoom(spaceId)).toBe(false);
+        });
+
         it("keeps a chat's drawer closed once it shows above the composer again", async () => {
-            vi.mocked(cli.getRoom).mockImplementation((roomId) => ({ roomId }) as never);
             setCard("!3:example.org", RightPanelPhases.ComposerDrawer);
             await SettingsStore.setValue("ComposerDrawer.docked", null, SettingLevel.DEVICE, false);
 

@@ -58,6 +58,8 @@ export default class RightPanelStore extends ReadyWatchingStore {
     private global?: IRightPanelForRoom;
     private byRoom: { [roomId: string]: IRightPanelForRoom } = {};
     private viewedRoomId: string | null = null;
+    /** Telement: whether the docked composer drawer was open in the last chat left, if one was left yet. */
+    private composerDrawerOpen?: boolean;
 
     private constructor() {
         super(defaultDispatcher);
@@ -71,6 +73,7 @@ export default class RightPanelStore extends ReadyWatchingStore {
         this.global = undefined;
         this.byRoom = {};
         this.viewedRoomId = null;
+        this.composerDrawerOpen = undefined;
     }
 
     protected async onReady(): Promise<any> {
@@ -428,16 +431,26 @@ export default class RightPanelStore extends ReadyWatchingStore {
         }
     };
 
+    /** Telement: whether a room is viewed with a composer, unlike the home page and a space's landing page. */
+    private isChat(roomId: string | null): roomId is string {
+        return !!roomId && !this.mxClient?.getRoom(roomId)?.isSpaceRoom();
+    }
+
     private handleViewedRoomChange(oldRoomId: string | null, newRoomId: string | null): void {
         if (!this.mxClient) return; // not ready, onReady will handle the first room
-        const drawerWasOpen = oldRoomId ? this.isComposerDrawerOpen(oldRoomId) : undefined;
+        // Telement: the docked composer drawer stays open, or closed, from chat to chat, as Telegram's sidebar does.
+        // It is remembered across the home page and spaces, which have no composer and so don't take the drawer.
+        if (this.isChat(oldRoomId)) this.composerDrawerOpen = this.isComposerDrawerOpen(oldRoomId);
         this.viewedRoomId = newRoomId;
         // load values from byRoomCache with the viewedRoomId.
         this.loadCacheFromSettings();
 
-        // Telement: the docked composer drawer stays open, or closed, from chat to chat, as Telegram's sidebar does
-        if (newRoomId && drawerWasOpen !== undefined && drawerWasOpen !== this.isComposerDrawerOpen(newRoomId)) {
-            if (drawerWasOpen) {
+        if (
+            this.composerDrawerOpen !== undefined &&
+            this.isChat(newRoomId) &&
+            this.composerDrawerOpen !== this.isComposerDrawerOpen(newRoomId)
+        ) {
+            if (this.composerDrawerOpen) {
                 this.byRoom[newRoomId] = {
                     history: [{ phase: RightPanelPhases.ComposerDrawer, state: {} }],
                     isOpen: true,
