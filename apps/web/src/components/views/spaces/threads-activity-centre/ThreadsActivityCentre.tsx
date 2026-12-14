@@ -29,7 +29,6 @@ import { MessagePreviewStore } from "../../../../stores/message-preview/MessageP
 import { getSenderName } from "../../../../stores/message-preview/previews/utils";
 import { getKeyBindingsManager } from "../../../../KeyBindingsManager";
 import { KeyBindingAction } from "../../../../accessibility/KeyboardShortcuts";
-import { Key } from "../../../../Keyboard";
 
 interface ThreadsActivityCentreProps {
     /**
@@ -94,7 +93,11 @@ export function ThreadsActivityCentre({ displayButtonLabel }: ThreadsActivityCen
                 }
 
                 // Telement: the menu keeps Tab from reaching its tabs, so the arrow keys switch them, as they do other tabs
-                if (evt.key === Key.ARROW_LEFT || evt.key === Key.ARROW_RIGHT) {
+                const accessibilityAction = getKeyBindingsManager().getAccessibilityAction(evt);
+                if (
+                    accessibilityAction === KeyBindingAction.ArrowLeft ||
+                    accessibilityAction === KeyBindingAction.ArrowRight
+                ) {
                     evt.preventDefault();
                     evt.stopPropagation();
                     setView(view === "my_threads" ? "other_threads" : "my_threads");

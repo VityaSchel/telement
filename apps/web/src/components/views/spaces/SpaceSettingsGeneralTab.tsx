@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { type ChangeEvent, useState } from "react";
 import classNames from "classnames";
-import { type Room, EventType, type MatrixClient } from "matrix-js-sdk/src/matrix";
+import { type Room, EventType, type MatrixClient, RoomEvent } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
 import { ActionRowView } from "@element-hq/web-shared-components";
 
@@ -18,7 +18,9 @@ import Field from "../elements/Field";
 import AvatarSetting from "../settings/AvatarSetting";
 import { htmlSerializeFromMdIfNeeded } from "../../../editor/serialize";
 import { leaveSpace } from "../../../utils/leave-behaviour";
-import { getTopic } from "../../../hooks/room/useTopic";
+import { useTopic } from "../../../hooks/room/useTopic";
+import { useTypedEventEmitterState } from "../../../hooks/useEventEmitter";
+import { useRoomState } from "../../../hooks/useRoomState";
 import SettingsTab from "../settings/tabs/SettingsTab";
 import { SettingsSection } from "../settings/shared/SettingsSection";
 import { SettingsSubsection } from "../settings/shared/SettingsSubsection";
@@ -38,21 +40,23 @@ const SpaceSettingsGeneralTab: React.FC<IProps> = ({ matrixClient: cli, space })
     const [newAvatar, setNewAvatar] = useState<File | null | undefined>(null); // undefined means to remove avatar
     const canSetAvatar = space.currentState.maySendStateEvent(EventType.RoomAvatar, userId);
     const avatarChanged = newAvatar !== null;
-    const currentAvatar = space.getMxcAvatarUrl() ?? undefined;
+    // Follow the space's saved values, so that Cancel and Save turn off once a save arrives by sync
+    const currentAvatar = useRoomState(space, () => space.getMxcAvatarUrl() ?? undefined);
     const shownAvatar = newAvatar === undefined ? undefined : (newAvatar ?? currentAvatar);
 
-    const [name, setName] = useState<string>(space.name);
+    const currentName = useTypedEventEmitterState(space, RoomEvent.Name, () => space.name);
+    const [name, setName] = useState<string>(currentName);
     const canSetName = space.currentState.maySendStateEvent(EventType.RoomName, userId);
-    const nameChanged = name !== space.name;
+    const nameChanged = name !== currentName;
 
-    const currentTopic = getTopic(space)?.text ?? "";
+    const currentTopic = useTopic(space)?.text ?? "";
     const [topic, setTopic] = useState(currentTopic);
     const canSetTopic = space.currentState.maySendStateEvent(EventType.RoomTopic, userId);
     const topicChanged = topic !== currentTopic;
 
     const onCancel = (): void => {
         setNewAvatar(null);
-        setName(space.name);
+        setName(currentName);
         setTopic(currentTopic);
     };
 
@@ -92,6 +96,8 @@ const SpaceSettingsGeneralTab: React.FC<IProps> = ({ matrixClient: cli, space })
         if (failures.length > 0) {
             logger.error("Failed to save space settings: ", failures);
             setError(_t("room_settings|general|error_save_space_settings"));
+        } else {
+            setNewAvatar(null);
         }
     };
 
@@ -125,7 +131,6 @@ const SpaceSettingsGeneralTab: React.FC<IProps> = ({ matrixClient: cli, space })
                             <Field
                                 name="spaceName"
                                 label={_t("common|name")}
-                                autoFocus={true}
                                 value={name}
                                 onChange={(ev: ChangeEvent<HTMLInputElement>) => setName(ev.target.value)}
                                 disabled={busy || !canSetName}

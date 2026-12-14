@@ -307,6 +307,9 @@ describe("ThreadsActivityCentre", () => {
         const selected = (): string | null => screen.getByRole("tab", { selected: true }).textContent;
 
         expect(selected()).toBe("My threads");
+        // Arrow keys with a modifier, such as Alt+Left for Back, stay the browser's
+        await userEvent.keyboard("{Alt>}{ArrowRight}{/Alt}");
+        expect(selected()).toBe("My threads");
         await userEvent.keyboard("{ArrowRight}");
         expect(selected()).toBe("Other threads");
         await userEvent.keyboard("{ArrowLeft}");
