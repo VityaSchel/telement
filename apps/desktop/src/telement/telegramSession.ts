@@ -77,10 +77,12 @@ export class TelegramSession {
         private readonly dir: string,
         private readonly emit: (event: TelegramEvent) => void,
     ) {
-        this.exited = new Promise((resolve) => child.once("exit", () => resolve()));
-        child.once("exit", (code, signal) => {
-            if (!this.ended) this.emit({ event: "exited", code, signal });
-        });
+        this.exited = new Promise((resolve) =>
+            child.once("close", (code, signal) => {
+                if (!this.ended) this.emit({ event: "exited", code, signal });
+                resolve();
+            }),
+        );
         child.stderr.resume();
         readline.createInterface({ input: child.stdout }).on("line", (line) => this.onLine(line));
     }
@@ -94,6 +96,7 @@ export class TelegramSession {
     ): Promise<TelegramSession> {
         const dir = await fs.mkdtemp(path.join(os.tmpdir(), "telement-telegram-"));
         const child = spawn(helper, ["telegram"], { stdio: "pipe", windowsHide: true });
+        // A helper that fails to start emits "close" too, which ends the session
         child.once("error", () => {});
         const session = new TelegramSession(child, dir, emit);
         session.write({

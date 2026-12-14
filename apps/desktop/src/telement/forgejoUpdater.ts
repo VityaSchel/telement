@@ -95,8 +95,13 @@ export function helperVerifier(helper: string, publicKey: string): VerifyFile {
                 { timeout: VERIFY_TIMEOUT_MS, windowsHide: true },
                 (error, stdout, stderr) => {
                     if (error) return reject(new Error(stderr.trim() || error.message));
-                    const { trustedComment } = JSON.parse(stdout) as { trustedComment?: unknown };
-                    resolve(typeof trustedComment === "string" ? trustedComment : "");
+                    let output: { trustedComment?: unknown } | null;
+                    try {
+                        output = JSON.parse(stdout);
+                    } catch (e) {
+                        return reject(e);
+                    }
+                    resolve(typeof output?.trustedComment === "string" ? output.trustedComment : "");
                 },
             );
         });

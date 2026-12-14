@@ -6,7 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -160,6 +160,24 @@ describeOnPosix("TelegramSession", () => {
         session.send({ cmd: "crash" });
         await vi.waitFor(() => expect(events).toContainEqual({ event: "exited", code: 7, signal: null }), WAIT);
         await session.end();
+    });
+
+    it("tells the web app when the helper can't start, and still ends and deletes its folder", async () => {
+        const folders = (): string[] =>
+            readdirSync(os.tmpdir()).filter((entry) => /^telement-telegram-(?!test-)/.test(entry));
+        const before = folders();
+        const events: TelegramEvent[] = [];
+        const session = await TelegramSession.start(
+            path.join(directory, "missing"),
+            { apiId: 12345, apiHash: HASH },
+            "1",
+            "en",
+            (event) => events.push(event),
+        );
+
+        await vi.waitFor(() => expect(events).toContainEqual(expect.objectContaining({ event: "exited" })), WAIT);
+        await session.end();
+        expect(folders()).toEqual(before);
     });
 
     it("runs one session at a time through the bridge, refusing commands the web app mayn't send", async () => {

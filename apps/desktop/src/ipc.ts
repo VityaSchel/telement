@@ -49,6 +49,17 @@ function getMediaHelper(): string | null {
 const frameSessions = new FrameSessions(getMediaHelper);
 /** The app's one Telegram session, which electron-main ends as the app quits. */
 export const telegramBridge = new TelegramBridge(getMediaHelper, () => telegramCredentials(getConfig()));
+
+/** Telement: runs a call that may fail, for the web app to get the failure as an error rather than no reply. */
+async function settle(call: () => Promise<unknown>): Promise<{ ret?: unknown; error?: string }> {
+    try {
+        return { ret: await call() };
+    } catch (e) {
+        console.error("An IPC call failed", e);
+        return { error: e instanceof Error ? e.message : String(e) };
+    }
+}
+
 ipcMain.on("loudNotification", function (): void {
     if (process.platform === "win32" || process.platform === "linux") {
         if (global.mainWindow && !global.mainWindow.isFocused() && !focusHandlerAttached) {
@@ -243,25 +254,24 @@ ipcMain.on("ipcCall", async function (_ev: IpcMainEvent, payload) {
             if (!isMediaKind(args[0]) || !(args[1] instanceof Uint8Array)) {
                 error = "Expected a media kind and the file's bytes";
             } else {
-                ret = await compressMedia(getMediaHelper(), args[0], args[1]);
+                ({ ret, error } = await settle(() => compressMedia(getMediaHelper(), args[0], args[1])));
             }
             break;
 
         case "beginGifFrames":
-            ret = await frameSessions.begin(args[0], args[1]);
+            ({ ret, error } = await settle(() => frameSessions.begin(args[0], args[1])));
             break;
 
         case "appendGifFrames":
-            ret = await frameSessions.append(args[0], args[1]);
+            ({ ret, error } = await settle(() => frameSessions.append(args[0], args[1])));
             break;
 
         case "finishGifFrames":
-            ret = await frameSessions.finish(args[0]);
+            ({ ret, error } = await settle(() => frameSessions.finish(args[0])));
             break;
 
         case "cancelGifFrames":
-            await frameSessions.cancel(args[0]);
-            ret = true;
+            ({ ret, error } = await settle(() => frameSessions.cancel(args[0]).then(() => true)));
             break;
 
         case "telegramAvailability":
@@ -269,9 +279,11 @@ ipcMain.on("ipcCall", async function (_ev: IpcMainEvent, payload) {
             break;
 
         case "telegramStart":
-            ret = await telegramBridge.start(app.getVersion(), app.getLocale().split("-")[0] || "en", (event) =>
-                global.mainWindow?.webContents.send("telegramEvent", event),
-            );
+            ({ ret, error } = await settle(() =>
+                telegramBridge.start(app.getVersion(), app.getLocale().split("-")[0] || "en", (event) =>
+                    global.mainWindow?.webContents.send("telegramEvent", event),
+                ),
+            ));
             break;
 
         case "telegramCommand":
@@ -279,12 +291,11 @@ ipcMain.on("ipcCall", async function (_ev: IpcMainEvent, payload) {
             break;
 
         case "telegramTakeFile":
-            ret = await telegramBridge.take(args[0], args[1]);
+            ({ ret, error } = await settle(() => telegramBridge.take(args[0], args[1])));
             break;
 
         case "telegramEnd":
-            await telegramBridge.end();
-            ret = true;
+            ({ ret, error } = await settle(() => telegramBridge.end().then(() => true)));
             break;
 
         case "breadcrumbs": {

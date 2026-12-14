@@ -258,6 +258,26 @@ describe("helperVerifier", () => {
             );
         },
     );
+
+    it.skipIf(process.platform === "win32")(
+        "reads the trusted comment the helper prints, and refuses output it can't read",
+        async () => {
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), "telement-verify-test-"));
+            const fakeHelper = (name: string, output: string): string => {
+                const helperFile = path.join(dir, name);
+                fs.writeFileSync(helperFile, `#!/bin/sh\necho '${output}'\n`, { mode: 0o755 });
+                return helperFile;
+            };
+            try {
+                const verified = helperVerifier(fakeHelper("json", '{"trustedComment":"file:x"}'), key);
+                await expect(verified(file, `${file}.minisig`, ZIP)).resolves.toBe("file:x");
+                const unreadable = helperVerifier(fakeHelper("text", "Signature verified"), key);
+                await expect(unreadable(file, `${file}.minisig`, ZIP)).rejects.toThrow(SyntaxError);
+            } finally {
+                fs.rmSync(dir, { recursive: true, force: true });
+            }
+        },
+    );
 });
 
 describe("isInstalledByNsis", () => {

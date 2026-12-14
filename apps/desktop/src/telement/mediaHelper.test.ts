@@ -7,6 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -178,6 +179,26 @@ echo '{"width":1,"height":2,"size":6,"mimetype":"image/gif"}'`,
         expect(await new FrameSessions(() => null).begin(1, 1)).toBeNull();
         await expect(new FrameSessions(() => "/helper").begin(0, 1)).rejects.toThrow();
         await expect(new FrameSessions(() => "/helper").begin(1, 5000)).rejects.toThrow();
+    });
+
+    it("leaves no folder or open file behind when it can't start the frames file", async () => {
+        const sessions = new FrameSessions(() => "/helper");
+        const before = tempEntries("telement-frames-");
+        const handle = { write: vi.fn().mockRejectedValue(new Error("ENOSPC")), close: vi.fn(async () => {}) };
+        const open = vi
+            .spyOn(fs, "open")
+            .mockRejectedValueOnce(new Error("EMFILE"))
+            .mockResolvedValueOnce(handle as unknown as fs.FileHandle);
+        try {
+            await expect(sessions.begin(1, 1)).rejects.toThrow("EMFILE");
+            await expect(sessions.begin(1, 1)).rejects.toThrow("ENOSPC");
+        } finally {
+            open.mockRestore();
+        }
+
+        expect(handle.close).toHaveBeenCalledOnce();
+        expect(sessions.size).toBe(0);
+        expect(tempEntries("telement-frames-")).toEqual(before);
     });
 
     it("drops a session the web app stops feeding, two minutes after the last frames came", async () => {

@@ -476,4 +476,16 @@ describe("ipcCall: compressMedia", () => {
         expect(send).toHaveBeenCalledWith("ipcReply", { id: 31, reply: undefined, error });
         expect(send).toHaveBeenCalledWith("ipcReply", { id: 32, reply: undefined, error });
     });
+
+    it("replies with an error, rather than not at all, when the media helper's calls fail", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        vi.mocked(compressMedia).mockRejectedValue(new Error("No space left on device"));
+
+        await callIpc("compressMedia", 33, ["gif", new Uint8Array([1])]);
+        await callIpc("beginGifFrames", 34, [0, 1]);
+
+        expect(send).toHaveBeenCalledWith("ipcReply", { id: 33, error: "No space left on device" });
+        expect(send).toHaveBeenCalledWith("ipcReply", { id: 34, error: "Expected the frames' width and height" });
+        vi.mocked(console.error).mockRestore();
+    });
 });

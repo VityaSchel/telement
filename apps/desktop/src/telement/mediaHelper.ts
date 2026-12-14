@@ -190,13 +190,20 @@ export class FrameSessions {
         if (!this.getHelper()) return null;
         if (!isFrameSide(width) || !isFrameSide(height)) throw new Error("Expected the frames' width and height");
         const directory = await fs.mkdtemp(path.join(os.tmpdir(), "telement-frames-"));
-        const handle = await fs.open(path.join(directory, "input"), "w");
-        const header = new Uint8Array(12);
-        header.set(FRAMES_MAGIC);
-        const view = new DataView(header.buffer);
-        view.setUint32(4, width, true);
-        view.setUint32(8, height, true);
-        await handle.write(header);
+        let handle: fs.FileHandle | undefined;
+        try {
+            handle = await fs.open(path.join(directory, "input"), "w");
+            const header = new Uint8Array(12);
+            header.set(FRAMES_MAGIC);
+            const view = new DataView(header.buffer);
+            view.setUint32(4, width, true);
+            view.setUint32(8, height, true);
+            await handle.write(header);
+        } catch (e) {
+            await handle?.close().catch(() => {});
+            await fs.rm(directory, { recursive: true, force: true });
+            throw e;
+        }
         const id = `frames-${++this.nextId}`;
         this.sessions.set(id, {
             directory,
