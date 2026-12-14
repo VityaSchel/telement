@@ -27,9 +27,6 @@ export interface IQuestionDialogProps {
     className?: string;
     hasCancelButton?: boolean;
     cancelButton?: React.ReactNode;
-    // Telement: the dialog's accessible name. Without it, a dialog opened over another is named by the title of the
-    // one under it, as every dialog's title has the same ID.
-    ariaLabel?: string;
     onFinished(ok?: boolean): void;
 }
 
@@ -66,7 +63,8 @@ export default class QuestionDialog extends React.Component<IQuestionDialogProps
                 headerImage={this.props.headerImage}
                 hasCancel={this.props.hasCancelButton}
                 fixedWidth={this.props.fixedWidth}
-                aria-label={this.props.ariaLabel}
+                // Telement: named by its own title, as every dialog's title shares one ID
+                aria-label={this.props.title}
             >
                 <div className="mx_Dialog_content" id="mx_Dialog_content">
                     {this.props.description}

@@ -246,7 +246,6 @@ describe("importStickerZip", () => {
             expect(Modal.createDialog).toHaveBeenCalledWith(QuestionDialog, expect.anything());
             expect(asked()).toMatchObject({
                 title: "Update My cats?",
-                ariaLabel: "Update My cats?",
                 description:
                     "You imported this pack from Telegram before. Update replaces its stickers with the 12 in this zip. Stickers you already sent stay in their chats.",
                 button: "Update",

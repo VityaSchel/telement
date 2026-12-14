@@ -102,7 +102,8 @@ const BEACON_VIEW = `
 
 /**
  * CompleteSecurity on AuthPage: the page with its card and the auth footer, AuthPage's inline styles, and Compound's
- * Glass frame around the card's body, which holds a step that ends in the shared dialog footer.
+ * Glass frame around the card's body, which holds a step that ends in the shared dialog footer. The page fills
+ * index.html's #matrixchat, as tall as the window.
  */
 function authPage(): string {
     const step = `
@@ -119,14 +120,18 @@ function authPage(): string {
         dangerouslySetInnerHTML: { __html: step },
     });
     return `
-        <div class="mx_AuthPage" style="background: center/cover fixed">
-            <div class="mx_AuthPage_modal" style="position: relative; background: initial">
-                <main class="mx_AuthPage_modalContent" style="display: flex; z-index: 1; border-radius: inherit"
-                    tabindex="-1" aria-live="polite">
-                    ${renderToStaticMarkup(createElement(Glass, { className: "mx_Dialog_border", children: body }))}
-                </main>
+        <div id="matrixchat" style="height: 100vh">
+            <div class="mx_AuthPage" style="background: center/cover fixed">
+                <div class="mx_AuthPage_modal" style="position: relative; background: initial">
+                    <main class="mx_AuthPage_modalContent" style="display: flex; z-index: 1; border-radius: inherit"
+                        tabindex="-1" aria-live="polite">
+                        ${renderToStaticMarkup(createElement(Glass, { className: "mx_Dialog_border", children: body }))}
+                    </main>
+                </div>
+                <footer class="mx_AuthFooter" role="contentinfo">
+                    <a href="https://matrix.org">Powered by Matrix</a>
+                </footer>
             </div>
-            <footer class="mx_AuthFooter" role="contentinfo"><a href="https://matrix.org">Powered by Matrix</a></footer>
         </div>
     `;
 }

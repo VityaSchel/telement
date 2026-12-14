@@ -449,7 +449,7 @@ exports[`LogoutDialog > shows a regular dialog when crypto is disabled 1`] = `
   />
   <div
     aria-describedby="mx_Dialog_content"
-    aria-labelledby="mx_BaseDialog_title"
+    aria-label="Are you sure you want to remove this device?"
     class="mx_QuestionDialog mx_Dialog_fixedWidth"
     data-focus-lock-disabled="false"
     role="dialog"

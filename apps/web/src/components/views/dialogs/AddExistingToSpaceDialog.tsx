@@ -38,7 +38,8 @@ import { isImagePackRoom } from "../../../telement/stickers/imagePackRoom";
 
 // These values match CSS
 const ROW_HEIGHT = 36 + 2 * 8;
-const HEADER_HEIGHT = 15;
+// Telement: the heading's line in --cpd-font-body-sm-semibold
+const HEADER_HEIGHT = 13 * 1.5;
 const GROUP_MARGIN = 24;
 
 interface IProps {

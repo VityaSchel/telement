@@ -9,7 +9,7 @@ exports[`ManualDeviceKeyVerificationDialog > should render correctly 1`] = `
   />
   <div
     aria-describedby="mx_Dialog_content"
-    aria-labelledby="mx_BaseDialog_title"
+    aria-label="Verify device"
     class="mx_QuestionDialog mx_Dialog_fixedWidth"
     data-focus-lock-disabled="false"
     role="dialog"

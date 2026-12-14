@@ -20,7 +20,7 @@ describe("askQuestion", () => {
         [[true], true],
         [[false], false],
         [[], false],
-    ])("asks in a question dialog named by its title, and answers %j as %s", async (result, confirmed) => {
+    ])("asks in a question dialog and answers %j as %s", async (result, confirmed) => {
         const createDialog = vi
             .spyOn(Modal, "createDialog")
             .mockReturnValue({ finished: Promise.resolve(result), close: vi.fn() } as never);
@@ -28,20 +28,7 @@ describe("askQuestion", () => {
         await expect(askQuestion({ title: "Delete the pack?", button: "Delete" })).resolves.toBe(confirmed);
         expect(createDialog).toHaveBeenCalledWith(QuestionDialog, {
             title: "Delete the pack?",
-            ariaLabel: "Delete the pack?",
             button: "Delete",
-        });
-    });
-
-    it("keeps a name it is given", async () => {
-        const createDialog = vi
-            .spyOn(Modal, "createDialog")
-            .mockReturnValue({ finished: Promise.resolve([]), close: vi.fn() } as never);
-
-        await askQuestion({ title: "Discard?", ariaLabel: "Discard the changes" });
-        expect(createDialog).toHaveBeenCalledWith(QuestionDialog, {
-            title: "Discard?",
-            ariaLabel: "Discard the changes",
         });
     });
 });

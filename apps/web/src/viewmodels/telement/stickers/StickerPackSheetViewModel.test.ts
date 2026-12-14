@@ -212,7 +212,6 @@ describe("StickerPackSheetViewModel", () => {
 
         expect(createDialog).toHaveBeenCalledWith(expect.anything(), {
             title: "Delete Daily moods?",
-            ariaLabel: "Delete Daily moods?",
             description:
                 "This deletes the pack and its 1 sticker on all your devices. Stickers you already sent stay in their chats.",
             button: "Delete pack",
@@ -393,7 +392,6 @@ describe("StickerPackSheetViewModel", () => {
 
             expect(createDialog).toHaveBeenCalledWith(expect.anything(), {
                 title: "Share Daily moods?",
-                ariaLabel: "Share Daily moods?",
                 description:
                     "Anyone who gets its link or sees a sticker sent from it can add it. The pack moves into a public " +
                     "room that only you can change, so the pack and your Matrix ID, @me:example.org, become public.",

@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 
 // @vitest-environment happy-dom
 
-import { render } from "test-utils-rtl";
+import { fireEvent, render } from "test-utils-rtl";
 import { type MatrixClient } from "matrix-js-sdk/src/matrix";
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -60,6 +60,23 @@ describe("<AddExistingToSpaceDialog />", () => {
 
         expect(getByText("!room2:example.com")).toBeInTheDocument();
         expect(queryByText("!stickers:example.com")).not.toBeInTheDocument();
+    });
+
+    it("renders the rows in view below the rooms heading's 19.5px line", () => {
+        const client = stubClient();
+        vi.mocked(client.getVisibleRooms).mockReturnValue(
+            Array.from({ length: 60 }, (_, i) => mkRoom(client, `!room${i}:example.com`)),
+        );
+        const { container } = renderAddExistingToSpaceDialog(client);
+        const content = container.querySelector<HTMLElement>(".mx_AddExistingToSpace_content")!;
+
+        // 2.5px above row 30, row 29 is still in view, so the list renders from the 20 rows before it
+        content.scrollTop = 19.5 + 30 * 52 - 2.5;
+        fireEvent.scroll(content);
+
+        expect(container.querySelector<HTMLElement>(".mx_AddExistingToSpace_section ul")!.style.paddingTop).toBe(
+            `${(29 - 20) * 52}px`,
+        );
     });
 });
 

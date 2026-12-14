@@ -74,8 +74,6 @@ async function askToImportAgain(name: string, count: number, deleted: string[]):
     let asNew = false;
     const modal = Modal.createDialog(QuestionDialog, {
         title,
-        // Named by its own title, not by that of the Settings dialog it opens over
-        ariaLabel: title,
         description: deletion ? `${description} ${deletion}` : description,
         button: _t("telement|stickers|import_again_update"),
         extraButtons: (

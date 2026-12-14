@@ -552,7 +552,7 @@ exports[`<MatrixChat /> > with a soft-logged-out session > should show the soft-
 exports[`<MatrixChat /> > with an existing session > onAction() > room actions > leave_room > for a room > should launch a confirmation modal 1`] = `
 <div
   aria-describedby="mx_Dialog_content"
-  aria-labelledby="mx_BaseDialog_title"
+  aria-label="Leave '!room:server.org'?"
   class="mx_QuestionDialog mx_Dialog_fixedWidth"
   data-focus-lock-disabled="false"
   role="dialog"
@@ -615,7 +615,7 @@ exports[`<MatrixChat /> > with an existing session > onAction() > room actions >
 exports[`<MatrixChat /> > with an existing session > onAction() > room actions > leave_room > for a space > should launch a confirmation modal 1`] = `
 <div
   aria-describedby="mx_Dialog_content"
-  aria-labelledby="mx_BaseDialog_title"
+  aria-label="Leave '!spaceRoom:server.org'?"
   class="mx_QuestionDialog mx_Dialog_fixedWidth"
   data-focus-lock-disabled="false"
   role="dialog"
