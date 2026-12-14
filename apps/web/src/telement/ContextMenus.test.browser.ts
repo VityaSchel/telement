@@ -10,6 +10,7 @@ import { userEvent } from "vitest/browser";
 import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
 import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
 import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
+import compoundDarkTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-dark-base.css?raw";
 
 // The package doesn't export its token stylesheet on its own
 // eslint-disable-next-line no-restricted-imports
@@ -22,7 +23,7 @@ import networkDropdownStyles from "../../res/css/views/directory/_NetworkDropdow
 import readReceiptGroupStyles from "../../res/css/views/rooms/_ReadReceiptGroup.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
 import { toBrowserCss } from "../test/telement/browserCss";
-import { keyboardFocus, outlineRing, textBox } from "../test/telement/computedStyle";
+import { keyboardFocus, outlineRing, textBox, tokenColor } from "../test/telement/computedStyle";
 
 /** Compound's RadioInput, sized as its stylesheet sizes it */
 function radio(className: string, checked: boolean): string {
@@ -60,14 +61,14 @@ function renderServerPicker(): void {
 }
 
 /** The read receipts popup, as ReadReceiptGroup renders it for two people. */
-function renderReceiptsPopup(): void {
+function renderReceiptsPopup(theme = "cpd-theme-light"): void {
     const person = (id: string, name: string, time: string): string =>
         `<div class="mx_AccessibleButton mx_ReadReceiptGroup_person" role="menuitem" id="${id}" tabindex="-1">` +
         `<span class="mx_BaseAvatar" style="display: inline-block; inline-size: 24px; block-size: 24px"></span>` +
         `<div class="mx_ReadReceiptGroup_name"><p>${name}</p><p class="mx_ReadReceiptGroup_secondary">${time}</p></div>` +
         `</div>`;
     document.body.innerHTML = `
-        <div class="mx_ContextualMenu_wrapper cpd-theme-light" style="top: 48px; left: 48px">
+        <div class="mx_ContextualMenu_wrapper ${theme}" style="top: 48px; left: 48px">
             <div class="mx_ContextualMenu mx_ReadReceiptGroup_popup" role="menu" id="menu">
                 <div class="mx_AutoHideScrollbar">
                     <h3 class="mx_ReadReceiptGroup_title" role="menuitem" tabindex="-1" id="title">Seen by 2 people</h3>
@@ -106,7 +107,7 @@ describe("Legacy context menus", () => {
     beforeAll(() => {
         stylesheet = document.createElement("style");
         stylesheet.textContent = `
-            ${compoundBase} ${compoundSemantic} ${compoundLightTheme} ${telementTokens}
+            ${compoundBase} ${compoundSemantic} ${compoundLightTheme} ${compoundDarkTheme} ${telementTokens}
             body { font: var(--cpd-font-body-md-regular); }
             ${[
                 contextualMenuStyles,
@@ -195,6 +196,18 @@ describe("Legacy context menus", () => {
             const longName = people[1].querySelector("p")!;
             expect(longName.scrollWidth).toBeGreaterThan(longName.clientWidth);
         });
+
+        it.each(["cpd-theme-light", "cpd-theme-dark"])(
+            "underlines the title with the menus' separator, a step further in a dark theme, in %s",
+            (theme) => {
+                renderReceiptsPopup(theme);
+                const menu = document.getElementById("menu")!;
+
+                expect(getComputedStyle(document.getElementById("title")!).borderBottomColor).toBe(
+                    tokenColor("--tl-color-separator-floating", menu),
+                );
+            },
+        );
 
         it("highlights the hovered person and draws the focus ring inside the highlight", async () => {
             renderReceiptsPopup();

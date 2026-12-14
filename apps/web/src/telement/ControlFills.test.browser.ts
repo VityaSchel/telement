@@ -94,6 +94,22 @@ function messageMenu(): string {
     `;
 }
 
+/** A session's kebab menu, as KebabContextMenu renders it, with Sign out marked destructive. */
+function sessionMenu(): string {
+    return `
+        <div class="mx_ContextualMenu" role="menu" id="menu" style="position: static">
+            <ul class="mx_IconizedContextMenu">
+                <div class="mx_IconizedContextMenu_optionList mx_IconizedContextMenu_optionList_notFirst">
+                    <li class="mx_AccessibleButton mx_IconizedContextMenu_item mx_IconizedContextMenu_itemDestructive"
+                        role="menuitem" tabindex="-1" id="signOut">
+                        <span class="mx_IconizedContextMenu_label">Sign out</span>
+                    </li>
+                </div>
+            </ul>
+        </div>
+    `;
+}
+
 /** Leave room, as the room info lists it in the right panel: a destructive row of Compound's list, outside a menu. */
 function leaveRoomRow(): string {
     return renderToStaticMarkup(
@@ -170,22 +186,30 @@ describe("Hover and pressed fills", () => {
         expect(pressed).toBeGreaterThanOrEqual(1.2);
     });
 
-    it.each(["cpd-theme-light", "cpd-theme-dark"])(
-        "fills a hovered destructive menu item in a red as strong as the gray hover, deeper when pressed, in %s",
-        async (theme) => {
-            themed(theme, messageMenu());
+    it.each(
+        ["cpd-theme-light", "cpd-theme-dark"].flatMap((theme) => [
+            { theme, menu: "a message's", html: messageMenu(), item: "#remove" },
+            { theme, menu: "a session's", html: sessionMenu(), item: "#signOut" },
+        ]),
+    )(
+        "gives a destructive item of $menu menu a red hover as strong as the gray one, deeper when pressed, in $theme",
+        async ({ theme, html, item }) => {
+            themed(theme, html);
             const menu = getComputedStyle(get("#menu")).backgroundColor;
 
-            const hoveredColor = await hoveredFill(get("#remove"));
+            const hoveredColor = await hoveredFill(get(item));
+            const pressedColor = await pressedFill(get(item));
             const hovered = contrastOver(hoveredColor, menu);
-            const pressed = contrastOver(await pressedFill(get("#remove")), menu);
-            const [red, green, blue] = composite(hoveredColor, menu);
+            const pressed = contrastOver(pressedColor, menu);
 
             expect(hovered).toBeGreaterThanOrEqual(1.09);
             expect(hovered).toBeLessThanOrEqual(1.16);
             expect(pressed).toBeGreaterThanOrEqual(1.2);
             // A red, rather than the menu's gray or a maroon as dark as it
-            expect(red - Math.max(green, blue)).toBeGreaterThan(theme === "cpd-theme-light" ? 10 : 15);
+            for (const fill of [hoveredColor, pressedColor]) {
+                const [red, green, blue] = composite(fill, menu);
+                expect(red - Math.max(green, blue)).toBeGreaterThan(theme === "cpd-theme-light" ? 10 : 15);
+            }
         },
     );
 

@@ -117,7 +117,11 @@ Please see LICENSE files in the repository root for full details.
     }
 
     /* Destructive items are red with a red highlight, as in Compound's menus */
-    :is(.mx_IconizedContextMenu_optionList_red .mx_IconizedContextMenu_item, .mx_IconizedContextMenu_option_red) {
+    :is(
+        .mx_IconizedContextMenu_optionList_red .mx_IconizedContextMenu_item,
+        .mx_IconizedContextMenu_option_red,
+        .mx_IconizedContextMenu_itemDestructive
+    ) {
         color: var(--cpd-color-text-critical-primary) !important;
 
         svg {
@@ -137,14 +141,5 @@ Please see LICENSE files in the repository root for full details.
     .mx_IconizedContextMenu_sublabel {
         margin-left: 20px;
         color: $tertiary-content;
-    }
-}
-
-.mx_IconizedContextMenu_item.mx_IconizedContextMenu_itemDestructive {
-    color: var(--cpd-color-text-critical-primary) !important;
-
-    &:hover,
-    &:focus-visible {
-        background-color: var(--cpd-color-bg-critical-subtle);
     }
 }
