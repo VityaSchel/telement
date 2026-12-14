@@ -7,14 +7,19 @@ Please see LICENSE files in the repository root for full details.
 
 // @vitest-environment happy-dom
 
+import EventEmitter from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type MatrixClient, type MatrixEvent } from "matrix-js-sdk/src/matrix";
+import { type MatrixClient, type MatrixEvent, MatrixEventEvent, RoomEvent } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
+import { findLast } from "lodash";
 
 import { MessagePlayer, MessagePlayerEvent } from "./MessagePlayer";
 import { type Playback, PlaybackState } from "../../audio/Playback";
 import { PlaybackManager } from "../../audio/PlaybackManager";
 import { MockedPlayback } from "../../audio/__mocks__";
+import { Action } from "../../dispatcher/actions";
+import defaultDispatcher from "../../dispatcher/dispatcher";
+import { getMediaVisibility } from "../../utils/media/mediaVisibility";
 import { registerVideoNote } from "../video-notes/videoNotePlayback";
 import { playDetachedVideoNote } from "./playDetachedVideoNote";
 import { type PlayableVideoNote } from "./VideoNoteTrack";
@@ -22,6 +27,8 @@ import { type PlayableVideoNote } from "./VideoNoteTrack";
 let speedWatcher: ((speed: number) => void) | undefined;
 let download: () => Promise<Blob>;
 vi.mock("./playDetachedVideoNote", () => ({ playDetachedVideoNote: vi.fn() }));
+vi.mock("../../utils/media/mediaVisibility", () => ({ getMediaVisibility: vi.fn() }));
+vi.mock("../../dispatcher/dispatcher");
 
 vi.mock("../../utils/MediaEventHelper", () => ({
     MediaEventHelper: class {
@@ -69,6 +76,7 @@ const text = (id: string): MatrixEvent => message(id, { msgtype: "m.text", body:
 describe("MessagePlayer", () => {
     let events: MatrixEvent[];
     let threadEvents: MatrixEvent[];
+    let client: EventEmitter;
     let player: MessagePlayer;
     let playbacks: Map<string, MockedPlayback>;
     let session: {
@@ -78,8 +86,9 @@ describe("MessagePlayer", () => {
         setPositionState: ReturnType<typeof vi.fn>;
     };
 
-    const handler = (action: string): ((details?: unknown) => void) =>
-        session.setActionHandler.mock.calls.find(([name]) => name === action)![1];
+    /** What the system's media key for this action does now: the player's handler, or null for the browser's own. */
+    const handler = (action: string): ((details?: unknown) => void) | null =>
+        findLast(session.setActionHandler.mock.calls, ([name]) => name === action)?.[1] ?? null;
 
     beforeEach(() => {
         events = [];
@@ -99,12 +108,14 @@ describe("MessagePlayer", () => {
         vi.spyOn(PlaybackManager.instance, "acquireEventPlayback").mockImplementation(
             (eventId) => playbacks.get(eventId) as unknown as Playback | undefined,
         );
+        vi.mocked(getMediaVisibility).mockReturnValue(true);
         const room = {
             name: "Trip to Lisbon",
             getLiveTimeline: () => ({ getEvents: () => events }),
             getThread: (id: string) => (id === "$root" ? { liveTimeline: { getEvents: () => threadEvents } } : null),
         };
-        player = new MessagePlayer(() => ({ getRoom: () => room }) as unknown as MatrixClient);
+        client = Object.assign(new EventEmitter(), { getRoom: () => room });
+        player = new MessagePlayer(() => client as unknown as MatrixClient);
     });
 
     afterEach(() => {
@@ -280,7 +291,7 @@ describe("MessagePlayer", () => {
         unregister();
 
         await player.playEvent(hiddenNote);
-        expect(playDetachedVideoNote).toHaveBeenCalledWith(hiddenNote);
+        expect(playDetachedVideoNote).toHaveBeenCalledWith(hiddenNote, expect.any(AbortSignal));
     });
 
     it("keeps a round video message that plays with sound, as the track, until it stops or another plays", () => {
@@ -296,6 +307,7 @@ describe("MessagePlayer", () => {
                 listener = callback;
                 return () => {};
             }),
+            subscribeToEnd: vi.fn(() => () => {}),
             resume: vi.fn(),
             pause: vi.fn(),
             seekTo: vi.fn(),
@@ -325,6 +337,43 @@ describe("MessagePlayer", () => {
         expect(view.dispose).toHaveBeenCalled();
     });
 
+    it("keeps a round video message that ended as the track until the next message replaces it", async () => {
+        const [ended, next] = [note("$ended"), voice("$next")];
+        events = [ended, next];
+        let onEnd: () => void = () => {};
+        const view = {
+            event: ended,
+            playing: true as boolean,
+            currentTimeSeconds: 8,
+            durationSeconds: 8,
+            subscribe: vi.fn(() => () => {}),
+            subscribeToEnd: vi.fn((callback: () => void) => {
+                onEnd = callback;
+                return () => {};
+            }),
+            resume: vi.fn(),
+            pause: vi.fn(),
+            seekTo: vi.fn(),
+            stop: vi.fn(),
+            dispose: vi.fn(),
+        } satisfies PlayableVideoNote;
+        const file = Promise.withResolvers<Blob>();
+        download = () => file.promise;
+        const nextPlayback = new MockedPlayback(PlaybackState.Stopped, 10, 0);
+        vi.spyOn(PlaybackManager.instance, "createEventPlayback").mockReturnValue(nextPlayback as unknown as Playback);
+        player.followVideoNote(view);
+
+        view.playing = false;
+        onEnd();
+        expect(player.track).toMatchObject({ kind: "video", event: ended, playing: false });
+        expect(view.dispose).not.toHaveBeenCalled();
+
+        file.resolve({ arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) } as unknown as Blob);
+        await vi.waitFor(() => expect(player.track).toMatchObject({ kind: "voice", event: next }));
+        // No tile shows the note that ended, so it goes once the next message replaces it
+        expect(view.dispose).toHaveBeenCalled();
+    });
+
     it("plays at the speed the device changes to", () => {
         const first = voice("$first");
         events = [first];
@@ -344,13 +393,181 @@ describe("MessagePlayer", () => {
         const secondPlayback = shown(second);
         firstPlayback.setState(PlaybackState.Playing);
 
-        handler("pause")();
+        handler("pause")!();
         expect(firstPlayback.pause).toHaveBeenCalled();
-        handler("seekto")({ seekTime: 4 });
+        handler("seekto")!({ seekTime: 4 });
         expect(firstPlayback.skipTo).toHaveBeenCalledWith(4);
-        handler("nexttrack")();
+        handler("nexttrack")!();
         await vi.waitFor(() => expect(secondPlayback.play).toHaveBeenCalled());
-        handler("stop")();
+        handler("stop")!();
         expect(player.track).toBeNull();
+    });
+
+    it("leaves the media keys to the browser while it plays nothing, and pause while the track is paused", () => {
+        const first = voice("$first");
+        events = [first];
+        const playback = shown(first);
+        const actions = ["play", "pause", "previoustrack", "nexttrack", "seekto", "stop"];
+        expect(session.setActionHandler).not.toHaveBeenCalled();
+
+        playback.setState(PlaybackState.Playing);
+        expect(actions.map(handler).every(Boolean)).toBe(true);
+
+        // An audio file or video that paused the track is paused by the browser's own pause
+        playback.setState(PlaybackState.Paused);
+        expect(handler("pause")).toBeNull();
+        expect(handler("play")).not.toBeNull();
+
+        const registrations = session.setActionHandler.mock.calls.length;
+        playback.liveData.update([1, 10]);
+        expect(session.setActionHandler).toHaveBeenCalledTimes(registrations);
+
+        player.close();
+        expect(actions.map(handler)).toEqual(actions.map(() => null));
+    });
+
+    it.each([Action.OnLoggedOut, Action.ClientNotViable])(
+        "closes as the session ends (%s), letting go of the playback",
+        (action) => {
+            const first = voice("$first");
+            events = [first];
+            const playback = shown(first);
+            playback.setState(PlaybackState.Playing);
+
+            const onAction = vi.mocked(defaultDispatcher.register).mock.calls.at(-1)![0];
+            onAction({ action });
+
+            expect(player.track).toBeNull();
+            expect(playback.pause).toHaveBeenCalled();
+            expect(PlaybackManager.instance.releasePlayback).toHaveBeenCalledWith(playback);
+        },
+    );
+
+    it("stays closed when the next voice message finishes downloading after the user closed it", async () => {
+        const [first, second] = [voice("$first"), voice("$second")];
+        events = [first, second];
+        shown(first).setState(PlaybackState.Playing);
+        const file = Promise.withResolvers<Blob>();
+        download = () => file.promise;
+        const secondPlayback = new MockedPlayback(PlaybackState.Decoding, 10, 0);
+        vi.spyOn(PlaybackManager.instance, "createEventPlayback").mockReturnValue(
+            secondPlayback as unknown as Playback,
+        );
+
+        const next = player.next();
+        player.close();
+        file.resolve({ arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) } as unknown as Blob);
+        await next;
+
+        expect(player.track).toBeNull();
+        expect(secondPlayback.play).not.toHaveBeenCalled();
+        expect(PlaybackManager.instance.releasePlayback).toHaveBeenCalledWith(secondPlayback);
+    });
+
+    it("cancels a round video message that loads floating once the user closes the player", async () => {
+        const [first, floatingNote] = [voice("$first"), note("$floating")];
+        events = [first, floatingNote];
+        shown(first).setState(PlaybackState.Playing);
+
+        await player.next();
+        const cancel = vi.mocked(playDetachedVideoNote).mock.calls.at(-1)![1];
+        expect(cancel.aborted).toBe(false);
+
+        player.close();
+        expect(cancel.aborted).toBe(true);
+    });
+
+    it("cancels a round video message that the timeline shows, still decrypting, once the user closes the player", async () => {
+        const [first, shownNote] = [voice("$first"), note("$shown")];
+        events = [first, shownNote];
+        shown(first).setState(PlaybackState.Playing);
+        const noteView = { pause: vi.fn(), playFromStart: vi.fn((_cancel?: AbortSignal) => {}) };
+        const unregister = registerVideoNote(shownNote, noteView);
+
+        await player.next();
+        unregister();
+        const cancel = noteView.playFromStart.mock.calls[0][0]!;
+        expect(cancel.aborted).toBe(false);
+
+        player.close();
+        expect(cancel.aborted).toBe(true);
+    });
+
+    it("plays a voice message that a view is still decoding once it's ready, unless the player closed meanwhile", async () => {
+        const [first, second] = [voice("$first"), voice("$second")];
+        events = [first, second];
+        const preparing = (event: MatrixEvent): MockedPlayback => {
+            const playback = new MockedPlayback(PlaybackState.Preparing, 10, 0);
+            playbacks.set(event.getId()!, playback);
+            return playback;
+        };
+        const ready = (playback: MockedPlayback): void => {
+            playback.setState(PlaybackState.Stopped);
+            playback.emit(PlaybackState.Stopped);
+        };
+
+        const firstPlayback = preparing(first);
+        const playingFirst = player.playEvent(first);
+        await vi.waitFor(() => expect(player.track?.event).toBe(first));
+        expect(firstPlayback.play).not.toHaveBeenCalled();
+        ready(firstPlayback);
+        await playingFirst;
+        expect(firstPlayback.play).toHaveBeenCalled();
+
+        const secondPlayback = preparing(second);
+        const playingSecond = player.playEvent(second);
+        await vi.waitFor(() => expect(player.track?.event).toBe(second));
+        player.close();
+        ready(secondPlayback);
+        await playingSecond;
+        expect(secondPlayback.play).not.toHaveBeenCalled();
+    });
+
+    it("skips round video messages whose media the user hides", async () => {
+        const [first, hiddenNote, last] = [voice("$first"), note("$hidden"), voice("$last")];
+        vi.mocked(getMediaVisibility).mockImplementation((event) => event !== hiddenNote);
+        vi.mocked(playDetachedVideoNote).mockClear();
+        events = [first, hiddenNote];
+        const firstPlayback = shown(first);
+        firstPlayback.setState(PlaybackState.Playing);
+        expect(player.hasNext).toBe(false);
+        expect(getMediaVisibility).toHaveBeenCalledWith(hiddenNote, client);
+
+        events = [first, hiddenNote, last];
+        const lastPlayback = shown(last);
+        expect(player.hasNext).toBe(true);
+        await player.next();
+        expect(player.track?.event).toBe(last);
+
+        await player.previous();
+        expect(player.track?.event).toBe(first);
+        firstPlayback.setState(PlaybackState.Playing);
+        firstPlayback.setState(PlaybackState.Stopped);
+        await vi.waitFor(() => expect(lastPlayback.play).toHaveBeenCalledTimes(2));
+        expect(playDetachedVideoNote).not.toHaveBeenCalled();
+    });
+
+    it("finds the message after a paused one as it arrives or decrypts in its chat", () => {
+        const [first, second] = [voice("$first"), voice("$second")];
+        events = [first];
+        const playback = shown(first);
+        playback.setState(PlaybackState.Playing);
+        playback.setState(PlaybackState.Paused);
+        const onUpdate = vi.fn();
+        player.on(MessagePlayerEvent.Update, onUpdate);
+
+        client.emit(RoomEvent.Timeline, message("$elsewhere", {}, { getRoomId: () => "!other:example.org" }));
+        expect(onUpdate).not.toHaveBeenCalled();
+
+        events = [first, second];
+        client.emit(RoomEvent.Timeline, second);
+        expect(onUpdate).toHaveBeenCalledTimes(1);
+        expect(player.hasNext).toBe(true);
+        client.emit(MatrixEventEvent.Decrypted, second);
+        expect(onUpdate).toHaveBeenCalledTimes(2);
+
+        player.close();
+        expect(client.listenerCount(RoomEvent.Timeline)).toBe(0);
+        expect(client.listenerCount(MatrixEventEvent.Decrypted)).toBe(0);
     });
 });

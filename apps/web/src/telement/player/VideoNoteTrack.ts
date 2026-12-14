@@ -16,6 +16,9 @@ export interface PlayableVideoNote {
     readonly currentTimeSeconds: number;
     readonly durationSeconds: number;
     subscribe(listener: () => void): () => void;
+    /** Calls back when it played to its end with sound, back in its silent loop. */
+    subscribeToEnd(listener: () => void): () => void;
+    /** Plays on where it was paused, or from the start once it ended. */
     resume(): void;
     pause(): void;
     seekTo(seconds: number): void;
@@ -36,6 +39,7 @@ const playedNotes = new WeakSet<PlayableVideoNote>();
 export class VideoNoteTrack implements PlayerTrack {
     public readonly kind = "video";
     private readonly unsubscribe: () => void;
+    private readonly unsubscribeEnd: () => void;
 
     public constructor(
         public readonly note: PlayableVideoNote,
@@ -43,6 +47,7 @@ export class VideoNoteTrack implements PlayerTrack {
     ) {
         playedNotes.add(note);
         this.unsubscribe = note.subscribe(() => listener.onTrackChange(this));
+        this.unsubscribeEnd = note.subscribeToEnd(() => listener.onTrackEnd(this));
     }
 
     public get event(): MatrixEvent {
@@ -79,6 +84,7 @@ export class VideoNoteTrack implements PlayerTrack {
     public release(): void {
         playedNotes.delete(this.note);
         this.unsubscribe();
+        this.unsubscribeEnd();
         this.note.stop();
         if (!tileHolds.get(this.note)) this.note.dispose();
     }

@@ -5,15 +5,24 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { type MatrixClient, type MatrixEvent, TypedEventEmitter } from "matrix-js-sdk/src/matrix";
+import {
+    type MatrixClient,
+    type MatrixEvent,
+    MatrixEventEvent,
+    RoomEvent,
+    TypedEventEmitter,
+} from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
 
 import { type Playback, PlaybackState } from "../../audio/Playback";
 import { PlaybackManager } from "../../audio/PlaybackManager";
+import { Action } from "../../dispatcher/actions";
+import defaultDispatcher from "../../dispatcher/dispatcher";
 import { MatrixClientPeg } from "../../MatrixClientPeg";
 import { UPDATE_EVENT } from "../../stores/AsyncStore";
 import { isVoiceMessage } from "../../utils/EventUtils";
 import { getSenderName } from "../../utils/event/getSenderName";
+import { getMediaVisibility } from "../../utils/media/mediaVisibility";
 import { MediaEventHelper } from "../../utils/MediaEventHelper";
 import { getPlaybackSpeed, watchPlaybackSpeed } from "../media/playbackSpeed";
 import { isVideoNote } from "../video-notes/isVideoNote";
@@ -33,10 +42,10 @@ type MessagePlayerEventHandlers = {
     [MessagePlayerEvent.Update]: () => void;
 };
 
-/** Whether the player plays this event: a voice or a round video message that can be shown. */
-function isPlayable(event: MatrixEvent): boolean {
+/** Whether the player plays this event: a voice message, or a round video message whose media the user shows. */
+function isPlayable(event: MatrixEvent, client: MatrixClient): boolean {
     if (event.isRedacted() || event.isDecryptionFailure()) return false;
-    return isVoiceMessage(event) || isVideoNote(event.getContent());
+    return isVoiceMessage(event) || (isVideoNote(event.getContent()) && getMediaVisibility(event, client));
 }
 
 /** The events of the timeline the message is in: its thread's, or its room's. */
@@ -65,6 +74,12 @@ export class MessagePlayer
     private speed = getPlaybackSpeed();
     /** The event whose message the system's Now Playing describes, so that it is told again only for another. */
     private describedEvent?: MatrixEvent;
+    /** What the system's media keys were last set to control. */
+    private mediaKeysFor: "nothing" | "paused" | "playing" = "nothing";
+    /** Aborts as the track changes or the player closes, which cancels a message still loading to replace it. */
+    private trackChange = new AbortController();
+    /** The client whose new messages the player follows while it has a track. */
+    private followedClient?: MatrixClient;
 
     public static get instance(): MessagePlayer {
         MessagePlayer.internalInstance ??= new MessagePlayer(() => MatrixClientPeg.safeGet());
@@ -81,7 +96,10 @@ export class MessagePlayer
             this.current?.setRate(speed);
             this.changed();
         });
-        this.listenToMediaKeys();
+        // The track's playback outlives the views, so it has to stop with the session
+        defaultDispatcher.register(({ action }) => {
+            if (action === Action.OnLoggedOut || action === Action.ClientNotViable) this.close();
+        });
     }
 
     /** The message that plays or is paused, if any. */
@@ -178,16 +196,24 @@ export class MessagePlayer
         else this.setTrack(null);
     }
 
-    /** Plays a voice or video message from where it was left. */
+    /**
+     * Plays a voice or video message from where it was left, unless the user closes the player or plays another
+     * message while it loads.
+     */
     public async playEvent(event: MatrixEvent): Promise<void> {
+        const trackChange = this.trackChange.signal;
         if (isVideoNote(event.getContent())) {
             // A round video message the timeline shows plays there, and becomes the track as it starts; another
             // plays floating, from a view model of the player's own
-            if (!playVideoNote(event)) await playDetachedVideoNote(event);
+            if (!playVideoNote(event, trackChange)) await playDetachedVideoNote(event, trackChange);
             return;
         }
         const playback = await this.loadVoice(event);
         if (!playback) return;
+        if (trackChange.aborted) {
+            PlaybackManager.instance.releasePlayback(playback);
+            return;
+        }
         this.followVoice(event, playback);
         this.setTrack(new VoiceTrack(event, playback, this));
         // The track holds its own share now
@@ -223,19 +249,23 @@ export class MessagePlayer
 
     /** The nearest voice or video message before (-1) or after (1) this one in its chat. */
     private neighbor(event: MatrixEvent, step: 1 | -1): MatrixEvent | undefined {
-        const events = timelineOf(this.getClient(), event);
+        const client = this.getClient();
+        const events = timelineOf(client, event);
         const index = events.findIndex((candidate) => candidate.getId() === event.getId());
         if (index < 0) return undefined;
         for (let i = index + step; i >= 0 && i < events.length; i += step) {
-            if (isPlayable(events[i])) return events[i];
+            if (isPlayable(events[i], client)) return events[i];
         }
         return undefined;
     }
 
     private setTrack(track: PlayerTrack | null): void {
+        this.trackChange.abort();
+        this.trackChange = new AbortController();
         const previous = this.current;
         if (track === previous) return;
         this.current = track;
+        this.followNewMessages(!!track);
         track?.setRate(this.speed);
         previous?.release();
         this.changed();
@@ -246,10 +276,35 @@ export class MessagePlayer
         this.emit(MessagePlayerEvent.Update);
     }
 
-    /** The system's media keys and Now Playing, where the browser offers them, control the track. */
-    private listenToMediaKeys(): void {
-        const session = globalThis.navigator?.mediaSession;
-        if (!session) return;
+    /**
+     * Follows the messages that arrive or decrypt while there is a track, which can give it a message before or after
+     * it while it is paused.
+     */
+    private followNewMessages(follow: boolean): void {
+        if (follow && !this.followedClient) {
+            this.followedClient = this.getClient();
+            this.followedClient.on(RoomEvent.Timeline, this.onNewMessage);
+            this.followedClient.on(MatrixEventEvent.Decrypted, this.onNewMessage);
+        } else if (!follow && this.followedClient) {
+            this.followedClient.off(RoomEvent.Timeline, this.onNewMessage);
+            this.followedClient.off(MatrixEventEvent.Decrypted, this.onNewMessage);
+            this.followedClient = undefined;
+        }
+    }
+
+    private onNewMessage = (event: MatrixEvent): void => {
+        if (this.current && event.getRoomId() === this.current.event.getRoomId()) this.changed();
+    };
+
+    /**
+     * The system's media keys and Now Playing, where the browser offers them, control the track. Without a track the
+     * keys are left to the browser, which plays and pauses audio files and videos itself, and so is pause while the
+     * track is paused, to pause the audio file or video that paused it.
+     */
+    private listenToMediaKeys(session: MediaSession, track: PlayerTrack | null): void {
+        const controls = track ? (track.playing ? "playing" : "paused") : "nothing";
+        if (controls === this.mediaKeysFor) return;
+        this.mediaKeysFor = controls;
         const handlers: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
             ["play", () => void this.current?.play()],
             ["pause", () => void this.current?.pause()],
@@ -259,19 +314,21 @@ export class MessagePlayer
             ["stop", () => this.close()],
         ];
         for (const [action, handler] of handlers) {
+            const handled = controls === "playing" || (controls === "paused" && action !== "pause");
             try {
-                session.setActionHandler(action, handler);
+                session.setActionHandler(action, handled ? handler : null);
             } catch {
                 // A browser without this action leaves it to its own controls
             }
         }
     }
 
-    /** Tells the system what plays, for its Now Playing. */
+    /** Tells the system what plays, for its Now Playing, and has its media keys control it. */
     private describeToSystem(): void {
         const session = globalThis.navigator?.mediaSession;
         if (!session) return;
         const track = this.current;
+        this.listenToMediaKeys(session, track);
         if (!track) {
             this.describedEvent = undefined;
             session.metadata = null;

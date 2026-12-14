@@ -9,10 +9,13 @@ import React from "react";
 import { composeStories } from "@storybook/react-vite";
 import { fireEvent, render, screen, within } from "@test-utils";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
+import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
+import "../../tokens.css";
 
 import * as stories from "./MessagePlayerView.stories";
 import { formatPlayerSpeed } from "./MessagePlayerView";
+import { tokenColor } from "../../../test/utils/styles";
 
 const { Playing, PausedFaster, LongName } = composeStories(stories);
 
@@ -58,8 +61,9 @@ describe("MessagePlayerView", () => {
 
         await user.click(screen.getByRole("button", { name: "Playback speed: 1.5x" }));
         const menu = screen.getByRole("dialog", { name: "Playback speed" });
-        const slider = screen.getByRole("slider", { name: "1.5x" });
+        const slider = screen.getByRole("slider", { name: "Playback speed" });
         expect(slider).toHaveFocus();
+        expect(slider).toHaveAttribute("aria-valuetext", "1.5x");
         fireEvent.change(slider, { target: { value: "2.3" } });
         expect(PausedFaster.args.setSpeed).toHaveBeenCalledWith(2.3);
         expect(screen.getByRole("button", { name: "Playback speed: 2.3x" })).toBeVisible();
@@ -67,7 +71,7 @@ describe("MessagePlayerView", () => {
         await user.click(screen.getByRole("button", { name: "Set to default" }));
         expect(PausedFaster.args.setSpeed).toHaveBeenLastCalledWith(1);
         expect(menu).not.toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Playback speed: 1x" })).toBeVisible();
+        expect(screen.getByRole("button", { name: "Playback speed: 1x" })).toHaveFocus();
     });
 
     it("closes the speed menu with Escape or a press outside", async () => {
@@ -76,10 +80,28 @@ describe("MessagePlayerView", () => {
         await user.click(screen.getByRole("button", { name: "Playback speed: 1x" }));
         await user.keyboard("{Escape}");
         expect(screen.queryByRole("dialog", { name: "Playback speed" })).toBeNull();
+        expect(screen.getByRole("button", { name: "Playback speed: 1x" })).toHaveFocus();
 
         await user.click(screen.getByRole("button", { name: "Playback speed: 1x" }));
         await user.click(screen.getByRole("region", { name: "Player" }));
         expect(screen.queryByRole("dialog", { name: "Playback speed" })).toBeNull();
+    });
+
+    it("opens the speed menu on a floating surface, a gray step above the pane in dark themes", async () => {
+        document.body.classList.add("cpd-theme-dark");
+        onTestFinished(() => document.body.classList.remove("cpd-theme-dark"));
+        const user = userEvent.setup();
+        render(<Playing />);
+        await user.click(screen.getByRole("button", { name: "Playback speed: 1x" }));
+        const menu = screen.getByRole("dialog", { name: "Playback speed" });
+
+        const floating = tokenColor("--tl-color-bg-floating", document.body, "backgroundColor");
+        expect(floating).not.toBe(tokenColor("--cpd-color-bg-canvas-default", document.body, "backgroundColor"));
+        expect(getComputedStyle(menu).backgroundColor).toBe(floating);
+        // Set to default's hover is a step above the surface, not the page's
+        expect(tokenColor("--cpd-color-bg-action-tertiary-hovered", menu, "backgroundColor")).toBe(
+            tokenColor("--tl-color-bg-floating-subtle-secondary", document.body, "backgroundColor"),
+        );
     });
 
     it("writes speeds as Telegram does", () => {

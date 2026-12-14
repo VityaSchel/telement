@@ -120,8 +120,14 @@ Please see LICENSE files in the repository root for full details.
     box-sizing: border-box;
     padding: var(--cpd-space-2x);
     border-radius: var(--tl-radius-menu);
-    background-color: var(--cpd-color-bg-canvas-default);
+    background-color: var(--tl-color-bg-floating);
     box-shadow: var(--tl-shadow-floating);
+
+    --cpd-color-bg-canvas-default: var(--tl-color-bg-floating);
+    --cpd-color-bg-action-tertiary-hovered: var(--tl-color-bg-floating-subtle-secondary);
+    --cpd-color-bg-subtle-secondary: var(--tl-color-bg-floating-subtle-secondary);
+    --cpd-color-bg-subtle-primary: var(--tl-color-bg-floating-subtle-primary);
+    --cpd-color-separator-primary: var(--tl-color-separator-floating);
 }
 
 .speedRow {
@@ -219,6 +225,10 @@ Please see LICENSE files in the repository root for full details.
 
 @media (forced-colors: active) {
     .progress::-webkit-slider-runnable-track {
+        background: Highlight;
+    }
+
+    .progress::-moz-range-track {
         background: Highlight;
     }
 }

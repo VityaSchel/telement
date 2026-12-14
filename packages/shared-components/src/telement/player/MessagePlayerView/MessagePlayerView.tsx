@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type CSSProperties, type JSX, useEffect, useId, useRef, useState } from "react";
+import React, { type CSSProperties, type JSX, useCallback, useEffect, useRef, useState } from "react";
 import classNames from "classnames";
 import { IconButton } from "@vector-im/compound-web";
 import { CloseIcon, PauseSolidIcon, PlaySolidIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
@@ -88,9 +88,15 @@ function NextIcon(): JSX.Element {
 function SpeedMenu({ vm, speed }: Readonly<{ vm: MessagePlayerViewModel; speed: number }>): JSX.Element {
     const [open, setOpen] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
-    const sliderId = useId();
+    const buttonRef = useRef<HTMLButtonElement>(null);
 
-    // A press outside the menu or Escape closes it, as other menus close
+    // Closing the menu takes its focused slider away, so the focus goes back to the button rather than to the page
+    const close = useCallback((): void => {
+        setOpen(false);
+        buttonRef.current?.focus();
+    }, []);
+
+    // A press outside the menu or Escape closes it, as other menus close; a press outside takes the focus itself
     useEffect(() => {
         if (!open) return;
         const onPointerDown = (event: PointerEvent): void => {
@@ -99,7 +105,7 @@ function SpeedMenu({ vm, speed }: Readonly<{ vm: MessagePlayerViewModel; speed: 
         const onKeyDown = (event: KeyboardEvent): void => {
             if (event.key !== "Escape") return;
             event.stopPropagation();
-            setOpen(false);
+            close();
         };
         document.addEventListener("pointerdown", onPointerDown, true);
         document.addEventListener("keydown", onKeyDown, true);
@@ -107,13 +113,14 @@ function SpeedMenu({ vm, speed }: Readonly<{ vm: MessagePlayerViewModel; speed: 
             document.removeEventListener("pointerdown", onPointerDown, true);
             document.removeEventListener("keydown", onKeyDown, true);
         };
-    }, [open]);
+    }, [open, close]);
 
     const label = _t("telement|player|speed", { speed: formatPlayerSpeed(speed) });
     const fill = (speed - PLAYER_SPEED_RANGE.min) / (PLAYER_SPEED_RANGE.max - PLAYER_SPEED_RANGE.min);
     return (
         <div ref={rootRef} className={styles.speed}>
             <button
+                ref={buttonRef}
                 type="button"
                 className={classNames(styles.speedButton, { [styles.speedChanged]: speed !== 1 })}
                 aria-label={label}
@@ -126,17 +133,17 @@ function SpeedMenu({ vm, speed }: Readonly<{ vm: MessagePlayerViewModel; speed: 
             {open && (
                 <div className={styles.speedMenu} role="dialog" aria-label={_t("telement|player|speed_menu")}>
                     <div className={styles.speedRow}>
-                        <label htmlFor={sliderId} className={styles.speedValue}>
+                        <span className={styles.speedValue} aria-hidden>
                             {formatPlayerSpeed(speed)}
-                        </label>
+                        </span>
                         <input
-                            id={sliderId}
                             className={styles.speedSlider}
                             type="range"
                             min={PLAYER_SPEED_RANGE.min}
                             max={PLAYER_SPEED_RANGE.max}
                             step={PLAYER_SPEED_RANGE.step}
                             value={speed}
+                            aria-label={_t("telement|player|speed_menu")}
                             aria-valuetext={formatPlayerSpeed(speed)}
                             style={{ "--slider-fill": fill } as CSSProperties}
                             onChange={(event) => vm.setSpeed(Number(event.target.value))}
@@ -150,7 +157,7 @@ function SpeedMenu({ vm, speed }: Readonly<{ vm: MessagePlayerViewModel; speed: 
                         disabled={speed === 1}
                         onClick={() => {
                             vm.setSpeed(1);
-                            setOpen(false);
+                            close();
                         }}
                     >
                         {_t("telement|player|speed_default")}

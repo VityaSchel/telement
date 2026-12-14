@@ -17,8 +17,11 @@ import { type MatrixEvent } from "matrix-js-sdk/src/matrix";
 export interface VideoNotePlayer {
     /** Pauses it while it plays with sound. */
     pause(): void;
-    /** Plays it with sound from the start. */
-    playFromStart(): void;
+    /**
+     * Plays it with sound from the start.
+     * @param cancel Aborts once it is no longer wanted, which keeps it from starting once its video is decrypted.
+     */
+    playFromStart(cancel?: AbortSignal): void;
 }
 
 const notesInTimeline = new Map<MatrixEvent, VideoNotePlayer[]>();
@@ -56,10 +59,11 @@ export function pauseVideoNotes(): void {
 
 /**
  * Plays the note of this event with sound from the start, if the timeline shows it.
+ * @param cancel Aborts once the note is no longer wanted, while its video may still be decrypting.
  * @returns whether it did.
  */
-export function playVideoNote(event: MatrixEvent): boolean {
+export function playVideoNote(event: MatrixEvent, cancel?: AbortSignal): boolean {
     const player = notesInTimeline.get(event)?.[0];
-    player?.playFromStart();
+    player?.playFromStart(cancel);
     return !!player;
 }

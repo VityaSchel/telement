@@ -57,7 +57,14 @@ export class VoiceTrack implements PlayerTrack {
 
     public async play(): Promise<void> {
         const state = this.playback.currentState;
-        if (state === PlaybackState.Decoding || state === PlaybackState.Preparing) await this.playback.prepare();
+        // The playback has nothing to play until it decodes, which a view may have started already
+        if (state === PlaybackState.Decoding) {
+            await this.playback.prepare();
+        } else if (state === PlaybackState.Preparing) {
+            await new Promise((resolve) => this.playback.once(PlaybackState.Stopped, resolve));
+        }
+        // The user may have closed the player or played another message meanwhile
+        if (this.released) return;
         await this.playback.play();
     }
 
