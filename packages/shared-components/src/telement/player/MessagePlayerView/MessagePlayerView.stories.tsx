@@ -101,13 +101,9 @@ type Story = StoryObj<typeof meta>;
 /** A voice message playing at its own speed. */
 export const Playing: Story = {};
 
-/**
- * A round video message, paused at 1.5x, the last of its chat. The changed speed is accent text, whose 4.1:1 contrast is
- * accepted as in Telegram, which axe reads as too little.
- */
+/** A round video message, paused at 1.5x, the last of its chat. */
 export const PausedFaster: Story = {
     args: { kind: "video", playing: false, speed: 1.5, progress: 0.75, time: "0:09", hasNext: false },
-    parameters: { a11y: { config: { rules: [{ id: "color-contrast", enabled: false }] } } },
 };
 
 /** The first message of its chat, with a long name. */

@@ -74,11 +74,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Retry is accent text, whose 4.1:1 on white Telement accepts (TELEMENT.md › Colors, type and components). */
-const accentRetry: Story["parameters"] = {
-    a11y: { config: { rules: [{ id: "color-contrast", enabled: false }] } },
-};
-
 /** Trending, with the user's GIFs and the emoji in the strip. */
 export const Default: Story = {};
 
@@ -130,7 +125,6 @@ export const LoadingMore: Story = {
 /** The next page failed: Retry at the grid's end. */
 export const MoreFailed: Story = {
     args: { gifs: mockGifs(6), more: "failed" },
-    parameters: accentRetry,
 };
 
 export const NoResults: Story = {
@@ -144,12 +138,10 @@ export const RateLimited: Story = {
 
 export const Offline: Story = {
     args: { gifs: [], status: "offline", more: "none" },
-    parameters: accentRetry,
 };
 
 export const Unavailable: Story = {
     args: { gifs: [], status: "unavailable", more: "none" },
-    parameters: accentRetry,
 };
 
 /** GIPHY rejected the key. */

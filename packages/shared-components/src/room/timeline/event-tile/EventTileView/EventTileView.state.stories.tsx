@@ -37,6 +37,7 @@ const {
     StoryThreadListInfo,
     StoryVideoBody,
     shapeDescriptionParameters,
+    ownBubbleContrast,
 } = layoutMeta.storyHelpers;
 
 const meta = {
@@ -461,7 +462,7 @@ export const EncryptionFailureBubble: Story = {
     name: "Encryption failure - Bubble - Default",
     tags: visualTags,
     globals: bubbleGlobals,
-    parameters: EncryptionFailure.parameters,
+    parameters: { ...EncryptionFailure.parameters, ...ownBubbleContrast },
     args: EncryptionFailure.args,
 };
 
@@ -501,7 +502,7 @@ export const BubbleBoundariesBubble: Story = {
     name: "Bubble boundaries - Bubble - Default",
     tags: visualTags,
     globals: bubbleGlobals,
-    parameters: BubbleBoundaries.parameters,
+    parameters: { ...BubbleBoundaries.parameters, ...ownBubbleContrast },
     args: BubbleBoundaries.args,
 };
 
@@ -557,7 +558,7 @@ export const EditingBubble: Story = {
     name: "Editing - Bubble - Default",
     tags: visualTags,
     globals: bubbleGlobals,
-    parameters: Editing.parameters,
+    parameters: { ...Editing.parameters, ...ownBubbleContrast },
     args: Editing.args,
 };
 
@@ -658,6 +659,6 @@ export const RightToLeftTextBubble: Story = {
     name: "Right-to-left text - Bubble - Default",
     tags: visualTags,
     globals: bubbleGlobals,
-    parameters: RightToLeftText.parameters,
+    parameters: { ...RightToLeftText.parameters, ...ownBubbleContrast },
     args: RightToLeftText.args,
 };

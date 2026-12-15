@@ -88,11 +88,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Clear and Show more are accent text, whose 4.1:1 contrast is accepted as in Telegram, which axe reads as too little. */
-const acceptedAccentContrast = { a11y: { config: { rules: [{ id: "color-contrast", enabled: false }] } } };
-
 /** Before typing: the chats opened last, then the recent searches. */
-export const Recent: Story = { parameters: acceptedAccentContrast };
+export const Recent: Story = {};
 
 /** While typing: the user's chats, people and public rooms of the server, then messages of all chats. */
 export const Results: Story = {
@@ -112,7 +109,6 @@ export const Results: Story = {
         messagesMore: true,
         activeId: "c1",
     },
-    parameters: acceptedAccentContrast,
 };
 
 /** Searching: what the server answers comes in after the user's own chats. */

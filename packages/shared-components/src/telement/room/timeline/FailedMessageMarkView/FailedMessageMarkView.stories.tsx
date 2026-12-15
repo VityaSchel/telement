@@ -55,4 +55,8 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-export const MenuOpen: Story = { args: { menuOpen: true } };
+export const MenuOpen: Story = {
+    args: { menuOpen: true },
+    // Radix hides the rest of the page while the menu is open
+    parameters: { a11y: { config: { rules: [{ id: "aria-hidden-focus", enabled: false }] } } },
+};

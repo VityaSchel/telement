@@ -97,8 +97,6 @@ const meta = {
     title: "Telement/Telegram Import/TelegramImportView",
     component: TelegramImportViewWrapper,
     tags: ["autodocs"],
-    // The footer's buttons are accent text, whose 4.1:1 Telement accepts
-    parameters: { a11y: { config: { rules: [{ id: "color-contrast", enabled: false }] } } },
     args: {
         screen: { name: "signIn", signIn: { kind: "qr", qrSrc: qrCode }, pending: false },
         useQr: fn(),

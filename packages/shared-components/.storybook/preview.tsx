@@ -228,6 +228,13 @@ const preview: Preview = {
                     { id: "label-content-name-mismatch", enabled: false },
                 ],
             },
+            /*
+             * Telement: the accent's 4.1:1 with white is accepted, see TELEMENT.md › Colors, type and components.
+             * axe-core reads `checks` from its run options, which its types leave out.
+             */
+            options: {
+                checks: { "color-contrast": { options: { contrastRatio: { normal: { expected: 4.1 } } } } },
+            } as object,
         },
         viewport: {
             options: {

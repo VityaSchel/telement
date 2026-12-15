@@ -1558,6 +1558,19 @@ const shapeDescriptionParameters = (shape: keyof typeof shapeDescriptions, note?
     },
 });
 
+/** Telement: in your own bubble, secondary text is Telegram's 80% white on the accent, 3.06:1, accepted by choice. */
+const ownBubbleContrast = {
+    a11y: {
+        config: {
+            rules: [
+                { id: "color-contrast", enabled: false },
+                // A story's rules replace the preview's, which turns this one off everywhere
+                { id: "label-content-name-mismatch", enabled: false },
+            ],
+        },
+    },
+};
+
 const storyHelpers = {
     EventTileViewStory,
     eventTileStoryDefaults,
@@ -1587,6 +1600,7 @@ const storyHelpers = {
     StoryThreadListInfo,
     StoryVideoBody,
     shapeDescriptionParameters,
+    ownBubbleContrast,
 };
 
 const meta = {
@@ -1737,6 +1751,7 @@ export const RoomBubbleDefault: Story = {
     name: "Room - Bubble - Default",
     tags: visualTags,
     globals: bubbleGlobals,
+    parameters: ownBubbleContrast,
     args: Room.args,
 };
 
