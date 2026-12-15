@@ -1556,8 +1556,8 @@ https://claude.ai/artifact/B77Bpn4Arj95B1PLDnEvgj (P1 b, P2 a, P3 a, P4 a, S1 a,
       added or one from another app, has a red border and a red mark in place of its first emoji, and Done stays
       disabled until every sticker has one (8 a), which the line says first once nothing uploads: "Give every sticker an
       emoji to save the pack.", as suggestions and search find stickers by their emoji. Done saves once, in one state
-      event under both names: a new pack with its stickers (in the user's pack room, enabled; Done waits for a name and
-      a sticker), or the editor's changes applied to the pack as it is by then (`applyPackEdits`, a three-way merge by
+      event under both names, and waits for a name and a sticker, as a pack is deleted rather than emptied: a new pack
+      with its stickers (in the user's pack room, enabled), or the editor's changes applied to the pack as it is by then (`applyPackEdits`, a three-way merge by
       shortcode where the editor wins on what it changed, and stickers another device added meanwhile stay, after the
       editor's). Delete pack, in red for a pack that exists, asks first, as does closing with changes from ×, Escape or
       a click beside the dialog ("Discard your changes?").

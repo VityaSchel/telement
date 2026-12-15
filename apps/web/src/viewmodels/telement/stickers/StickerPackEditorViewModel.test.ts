@@ -370,6 +370,14 @@ describe("StickerPackEditorViewModel", () => {
         expect(vm.getSnapshot().stickers[1].needsEmoji).toBe(true);
     });
 
+    it("won't save a pack the user emptied, which deleting is for", () => {
+        editMoods();
+
+        for (const { id } of vm.getSnapshot().stickers) vm.removeSticker(id);
+
+        expect(vm.getSnapshot()).toMatchObject({ stickers: [], canDelete: true, canSave: false });
+    });
+
     it("gives a sticker 20 emoji at most", () => {
         editMoods();
         const many = [..."😀😃😄😁😆😅🤣😂🙂🙃😉😊😇🥰😍🤩😘😗😚😙🥲"];

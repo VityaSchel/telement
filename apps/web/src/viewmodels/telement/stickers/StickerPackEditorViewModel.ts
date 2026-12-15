@@ -358,7 +358,7 @@ export class StickerPackEditorViewModel
                 !this.getSnapshot().iconBusy &&
                 !needsEmoji &&
                 size <= MAX_PACK_CONTENT_BYTES &&
-                (this.pack !== undefined || count > 0),
+                count > 0,
         });
     }
 
