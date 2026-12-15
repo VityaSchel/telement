@@ -31,16 +31,6 @@ export const test = base.extend<{
  * The goal is to make easier to get and interact with the button, input, or other elements of the appearance tab
  */
 class Helpers {
-    private CUSTOM_THEME_URL = "http://custom.theme";
-    private CUSTOM_THEME = {
-        name: "Custom theme",
-        isDark: false,
-        colors: {},
-        compound: {
-            "--cpd-color-bg-canvas-default": "tomato",
-        },
-    };
-
     constructor(
         private page: Page,
         private app: ElementAppPage,
@@ -122,65 +112,10 @@ class Helpers {
     }
 
     /**
-     * Return the custom theme radio button
-     */
-    getCustomTheme() {
-        return this.getThemeRadio(this.CUSTOM_THEME.name);
-    }
-
-    /**
      * Return the high contrast theme radio button
      */
     getHighContrastTheme() {
         return this.getThemeRadio("High contrast");
-    }
-
-    /**
-     * Open the "Custom themes" devtools tool.
-     * Assumes a room is currently open, since the devtools dialog requires an active room in
-     * order to render its tool list, and that no other dialog is currently open.
-     */
-    private async openCustomThemesDevtool(): Promise<Locator> {
-        const composer = this.app.getComposer().locator("[contenteditable]");
-        await composer.fill("/devtools");
-        await composer.press("Enter");
-
-        const dialog = this.page.locator(".mx_Dialog");
-        await dialog.getByRole("button", { name: "Custom themes" }).click();
-        return dialog;
-    }
-
-    /**
-     * Add a custom theme via the devtools "Custom themes" tool.
-     * Mocks the request to the custom theme URL and returns a fake local custom theme.
-     * Assumes a room is currently open.
-     */
-    async addCustomTheme() {
-        const dialog = await this.openCustomThemesDevtool();
-
-        await this.page.route(this.CUSTOM_THEME_URL, (route) =>
-            route.fulfill({ body: JSON.stringify(this.CUSTOM_THEME) }),
-        );
-        await dialog.getByRole("textbox", { name: "Custom theme URL" }).fill(this.CUSTOM_THEME_URL);
-        await dialog.getByRole("button", { name: "Add custom theme" }).click();
-        await expect(dialog.getByRole("listitem", { name: this.CUSTOM_THEME.name })).toBeVisible();
-        await this.page.unroute(this.CUSTOM_THEME_URL);
-
-        await this.app.closeDialog();
-    }
-
-    /**
-     * Remove the custom theme via the devtools "Custom themes" tool.
-     * Assumes a room is currently open.
-     */
-    async removeCustomTheme() {
-        const dialog = await this.openCustomThemesDevtool();
-
-        const theme = dialog.getByRole("listitem", { name: this.CUSTOM_THEME.name });
-        await theme.getByRole("button", { name: "Delete" }).click();
-        await expect(theme).not.toBeVisible();
-
-        await this.app.closeDialog();
     }
 
     // Message layout Panel

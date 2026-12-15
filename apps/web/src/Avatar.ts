@@ -76,18 +76,6 @@ export function avatarUrlForUser(
     return mediaFromMxc(user.avatarUrl).getThumbnailOfSourceHttp(width, height, resizeMethod);
 }
 
-function isValidHexColor(color: string): boolean {
-    return (
-        typeof color === "string" &&
-        (color.length === 7 || color.length === 9) &&
-        color.startsWith("#") &&
-        !color
-            .slice(1)
-            .split("")
-            .some((c) => isNaN(parseInt(c, 16)))
-    );
-}
-
 function urlForColor(color: string): string {
     const size = 40;
     const canvas = document.createElement("canvas");
@@ -112,23 +100,13 @@ export function defaultAvatarUrlForString(s: string): string {
     if (!s) return ""; // XXX: should never happen but empirically does
     // eslint-disable-next-line react-hooks/rules-of-hooks
     const colorIndex = useIdColorHash(s);
-    // overwritten color value in custom themes
-    const cssVariable = `--avatar-background-colors_${colorIndex}`;
-    const cssValue = getComputedStyle(document.body).getPropertyValue(cssVariable);
     // Light colors are the default
-    const color =
-        cssValue || isDarkTheme() ? AVATAR_BG_DARK_COLORS[colorIndex - 1] : AVATAR_BG_LIGHT_COLORS[colorIndex - 1];
+    const color = isDarkTheme() ? AVATAR_BG_DARK_COLORS[colorIndex - 1] : AVATAR_BG_LIGHT_COLORS[colorIndex - 1];
 
     let dataUrl = colorToDataURLCache.get(color);
     if (!dataUrl) {
-        // validate color as this can come from account_data
-        // with custom theming
-        if (isValidHexColor(color)) {
-            dataUrl = urlForColor(color);
-            colorToDataURLCache.set(color, dataUrl);
-        } else {
-            dataUrl = "";
-        }
+        dataUrl = urlForColor(color);
+        colorToDataURLCache.set(color, dataUrl);
     }
     return dataUrl;
 }

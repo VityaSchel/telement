@@ -727,9 +727,6 @@
             "title": "End-to-end encryption",
             "user_signing_private_key_cached_status": "User signing private key:"
         },
-        "custom_themes": {
-            "title": "Custom themes"
-        },
         "developer_mode": "Developer mode",
         "developer_tools": "Developer Tools",
         "device_dehydrated_no": "Dehydrated: No",

@@ -88,8 +88,6 @@ import eventTileStyles from "../../res/css/views/rooms/_EventTile.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
 import darkTheme from "../../res/themes/dark/css/_dark.pcss?raw";
 import lightHighContrastTheme from "../../res/themes/light-high-contrast/css/_light-high-contrast.pcss?raw";
-import legacyLightTheme from "../../res/themes/legacy-light/css/_legacy-light.pcss?raw";
-import legacyDarkTheme from "../../res/themes/legacy-dark/css/_legacy-dark.pcss?raw";
 import { moduleCss, toBrowserCss, unglobal } from "../test/telement/browserCss";
 import {
     colorChannels,
@@ -181,38 +179,6 @@ const THEMES: Theme[] = [
         secondaryContrast: 4,
         highlightedContrast: 6.5,
         selectionContrast: 7,
-    },
-];
-
-interface CustomTheme {
-    /** The class its styles apply within in this test. */
-    name: string;
-    /** The Compound theme the app sets with it. */
-    compound: string;
-    /** The theme stylesheets it is built from, in the order its entry point imports them. */
-    sources: string[];
-    markdown: string;
-    syntax: string;
-    fill: string;
-}
-
-/** Element's custom themes, which build on the legacy light and dark themes. */
-const CUSTOM_THEMES: CustomTheme[] = [
-    {
-        name: "legacy-light",
-        compound: "cpd-theme-light",
-        sources: [legacyLightTheme],
-        markdown: githubMarkdownLight,
-        syntax: hljsLight,
-        fill: "rgb(36, 129, 204)",
-    },
-    {
-        name: "legacy-dark",
-        compound: "cpd-theme-dark",
-        sources: [legacyLightTheme, legacyDarkTheme],
-        markdown: githubMarkdownDark,
-        syntax: hljsDark,
-        fill: "rgb(61, 106, 151)",
     },
 ];
 
@@ -474,16 +440,13 @@ let stylesheet: HTMLStyleElement;
 describe("Your own bubbles", () => {
     beforeAll(() => {
         // Each theme's variables, and the vendor stylesheets it loads after the app's own, apply within its own class,
-        // as each theme is a separate stylesheet in the app. A custom theme's tiles also have its Compound theme's
-        // class, so its block comes last and its rules win over that theme's.
+        // as each theme is a separate stylesheet in the app.
         const appStyles = ({ sources, markdown, syntax }: Pick<Theme, "sources" | "markdown" | "syntax">): string => `
             ${toBrowserCss(APP_STYLES, commonStyles, fontSizes, ...sources)}
             ${syntax}
             ${markdown}
         `;
-        const themed = [...THEMES, ...CUSTOM_THEMES]
-            .map((theme) => `.${theme.name} { ${appStyles(theme)} }`)
-            .join("\n");
+        const themed = THEMES.map((theme) => `.${theme.name} { ${appStyles(theme)} }`).join("\n");
         stylesheet = document.createElement("style");
         stylesheet.textContent = `
             @layer compound-tokens, compound-web, shared-components, app-web;
@@ -1041,22 +1004,5 @@ describe("Your own bubbles", () => {
                 );
             },
         );
-    });
-
-    describe.each(CUSTOM_THEMES)("in a custom theme built on $name", (theme) => {
-        it("fills your own bubble with Telement's blue rather than the legacy green, which white text wouldn't read on", () => {
-            document.body.innerHTML = `
-                <ol class="${theme.name} ${theme.compound}" style="width: 880px; margin: 0; padding: 0; list-style: none">
-                    ${tile(plain("Sounds good"))}
-                </ol>
-            `;
-            const list = document.querySelector("ol")!;
-            const line = list.querySelector(".line")!;
-
-            expect(getComputedStyle(line).backgroundColor).toBe(theme.fill);
-            expect(getComputedStyle(line).backgroundColor).toBe(tokenColor("--tl-color-bg-bubble-own", list));
-            expect(getComputedStyle(list.querySelector(".mx_EventTile_body")!).color).toBe(WHITE);
-            expect(contrastOver(WHITE, theme.fill)).toBeGreaterThanOrEqual(4);
-        });
     });
 });

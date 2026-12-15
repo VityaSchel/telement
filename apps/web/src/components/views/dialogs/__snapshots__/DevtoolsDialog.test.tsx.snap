@@ -153,12 +153,6 @@ exports[`DevtoolsDialog > renders the devtools dialog 1`] = `
         >
           End-to-end encryption
         </button>
-        <button
-          class="mx_LegacyDialogButton mx_DevTools_button"
-          type="button"
-        >
-          Custom themes
-        </button>
       </div>
       <form
         class="_root mx_DevTools_toggleForm"

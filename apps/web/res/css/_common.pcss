@@ -449,9 +449,8 @@ $MessageComposer-oneLineHeight-plain: calc(2 * var(--cpd-space-4x) + $font-18px)
 [class^="cpd-theme"][class^="cpd-theme"] {
     /**
      * The design tokens package currently does not expose the fallback fonts
-     * We want to keep on re-using `$font-family` to not break custom themes
-     * and because we can to use `Twemoji` to display emoji rather than using
-     * system ones
+     * We want to keep on re-using `$font-family` because it uses `Twemoji`
+     * to display emoji rather than system ones
      */
     --cpd-font-family-sans: $font-family;
 }

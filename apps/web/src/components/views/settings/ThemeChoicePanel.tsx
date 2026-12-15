@@ -19,13 +19,7 @@ import dis from "../../../dispatcher/dispatcher";
 import { type RecheckThemePayload } from "../../../dispatcher/payloads/RecheckThemePayload";
 import { Action } from "../../../dispatcher/actions";
 import { useTheme } from "../../../hooks/useTheme";
-import {
-    findHighContrastTheme,
-    getOrderedThemes,
-    type CustomTheme as CustomThemeType,
-    type ITheme,
-} from "../../../theme";
-import { useSettingValue } from "../../../hooks/useSettings";
+import { findHighContrastTheme, getOrderedThemes, type ITheme } from "../../../theme";
 
 /**
  * Panel to choose the theme
@@ -88,7 +82,7 @@ interface ThemeSelectorProps {
  * Component to select the theme
  */
 function ThemeSelectors({ theme, disabled }: ThemeSelectorProps): JSX.Element {
-    const themes = useThemes();
+    const themes = getThemes();
 
     return (
         <Root
@@ -108,9 +102,8 @@ function ThemeSelectors({ theme, disabled }: ThemeSelectorProps): JSX.Element {
                 // The settings watcher doesn't fire until the echo comes back from the
                 // server, so to make the theme change immediately we need to manually
                 // do the dispatch now
-                // XXX: The local echoed value appears to be unreliable, in particular
-                // when settings custom themes(!) so adding forceTheme to override
-                // the value from settings.
+                // XXX: The local echoed value appears to be unreliable, so adding
+                // forceTheme to override the value from settings.
                 dis.dispatch<RecheckThemePayload>({ action: Action.RecheckTheme, forceTheme: newTheme });
             }}
         >
@@ -149,35 +142,11 @@ function ThemeSelectors({ theme, disabled }: ThemeSelectorProps): JSX.Element {
 /**
  * Return all the available themes
  */
-function useThemes(): Array<ITheme & { isDark: boolean }> {
-    const customThemes = useSettingValue("custom_themes");
-    return useMemo(() => {
-        // Put the custom theme into a map
-        // To easily find the theme by name when going through the themes list
-        const checkedCustomThemes = customThemes || [];
-        const customThemeMap = checkedCustomThemes.reduce(
-            (map, theme) => map.set(theme.name, theme),
-            new Map<string, CustomThemeType>(),
-        );
-
-        const themes = getOrderedThemes();
-        // Separate the built-in themes from the custom themes
-        // To insert the high contrast theme between them
-        const builtInThemes = themes.filter((theme) => !customThemeMap.has(theme.name));
-        const otherThemes = themes.filter((theme) => customThemeMap.has(theme.name));
-
-        const highContrastTheme = makeHighContrastTheme();
-        if (highContrastTheme) builtInThemes.push(highContrastTheme);
-
-        const allThemes = builtInThemes.concat(otherThemes);
-
-        // Check if the themes are dark
-        return allThemes.map((theme) => {
-            const customTheme = customThemeMap.get(theme.name);
-            const isDark = (customTheme ? customTheme.is_dark : theme.id.includes("dark")) || false;
-            return { ...theme, isDark };
-        });
-    }, [customThemes]);
+function getThemes(): Array<ITheme & { isDark: boolean }> {
+    const themes = getOrderedThemes();
+    const highContrastTheme = makeHighContrastTheme();
+    if (highContrastTheme) themes.push(highContrastTheme);
+    return themes.map((theme) => ({ ...theme, isDark: theme.id.includes("dark") }));
 }
 
 /**

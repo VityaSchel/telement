@@ -50,7 +50,6 @@ import { ElementWidgetActions, type IHangupCallApiRequest, type IViewRoomApiRequ
 import { ModalWidgetStore } from "../ModalWidgetStore";
 import { isAppWidget } from "../WidgetStore";
 import ThemeWatcher, { ThemeWatcherEvent } from "../../settings/watchers/ThemeWatcher";
-import { getCustomTheme } from "../../theme";
 import { ElementWidgetCapabilities } from "./ElementWidgetCapabilities";
 import { ELEMENT_CLIENT_ID } from "../../identifiers";
 import { arrayFastClone } from "../../utils/arrays";
@@ -102,20 +101,8 @@ export class ElementWidget extends Widget {
             domain = "meet.element.io";
         }
 
-        let theme = new ThemeWatcher().getEffectiveTheme();
-        if (theme.startsWith("custom-")) {
-            const customTheme = getCustomTheme(theme.slice(7));
-            // Jitsi only understands light/dark
-            theme = customTheme.is_dark ? "dark" : "light";
-        }
-
-        // only allow light/dark through, defaulting to dark as that was previously the only state
-        // accounts for legacy-light/legacy-dark themes too
-        if (theme.includes("light")) {
-            theme = "light";
-        } else {
-            theme = "dark";
-        }
+        // Jitsi only understands light/dark
+        const theme = new ThemeWatcher().getEffectiveTheme().includes("light") ? "light" : "dark";
 
         return {
             ...super.rawData,

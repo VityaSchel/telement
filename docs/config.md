@@ -128,7 +128,6 @@ Element supports some customisation of the user experience through various brand
 complete re-branding/private labeling, a more personalised experience can be achieved for your users.
 
 1. `default_theme`: Typically either `light` (the default) or `dark`, this is the optional name of the colour theme to use.
-   If using custom themes, this can be a theme name from that as well.
 2. `default_device_display_name`: Optional public name for devices created by login and registration, instead of the default
    templated string. Note that this option does not support templating, currently.
 3. `brand`: Optional name for the app. Defaults to `Element`. This is used throughout the application in various strings/locations.

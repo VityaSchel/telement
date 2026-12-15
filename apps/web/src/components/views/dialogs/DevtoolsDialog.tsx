@@ -29,7 +29,6 @@ import RoomNotifications from "./devtools/RoomNotifications";
 import { Crypto } from "./devtools/Crypto";
 import SettingsField from "../elements/SettingsField.tsx";
 import { StickyStateExplorer } from "./devtools/StickyEventState.tsx";
-import { CustomThemes } from "./devtools/CustomThemes.tsx";
 
 enum Category {
     Room,
@@ -58,7 +57,6 @@ const Tools: Record<Category, [label: TranslationKey, tool: Tool][]> = {
         [_td("devtools|settings_explorer"), SettingExplorer],
         [_td("devtools|server_info"), ServerInfo],
         [_td("devtools|crypto|title"), Crypto],
-        [_td("devtools|custom_themes|title"), CustomThemes],
     ],
 };
 

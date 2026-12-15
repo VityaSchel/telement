@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 
 // @vitest-environment happy-dom
 
-import { describe, it, expect, beforeEach, afterEach, vi, type Mocked } from "vitest";
+import { describe, it, expect, beforeEach, vi, type Mocked } from "vitest";
 import { render, screen, waitFor } from "test-utils-rtl";
 import React, { act } from "react";
 
@@ -137,30 +137,6 @@ describe("<ThemeChoicePanel />", () => {
                 // The setting should be updated
                 expect(SettingsStore.setValue).toHaveBeenCalledWith("theme", null, "device", "dark");
             });
-        });
-    });
-
-    describe("custom theme", () => {
-        const aliceTheme = { name: "Alice theme", is_dark: true, colors: {} };
-
-        beforeEach(async () => {
-            await SettingsStore.setValue("custom_themes", null, SettingLevel.DEVICE, [aliceTheme]);
-        });
-
-        afterEach(() => {
-            SettingsStore.reset();
-        });
-
-        it("should render the custom theme section", () => {
-            const { asFragment } = render(<ThemeChoicePanel />);
-            expect(asFragment()).toMatchSnapshot();
-        });
-
-        it("should display custom theme", () => {
-            const { asFragment } = render(<ThemeChoicePanel />);
-
-            expect(screen.getByRole("radio", { name: aliceTheme.name })).toBeInTheDocument();
-            expect(asFragment()).toMatchSnapshot();
         });
     });
 });

@@ -71,57 +71,5 @@ test.describe("Appearance user settings tab", () => {
 
             await expect(util.getThemePanel()).toMatchScreenshot("theme-panel-dark.png");
         });
-
-        test.describe("custom theme", () => {
-            test.beforeEach(async ({ util }) => {
-                // Adding/removing a custom theme now happens through the devtools "Custom themes"
-                // tool, which requires an open room rather than the appearance tab, so close the
-                // tab opened by the parent describe's beforeEach and switch to a room instead.
-                await util.closeAppearanceTab();
-                await util.createAndDisplayRoom();
-            });
-
-            test(
-                "should be able to add and remove a custom theme via devtools",
-                { tag: "@screenshot" },
-                async ({ page, app, util }) => {
-                    await util.addCustomTheme();
-
-                    await util.openAppearanceTab();
-                    await expect(util.getCustomTheme()).not.toBeChecked();
-                    await expect(util.getThemePanel()).toMatchScreenshot("theme-panel-custom-theme-added.png");
-                    await util.closeAppearanceTab();
-
-                    await util.removeCustomTheme();
-
-                    await util.openAppearanceTab();
-                    await expect(util.getThemePanel()).toMatchScreenshot("theme-panel-custom-theme-removed.png");
-                },
-            );
-
-            test(
-                "should keep custom theme when reloading the page",
-                { tag: "@screenshot" },
-                async ({ page, app, user, util }) => {
-                    await util.addCustomTheme();
-
-                    await util.openAppearanceTab();
-                    await util.getCustomTheme().click();
-                    await util.closeAppearanceTab();
-
-                    await expect(page).toMatchScreenshot("window-custom-theme.png");
-
-                    await page.reload();
-                    await rejectToast(page, "Verify this device");
-
-                    await util.openAppearanceTab();
-                    // Assert that the custom theme is still selected after reloading the page
-                    await expect(util.getCustomTheme()).toBeChecked();
-
-                    await util.closeAppearanceTab();
-                    await expect(page).toMatchScreenshot("window-custom-theme.png");
-                },
-            );
-        });
     });
 });

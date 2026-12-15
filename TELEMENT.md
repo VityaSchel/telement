@@ -2490,8 +2490,8 @@ https://claude.ai/artifact/BVZ6pyrzyasmRRAVMFxxB7.
   4.05:1), dark high contrast with step 600 (7:1). Compound's dark primary buttons keep their light fill and dark text.
   Compound's info blue follows the accent, so the accent is the only blue; the status glyphs next to the room name are
   secondary gray, as they aren't actions (2026-11-18). To come: overriding it with the system accent color where the OS
-  has one (macOS sets it system-wide; CSS exposes it as `AccentColor`), and removing Element's custom themes and the
-  legacy-light and legacy-dark theme builds that only they use (all still built on 2026-12-14).
+  has one (macOS sets it system-wide; CSS exposes it as `AccentColor`). Element's custom themes and the legacy-light
+  and legacy-dark themes they were built on are removed (2026-12-15): an account that chose one gets the light theme.
 - **Letter avatars** are Telegram's: a gradient from its avatar palette with white initials in both themes
   (`_CompoundOverrides.pcss`), as Compound's pastel and dark circles had no contrast with hovered rows (1.0:1). The
   gradient runs under the transparent border (`background-origin: border-box`), so its top and bottom pixel rows don't
