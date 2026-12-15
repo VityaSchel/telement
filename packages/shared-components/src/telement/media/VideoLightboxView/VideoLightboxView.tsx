@@ -679,8 +679,7 @@ export function VideoLightboxView({ vm, videoRef, className }: Readonly<VideoLig
                                         {/* Compound's radio marks the current speed, as in Telement's other menus */}
                                         <RadioInput
                                             className={styles.speedMenuRadio}
-                                            aria-hidden={true}
-                                            tabIndex={-1}
+                                            inert
                                             checked={rate === playbackRate}
                                             onChange={noop}
                                         />

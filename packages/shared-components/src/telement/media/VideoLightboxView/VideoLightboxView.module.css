@@ -340,7 +340,6 @@ Please see LICENSE files in the repository root for full details.
 
 .speedMenuRadio {
     flex-shrink: 0;
-    pointer-events: none;
 }
 
 /* On narrow screens the seek bar takes a row of its own above the buttons, which keep play at the start and the

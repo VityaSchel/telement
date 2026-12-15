@@ -2479,9 +2479,8 @@ exports[`VideoLightboxView > matches snapshot for speed menu open story 1`] = `
                 class="_container_1ug7n_10 VideoLightboxView-module_speedMenuRadio"
               >
                 <input
-                  aria-hidden="true"
                   class="_input_1ug7n_18"
-                  tabindex="-1"
+                  inert=""
                   type="radio"
                 />
                 <div
@@ -2500,9 +2499,8 @@ exports[`VideoLightboxView > matches snapshot for speed menu open story 1`] = `
                 class="_container_1ug7n_10 VideoLightboxView-module_speedMenuRadio"
               >
                 <input
-                  aria-hidden="true"
                   class="_input_1ug7n_18"
-                  tabindex="-1"
+                  inert=""
                   type="radio"
                 />
                 <div
@@ -2521,9 +2519,8 @@ exports[`VideoLightboxView > matches snapshot for speed menu open story 1`] = `
                 class="_container_1ug7n_10 VideoLightboxView-module_speedMenuRadio"
               >
                 <input
-                  aria-hidden="true"
                   class="_input_1ug7n_18"
-                  tabindex="-1"
+                  inert=""
                   type="radio"
                 />
                 <div
@@ -2542,10 +2539,9 @@ exports[`VideoLightboxView > matches snapshot for speed menu open story 1`] = `
                 class="_container_1ug7n_10 VideoLightboxView-module_speedMenuRadio"
               >
                 <input
-                  aria-hidden="true"
                   checked=""
                   class="_input_1ug7n_18"
-                  tabindex="-1"
+                  inert=""
                   type="radio"
                 />
                 <div
@@ -2564,9 +2560,8 @@ exports[`VideoLightboxView > matches snapshot for speed menu open story 1`] = `
                 class="_container_1ug7n_10 VideoLightboxView-module_speedMenuRadio"
               >
                 <input
-                  aria-hidden="true"
                   class="_input_1ug7n_18"
-                  tabindex="-1"
+                  inert=""
                   type="radio"
                 />
                 <div
