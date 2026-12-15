@@ -185,7 +185,7 @@ Starting with `desktop_builds`, the following sub-properties are available:
 6. `url_win64arm`: Optional. Direct link to download Windows ARM 64-bit desktop app.
 7. `url_linux`: Optional. Direct link to download Linux desktop app.
 
-When `desktop_builds` is not specified at all, the app will assume desktop downloads are available from https://element.io
+When `desktop_builds` is not specified at all, the app links to Telement's releases page.
 
 For `mobile_builds`, the following subproperties are available:
 
