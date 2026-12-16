@@ -1760,10 +1760,17 @@ Deferred work:
 
 - [Authenticated key backup (MSC4048)](#authenticated-key-backup-msc4048), so history restored from key backup stops
   showing the authenticity warning.
-- About 180 Linux screenshot baselines (Playwright and the shared-components visual tests) show surfaces changed by
-  [radius and spacing](#radius-and-spacing) and the room list rows. The stories of upstream views Telement restyled
-  still have upstream's baselines, and new stories have none. All are out of date until regenerated in Docker in one
-  batch, and each needs a look before it is committed.
+- The shared-components story baselines: stories of upstream views Telement restyled still have upstream's baselines,
+  and new stories have none. Regenerate them in Docker in one batch and look at each before committing. The Playwright
+  baselines were regenerated and reviewed on 2026-12-16.
+- Two bugs Element has too, to fix upstream first:
+    - Right-to-left rules in shared-components follow the interface language, not the text: the library build (Vite's
+      lightningcss, target Chrome 111) rewrites every `:dir(rtl)` into `:lang()` selectors. Raising the target or
+      excluding the `:dir()` rewrite also changes how about 100 other rules are minified, so it needs its own review.
+    - After a restart a room can show the activity dot when a thread reply was redacted while the user was in the
+      room: the main read receipt lands on the hidden redaction, which matrix-js-sdk files under the thread when it
+      replays the cached sync. The end-to-end test "A thread with a redacted unread is still read after restart"
+      fails on Telement because its steps take longer than the 500 ms receipt interval.
 
 ## Decision log
 
