@@ -211,44 +211,40 @@ exports[`WidgetCapabilitiesPromptView > Storybook snapshots > renders some capab
         </div>
       </div>
       <div
-        class="DialogFooterView-module_footer"
+        class="_inline-field_1o4d9_33 WidgetCapabilitiesPromptView-module_fieldName"
       >
         <div
-          class="DialogFooterView-module_start"
+          class="_inline-field-control_1o4d9_45"
         >
           <div
-            class="_inline-field_1o4d9_33 WidgetCapabilitiesPromptView-module_fieldName"
+            class="_container_udcm8_10"
           >
+            <input
+              checked=""
+              class="_input_udcm8_24"
+              id="react-use-id-2"
+              role="switch"
+              type="checkbox"
+            />
             <div
-              class="_inline-field-control_1o4d9_45"
-            >
-              <div
-                class="_container_udcm8_10"
-              >
-                <input
-                  checked=""
-                  class="_input_udcm8_24"
-                  id="react-use-id-2"
-                  role="switch"
-                  type="checkbox"
-                />
-                <div
-                  class="_ui_udcm8_34"
-                />
-              </div>
-            </div>
-            <div
-              class="_inline-field-body_1o4d9_39"
-            >
-              <label
-                class="_label_1o4d9_60"
-                for="react-use-id-2"
-              >
-                Remember my selection for this widget
-              </label>
-            </div>
+              class="_ui_udcm8_34"
+            />
           </div>
         </div>
+        <div
+          class="_inline-field-body_1o4d9_39"
+        >
+          <label
+            class="_label_1o4d9_60"
+            for="react-use-id-2"
+          >
+            Remember my selection for this widget
+          </label>
+        </div>
+      </div>
+      <div
+        class="DialogFooterView-module_footer"
+      >
         <button
           class="DialogFooterView-module_button"
           type="button"
@@ -480,44 +476,40 @@ exports[`WidgetCapabilitiesPromptView > Storybook snapshots > renders the defaul
         </div>
       </div>
       <div
-        class="DialogFooterView-module_footer"
+        class="_inline-field_1o4d9_33 WidgetCapabilitiesPromptView-module_fieldName"
       >
         <div
-          class="DialogFooterView-module_start"
+          class="_inline-field-control_1o4d9_45"
         >
           <div
-            class="_inline-field_1o4d9_33 WidgetCapabilitiesPromptView-module_fieldName"
+            class="_container_udcm8_10"
           >
+            <input
+              checked=""
+              class="_input_udcm8_24"
+              id="react-use-id-2"
+              role="switch"
+              type="checkbox"
+            />
             <div
-              class="_inline-field-control_1o4d9_45"
-            >
-              <div
-                class="_container_udcm8_10"
-              >
-                <input
-                  checked=""
-                  class="_input_udcm8_24"
-                  id="react-use-id-2"
-                  role="switch"
-                  type="checkbox"
-                />
-                <div
-                  class="_ui_udcm8_34"
-                />
-              </div>
-            </div>
-            <div
-              class="_inline-field-body_1o4d9_39"
-            >
-              <label
-                class="_label_1o4d9_60"
-                for="react-use-id-2"
-              >
-                Remember my selection for this widget
-              </label>
-            </div>
+              class="_ui_udcm8_34"
+            />
           </div>
         </div>
+        <div
+          class="_inline-field-body_1o4d9_39"
+        >
+          <label
+            class="_label_1o4d9_60"
+            for="react-use-id-2"
+          >
+            Remember my selection for this widget
+          </label>
+        </div>
+      </div>
+      <div
+        class="DialogFooterView-module_footer"
+      >
         <button
           class="DialogFooterView-module_button"
           type="button"
@@ -749,43 +741,39 @@ exports[`WidgetCapabilitiesPromptView > Storybook snapshots > renders without re
         </div>
       </div>
       <div
-        class="DialogFooterView-module_footer"
+        class="_inline-field_1o4d9_33 WidgetCapabilitiesPromptView-module_fieldName"
       >
         <div
-          class="DialogFooterView-module_start"
+          class="_inline-field-control_1o4d9_45"
         >
           <div
-            class="_inline-field_1o4d9_33 WidgetCapabilitiesPromptView-module_fieldName"
+            class="_container_udcm8_10"
           >
+            <input
+              class="_input_udcm8_24"
+              id="react-use-id-2"
+              role="switch"
+              type="checkbox"
+            />
             <div
-              class="_inline-field-control_1o4d9_45"
-            >
-              <div
-                class="_container_udcm8_10"
-              >
-                <input
-                  class="_input_udcm8_24"
-                  id="react-use-id-2"
-                  role="switch"
-                  type="checkbox"
-                />
-                <div
-                  class="_ui_udcm8_34"
-                />
-              </div>
-            </div>
-            <div
-              class="_inline-field-body_1o4d9_39"
-            >
-              <label
-                class="_label_1o4d9_60"
-                for="react-use-id-2"
-              >
-                Remember my selection for this widget
-              </label>
-            </div>
+              class="_ui_udcm8_34"
+            />
           </div>
         </div>
+        <div
+          class="_inline-field-body_1o4d9_39"
+        >
+          <label
+            class="_label_1o4d9_60"
+            for="react-use-id-2"
+          >
+            Remember my selection for this widget
+          </label>
+        </div>
+      </div>
+      <div
+        class="DialogFooterView-module_footer"
+      >
         <button
           class="DialogFooterView-module_button"
           type="button"

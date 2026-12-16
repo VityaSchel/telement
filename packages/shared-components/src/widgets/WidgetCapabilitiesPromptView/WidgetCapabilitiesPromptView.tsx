@@ -116,18 +116,15 @@ export function WidgetCapabilitiesPromptView({ vm }: Readonly<WidgetCapabilities
                     );
                 })}
             </Flex>
-            {/* Telement: the shared dialog footer, with the toggle at its start */}
-            <DialogFooterView
-                start={
-                    <SettingsToggleInput
-                        name="remember-selection"
-                        className={styles.fieldName}
-                        checked={rememberSelection}
-                        onChange={(e) => vm.setRememberSelection(e.target.checked)}
-                        label={_t("widget|capabilities_dialog|remember_selection")}
-                    />
-                }
-            >
+            <SettingsToggleInput
+                name="remember-selection"
+                className={styles.fieldName}
+                checked={rememberSelection}
+                onChange={(e) => vm.setRememberSelection(e.target.checked)}
+                label={_t("widget|capabilities_dialog|remember_selection")}
+            />
+            {/* Telement: the shared dialog footer, under the toggle, as the two don't fit on one line */}
+            <DialogFooterView>
                 <DialogFooterButton onClick={vm.declineAll}>
                     {_t("widget|capabilities_dialog|decline_all_permission")}
                 </DialogFooterButton>

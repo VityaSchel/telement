@@ -92,6 +92,16 @@ describe("WidgetCapabilitiesPromptView", () => {
             expect(setRememberSelection).toHaveBeenCalledWith(false);
         });
 
+        it("puts the toggle on a line of its own, above the footer rather than at its start", () => {
+            render(<WidgetCapabilitiesPromptView vm={new TestViewModel(snapshot)} />);
+            const footer = screen.getByRole("button", { name: "Approve" }).parentElement!;
+            const toggle = screen.getByRole("switch", { name: "Remember my selection for this widget" });
+
+            expect(footer).toContainElement(screen.getByRole("button", { name: "Decline All" }));
+            expect(footer).not.toContainElement(toggle);
+            expect(toggle.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        });
+
         it("should call approve when the approve button is clicked", async () => {
             const user = userEvent.setup();
             render(<WidgetCapabilitiesPromptView vm={new TestViewModel(snapshot)} />);
