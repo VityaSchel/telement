@@ -148,7 +148,7 @@ test.describe("Room Status Bar", () => {
                     .getByLabel("Room options")
                     .getByRole("button", { name: "New" })
                     .click();
-                await page.getByRole("menuitem", { name: "Start chat" }).click();
+                await page.getByRole("menuitem", { name: "New message" }).click();
 
                 await page.route("**/_matrix/client/*/createRoom*", async (route, req) => {
                     await route.fulfill({

@@ -29,8 +29,9 @@ test.describe("Server not responding toast", () => {
             route.fulfill({ status: 500, json: { errcode: "M_UNKNOWN", error: "Internal server error" } }),
         );
         await roomItem.hover();
-        await roomItem.getByRole("button", { name: "Notification options" }).click();
-        await page.getByRole("menuitem", { name: "Mute room" }).click();
+        await roomItem.getByRole("button", { name: "More options" }).click();
+        await page.getByRole("menuitem", { name: "Notifications" }).click();
+        await page.getByRole("menuitemradio", { name: "Mute room" }).click();
 
         const toast = page.getByRole("alert").filter({ hasText: "Your server isn't responding to some requests." });
         await expect(toast).toBeVisible();

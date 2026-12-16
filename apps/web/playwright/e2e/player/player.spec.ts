@@ -68,10 +68,11 @@ test.describe("Player", () => {
             await page.goto("/#/home");
             await expect(player.getByRole("button", { name: "Pause" })).toBeVisible();
 
-            // Paused halfway, as the pane looks in a chat
+            // Paused halfway, as the pane looks in a chat: just past 15 seconds, as the clip can decode to a hair under
+            // 30 seconds
             await app.viewRoomByName("Garden");
             await player.getByRole("button", { name: "Pause" }).click();
-            await player.getByRole("slider", { name: "Position" }).fill("500");
+            await player.getByRole("slider", { name: "Position" }).fill("501");
             await expect(player).toContainText("0:15");
             await page.mouse.move(0, 0);
             await page.locator("body").focus();

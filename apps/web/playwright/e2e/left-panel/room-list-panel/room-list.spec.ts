@@ -43,6 +43,8 @@ test.describe("Room list", () => {
         test("should render the room list", { tag: "@screenshot" }, async ({ page, app, user, axe }) => {
             const roomListView = getRoomList(page);
             await expect(roomListView.getByRole("option", { name: "Open room room29" })).toBeVisible();
+            // The pointer is still where the dismissed toasts were, over the list
+            await page.getByRole("button", { name: "User menu" }).hover();
             await expect(roomListView).toMatchScreenshot("room-list.png");
 
             // Put focus on the room list

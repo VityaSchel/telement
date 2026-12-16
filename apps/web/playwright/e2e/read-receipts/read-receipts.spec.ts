@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import type { JSHandle } from "@playwright/test";
+import type { JSHandle, Locator, Request } from "@playwright/test";
 import type { MatrixEvent, ISendEventResponse, ReceiptType, RelationType } from "matrix-js-sdk/src/matrix";
 import { expect } from "../../element-web-test";
 import { type ElementAppPage } from "../../pages/ElementAppPage";
@@ -273,7 +273,7 @@ test.describe("Read receipts", { tag: "@mergequeue" }, () => {
      * - Then the user jumps to the end of the timeline
      * - A fully read marker for the last message in the room is expected to be sent
      */
-    test("Should send the correct receipts", async ({ page, bot }) => {
+    test("Should send the correct receipts", async ({ page, app, bot }) => {
         const uriEncodedOtherRoomId = encodeURIComponent(otherRoomId);
 
         const receiptRequestPromise = page.waitForRequest(
@@ -310,16 +310,38 @@ test.describe("Read receipts", { tag: "@mergequeue" }, () => {
             new RegExp(`http://localhost:\\d+/_matrix/client/v3/rooms/${uriEncodedOtherRoomId}/read_markers`),
         );
 
-        await page.getByRole("button", { name: "Scroll to first unread message." }).click();
+        // Telement: the marker also moves without input, but is only sent while the user is active
+        const whileActive = async (request: Promise<Request>): Promise<Request> => {
+            let sent = false;
+            void request.then(() => (sent = true));
+            let x = 600;
+            await expect
+                .poll(
+                    async () => {
+                        await page.mouse.move(x++, 300);
+                        return sent;
+                    },
+                    { timeout: 20_000, intervals: [300] },
+                )
+                .toBe(true);
+            return request;
+        };
 
-        const readMarkersRequest = await readMarkersRequestPromise;
+        // Telement: jumping to the first unread message has only a shortcut
+        await app.getComposerField().press("Shift+PageUp");
+
+        const readMarkersRequest = await whileActive(readMarkersRequestPromise);
+        const fullyReadIndex = sendMessageResponses.findIndex(
+            ({ event_id: eventId }) => eventId === readMarkersRequest.postDataJSON()["m.fully_read"],
+        );
+        expect(fullyReadIndex).toBeGreaterThan(0);
+        expect(fullyReadIndex).toBeLessThan(numberOfMessages - 2);
+        const messageTile = (index: number): Locator =>
+            page.locator(`.mx_EventTile[data-event-id="${sendMessageResponses[index].event_id}"]`);
         // since this is not pixel perfect,
         // the fully read marker should be +/- 1 around the last visible message
-        expect([
-            sendMessageResponses[11].event_id,
-            sendMessageResponses[12].event_id,
-            sendMessageResponses[13].event_id,
-        ]).toContain(readMarkersRequest.postDataJSON()["m.fully_read"]);
+        await expect(messageTile(fullyReadIndex - 1)).toBeInViewport();
+        await expect(messageTile(fullyReadIndex + 2)).not.toBeInViewport();
 
         // the following code tests the fully read marker at the bottom of the room
         const readMarkersRequestPromise2 = page.waitForRequest(
@@ -328,7 +350,7 @@ test.describe("Read receipts", { tag: "@mergequeue" }, () => {
 
         await page.getByRole("button", { name: "Scroll to most recent messages" }).click();
 
-        const readMarkersRequest2 = await readMarkersRequestPromise2;
+        const readMarkersRequest2 = await whileActive(readMarkersRequestPromise2);
         expect(readMarkersRequest2.postDataJSON()).toEqual({
             ["m.fully_read"]: sendMessageResponses.at(-1)!.event_id,
         });

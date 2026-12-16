@@ -207,23 +207,23 @@ test.describe("Spaces", () => {
 
             await page.getByRole("button", { name: "Skip for now" }).click();
 
-            await page.getByRole("main").getByRole("button", { name: "Add" }).click();
+            await page.getByRole("main").getByRole("button", { name: "Add", exact: true }).click();
             await page.getByRole("menuitem", { name: "Add existing room" }).click();
 
             await page.getByRole("checkbox", { name: "Sample Room" }).click();
 
-            await expect(page.getByRole("dialog", { name: "Avatar Add existing rooms" })).toMatchScreenshot(
-                "add-existing-rooms-dialog.png",
-            );
+            await expect(page.getByRole("dialog", { name: "Avatar Add existing rooms" })).toBeVisible();
+            await expect(page.locator(".mx_Dialog")).toMatchScreenshot("add-existing-rooms-dialog.png");
 
             await page.getByRole("button", { name: "Add" }).click();
             await expect(
                 page.locator(".mx_SpaceHierarchy_list").getByRole("treeitem", { name: "Sample Room" }),
             ).toBeVisible();
 
-            await page.getByRole("main").getByRole("button", { name: "Add" }).click();
+            await page.getByRole("main").getByRole("button", { name: "Add", exact: true }).click();
             await page.getByRole("menuitem", { name: "Add space" }).click();
-            await expect(page.locator(".mx_CreateSubspaceDialog")).toMatchScreenshot("add-subspace-dialog.png");
+            await expect(page.locator(".mx_CreateSubspaceDialog")).toBeVisible();
+            await expect(page.locator(".mx_Dialog")).toMatchScreenshot("add-subspace-dialog.png");
         },
     );
 
@@ -388,8 +388,10 @@ test.describe("Spaces", () => {
             await spaceTree.getByRole("button", { name: "Expand" }).click();
             await expect(page.locator(".mx_SpacePanel:not(.collapsed)")).toBeVisible(); // TODO: replace :not() selector
 
-            // focus the settings button to ensure the spaces aren't being hovered over for consistent screenshots
+            // focus the settings button and move the pointer off the panel to ensure the spaces aren't being hovered
+            // over for consistent screenshots
             await page.getByRole("button", { name: "Settings" }).focus();
+            await page.mouse.move(640, 360);
 
             const item = page.locator(".mx_SpaceItem", { hasText: "Root Space" });
             await expect(item).toBeVisible();
@@ -463,7 +465,7 @@ test.describe("Spaces", () => {
             name: "My Space",
         });
         await app.viewSpaceByName("My space");
-        await page.getByLabel("Settings", { exact: true }).click();
+        await page.getByRole("main").getByRole("button", { name: "Settings" }).click();
         await app.settings.switchTab("Security & privacy");
 
         axe.disableRules("color-contrast"); // XXX: Inheriting colour contrast issues from room view.

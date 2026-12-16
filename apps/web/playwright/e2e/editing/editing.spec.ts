@@ -140,7 +140,7 @@ test.describe("Editing", () => {
             ).toBeVisible();
 
             // Take a snapshot of the dialog
-            await expect(dialog).toMatchScreenshot("message-edit-history-dialog.png", {
+            await expect(page.locator(".mx_Dialog")).toMatchScreenshot("message-edit-history-dialog.png", {
                 css: `
                     .mx_MessageTimestamp {
                         visibility: hidden;

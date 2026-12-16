@@ -11,7 +11,7 @@ Please see LICENSE files in the repository root for full details.
 import { type Locator, type Page } from "@playwright/test";
 import { rejectToast } from "@element-hq/element-web-playwright-common";
 
-import { test, expect } from "../../element-web-test";
+import { test, expect, getMessageClip } from "../../element-web-test";
 import { readSampleFileSync } from "../../sample-files";
 
 const MEDIA_FILE = readSampleFileSync("riot.png", null);
@@ -65,6 +65,7 @@ async function editMessage(page: Page, message: Locator, newMsg: string): Promis
     await page.getByLabel("User menu").hover(); // Just to un-hover the message line
     await editComposer.fill(newMsg);
     await editComposer.press("Enter");
+    await expect(editComposer).not.toBeVisible();
 }
 
 const screenshotOptions = (page?: Page) => ({
@@ -101,10 +102,10 @@ test.describe("Message rendering", () => {
                     await page.goto(`#/room/${room.roomId}`);
 
                     const msgTile = await sendMessage(page, "Hello, world!");
-                    await expect(msgTile).toMatchScreenshot(
-                        `basic-message-ltr-${direction}displayname.png`,
-                        screenshotOptions(page),
-                    );
+                    await expect(page).toMatchScreenshot(`basic-message-ltr-${direction}displayname.png`, {
+                        ...screenshotOptions(page),
+                        clip: await getMessageClip(msgTile),
+                    });
                 },
             );
 
@@ -132,10 +133,10 @@ test.describe("Message rendering", () => {
 
                 await editMessage(page, msgTile, "Hello, universe!");
 
-                await expect(msgTile).toMatchScreenshot(
-                    `edited-message-ltr-${direction}displayname.png`,
-                    screenshotOptions(page),
-                );
+                await expect(page).toMatchScreenshot(`edited-message-ltr-${direction}displayname.png`, {
+                    ...screenshotOptions(page),
+                    clip: await getMessageClip(msgTile),
+                });
             });
 
             test("should render a reply of a LTR message", async ({ page, user, app, room }) => {
@@ -149,20 +150,20 @@ test.describe("Message rendering", () => {
                 ]);
 
                 await replyMessage(page, msgTile, "response to multiline message");
-                await expect(msgTile).toMatchScreenshot(
-                    `reply-message-ltr-${direction}displayname.png`,
-                    screenshotOptions(page),
-                );
+                await expect(page).toMatchScreenshot(`reply-message-ltr-${direction}displayname.png`, {
+                    ...screenshotOptions(page),
+                    clip: await getMessageClip(msgTile),
+                });
             });
 
             test("should render a basic RTL text message", async ({ page, user, app, room }) => {
                 await page.goto(`#/room/${room.roomId}`);
 
                 const msgTile = await sendMessage(page, "مرحبا بالعالم!");
-                await expect(msgTile).toMatchScreenshot(
-                    `basic-message-rtl-${direction}displayname.png`,
-                    screenshotOptions(page),
-                );
+                await expect(page).toMatchScreenshot(`basic-message-rtl-${direction}displayname.png`, {
+                    ...screenshotOptions(page),
+                    clip: await getMessageClip(msgTile),
+                });
             });
 
             test("should render an RTL emote", async ({ page, user, app, room }) => {
@@ -189,10 +190,10 @@ test.describe("Message rendering", () => {
 
                 await editMessage(page, msgTile, "مرحبا بالكون!");
 
-                await expect(msgTile).toMatchScreenshot(
-                    `edited-message-rtl-${direction}displayname.png`,
-                    screenshotOptions(page),
-                );
+                await expect(page).toMatchScreenshot(`edited-message-rtl-${direction}displayname.png`, {
+                    ...screenshotOptions(page),
+                    clip: await getMessageClip(msgTile),
+                });
             });
 
             test("should render a reply of a RTL message", async ({ page, user, app, room }) => {
@@ -206,10 +207,10 @@ test.describe("Message rendering", () => {
                 ]);
 
                 await replyMessage(page, msgTile, "مرحبا بالعالم!");
-                await expect(msgTile).toMatchScreenshot(
-                    `reply-message-trl-${direction}displayname.png`,
-                    screenshotOptions(page),
-                );
+                await expect(page).toMatchScreenshot(`reply-message-trl-${direction}displayname.png`, {
+                    ...screenshotOptions(page),
+                    clip: await getMessageClip(msgTile),
+                });
             });
         });
     });
@@ -240,7 +241,10 @@ test.describe("Message url previews", () => {
         const msgTile = await sendMessage(page, "https://example.org");
         await expect(msgTile.getByRole("link", { name: "A simple site" })).toBeVisible();
         await expect(axe).toHaveNoViolations();
-        await expect(msgTile).toMatchScreenshot("preview-basic.png", screenshotOptions(page));
+        await expect(page).toMatchScreenshot("preview-basic.png", {
+            ...screenshotOptions(page),
+            clip: await getMessageClip(msgTile),
+        });
     });
     test(
         "should render a preview with a thumbnail",
@@ -263,8 +267,13 @@ test.describe("Message url previews", () => {
             await page.goto(`#/room/${room.roomId}`);
             const msgTile = await sendMessage(page, "https://example.org");
             await expect(msgTile.getByRole("link", { name: "A simple site" })).toBeVisible();
+            // The thumbnail, named after the page's title, shows once it has loaded, growing the tile
+            await expect(msgTile.getByRole("img", { name: "A simple site" })).toBeVisible();
             await expect(axe).toHaveNoViolations();
-            await expect(msgTile).toMatchScreenshot("preview-with-thumb.png", screenshotOptions(page));
+            await expect(page).toMatchScreenshot("preview-with-thumb.png", {
+                ...screenshotOptions(page),
+                clip: await getMessageClip(msgTile),
+            });
         },
     );
 });

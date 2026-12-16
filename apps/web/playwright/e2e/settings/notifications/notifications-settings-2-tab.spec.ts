@@ -15,7 +15,7 @@ test.describe("Notifications 2 tab", () => {
 
     test("should display notification settings", { tag: "@screenshot" }, async ({ page, app, user, axe }) => {
         await app.settings.setValue("feature_notification_settings2", null, SettingLevel.DEVICE, true);
-        await page.setViewportSize({ width: 1024, height: 2000 });
+        await page.setViewportSize({ width: 1024, height: 2600 });
         const settings = await app.settings.openUserSettings("Notifications");
 
         axe.disableRules("color-contrast"); // XXX: Inheriting colour contrast issues from room view.

@@ -197,7 +197,7 @@ test.describe("RightPanel", () => {
                 await page.getByRole("menuitem", { name: "Report room" }).click();
                 const dialog = page.getByRole("dialog", { name: "Report Room" });
                 await dialog.getByLabel("reason").fill("This room should be reported");
-                await expect(dialog).toMatchScreenshot("room-report-dialog.png");
+                await expect(page.locator(".mx_Dialog")).toMatchScreenshot("room-report-dialog.png");
                 await dialog.getByRole("button", { name: "Send report" }).click();
 
                 // Dialog should have gone
@@ -212,7 +212,7 @@ test.describe("RightPanel", () => {
                 await dialog.getByLabel("reason").fill("This room should be reported");
                 await dialog.getByRole("button", { name: "Send report" }).click();
                 await page
-                    .getByRole("dialog", { name: `Leave '${ROOM_NAME}'?` })
+                    .getByRole("dialog", { name: `Leave ${ROOM_NAME}?` })
                     .getByRole("button", { name: "Leave" })
                     .click();
 
@@ -227,17 +227,15 @@ test.describe("RightPanel", () => {
             await app.viewSpaceHomeByName(SPACE_NAME);
 
             // \d represents the number of the space members
-            await page
-                .locator(".mx_RoomInfoLine")
-                .getByRole("button", { name: /\d member/ })
-                .click();
+            const membersButton = page.locator(".mx_RoomInfoLine").getByRole("button", { name: /\d member/ });
+            await membersButton.click();
             await expect(page.locator(".mx_MemberListView")).toBeVisible();
 
             await getMemberTileByName(page, NAME).click();
             await expect(page.locator(".mx_UserInfo")).toBeVisible();
             await expect(page.locator(".mx_UserInfo_profile").getByText(NAME)).toBeVisible();
 
-            await page.locator(".mx_SpaceRoomView_landing .mx_FacePile").click();
+            await membersButton.click();
             await expect(page.locator(".mx_MemberListView")).toBeVisible();
         });
     });

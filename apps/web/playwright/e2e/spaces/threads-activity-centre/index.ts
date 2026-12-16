@@ -380,10 +380,10 @@ export class Helpers {
      * Go back from a thread to the thread list in the right panel.
      *
      * Clicking a row in the TAC opens the thread itself on top of the thread list, so the
-     * card's back button is the way to reach the list.
+     * room header's Threads button is the way to reach the list.
      */
     clickBackToThreadList() {
-        return this.page.getByRole("complementary").getByRole("button", { name: "Threads" }).click();
+        return this.page.locator(".mx_RoomHeader").getByRole("button", { name: "Threads" }).click();
     }
 
     /**

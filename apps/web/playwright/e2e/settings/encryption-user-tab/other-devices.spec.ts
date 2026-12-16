@@ -37,7 +37,7 @@ test.describe("Other people's devices section in Encryption tab", () => {
 
         // Alice sends a message, which Bob should be able to decrypt
         await sendMessageInCurrentRoom(alicePage, "Decryptable");
-        await expect(bobPage.getByText("Decryptable")).toBeVisible();
+        await expect(bobPage.getByTestId("timeline").getByText("Decryptable")).toBeVisible();
     });
 
     test("unverified devices should not be able to decrypt while global blacklist is toggled", async ({
@@ -107,7 +107,7 @@ test.describe("Other people's devices section in Encryption tab", () => {
 
         // Alice sends a message, which Bob should be able to decrypt
         await sendMessageInCurrentRoom(alicePage, "Decryptable");
-        await expect(bobPage.getByText("Decryptable")).toBeVisible();
+        await expect(bobPage.getByTestId("timeline").getByText("Decryptable")).toBeVisible();
     });
 
     test("setting per-room unverified blacklist toggle does not affect other rooms", async ({
@@ -148,7 +148,7 @@ test.describe("Other people's devices section in Encryption tab", () => {
 
         // Alice sends a message in the new room, which Bob should be able to decrypt.
         await sendMessageInCurrentRoom(alicePage, "Decryptable");
-        await expect(bobPage.getByText("Decryptable")).toBeVisible();
+        await expect(bobPage.getByTestId("timeline").getByText("Decryptable")).toBeVisible();
     });
 
     test("setting per-room unverified blacklist toggle overrides global toggle", async ({
@@ -184,7 +184,7 @@ test.describe("Other people's devices section in Encryption tab", () => {
 
         // Alice sends a message which Bob should be able to decrypt.
         await sendMessageInCurrentRoom(alicePage, "Decryptable");
-        await expect(bobPage.getByText("Decryptable")).toBeVisible();
+        await expect(bobPage.getByTestId("timeline").getByText("Decryptable")).toBeVisible();
 
         // Alice creates a second room and invites Bob.
         await createRoom(alicePage, "TestRoom2", true);

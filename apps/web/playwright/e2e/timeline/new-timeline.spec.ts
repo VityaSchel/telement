@@ -224,8 +224,7 @@ test.describe("New timeline", () => {
         await expect(page.locator(".mx_NewTimelinePanel")).toBeVisible();
         await expect(timelineRow(page, target.event_id)).not.toBeInViewport();
 
-        await app.toggleRoomInfoPanel();
-        const searchbox = page.locator(".mx_RoomSummaryCard_search").getByRole("searchbox");
+        const searchbox = await app.openMessageSearch();
         await searchbox.fill("needle");
         await searchbox.press("Enter");
         const result = page.locator(".mx_RoomView_searchResultsPanel").getByText("The haystack needle");

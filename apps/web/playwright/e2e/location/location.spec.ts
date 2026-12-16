@@ -71,11 +71,9 @@ test.describe("Location sharing", { tag: "@no-firefox" }, () => {
 
         const originalTile = page.locator(".mx_EventTile", { hasText: "Where are you?" });
         await expect(originalTile).toBeVisible();
-        await expect(async () => {
-            await originalTile.hover();
-            await originalTile.getByRole("button", { name: "Reply", exact: true }).click();
-        }).toPass();
-        await expect(page.getByText("Replying", { exact: true })).toBeVisible();
+        await originalTile.click({ button: "right" });
+        await page.getByRole("menuitem", { name: "Reply", exact: true }).click();
+        await expect(page.getByText("Reply to Tom", { exact: true })).toBeVisible();
 
         const composerOptions = await app.openMessageComposerOptions();
         await composerOptions.getByRole("menuitem", { name: "Location", exact: true }).click();
@@ -87,7 +85,7 @@ test.describe("Location sharing", { tag: "@no-firefox" }, () => {
         const locationTile = page.locator(".mx_EventTile").last();
         await expect(locationTile.getByLabel("Map marker")).toBeVisible();
         await expect(locationTile.locator(".mx_ReplyChain")).toContainText("Where are you?");
-        await expect(page.getByText("Replying", { exact: true })).not.toBeVisible();
+        await expect(page.getByText("Reply to Tom", { exact: true })).not.toBeVisible();
     });
 
     test(

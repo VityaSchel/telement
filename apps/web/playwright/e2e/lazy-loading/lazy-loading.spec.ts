@@ -79,6 +79,8 @@ test.describe("Lazy Loading", () => {
 
     async function checkPaginatedDisplayNames(app: ElementAppPage, charlies: Bot[]) {
         await app.timeline.scrollToTop();
+        // Older messages load once the room is open, and findEventTile doesn't wait for them
+        await expect(app.page.getByRole("main").getByText("Bob created this room.")).toBeAttached();
         for (const charly of charlies) {
             await expect(
                 (await app.timeline.findEventTile(charly.credentials!.displayName!, charlyMsg1))!,
@@ -94,7 +96,7 @@ test.describe("Lazy Loading", () => {
     }
 
     function getMemberInMemberlist(page: Page, name: string): Locator {
-        return page.locator(".mx_MemberListView .mx_MemberTileView_name").filter({ hasText: name });
+        return page.locator(".mx_MemberListView .mx_MemberTileView_name").filter({ hasText: new RegExp(`^${name}$`) });
     }
 
     async function checkMemberList(page: Page, charlies: Bot[]) {

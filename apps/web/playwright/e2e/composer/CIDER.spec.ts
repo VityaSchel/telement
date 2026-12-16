@@ -11,8 +11,7 @@ import { rejectToastIfExists } from "@element-hq/element-web-playwright-common";
 import { test, expect } from "../../element-web-test";
 import { SettingLevel } from "../../../src/settings/SettingLevel";
 import { getSampleFilePath } from "../../sample-files";
-
-const CtrlOrMeta = process.platform === "darwin" ? "Meta" : "Control";
+import { CommandOrControl } from "../utils";
 
 test.describe("Composer", () => {
     test.use({
@@ -62,7 +61,7 @@ test.describe("Composer", () => {
             const composer = page.getByRole("textbox", { name: "Write a message…" });
 
             await composer.pressSequentially("my bold");
-            await composer.press(`${CtrlOrMeta}+KeyB`);
+            await composer.press(`${CommandOrControl}+KeyB`);
             await composer.pressSequentially(" message");
             await page.getByRole("button", { name: "Send message" }).click();
             // Note: both "bold" and "message" are bold, which is probably surprising
@@ -220,7 +219,7 @@ test.describe("Composer", () => {
                 ).not.toBeVisible();
 
                 // Press Control+Enter
-                await composer.press(`${CtrlOrMeta}+Enter`);
+                await composer.press(`${CommandOrControl}+Enter`);
                 // It was sent
                 await expect(page.locator(".mx_EventTile").last().getByTestId("event-tile-slot-body")).toBeVisible();
             });

@@ -77,16 +77,17 @@ test.describe("Room Header", () => {
                 await expect(page.locator(".mx_RoomHeader_heading").getByText(LONG_ROOM_NAME)).toBeVisible();
 
                 // Assert the size of buttons on RoomHeader are specified and the buttons are not compressed
-                // Note these assertions do not check the size of mx_LegacyRoomHeader_name button
+                // Note these assertions do not check the size of the button around the room's name
                 const buttons = header.getByRole("button").filter({
                     has: page.locator("svg"),
+                    hasNot: page.getByRole("heading"),
                 });
                 await expect(buttons).toHaveCount(6);
 
                 for (const button of await buttons.all()) {
                     await expect(button).toBeVisible();
-                    await expect(button).toHaveCSS("height", "32px");
-                    await expect(button).toHaveCSS("width", "32px");
+                    await expect(button).toHaveCSS("height", "36px");
+                    await expect(button).toHaveCSS("width", "36px");
                 }
 
                 await expect(header).toMatchScreenshot("room-header-long-name.png");

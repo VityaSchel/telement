@@ -7,7 +7,7 @@
  */
 
 import { test } from "./index";
-import { expect } from "../../element-web-test";
+import { expect, getMessageClip } from "../../element-web-test";
 
 test.describe("Pinned messages", () => {
     test(
@@ -31,7 +31,9 @@ test.describe("Pinned messages", () => {
             await util.pinMessages(["Msg1"]);
 
             const tile = util.getEventTile("Msg1");
-            await expect(tile).toMatchScreenshot("pinned-message-Msg1.png", {
+            await expect(tile.getByRole("img", { name: "Pinned message" })).toBeVisible();
+            await expect(page).toMatchScreenshot("pinned-message-Msg1.png", {
+                clip: await getMessageClip(tile),
                 mask: [tile.locator(".mx_MessageTimestamp")],
                 // Hide the jump to bottom button in the timeline to avoid flakiness
                 css: `
@@ -90,14 +92,15 @@ test.describe("Pinned messages", () => {
         await util.assertPinnedCountInRoomInfo(0);
     });
 
-    test("should be able to pin and unpin from the quick actions", async ({ page, app, room1, util }) => {
+    test("should be able to pin and unpin from the message menu", async ({ page, app, room1, util }) => {
         await util.goTo(room1);
         await util.receiveMessages(room1, ["Msg1", "Msg2", "Msg3", "Msg4"]);
-        await util.pinMessagesFromQuickActions(["Msg1"]);
+        await util.pinMessages(["Msg1"]);
         await util.openRoomInfo();
         await util.assertPinnedCountInRoomInfo(1);
 
-        await util.pinMessagesFromQuickActions(["Msg1"], true);
+        await util.getEventTile("Msg1").click({ button: "right" });
+        await page.getByRole("menuitem", { name: "Unpin", exact: true }).click();
         await util.assertPinnedCountInRoomInfo(0);
     });
 
@@ -117,11 +120,11 @@ test.describe("Pinned messages", () => {
         await util.assertMessageInBanner("Msg2");
         await expect(util.getBanner()).toMatchScreenshot("pinned-message-banner-2-Msg2.png");
 
-        await util.getBanner().click();
+        await util.clickBanner();
         await util.assertMessageInBanner("Msg1");
         await expect(util.getBanner()).toMatchScreenshot("pinned-message-banner-2-Msg1.png");
 
-        await util.getBanner().click();
+        await util.clickBanner();
         await util.assertMessageInBanner("Msg2");
         await expect(util.getBanner()).toMatchScreenshot("pinned-message-banner-2-Msg2.png");
     });
@@ -134,7 +137,7 @@ test.describe("Pinned messages", () => {
         for (const msg of ["Msg4", "Msg3", "Msg2", "Msg1"]) {
             await util.assertMessageInBanner(msg);
             await expect(util.getBanner()).toMatchScreenshot(`pinned-message-banner-4-${msg}.png`);
-            await util.getBanner().click();
+            await util.clickBanner();
         }
     });
 

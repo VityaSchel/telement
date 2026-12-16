@@ -32,6 +32,7 @@ test.describe("Threads", () => {
         await app.client.inviteUser(roomId, bot.credentials!.userId);
         await bot.joinRoom(roomId);
         await page.goto("/#/room/" + roomId);
+        await app.settings.setValue("layout", null, SettingLevel.DEVICE, Layout.Group);
 
         // Around 200 characters
         const MessageLong =
@@ -85,8 +86,8 @@ test.describe("Threads", () => {
         });
         await app.settings.setValue("layout", null, SettingLevel.DEVICE, Layout.Bubble);
         await expect(page.locator(".mx_ThreadView .mx_EventTile")).toHaveCount(2);
-        // Wait for the ThreadViewBubbleSpacingStart - 10px to be applied to mx_EventTile_line on bubble layout
-        await expect(locator.locator(".mx_EventTile_line")).toHaveCSS("padding-inline-start", "10px");
+        // Wait for the bubble's padding - 12px to be applied to mx_EventTile_line on bubble layout
+        await expect(locator.locator(".mx_EventTile_line")).toHaveCSS("padding-inline-start", "12px");
 
         await expect(page.locator(".mx_ThreadView")).toMatchScreenshot("Initial_ThreadView_on_bubble_layout.png", {
             mask,
@@ -173,9 +174,10 @@ test.describe("Threads", () => {
 
         // Make sure the CSS style for spacing is applied to the hidden event on bubble layout
         locator = page.locator(".mx_ThreadView .mx_GenericEventListSummary .mx_EventTile").last();
-        await expect(locator.getByTestId("event-tile-slot-body"))
-            // 20px: 14px avatar width + 6px gap
-            .toHaveCSS("margin-inline-start", "20px");
+        const avatarSlot = locator.getByTestId("event-tile-slot-avatar");
+        await expect(avatarSlot).toHaveCSS("width", "14px");
+        // The gap between the avatar and the text
+        await expect(avatarSlot).toHaveCSS("margin-inline-end", "4px");
         await expect(locator.locator(".mx_EventTile_line"))
             // Make sure the margin is NOT applied to mx_EventTile_line
             .toHaveCSS("margin-inline-start", "0px");
@@ -295,7 +297,7 @@ test.describe("Threads", () => {
         await expect(locator).toContainText("Great! How about yourself?");
 
         // User closes right panel
-        await page.locator(".mx_ThreadPanel").getByRole("button", { name: "Close" }).click();
+        await app.closeRightPanel();
 
         // Bot responds to thread and saves the id of their message to @eventId
         const { event_id: eventId } = await bot.sendMessage(roomId, "I'm very good thanks", threadId);

@@ -74,4 +74,4 @@ export async function selectHomeserver(page: Page, homeserverUrl: string) {
     await expect(page.locator(".mx_ServerPicker_server")).toHaveText(homeserverUrl);
 }
 
-export const CommandOrControl = process.platform === "darwin" ? "Meta" : "Control";
+export const CommandOrControl = "ControlOrMeta";

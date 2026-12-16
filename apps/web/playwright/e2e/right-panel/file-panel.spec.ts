@@ -82,10 +82,6 @@ test.describe("FilePanel", () => {
             // Assert that all of the file tiles are rendered
             await expect(filePanelMessageList.locator(".mx_EventTile")).toHaveCount(3);
 
-            // Assert that the download links are rendered for the image and the audio file, which embed
-            // the classic file body as their download-only fallback
-            await expect(filePanelMessageList.locator(".mx_MFileBody")).toHaveCount(2);
-
             // Assert that the sender of the files is rendered on all of the tiles
             await expect(filePanelMessageList.getByText(NAME)).toHaveCount(3);
 
@@ -102,6 +98,9 @@ test.describe("FilePanel", () => {
             const audio = filePanelMessageList.getByRole("region", { name: "Audio player" });
             // Assert that the play button is rendered
             await expect(audio.getByRole("button", { name: "Play" })).toBeVisible();
+
+            // Assert that the image and the audio file have no download link under them, as the message menu saves them
+            await expect(filePanelMessageList.getByRole("link", { name: /^Download/ })).toHaveCount(0);
 
             // Detect the JSON file
             // Assert that the file is rendered as a preview tile with its name and a Save as… button

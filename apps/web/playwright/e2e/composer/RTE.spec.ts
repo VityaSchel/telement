@@ -9,8 +9,7 @@ Please see LICENSE files in the repository root for full details.
 import { test, expect } from "../../element-web-test";
 import { SettingLevel } from "../../../src/settings/SettingLevel";
 import { getSampleFilePath } from "../../sample-files";
-
-const CtrlOrMeta = process.platform === "darwin" ? "Meta" : "Control";
+import { CommandOrControl } from "../utils";
 
 test.describe("Composer", () => {
     test.use({
@@ -198,9 +197,9 @@ test.describe("Composer", () => {
 
         test("can write formatted text", async ({ page }) => {
             await page.locator("div[contenteditable=true]").pressSequentially("my ");
-            await page.locator("div[contenteditable=true]").press(`${CtrlOrMeta}+KeyB`);
+            await page.locator("div[contenteditable=true]").press(`${CommandOrControl}+KeyB`);
             await page.locator("div[contenteditable=true]").pressSequentially("bold");
-            await page.locator("div[contenteditable=true]").press(`${CtrlOrMeta}+KeyB`);
+            await page.locator("div[contenteditable=true]").press(`${CommandOrControl}+KeyB`);
             await page.locator("div[contenteditable=true]").pressSequentially(" message");
             await page.getByRole("button", { name: "Send message" }).click();
             await expect(page.getByTestId("event-tile-slot-body").locator("strong").getByText("bold")).toBeVisible();
@@ -209,6 +208,8 @@ test.describe("Composer", () => {
         test("keeps its buttons in line with each other and the last line of text", async ({ app }) => {
             const composer = app.getComposer(false);
             const field = app.getComposerField(false);
+            // The rich text editor drops what is typed before it has loaded
+            await expect(field).toHaveAttribute("contenteditable", "true");
             await field.pressSequentially("one line");
             const formatting = composer.getByRole("button", { name: /^(Show|Hide) formatting$/ });
             const buttons = [
@@ -314,7 +315,7 @@ test.describe("Composer", () => {
             test("create link with a forward selection", async ({ page }) => {
                 // Type a message
                 await page.locator("div[contenteditable=true]").pressSequentially("my message 0");
-                await page.locator("div[contenteditable=true]").press(`${CtrlOrMeta}+A`);
+                await page.locator("div[contenteditable=true]").press(`${CommandOrControl}+A`);
 
                 // Open link modal
                 await page.getByRole("button", { name: "Link" }).click();
@@ -349,7 +350,7 @@ test.describe("Composer", () => {
 
                 // Type some formatted text
                 await composer.pressSequentially("my ");
-                await composer.press(`${CtrlOrMeta}+KeyB`);
+                await composer.press(`${CommandOrControl}+KeyB`);
                 await composer.pressSequentially("bold");
 
                 // Change to plain text mode

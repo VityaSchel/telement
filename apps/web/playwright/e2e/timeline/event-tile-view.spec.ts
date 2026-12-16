@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import type { Page } from "@playwright/test";
 import type { EventType, MsgType } from "matrix-js-sdk/src/types";
-import { expect, test } from "../../element-web-test";
+import { expect, getMessageClip, test } from "../../element-web-test";
 import { readSampleFileSync } from "../../sample-files";
 import { SettingLevel } from "../../../src/settings/SettingLevel";
 import { Layout } from "../../../src/settings/enums/Layout";
@@ -59,8 +59,12 @@ test.describe("EventTileView application coverage", () => {
             await app.settings.setValue("layout", null, SettingLevel.DEVICE, Layout.Group);
             await app.settings.setValue("useCompactLayout", null, SettingLevel.DEVICE, true);
             await expect(messageTiles).toHaveCount(4);
+            // The earlier captures and the layout switch can leave the timeline off its bottom
+            await app.timeline.scrollToBottom();
+            await expect(page.locator(".mx_JumpToBottomButton")).not.toBeVisible();
             await expect(messages).toMatchScreenshot("event-tile-group-compact.png", {
                 css: ".mx_MessageTimestamp { visibility: hidden; }",
+                hideJumpToBottomButton: true,
             });
         },
     );
@@ -90,7 +94,8 @@ test.describe("EventTileView application coverage", () => {
             await expect(tile.getByRole("progressbar")).toHaveCount(0);
             await app.timeline.scrollToBottom();
 
-            await expect(tile).toMatchScreenshot("event-tile-bubble-image-caption.png", {
+            await expect(page).toMatchScreenshot("event-tile-bubble-image-caption.png", {
+                clip: await getMessageClip(tile),
                 mask: [tile.locator(".mx_MessageTimestamp")],
                 hideJumpToBottomButton: true,
             });
@@ -118,7 +123,8 @@ test.describe("EventTileView application coverage", () => {
             await line.hover();
             await expect(actionBar).not.toBeVisible();
             await expect(tile.locator(".mx_MessageTimestamp")).toBeVisible();
-            await expect(tile).toMatchScreenshot("event-tile-hovered.png", {
+            await expect(page).toMatchScreenshot("event-tile-hovered.png", {
+                clip: await getMessageClip(tile),
                 css: ".mx_MessageTimestamp { visibility: hidden; }",
                 hideJumpToBottomButton: true,
             });
@@ -139,12 +145,15 @@ test.describe("EventTileView application coverage", () => {
             await line.click({ button: "right" });
             await expect(page.locator(".mx_IconizedContextMenu")).toBeVisible();
             // The context menu is rendered in a portal above the tile, so capturing the tile alone clips its menu.
+            // A clip keeps the live layout the menu was placed on; without one, the message list's height changes.
             await expect(page).toMatchScreenshot("event-tile-context-menu-selected.png", {
+                clip: { x: 0, y: 0, ...page.viewportSize()! },
                 css: ".mx_MessageTimestamp { visibility: hidden; }",
                 hideJumpToBottomButton: true,
             });
             await page.keyboard.press("Escape");
-            await expect(tile).toMatchScreenshot("event-tile-context-menu-closed.png", {
+            await expect(page).toMatchScreenshot("event-tile-context-menu-closed.png", {
+                clip: await getMessageClip(tile),
                 css: ".mx_MessageTimestamp { visibility: hidden; }",
                 hideJumpToBottomButton: true,
             });
@@ -160,7 +169,8 @@ test.describe("EventTileView application coverage", () => {
             });
             if (!["Dendrite", "Pinecone"].includes(testInfo.project.name)) {
                 const highlightedTile = page.locator(`.mx_EventTile[data-event-id='${highlightedEvent.event_id}']`);
-                await expect(highlightedTile).toMatchScreenshot("event-tile-highlighted.png", {
+                await expect(page).toMatchScreenshot("event-tile-highlighted.png", {
+                    clip: await getMessageClip(highlightedTile),
                     css: ".mx_MessageTimestamp { visibility: hidden; }",
                     hideJumpToBottomButton: true,
                 });
@@ -172,8 +182,13 @@ test.describe("EventTileView application coverage", () => {
             // the permalink re-renders the tile under the cursor the hover action bar appears
             // intermittently, flaking this screenshot.
             await page.mouse.move(0, 0);
-            await expect(selectedTile).toMatchScreenshot("event-tile-permalink-selected.png", {
-                css: ".mx_MessageTimestamp { visibility: hidden; }",
+            await expect(page).toMatchScreenshot("event-tile-permalink-selected.png", {
+                clip: await getMessageClip(selectedTile),
+                // The jumped-to band fades out, which the screenshot would skip to its end
+                css: `
+                    .mx_MessageTimestamp { visibility: hidden; }
+                    .mx_EventTile { animation: none !important; --event-tile-jump-flash: 100% !important; }
+                `,
                 hideJumpToBottomButton: true,
             });
 
@@ -183,11 +198,12 @@ test.describe("EventTileView application coverage", () => {
                 await selectedTile.locator(".mx_EventTile_line").click({ button: "right", timeout: 2000 });
                 await page.getByRole("menuitem", { name: "Edit", exact: true }).click({ timeout: 2000 });
             }).toPass({ timeout: 15000 });
-            await expect(selectedTile).toMatchScreenshot("event-tile-editing.png", {
+            await expect(page.getByRole("textbox", { name: "Edit message" })).toBeVisible();
+            await expect(page).toMatchScreenshot("event-tile-editing.png", {
+                clip: await getMessageClip(selectedTile),
                 css: ".mx_MessageTimestamp { visibility: hidden; }",
                 hideJumpToBottomButton: true,
             });
-            await expect(page.getByRole("textbox", { name: "Edit message" })).toBeVisible();
             await page.getByRole("textbox", { name: "Edit message" }).fill("Interaction target edited");
             await page.getByRole("textbox", { name: "Edit message" }).press("Enter");
             await expect(page.locator(".mx_EventTile", { hasText: "Interaction target edited" })).toBeVisible();

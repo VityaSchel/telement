@@ -28,7 +28,7 @@ const startDMWithBob = async (page: Page, bob: Bot) => {
         .getByLabel("Room options")
         .getByRole("button", { name: "New" })
         .click();
-    await page.getByRole("menuitem", { name: "Start chat" }).click();
+    await page.getByRole("menuitem", { name: "New message" }).click();
     await page.getByTestId("invite-dialog-input").fill(bob.credentials!.userId);
     await page.getByRole("option", { name: bob.credentials!.displayName! }).click();
     await expect(page.getByTestId("invite-dialog-input-wrapper").getByText("Bob")).toBeVisible();

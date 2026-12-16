@@ -11,7 +11,7 @@ import { readFile } from "node:fs/promises";
 import { rejectToast } from "@element-hq/element-web-playwright-common";
 
 import type { Locator, Page } from "@playwright/test";
-import { test, expect, type ExtendedToMatchScreenshotOptions } from "../../element-web-test";
+import { test, expect, getMessageClip, type ExtendedToMatchScreenshotOptions } from "../../element-web-test";
 import { SettingLevel } from "../../../src/settings/SettingLevel";
 import { Layout } from "../../../src/settings/enums/Layout";
 import type { ElementAppPage } from "../../pages/ElementAppPage";
@@ -153,8 +153,8 @@ test.describe("Audio player", { tag: ["@no-firefox", "@no-webkit"] }, () => {
         };
 
         // Take a snapshot of the selected EventTile on IRC layout
-        screenshotOptions.clip = (await ircTile.boundingBox()) ?? undefined;
         await scrollToBottomOfTimeline(page);
+        screenshotOptions.clip = await getMessageClip(ircTile);
         await expect(page).toMatchScreenshot(`${detail.replaceAll(" ", "-")}-irc-layout.png`, screenshotOptions);
 
         // Take a snapshot on modern/group layout
@@ -162,8 +162,8 @@ test.describe("Audio player", { tag: ["@no-firefox", "@no-webkit"] }, () => {
         const groupTile = page.locator(".mx_EventTile").last();
         await groupTile.locator(".mx_MessageTimestamp").click();
         await checkPlayerVisibility(groupTile);
-        screenshotOptions.clip = (await groupTile.boundingBox()) ?? undefined;
         await scrollToBottomOfTimeline(page);
+        screenshotOptions.clip = await getMessageClip(groupTile);
         await expect(page).toMatchScreenshot(`${detail.replaceAll(" ", "-")}-group-layout.png`, screenshotOptions);
 
         // Take a snapshot on bubble layout
@@ -171,8 +171,8 @@ test.describe("Audio player", { tag: ["@no-firefox", "@no-webkit"] }, () => {
         const bubbleTile = page.locator(".mx_EventTile").last();
         await bubbleTile.locator(".mx_MessageTimestamp").click();
         await checkPlayerVisibility(bubbleTile);
-        screenshotOptions.clip = (await bubbleTile.boundingBox()) ?? undefined;
         await scrollToBottomOfTimeline(page);
+        screenshotOptions.clip = await getMessageClip(bubbleTile);
         await expect(page).toMatchScreenshot(`${detail.replaceAll(" ", "-")}-bubble-layout.png`, screenshotOptions);
     };
 

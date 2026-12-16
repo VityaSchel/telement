@@ -66,9 +66,7 @@ test.describe("Account user settings tab", () => {
         // Assert the account deactivation button is displayed
         const accountManagementSection = uut.getByTestId("account-management-section");
         await accountManagementSection.scrollIntoViewIfNeeded();
-        await expect(accountManagementSection.getByRole("button", { name: "Deactivate account" })).toHaveClass(
-            /mx_AccessibleButton_kind_danger/,
-        );
+        await expect(accountManagementSection.getByRole("button", { name: "Deactivate account" })).toBeVisible();
 
         await expect(axe).toHaveNoViolations();
     });

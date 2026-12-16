@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import { test, expect } from "../../element-web-test";
+import { test, expect, getMessageClip } from "../../element-web-test";
 import { Bot } from "../../pages/bot";
 import { SettingLevel } from "../../../src/settings/SettingLevel";
 import { Layout } from "../../../src/settings/enums/Layout";
@@ -120,7 +120,8 @@ test.describe("Polls", () => {
             .locator(".mx_RoomView_body .mx_EventTile[data-scroll-tokens]")
             .filter({ hasText: pollParams.title })
             .getAttribute("data-scroll-tokens"))!;
-        await expect(getPollTile(page, pollId)).toMatchScreenshot("Polls_Timeline_tile_no_votes.png", {
+        await expect(page).toMatchScreenshot("Polls_Timeline_tile_no_votes.png", {
+            clip: await getMessageClip(getPollTile(page, pollId)),
             css: `
                 .mx_MessageTimestamp {
                     visibility: hidden;

@@ -8,6 +8,8 @@
 import { type Page } from "playwright-core";
 import { type StartedHomeserverContainer } from "@element-hq/element-web-playwright-common/lib/testcontainers";
 
+import { SettingLevel } from "../../../src/settings/SettingLevel";
+import { Layout } from "../../../src/settings/enums/Layout";
 import { test, expect } from "../../element-web-test";
 import { Bot } from "../../pages/bot";
 import { type ElementAppPage } from "../../pages/ElementAppPage";
@@ -316,6 +318,7 @@ const ignoreTimestampsRightColumnAndHeader = {
 async function setupRoom(app: ElementAppPage, homeserver: StartedHomeserverContainer, page: Page, user: Credentials) {
     const roomId = await app.client.createRoom({ name: "My room" });
     await page.goto(`/#/room/${roomId}`);
+    await app.settings.setValue("layout", null, SettingLevel.DEVICE, Layout.Group);
 
     await expect(
         page.locator(".mx_RoomView_body .mx_GenericEventListSummary[data-layout='group']", {

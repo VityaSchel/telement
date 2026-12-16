@@ -42,7 +42,8 @@ test.describe("Roles & Permissions room settings tab", () => {
         "should be able to toggle on encryption in a room",
         { tag: "@screenshot" },
         async ({ page, app, user, axe }) => {
-            await page.setViewportSize({ width: 1024, height: 1400 });
+            // Tall enough for the whole tab, which holds the room's addresses too
+            await page.setViewportSize({ width: 1024, height: 1900 });
             const encryptedToggle = settings.getByLabel("Encrypted");
             await encryptedToggle.click();
 
@@ -64,7 +65,8 @@ test.describe("Roles & Permissions room settings tab", () => {
         "should automatically adjust history visibility when a room is changed from public to private",
         { tag: "@screenshot" },
         async ({ page, app, user, axe }) => {
-            await page.setViewportSize({ width: 1024, height: 1400 });
+            // Tall enough for the whole tab, which holds the room's addresses too
+            await page.setViewportSize({ width: 1024, height: 1900 });
 
             const settingsGroupAccess = page.getByRole("group", { name: "Access" });
             const settingsGroupHistory = page.getByRole("group", { name: "Who can read history?" });
@@ -101,15 +103,16 @@ test.describe("Roles & Permissions room settings tab", () => {
             // Wait for the permissions list to be visible
             await expect(settings.getByRole("group", { name: "Permissions", exact: true })).toBeVisible();
 
-            const ourComboBox = settings.getByRole("combobox", { name: user.userId });
-            await ourComboBox.selectOption("Custom level");
-            const ourPl = settings.getByRole("spinbutton", { name: user.userId });
+            const ourRow = settings.getByRole("button", { name: user.userId });
+            await ourRow.click();
+            await page.getByRole("menuitemradio", { name: "Custom…" }).click();
+            const ourPl = settings.getByRole("spinbutton", { name: user.displayName! });
             await ourPl.fill("50");
             await page.keyboard.press("Tab"); // Shows a warning on
 
-            // Accept the de-op
-            await page.getByRole("button", { name: "Continue" }).click();
-            await settings.getByRole("button", { name: "Apply", disabled: false }).click();
+            // Accept the de-op, which applies it
+            await page.getByRole("button", { name: "Demote" }).click();
+            await expect(ourRow).toContainText("Moderator");
 
             // Close and await power level
             await app.settings.closeDialog();

@@ -12,6 +12,9 @@ import { test, expect } from "../../../element-web-test";
 import { createFillerRooms, getRoomList, getSearchField, getSearchSection, sortAlphabetically } from "./utils";
 
 test.describe("Search section of the room list", () => {
+    // Fixed names: the bot's ID counts up across tests, and the user's random name could match the bot's
+    test.use({ displayName: "Alice", botCreateOpts: { displayName: "Bob" } });
+
     test.beforeEach(async ({ page, app, user }) => {
         // The toasts are displayed above the search section
         await rejectToast(page, "Verify this device");

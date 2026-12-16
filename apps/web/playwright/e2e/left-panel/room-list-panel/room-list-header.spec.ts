@@ -27,8 +27,8 @@ test.describe("Header section of the room list", () => {
         await expect(page.getByRole("menu")).toMatchScreenshot("room-list-header-compose-menu.png");
 
         // Start chat should open the direct messages dialog
-        await page.getByRole("menuitem", { name: "Start chat" }).click();
-        await expect(page.getByRole("heading", { name: "Direct messages" })).toBeVisible();
+        await page.getByRole("menuitem", { name: "New message" }).click();
+        await expect(page.getByRole("heading", { name: "New message" })).toBeVisible();
         await app.closeDialog();
 
         // New room should open the room creation dialog

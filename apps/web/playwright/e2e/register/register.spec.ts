@@ -46,6 +46,8 @@ test.describe("Registration", () => {
             await expect(page.getByRole("dialog")).not.toBeVisible();
 
             await expect(page.getByRole("textbox", { name: "Username", exact: true })).toBeVisible();
+            // The pointer is still where Continue was, which is over the Register button now
+            await page.mouse.move(0, 0);
             // Hide the server text as it contains the randomly allocated Homeserver port
             const screenshotOptions = {
                 mask: [page.locator(".mx_ServerPicker_server")],

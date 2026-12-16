@@ -33,6 +33,10 @@ test.describe("Room list panel", () => {
         const roomListView = getRoomListView(page);
         // Wait for the last room to be visible
         await expect(roomListView.getByRole("option", { name: "Open room room19" })).toBeVisible();
+        // The pointer is still where the dismissed toasts were, over the list. Over the space panel, it would show the
+        // panel's collapse toggle, which overhangs the top of the list panel
+        const { width, height } = page.viewportSize()!;
+        await page.mouse.move(width - 10, height - 10);
         await expect(roomListView).toMatchScreenshot("room-list-panel.png");
     });
 

@@ -123,7 +123,7 @@ test.describe("Login", () => {
             await page.goto("/");
 
             // Should give us the welcome page initially
-            await expect(page.getByRole("heading", { name: "Be in your element" })).toBeVisible();
+            await expect(page.getByRole("heading", { name: "Welcome to Telement" })).toBeVisible();
 
             // Start the login process
             await expect(axe).toHaveNoViolations();

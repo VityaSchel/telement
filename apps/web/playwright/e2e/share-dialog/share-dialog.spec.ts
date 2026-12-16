@@ -23,7 +23,7 @@ test.describe("Share dialog", () => {
 
         const dialog = page.getByRole("dialog", { name: "Share room" });
         await expect(dialog.getByText(`https://matrix.to/#/${room.roomId}`)).toBeVisible();
-        await expect(dialog).toMatchScreenshot("share-dialog-room.png", {
+        await expect(page.locator(".mx_Dialog")).toMatchScreenshot("share-dialog-room.png", {
             // QRCode and url changes at every run
             mask: [page.locator(".mx_QRCode"), page.locator(".mx_ShareDialog_top > span")],
         });
@@ -33,14 +33,13 @@ test.describe("Share dialog", () => {
         await app.viewRoomById(room.roomId);
         await app.client.sendMessage(room.roomId, { body: "hello", msgtype: "m.text" });
 
-        const rightPanel = await app.toggleRoomInfoPanel();
-        await rightPanel.getByRole("menuitem", { name: "People" }).click();
-        await rightPanel.getByRole("option", { name: user.displayName }).click();
-        await rightPanel.getByRole("button", { name: "Share profile" }).click();
+        const memberlist = await app.toggleMemberlistPanel();
+        await memberlist.getByRole("option", { name: user.displayName }).click();
+        await page.getByTestId("right-panel").getByRole("button", { name: "Share profile" }).click();
 
         const dialog = page.getByRole("dialog", { name: "Share user" });
         await expect(dialog.getByText(`https://matrix.to/#/${user.userId}`)).toBeVisible();
-        await expect(dialog).toMatchScreenshot("share-dialog-user.png", {
+        await expect(page.locator(".mx_Dialog")).toMatchScreenshot("share-dialog-user.png", {
             // QRCode changes at every run
             mask: [page.locator(".mx_QRCode")],
         });
@@ -50,13 +49,14 @@ test.describe("Share dialog", () => {
         await app.viewRoomById(room.roomId);
         await app.client.sendMessage(room.roomId, { body: "hello", msgtype: "m.text" });
 
-        const timelineMessage = page.locator(".mx_MTextBody", { hasText: "hello" });
+        // The time covers the middle of so short a message's text, so click the whole row
+        const timelineMessage = page.locator(".mx_EventTile", { hasText: "hello" });
         await timelineMessage.click({ button: "right" });
         await page.getByRole("menuitem", { name: "Share" }).click();
 
         const dialog = page.getByRole("dialog", { name: "Share room message" });
         await expect(dialog.getByRole("checkbox", { name: "Link to selected message" })).toBeChecked();
-        await expect(dialog).toMatchScreenshot("share-dialog-event.png", {
+        await expect(page.locator(".mx_Dialog")).toMatchScreenshot("share-dialog-event.png", {
             // QRCode and url changes at every run
             mask: [page.locator(".mx_QRCode"), page.locator(".mx_ShareDialog_top > span")],
         });

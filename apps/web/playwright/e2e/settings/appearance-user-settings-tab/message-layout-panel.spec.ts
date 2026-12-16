@@ -7,6 +7,8 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { expect, test } from ".";
+import { Layout } from "../../../../src/settings/enums/Layout";
+import { SettingLevel } from "../../../../src/settings/SettingLevel";
 
 test.describe("Appearance user settings tab", () => {
     test.use({
@@ -15,6 +17,7 @@ test.describe("Appearance user settings tab", () => {
 
     test.describe("Message Layout Panel", () => {
         test.beforeEach(async ({ app, user, util }) => {
+            await app.settings.setValue("layout", null, SettingLevel.DEVICE, Layout.Group);
             await util.createAndDisplayRoom();
             await util.assertModernLayout();
             await util.openAppearanceTab();

@@ -99,13 +99,11 @@ test.describe("Invite dialog", function () {
                 .getByLabel("Room options")
                 .getByRole("button", { name: "New" })
                 .click();
-            await page.getByRole("menuitem", { name: "Start chat" }).click();
+            await page.getByRole("menuitem", { name: "New message" }).click();
 
             const other = page.locator(".mx_InviteDialog_other");
             // Assert that the header is rendered
-            await expect(
-                other.locator(".mx_Dialog_header .mx_Dialog_title").getByText("Direct messages"),
-            ).toBeVisible();
+            await expect(other.locator(".mx_Dialog_header .mx_Dialog_title").getByText("New message")).toBeVisible();
 
             // Assert that the bar is rendered
             await expect(other.locator(".mx_InviteDialog_addressBar")).toBeVisible();

@@ -84,6 +84,10 @@ pnpm --dir "$SCRIPT_DIR" exec wait-on "$PW_TEST_CONNECT_WS_ENDPOINT"
 # extra newline to make sure this doesn't get lost.
 echo -e "playwright-screenshots: Running '$@'\n"
 
+# The container shares only /tmp with the host, while macOS has its temporary folder elsewhere. Tests that open a file
+# they saved need the browser to find it.
+export TMPDIR=/tmp
+
 # Run the commandline we were given, setting PW_TEST_CONNECT_WS_ENDPOINT accordingly.
 #
 export PW_TEST_CONNECT_WS_ENDPOINT

@@ -5,10 +5,12 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import { type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
 
-import { test, expect } from "../../element-web-test";
+import { test, expect, getMessageClip } from "../../element-web-test";
 import { getSampleFilePath, readSampleFileSync } from "../../sample-files";
+import { Layout } from "../../../src/settings/enums/Layout";
+import { SettingLevel } from "../../../src/settings/SettingLevel";
 
 const screenshotOptions = (page: Page) => ({
     // Hide the jump to bottom button in the timeline to avoid flakiness
@@ -25,6 +27,14 @@ const screenshotOptions = (page: Page) => ({
         }
     `,
 });
+
+/** The last tile once it shows `text` and has been sent, as a clip measured any earlier keeps the wrong size */
+async function getSentTile(page: Page, text: string): Promise<Locator> {
+    const tile = page.locator(".mx_EventTile").last();
+    await expect(tile).toContainText(text);
+    await expect(tile.getByRole("img", { name: /^(Sent|Read)$/ })).toBeVisible();
+    return tile;
+}
 
 const IMAGE_FILE = readSampleFileSync("element.png", null);
 
@@ -52,10 +62,11 @@ test.describe("Custom Component API", () => {
             async ({ page, room, app }) => {
                 await app.viewRoomById(room.roomId);
                 await app.client.sendMessage(room.roomId, "Simple message");
-                await expect(page.locator(".mx_EventTile").last()).toMatchScreenshot(
-                    "custom-component-tile.png",
-                    screenshotOptions(page),
-                );
+                const tile = await getSentTile(page, "Custom text for Simple message");
+                await expect(page).toMatchScreenshot("custom-component-tile.png", {
+                    ...screenshotOptions(page),
+                    clip: await getMessageClip(tile),
+                });
             },
         );
         test(
@@ -64,10 +75,11 @@ test.describe("Custom Component API", () => {
             async ({ page, room, app }) => {
                 await app.viewRoomById(room.roomId);
                 await app.client.sendMessage(room.roomId, "Fall through here");
-                await expect(page.locator(".mx_EventTile").last()).toMatchScreenshot(
-                    "custom-component-tile-fall-through.png",
-                    screenshotOptions(page),
-                );
+                const tile = await getSentTile(page, "Fallthrough text for Fall through here");
+                await expect(page).toMatchScreenshot("custom-component-tile-fall-through.png", {
+                    ...screenshotOptions(page),
+                    clip: await getMessageClip(tile),
+                });
             },
         );
         test(
@@ -76,16 +88,17 @@ test.describe("Custom Component API", () => {
             async ({ page, room, app }) => {
                 await app.viewRoomById(room.roomId);
                 await app.client.sendMessage(room.roomId, "Do not replace me");
-                await expect(page.locator(".mx_EventTile").last()).toMatchScreenshot(
-                    "custom-component-tile-original.png",
-                    screenshotOptions(page),
-                );
+                const tile = await getSentTile(page, "Do not replace me");
+                await expect(page).toMatchScreenshot("custom-component-tile-original.png", {
+                    ...screenshotOptions(page),
+                    clip: await getMessageClip(tile),
+                });
             },
         );
         test("should disallow editing when the allowEditingEvent hint is set to false", async ({ page, room, app }) => {
             await app.viewRoomById(room.roomId);
             await app.client.sendMessage(room.roomId, "Do not show edits");
-            await page.getByText("Do not show edits").click({ button: "right" });
+            await page.getByRole("main").getByText("Do not show edits").click({ button: "right" });
             await expect(page.getByRole("menuitem", { name: "Reply", exact: true })).toBeVisible();
             await expect(page.getByRole("menuitem", { name: "Edit" })).not.toBeVisible();
         });
@@ -158,7 +171,7 @@ test.describe("Custom Component API", () => {
             await expect(eventTile).toHaveCount(1);
             await expect(eventTile.getByTestId("event-tile-slot-sender")).toHaveCount(0);
             await expect(eventTile.getByTestId("event-tile-slot-avatar")).toBeVisible();
-            await expect(page.getByText("Render as informational message")).toBeVisible();
+            await expect(eventTile.getByText("Render as informational message")).toBeVisible();
         });
         test(
             "should render formatted informational text at the size of a name-change event",
@@ -241,13 +254,15 @@ test.describe("Custom Component API", () => {
             await expect(
                 page.getByText(/Module grouped alpha: 3 messages.*Module grouped beta: 3 messages/),
             ).toBeVisible();
-            await expect(page.getByText("Render as informational message")).toBeVisible();
+            await expect(page.getByRole("main").getByText("Render as informational message")).toBeVisible();
         });
         test("should hide sender profile when the renderSenderProfile hint is set to false", async ({
             page,
             room,
             app,
         }) => {
+            // Your own bubbles never show your name and avatar
+            await app.settings.setValue("layout", null, SettingLevel.DEVICE, Layout.Group);
             await app.viewRoomById(room.roomId);
             await app.viewRoomById(room.roomId);
             await app.client.sendMessage(room.roomId, "Render without sender profile");
@@ -257,7 +272,7 @@ test.describe("Custom Component API", () => {
             await expect(eventTile.getByRole("button", { name: "View sender profile" })).not.toBeVisible();
             await expect(eventTile.getByTestId("event-tile-slot-sender")).toHaveCount(0);
             await expect(eventTile.getByTestId("event-tile-slot-avatar")).toBeVisible();
-            await expect(page.getByText("Render without sender profile")).toBeVisible();
+            await expect(eventTile.getByText("Render without sender profile")).toBeVisible();
         });
         test(
             "should render the next registered component if the filter function throws",
@@ -265,10 +280,11 @@ test.describe("Custom Component API", () => {
             async ({ page, room, app }) => {
                 await app.viewRoomById(room.roomId);
                 await app.client.sendMessage(room.roomId, "Crash the filter!");
-                await expect(page.locator(".mx_EventTile").last()).toMatchScreenshot(
-                    "custom-component-crash-handle-filter.png",
-                    screenshotOptions(page),
-                );
+                const tile = await getSentTile(page, "Custom text for Crash the filter!");
+                await expect(page).toMatchScreenshot("custom-component-crash-handle-filter.png", {
+                    ...screenshotOptions(page),
+                    clip: await getMessageClip(tile),
+                });
             },
         );
         test(
@@ -277,10 +293,11 @@ test.describe("Custom Component API", () => {
             async ({ page, room, app }) => {
                 await app.viewRoomById(room.roomId);
                 await app.client.sendMessage(room.roomId, "Crash the renderer!");
-                await expect(page.locator(".mx_EventTile").last()).toMatchScreenshot(
-                    "custom-component-crash-handle-renderer.png",
-                    screenshotOptions(page),
-                );
+                const tile = await getSentTile(page, "Crash the renderer!");
+                await expect(page).toMatchScreenshot("custom-component-crash-handle-renderer.png", {
+                    ...screenshotOptions(page),
+                    clip: await getMessageClip(tile),
+                });
             },
         );
     });

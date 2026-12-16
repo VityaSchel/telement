@@ -337,7 +337,7 @@ test.describe("Spotlight", () => {
             "Start a group chat",
         );
         await spotlight.dialog.locator("#mx_SpotlightDialog_button_startGroupChat").click();
-        await expect(page.getByRole("dialog")).toContainText("Direct messages");
+        await expect(page.getByRole("dialog")).toContainText("New message");
     });
 
     test("should close spotlight after starting a DM", async ({ page, app, bot1 }) => {
@@ -415,7 +415,18 @@ test.describe("Spotlight", () => {
                             { type: "m.space.child", state_key: notesRoomId, content: { via: [user.homeServer] } },
                         ],
                     });
-                    await bot2.createRoom({ name: `${room1.name} annex`, visibility: "public" as Visibility });
+                    // Telement: a public room's row shows its address only if it has one
+                    await bot2.createRoom({
+                        name: `${room1.name} annex`,
+                        visibility: "public" as Visibility,
+                        room_alias_name: `annex-${theme}`,
+                    });
+                    const room1Address = `#main-${theme}:${user.homeServer}`;
+                    await app.client.evaluate((client, { roomId, alias }) => client.createAlias(alias, roomId), {
+                        roomId: room1.roomId,
+                        alias: room1Address,
+                    });
+                    await app.client.sendStateEvent(room1.roomId, "m.room.canonical_alias", { alias: room1Address });
                     await bot1.sendMessage(room1.roomId, {
                         "msgtype": "m.text",
                         "body": `Hey ${user.displayName}`,

@@ -45,6 +45,8 @@ test.describe("Collapsible Room list", () => {
     }
 
     test("should be possible to expand/contract the room list", { tag: "@screenshot" }, async ({ page, app, user }) => {
+        // Move the pointer off the list, where it dismissed the toasts, onto text that has no hover state
+        await page.getByRole("heading", { name: "Welcome Alice" }).hover();
         await expect(page).toMatchScreenshot("room-list-collapse-default.png");
         const leftPanelLocator = page.getByTestId("left-panel");
 

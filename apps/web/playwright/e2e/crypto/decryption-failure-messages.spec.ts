@@ -9,7 +9,7 @@ Please see LICENSE files in the repository root for full details.
 import { rejectToastIfExists, rejectToast } from "@element-hq/element-web-playwright-common";
 
 import type { Preset, RoomMemberEvent, RoomStateEvent } from "matrix-js-sdk/src/matrix";
-import { expect, test } from "../../element-web-test";
+import { expect, getMessageClip, test } from "../../element-web-test";
 import {
     createRoom,
     enableKeyBackup,
@@ -63,8 +63,10 @@ test.describe("Cryptography", function () {
                 await expect(lastTile.getByTestId("e2e-padlock")).toHaveAccessibleName(
                     "This message could not be decrypted",
                 );
-                await expect(lastTile).toMatchScreenshot("history-not-available.png", {
+                await expect(page).toMatchScreenshot("history-not-available.png", {
+                    clip: await getMessageClip(lastTile),
                     mask: [lastTile.getByTestId("event-tile-slot-timestamp")],
+                    hideJumpToBottomButton: true,
                 });
 
                 // Now, we set up key backup, and then send another message.

@@ -141,6 +141,7 @@ test.describe("HTML Export", () => {
         await app.toggleRoomInfoPanel();
         await page.getByRole("menuitem", { name: "Export Chat" }).click();
 
-        await expect(page.getByRole("dialog", { name: "Export Chat" })).toMatchScreenshot("export-dialog.png");
+        await expect(page.getByRole("dialog", { name: "Export Chat" })).toBeVisible();
+        await expect(page.locator(".mx_Dialog")).toMatchScreenshot("export-dialog.png");
     });
 });

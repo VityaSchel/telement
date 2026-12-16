@@ -37,9 +37,7 @@ test.describe("1:1 chat room", () => {
         await page.getByRole("button", { name: "Leave" }).click();
 
         // wait till the room was left
-        await expect(
-            page.getByRole("group", { name: "Rooms" }).locator(".mx_RoomTile").getByText(user2.displayName!),
-        ).not.toBeVisible();
+        await expect(page.getByTestId("room-list").getByTitle(user2.displayName!, { exact: true })).not.toBeVisible();
         // avoid race condition with routing: wait for the app to navigate away from the left room
         await expect(page).toHaveURL(/#\/home/);
 

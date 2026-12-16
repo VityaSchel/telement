@@ -58,7 +58,7 @@ test.describe("History sharing", function () {
             await bobElementApp.acceptInvitedRoomByName("TestRoom");
 
             // Bob should now be able to decrypt the event
-            await expect(bobPage.getByText("A message from Alice")).toBeVisible();
+            await expect(bobPage.getByTestId("timeline").getByText("A message from Alice")).toBeVisible();
 
             // Mask message timestamps and exclude RR avatars from the screenshot. Bob sometimes sees Alice's RR on the
             // previous event, which is surprising but not what we're testing here.
@@ -134,7 +134,7 @@ test.describe("History sharing", function () {
 
         // Bob sends a message with "shared" visibility
         await sendMessageInCurrentRoom(bobPage, "Message1: 'shared' visibility");
-        await expect(alicePage.getByText("Message1")).toBeVisible();
+        await expect(alicePage.getByTestId("timeline").getByText("Message1: 'shared' visibility")).toBeVisible();
 
         // Alice sets the history visibility to "joined"
         await aliceElementApp.client.sendStateEvent(roomId, "m.room.history_visibility", {
@@ -151,7 +151,7 @@ test.describe("History sharing", function () {
         // message, so that Alice's change to the history viz below won't be seen by Bob.)
         await bobPage.route(`**/sync*`, (route) => route.fulfill({}));
         await sendMessageInCurrentRoom(bobPage, "Message2: 'joined' visibility");
-        await expect(alicePage.getByText("Message2")).toBeVisible();
+        await expect(alicePage.getByTestId("timeline").getByText("Message2: 'joined' visibility")).toBeVisible();
 
         // Alice changes the history viz, but Bob doesn't receive the memo
         await aliceElementApp.client.sendStateEvent(roomId, "m.room.history_visibility", {
@@ -166,7 +166,7 @@ test.describe("History sharing", function () {
         // Message1 should be visible
         // Message2 should be invisible
         // Message3 should be undecryptable
-        await expect(charliePage.getByText("Message1")).toBeVisible();
+        await expect(charliePage.getByTestId("timeline").getByText("Message1: 'shared' visibility")).toBeVisible();
         await expect(charliePage.getByText("You don't have access to this message")).toBeVisible();
     });
 });

@@ -20,6 +20,9 @@ test.describe("Encryption tab", () => {
     test.use({ displayName: "Alice" });
 
     test.describe("when encryption is set up", () => {
+        // Tall enough for the whole tab in the settings dialog, which is 80% of the viewport's height
+        test.use({ viewport: { width: 1280, height: 1400 } });
+
         let recoveryKey: GeneratedSecretStorageKey;
         let expectedBackupVersion: string;
 

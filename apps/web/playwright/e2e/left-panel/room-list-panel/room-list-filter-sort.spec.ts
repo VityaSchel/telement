@@ -168,6 +168,8 @@ test.describe("Room list filters and sort", () => {
             await expect(roomList.getByRole("option", { name: "Open room unread room" })).toBeVisible();
             // A pending invitation counts as unread, so the invited room is listed too, next to the room with a mention
             await expect.poll(() => roomList.locator("role=option").count()).toBe(4);
+            // Move the pointer off the chip it clicked
+            await page.getByRole("button", { name: "User menu" }).hover();
             await expect(primaryFilters).toMatchScreenshot("unread-primary-filters.png");
 
             await primaryFilters.getByRole("option", { name: "People" }).click();

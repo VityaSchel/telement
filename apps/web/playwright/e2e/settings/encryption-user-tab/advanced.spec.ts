@@ -10,6 +10,8 @@ import { checkDeviceIsCrossSigned } from "../../crypto/utils";
 import { bootstrapCrossSigningForClient } from "../../../pages/client";
 
 test.describe("Advanced section in Encryption tab", () => {
+    // Tall enough for the whole tab in the settings dialog, which is 80% of the window's height
+    test.use({ viewport: { width: 1280, height: 1400 } });
     test.beforeEach(async ({ page, app, homeserver, credentials, util }) => {
         const clientHandle = await app.client.prepareClient();
         // Reset cross signing in order to have a verified session

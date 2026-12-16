@@ -10,7 +10,7 @@ import { rejectToast } from "@element-hq/element-web-playwright-common";
 
 import type { Locator, Page } from "@playwright/test";
 import type { ISendEventResponse, EventType, MsgType, IContent } from "matrix-js-sdk/src/matrix";
-import { test, expect } from "../../element-web-test";
+import { test, expect, getMessageClip } from "../../element-web-test";
 import { SettingLevel } from "../../../src/settings/SettingLevel";
 import { Layout } from "../../../src/settings/enums/Layout";
 import { type Client } from "../../pages/client";
@@ -114,6 +114,8 @@ test.describe("Timeline", () => {
             ({ content_uri: oldAvatarUrl } = await app.client.uploadContent(OLD_AVATAR, { type: "image/png" }));
             await app.client.setAvatarUrl(oldAvatarUrl);
             ({ content_uri: newAvatarUrl } = await app.client.uploadContent(NEW_AVATAR, { type: "image/png" }));
+            // Bubbles, the default layout, show neither your own name nor your own avatar
+            await app.settings.setValue("layout", null, SettingLevel.DEVICE, Layout.Group);
         });
 
         test("should show historical profiles if disabled", async ({ page, app, room }) => {
@@ -765,6 +767,7 @@ test.describe("Timeline", () => {
                     }
                     await expect(page.locator(".mx_RoomView_searchResultsPanel")).toMatchScreenshot(
                         "highlighted-search-results.png",
+                        { css: ".mx_MessageTimestamp { visibility: hidden; }" },
                     );
                 },
             );
@@ -797,6 +800,7 @@ test.describe("Timeline", () => {
 
                 await expect(page.locator(".mx_RoomView_searchResultsPanel")).toMatchScreenshot(
                     "search-results-with-TextualEvent.png",
+                    { css: ".mx_MessageTimestamp { visibility: hidden; }" },
                 );
             });
         });
@@ -1042,7 +1046,9 @@ test.describe("Timeline", () => {
             const viewer = page.getByRole("dialog", { name: "Video view" });
             await expect(viewer).toBeVisible();
             await expect(
-                viewer.getByRole("button", { name: "Play" }).or(viewer.getByRole("button", { name: "Pause" })),
+                viewer
+                    .getByRole("button", { name: "Play", exact: true })
+                    .or(viewer.getByRole("button", { name: "Pause", exact: true })),
             ).toBeFocused();
             await expect(viewer.getByRole("button", { name: "Save as…" })).toBeVisible();
             await expect(viewer.getByRole("slider", { name: "Playback position" })).toBeVisible();
@@ -1070,6 +1076,8 @@ test.describe("Timeline", () => {
             await bot.joinRoom(room.roomId);
             await bot.sendMessage(room.roomId, messageFromSender);
 
+            // Bubbles, the default layout, show no names in a room of two people
+            await app.settings.setValue("layout", null, SettingLevel.DEVICE, Layout.Group);
             await app.viewRoomById(room.roomId);
 
             const senderMessageTile = getEventTilesWithBodies(page).filter({ hasText: messageFromSender }).first();
@@ -1108,7 +1116,8 @@ test.describe("Timeline", () => {
                 await expect(status).toHaveAccessibleName("Your message was sent");
             }
 
-            await lastTile.getByTestId("event-tile-slot-body").click({ button: "right" });
+            // The slot has no box of its own in the bubble of a reply, so click what is in it
+            await lastTile.getByTestId("event-tile-slot-body").locator("> *").first().click({ button: "right" });
             await page.getByRole("menuitem", { name: "Reply", exact: true }).click();
         };
 
@@ -1206,7 +1215,7 @@ test.describe("Timeline", () => {
             await bot.sendMessage(room.roomId, MESSAGE);
 
             // Assert that MESSAGE is found
-            await expect(page.getByText(MESSAGE)).toBeVisible();
+            await expect(page.getByRole("main").getByText(MESSAGE)).toBeVisible();
 
             // Reply to the message
             await clickButtonReply(page);
@@ -1273,10 +1282,10 @@ test.describe("Timeline", () => {
             await app.settings.setValue("layout", null, SettingLevel.DEVICE, Layout.Bubble);
 
             // Take a snapshot on bubble layout
-            await expect(page.locator(".mx_EventTile").last()).toMatchScreenshot(
-                "event-tile-reply-chains-bubble-layout.png",
-                screenshotOptions,
-            );
+            await expect(page).toMatchScreenshot("event-tile-reply-chains-bubble-layout.png", {
+                ...screenshotOptions,
+                clip: await getMessageClip(page.locator(".mx_EventTile").last()),
+            });
         });
 
         test(
@@ -1410,6 +1419,10 @@ test.describe("Timeline", () => {
             await sendImage(app.client, room.roomId, NEW_AVATAR);
             await app.timeline.scrollToBottom();
             await expect(page.locator(".mx_ImageBody").first()).toBeVisible();
+            // The image's tile grows once it loads, and the timeline re-scrolls
+            await expect(page.locator("img.mx_ImageBody_image")).toHaveJSProperty("complete", true);
+            await expect(page.locator(".mx_ImageBody").getByRole("progressbar")).toHaveCount(0);
+            await app.timeline.scrollToBottom();
 
             // Exclude timestamp and read marker from snapshot
             const screenshotOptions = {
@@ -1429,9 +1442,14 @@ test.describe("Timeline", () => {
             );
         }
 
-        test("should render images in the timeline", { tag: "@screenshot" }, async ({ page, app, room, context }) => {
-            await testImageRendering(page, app, room);
-        });
+        test(
+            "should render images in the timeline",
+            // Firefox and WebKit block the service worker, so the authenticated image never loads there.
+            { tag: ["@screenshot", "@no-firefox", "@no-webkit"] },
+            async ({ page, app, room, context }) => {
+                await testImageRendering(page, app, room);
+            },
+        );
 
         // XXX: This test doesn't actually work because the service worker relies on IndexedDB, which Playwright forces
         // to be a localstorage implementation, which service workers cannot access.
@@ -1443,7 +1461,8 @@ test.describe("Timeline", () => {
         test.describe("MSC3916 - Authenticated Media", () => {
             test(
                 "should render authenticated images in the timeline",
-                { tag: "@screenshot" },
+                // Firefox and WebKit block the service worker, so the authenticated image never loads there.
+                { tag: ["@screenshot", "@no-firefox", "@no-webkit"] },
                 async ({ page, app, room, context }) => {
                     // Note: we have to use `context` instead of `page` for routing, otherwise we'll miss Service Worker events.
                     // See https://playwright.dev/docs/service-workers-experimental#network-events-and-routing
@@ -1519,12 +1538,18 @@ test.describe("Timeline", () => {
             };
 
             const eventTile = page.locator(".mx_RoomView_body .mx_EventTile").last();
-            await expect(eventTile).toMatchScreenshot("spoiler.png", screenshotOptions);
+            await expect(page).toMatchScreenshot("spoiler.png", {
+                ...screenshotOptions,
+                clip: await getMessageClip(eventTile),
+            });
 
             const rightPanelButton = page.getByText("Share profile");
             const pill = page.locator(".mx_UserPill");
             await pill.click({ force: true }); // force to click the spoiler wrapper instead
-            await expect(eventTile).toMatchScreenshot("spoiler-uncovered.png", screenshotOptions);
+            await expect(page).toMatchScreenshot("spoiler-uncovered.png", {
+                ...screenshotOptions,
+                clip: await getMessageClip(eventTile),
+            });
             await expect(rightPanelButton).not.toBeVisible(); // assert the right panel is not yet open
 
             await pill.click();

@@ -152,9 +152,10 @@ test.describe("triple-click message selection", () => {
         const timeline = page.locator(".mx_RoomView_timeline");
         const messageTile = timeline.locator(".mx_EventTile").last();
 
-        // Triple-click on the message body to select its entire content
-        const messageBody = messageTile.getByTestId("event-tile-slot-body");
-        await messageBody.click({ clickCount: 3 });
+        // Triple-click on the message body to select its entire content. Its first words are clicked, as the middle of
+        // a bubble can be a pill, which a click opens.
+        const messageBody = messageTile.locator(".mx_MTextBody");
+        await messageBody.click({ clickCount: 3, position: { x: 10, y: 10 } });
 
         // Get the expected text content of the message, including pills
         const expectedText = await messageBody.innerText();

@@ -87,14 +87,14 @@ test.describe("Preferences user settings tab", () => {
             },
         });
 
-        test("should show the configured timezone in the dropdown", async ({ uut, user }) => {
-            const timezoneInput = uut.locator(".mx_dropdownUserTimezone");
-            const timezoneValue = uut.locator("#mx_dropdownUserTimezone_value");
-            await timezoneInput.scrollIntoViewIfNeeded();
+        test("should show the configured timezone in the dropdown", async ({ uut, page, user }) => {
+            const timezoneRow = uut.getByRole("button", { name: /^Time zone/ });
+            await timezoneRow.scrollIntoViewIfNeeded();
             // The configured timezone is selected, even though some browsers leave it out of their timezone list
-            await expect(timezoneValue.getByText("UTC")).toBeVisible();
-            await timezoneInput.getByRole("button", { name: "Set timezone" }).click();
-            await expect(timezoneInput.getByRole("option", { name: "UTC", exact: true })).toBeVisible();
+            await expect(timezoneRow.getByText("UTC", { exact: true })).toBeVisible();
+            await timezoneRow.click();
+            const menu = page.getByRole("menu", { name: "Time zone" });
+            await expect(menu.getByRole("menuitemradio", { name: "UTC", exact: true })).toBeChecked();
         });
     });
 });

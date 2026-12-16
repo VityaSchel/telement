@@ -103,28 +103,6 @@ export class Helpers {
     }
 
     /**
-     * Pin the given message from the quick actions
-     * @param message
-     * @param unpin
-     */
-    async pinMessageFromQuickActions(message: string, unpin = false) {
-        const timelineMessage = this.page.locator(".mx_MTextBody", { hasText: message });
-        await timelineMessage.hover();
-        await this.page.getByRole("button", { name: unpin ? "Unpin" : "Pin", exact: true }).click();
-    }
-
-    /**
-     * Pin the given messages from the quick actions
-     * @param messages
-     * @param unpin
-     */
-    async pinMessagesFromQuickActions(messages: string[], unpin = false) {
-        for (const message of messages) {
-            await this.pinMessageFromQuickActions(message, unpin);
-        }
-    }
-
-    /**
      * Pin the given message from the contextual menu
      * @param message
      */
@@ -252,6 +230,28 @@ export class Helpers {
      */
     public getBanner() {
         return this.page.getByTestId("pinned-message-banner");
+    }
+
+    /**
+     * Click the banner, which shows the next pinned message, and move the pointer off it, so it isn't captured hovered
+     */
+    async clickBanner() {
+        await this.getBanner().click();
+        await this.page.getByRole("button", { name: "User menu" }).hover();
+        // Telement: the banner fills gray while hovered or pressed. Wait until it is back on its resting fill, so that
+        // its screenshot doesn't depend on when the browser has drawn the move off it
+        await expect
+            .poll(() =>
+                this.getBanner().evaluate((banner) => {
+                    const probe = document.createElement("div");
+                    probe.style.backgroundColor = "var(--cpd-color-bg-canvas-default)";
+                    banner.append(probe);
+                    const restingFill = getComputedStyle(probe).backgroundColor;
+                    probe.remove();
+                    return getComputedStyle(banner).backgroundColor === restingFill;
+                }),
+            )
+            .toBe(true);
     }
 
     /**

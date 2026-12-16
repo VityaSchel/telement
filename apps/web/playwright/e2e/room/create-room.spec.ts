@@ -59,7 +59,7 @@ test.describe("Create Room", () => {
             .getByLabel("Room options")
             .getByRole("button", { name: "New", exact: true })
             .click();
-        await page.getByRole("menuitem", { name: "Start chat" }).click();
+        await page.getByRole("menuitem", { name: "New message" }).click();
 
         await page.getByTestId("invite-dialog-input").fill(user.userId);
 

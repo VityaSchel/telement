@@ -9,6 +9,8 @@ Please see LICENSE files in the repository root for full details.
 import { type Locator, type Page, type Request } from "@playwright/test";
 import { rejectToast } from "@element-hq/element-web-playwright-common";
 
+import { SettingLevel } from "../../../src/settings/SettingLevel";
+import { Layout } from "../../../src/settings/enums/Layout";
 import { test as base, expect } from "../../element-web-test";
 import type { ElementAppPage } from "../../pages/ElementAppPage";
 import type { Bot } from "../../pages/bot";
@@ -329,6 +331,9 @@ test.describe("Sliding Sync", () => {
 
     // Regression test for https://github.com/vector-im/element-web/issues/21462
     test("should not cancel replies when permalinks are clicked", async ({ page, app, testRoom }) => {
+        // The marker of a selected message, checked below, is the group layout's
+        await app.settings.setValue("layout", null, SettingLevel.DEVICE, Layout.Group);
+
         // we require a first message as you cannot click the permalink text with the avatar in the way
         await app.client.sendMessage(testRoom.roomId, "First message");
         await app.client.sendMessage(testRoom.roomId, "Permalink me");

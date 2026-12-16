@@ -90,9 +90,8 @@ test.describe("Widget permissions dialog", () => {
 
             axe.disableRules(["color-contrast", "nested-interactive"]); // XXX: Inheriting colour contrast issues from room view.
             await expect(axe).toHaveNoViolations();
-            await expect(page.locator(".mx_WidgetCapabilitiesPromptDialog")).toMatchScreenshot(
-                "widget-capabilites-prompt.png",
-            );
+            await expect(page.locator(".mx_WidgetCapabilitiesPromptDialog")).toBeVisible();
+            await expect(page.locator(".mx_Dialog")).toMatchScreenshot("widget-capabilites-prompt.png");
         },
     );
 });

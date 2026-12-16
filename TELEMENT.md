@@ -1567,7 +1567,7 @@ cover. Review page with the findings: https://claude.ai/artifact/BVZ6pyrzyasmRRA
 - **Accent:** Telegram blue instead of Compound's green: Telegram for macOS's #2481cc in light themes and #2ea6ff in
   dark ones, step 900 of a 14-step `--tl-accent-*` scale in `telement/tokens.css` that Compound's accent tokens point
   at. Links and Compound's info blue follow it, so the accent is the only blue; success stays green. White text on
-  #2481cc is 4.1:1, under the 4.5:1 guideline for small text; kept by choice, as in Telegram, and accepted by the stories' contrast check (`.storybook/preview.tsx`). What sits on an accent
+  #2481cc is 4.1:1, under the 4.5:1 guideline for small text; kept by choice, as in Telegram, and accepted by the contrast checks of the stories (`.storybook/preview.tsx`) and the end-to-end tests (`element-web-test.ts`). What sits on an accent
   fill (counter digits, the @, checks, radio dots, switch knobs) is white in every theme (`--tl-color-on-accent`); dark
   themes fill with step 800 (#0183d3, 4.05:1), dark high contrast with step 600 (7:1). Compound's dark primary buttons
   keep their light fill and dark text. Status glyphs next to the room name are gray, as they aren't actions
@@ -1731,7 +1731,7 @@ go to the public issue tracker; security reports are written by hand. Removed on
   `@sentry/browser` upstream use matrix-js-sdk's.
 - **Bug reports and feedback:** rageshake log capture and upload, the bug report and feedback dialogs, the user menu's
   Feedback entry, beta feedback, `/rageshake`, and the "submit debug logs" buttons and links.
-- **Element Call and timing metrics:** the analytics and log settings passed to Element Call, the rageshake capability,
+- **Element Call and timing metrics:** the analytics and log settings passed to Element Call, the rageshake capability (which Element Call still asks for, and `ElementWidgetDriver` refuses without asking the user),
   and the `io.element.performance_metric` events sent into rooms.
 - **Config keys:** `posthog`, `analytics_owner`, `sentry`, `bug_report_endpoint_url`, `uisi_autorageshake_app`.
 

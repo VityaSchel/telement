@@ -38,13 +38,15 @@ export async function doTokenRegistration(
     await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
     await page.getByRole("textbox", { name: "Username (required)" }).fill(`alice_${testInfo.testId}`);
 
-    // wait for username validation to start, and complete
-    await expect(page.locator("#field-username-output")).toHaveText("");
-    await page.getByRole("button", { name: "Continue" }).click();
-
-    // Synapse prompts us to grant permission to Element
-    page.getByRole("heading", { name: "Continue to your account" });
-    await page.getByRole("link", { name: "Continue" }).click();
+    // Synapse ignores the button until it has checked the username, which starts as the field loses focus, and then
+    // prompts us to grant permission to Element
+    const createAccount = page.getByRole("button", { name: "Continue" });
+    const grantPermission = page.getByRole("link", { name: "Continue" });
+    await expect(async () => {
+        if (await createAccount.isVisible()) await createAccount.click();
+        await expect(grantPermission).toBeVisible({ timeout: 2000 });
+    }).toPass();
+    await grantPermission.click();
 
     // Eventually, we should end up at the home screen.
     await expect(page).toHaveURL(/\/#\/home$/, { timeout: 10000 });

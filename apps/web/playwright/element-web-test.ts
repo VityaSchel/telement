@@ -94,6 +94,11 @@ export const test = base.extend<TestFixtures>({
          * Ignore temporarily until we fix this.
          */
         axe = axe.exclude(".mx_Separator");
+        // Telement: the accent's 4.1:1 with white is accepted, see TELEMENT.md › Colors, type and components.
+        // axe-core reads `checks` from its run options, which its types leave out.
+        axe = axe.options({
+            checks: { "color-contrast": { options: { contrastRatio: { normal: { expected: 4.1 } } } } },
+        } as Parameters<typeof axe.options>[0]);
         /**
          * Enabled by default since axe-core 4.14. Many of our components (e.g. room list items) use an
          * aria-label summary that cannot contain all of their visible text.
@@ -171,26 +176,28 @@ export const expect = baseExpect.extend<Expectations>({
             .mx_MessagePanel_myReadMarker {
                 display: none !important;
             }
-            .mx_RoomView_MessageList {
-                height: auto !important;
-            }
+            /* A token rather than a color, as your own bubbles re-point it to white */
             .mx_DisambiguatedProfile_displayName {
-                color: var(--cpd-color-blue-1200) !important;
+                color: var(--cpd-color-text-decorative-1) !important;
             }
             /* Avatar colours are derived from the random MXID, so pin them. */
             /* Compound avatars rendered by shared components don't have the mx_BaseAvatar class so use a loose Compound class selector */
+            /* Telement's letter avatars are a gradient, also while a photo loads, so the whole background is pinned */
+            /* Light fuchsia-1200 in every theme: in dark ones the token turns light pink, under the white letter */
             .mx_BaseAvatar,
-            [class*="_avatar-imageless_"] {
-                background-color: var(--cpd-color-fuchsia-1200) !important;
-                border-color: var(--cpd-color-fuchsia-1200) !important;
+            [class*="_avatar-imageless_"],
+            [class*="_avatar_"][data-initial] {
+                background: #671481 !important;
+                border-color: #671481 !important;
                 color: white !important;
             }
             span.mx_Pill:not([style*="--avatar-letter: ''"])::before {
-                background: var(--cpd-color-fuchsia-1200) !important;
+                background: #671481 !important;
                 color: white !important;
             }
-            .mx_ReplyChain {
-                border-left-color: var(--cpd-color-blue-1200) !important;
+            /* The quote's line is drawn by ::before in the sender's color */
+            [class*="mx_ReplyChain_color"] {
+                --username-color: var(--cpd-color-text-decorative-1) !important;
             }
             /* Avoid flakiness from hover styling */
             .mx_ReplyChain_show {
@@ -205,7 +212,20 @@ export const expect = baseExpect.extend<Expectations>({
                 font-family: "Fira Code" !important;
                 visibility: hidden !important;
             }
+            /* The floating date shows while the timeline scrolls and for a second after */
+            [data-testid="floating-date"] {
+                visibility: hidden !important;
+            }
         `;
+
+        // A clip is measured on the live layout, where the list's height from ScrollPanel decides where its tiles are
+        if (!options?.clip) {
+            css += `
+                .mx_RoomView_MessageList {
+                    height: auto !important;
+                }
+            `;
+        }
 
         if (!options?.showTooltips) {
             css += `
@@ -227,7 +247,8 @@ export const expect = baseExpect.extend<Expectations>({
 
         if (options?.hideJumpToBottomButton) {
             css += `
-                .mx_JumpToBottomButton {
+                .mx_JumpToBottomButton,
+                .mx_UnreadMentionsButton {
                     display: none !important;
                 }
             `;
@@ -245,3 +266,19 @@ export const expect = baseExpect.extend<Expectations>({
         return { pass: true, message: () => "", name: "toMatchScreenshot" };
     },
 });
+
+/**
+ * The `clip` for `expect(page).toMatchScreenshot` that shows a message whole: its tile's rows across the whole width
+ * of its timeline, as a bubble, its tail and the sender's avatar reach past the tile's own box.
+ *
+ * @example
+ * await expect(page).toMatchScreenshot("message.png", { clip: await getMessageClip(tile) });
+ */
+export async function getMessageClip(tile: Locator): Promise<NonNullable<ToMatchScreenshotOptions["clip"]>> {
+    await tile.scrollIntoViewIfNeeded();
+    return tile.evaluate((element) => {
+        const row = element.getBoundingClientRect();
+        const timeline = (element.closest(".mx_RoomView_messagePanel") ?? element).getBoundingClientRect();
+        return { x: timeline.x, y: row.y, width: timeline.width, height: row.height };
+    });
+}

@@ -317,6 +317,8 @@ test.describe("Device verification", { tag: "@no-webkit" }, () => {
         // (cf https://github.com/element-hq/element-web/issues/30089)
         await dialog.getByTitle("Recovery key").pressSequentially(recoveryKey);
         if (screenshot) {
+            // The key is checked after a short delay, which then enables Continue and replaces the help line
+            await expect(dialog.getByRole("button", { name: "Continue", disabled: false })).toBeVisible();
             await expect(page.locator(".mx_Dialog").filter({ hasText: "Enter your recovery key" })).toMatchScreenshot(
                 "recovery-key.png",
             );
