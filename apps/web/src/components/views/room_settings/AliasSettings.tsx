@@ -331,7 +331,8 @@ export default class AliasSettings extends React.Component<IProps, IState> {
     public render(): React.ReactNode {
         const mxClient = this.context;
         const localDomain = mxClient.getDomain()!;
-        const isSpaceRoom = mxClient.getRoom(this.props.roomId)?.isSpaceRoom();
+        const room = mxClient.getRoom(this.props.roomId);
+        const isSpaceRoom = room?.isSpaceRoom();
 
         let found = false;
         const canonicalValue = this.state.canonicalAlias || "";
@@ -412,6 +413,7 @@ export default class AliasSettings extends React.Component<IProps, IState> {
                     {this.props.hidePublishSetting ? null : (
                         <RoomPublishSetting
                             roomId={this.props.roomId}
+                            joinRule={room?.getJoinRule()}
                             canSetCanonicalAlias={this.props.canSetCanonicalAlias}
                         />
                     )}

@@ -19,6 +19,8 @@ import { onSubmitPreventDefault } from "../../../utils/form.ts";
 
 interface IProps {
     roomId: string;
+    /** Telement: the room's join rule, passed in so that this pure component renders again when it changes */
+    joinRule?: JoinRule;
     canSetCanonicalAlias?: boolean;
 }
 
@@ -73,9 +75,8 @@ export default class RoomPublishSetting extends React.PureComponent<IProps, ISta
     public render(): React.ReactNode {
         const client = MatrixClientPeg.safeGet();
 
-        const room = client.getRoom(this.props.roomId);
-        const isRoomPublishable = room && room.getJoinRule() !== JoinRule.Invite;
-        const canSetCanonicalAlias = this.props.canSetCanonicalAlias;
+        const { joinRule, canSetCanonicalAlias } = this.props;
+        const isRoomPublishable = joinRule !== undefined && joinRule !== JoinRule.Invite;
 
         let disabledMessage;
         if (!isRoomPublishable) {

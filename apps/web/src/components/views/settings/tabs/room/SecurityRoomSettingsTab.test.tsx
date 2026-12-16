@@ -9,8 +9,8 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import React from "react";
-import { vi, describe, it, expect, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "test-utils-rtl";
+import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "test-utils-rtl";
 import { clearAllModals, flushPromises, stubClient } from "test-utils";
 import {
     EventType,
@@ -19,6 +19,7 @@ import {
     JoinRule,
     MatrixEvent,
     Room,
+    RoomStateEvent,
     Visibility,
 } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
@@ -675,6 +676,36 @@ describe("<SecurityRoomSettingsTab />", () => {
             expect(legends.indexOf("Published Addresses")).toBe(legends.indexOf("Access") + 1);
             expect(legends.indexOf("Local Addresses")).toBe(legends.indexOf("Published Addresses") + 1);
             expect(legends.indexOf("Who can read history?")).toBe(legends.indexOf("Local Addresses") + 1);
+        });
+    });
+
+    describe("publishing in the room directory", () => {
+        const stubRoom = client.getRoom.getMockImplementation()!;
+
+        afterEach(() => {
+            client.getRoom.mockImplementation(stubRoom);
+        });
+
+        it("can be turned on once the room stops being invite-only, with the tab still open", async () => {
+            const room = new Room(roomId, client, userId);
+            client.getRoom.mockImplementation((id) => (id === roomId ? room : null));
+            setRoomStateEvents(room, JoinRule.Invite);
+            getComponent(room);
+            const publish = await screen.findByRole("switch", { name: /Publish this room/ });
+            expect(publish).toBeDisabled();
+
+            setRoomStateEvents(room, JoinRule.Public);
+            act(() => {
+                client.emit(
+                    RoomStateEvent.Events,
+                    room.currentState.getStateEvents(EventType.RoomJoinRules, "")!,
+                    room.currentState,
+                    null,
+                );
+            });
+
+            expect(publish).toBeEnabled();
+            expect(screen.queryByText("You cannot publish a room that is invite-only.")).toBeNull();
         });
     });
 });
