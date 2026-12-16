@@ -29,6 +29,7 @@ import imageBodyStyles from "../body/MImageBodyView/ImageBodyView.module.css";
 import { VideoBodyView, VideoBodyViewState, type VideoBodyViewSnapshot } from "../body/MVideoBodyView";
 import videoBodyStyles from "../body/MVideoBodyView/VideoBodyView.module.css";
 import previewStyles from "./EventPreviewView/EventPreviewView.module.css";
+import { TextualEventView, type TextualEventViewSnapshot } from "./TextualEventView";
 
 const renderState: EventTileViewProps["root"] = {
     id: "event-line-1",
@@ -1267,6 +1268,53 @@ describe("EventTileView placement", () => {
 
         expect(time.left).toBeGreaterThanOrEqual(lastLine.right);
         expect(time.top).toBeLessThan(lastLine.bottom);
+    });
+
+    it.each([
+        ["plain", "Render as <strong>informational</strong> message"],
+        ["paragraphs of", "<p>Render as</p><p><strong>informational</strong> message</p>"],
+    ])("puts the time of an informational row of %s formatted text after its last line", (_name, html) => {
+        renderTiles(
+            "bubble",
+            {
+                state: { info: true },
+                slots: {
+                    // A module's formatted message drawn as an informational row (renderAsInfoMessage)
+                    body: (
+                        <div className="mx_MNoticeBody mx_EventTile_content">
+                            <div
+                                className="mx_EventTile_body markdown-body"
+                                dir="auto"
+                                dangerouslySetInnerHTML={{ __html: html }}
+                            />
+                        </div>
+                    ),
+                },
+            },
+            {
+                state: { info: true },
+                slots: {
+                    timestamp: <span>00:00</span>,
+                    body: (
+                        <TextualEventView
+                            vm={new MockViewModel<TextualEventViewSnapshot>({ content: "Alice changed their name" })}
+                        />
+                    ),
+                },
+            },
+        );
+        const [line, textualLine] = screen.getAllByTestId("event-tile-line");
+        const lastLine = lastLineOf(document.querySelector(".mx_EventTile_body")!);
+        const textualLastLine = lastLineOf(screen.getByText("Alice changed their name"));
+        const time = timeRect();
+
+        expect(time.left).toBeGreaterThanOrEqual(lastLine.right);
+        expect(time.top).toBeLessThan(lastLine.bottom);
+        // Its last line is as tall and its text as wide as a name change's: nothing keeps room for the time
+        expect(line.getBoundingClientRect().bottom - lastLine.top).toBe(
+            textualLine.getBoundingClientRect().bottom - textualLastLine.top,
+        );
+        expect(getComputedStyle(line).paddingInlineEnd).toBe(getComputedStyle(textualLine).paddingInlineEnd);
     });
 
     it.each([

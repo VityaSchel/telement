@@ -998,7 +998,8 @@
        time sits there when it fits and moves to a line of its own when it doesn't. Other bubbles keep a
        column free for it instead. The room is a float on the timestamp's side, which is always the right in
        Element's left-to-right layout, so right-to-left text makes room for it too. */
-    .line:not(.lineEmote):has(
+    &:where(:not(.stateInfo))
+        .line:not(.lineEmote):has(
             > .slotBody
                 > :global(.mx_EventTile_content)
                 > :is(:global(.mx_EventTile_body), [data-textual-body-annotation-wrapper]):last-child
@@ -1008,22 +1009,27 @@
 
     /* A caption has the same room: it sits in the same bubble as its media or file, with the bubble's padding. Under
        reactions the time ends their row instead (below). A bubble without a time, as the settings' previews draw your
-       message, keeps none, so that its text ends on its padding as at its start. */
-    .line:has(> .slotTimestamp):not(.lineEmote, :has(> .slotFooter:not(:empty)))
+       message, keeps none, so that its text ends on its padding as at its start. Nor does an informational row, whose
+       time follows its text (below). */
+    &:where(:not(.stateInfo))
+        .line:has(> .slotTimestamp):not(.lineEmote, :has(> .slotFooter:not(:empty)))
         > .slotBody
         > :global(.mx_EventTile_content)
         > :is(:global(.mx_EventTile_body), [data-textual-body-annotation-wrapper]):last-child::after,
-    .line:has(> .slotTimestamp):not(.lineEmote, :has(> .slotFooter:not(:empty)))
+    &:where(:not(.stateInfo))
+        .line:has(> .slotTimestamp):not(.lineEmote, :has(> .slotFooter:not(:empty)))
         > .slotBody
         > :global(.mx_EventTile_content)
         > :global(.mx_EventTile_body):last-child
         > p:last-child::after,
-    .line:has(> .slotTimestamp):not(:has(> .slotFooter:not(:empty)))
+    &:where(:not(.stateInfo))
+        .line:has(> .slotTimestamp):not(:has(> .slotFooter:not(:empty)))
         > .slotBody
         > :global(.mx_EventTile_content)
         > :global(.mx_EventTile_caption)
         > :is(:global(.mx_EventTile_body), [data-textual-body-annotation-wrapper]):last-child::after,
-    .line:has(> .slotTimestamp):not(:has(> .slotFooter:not(:empty)))
+    &:where(:not(.stateInfo))
+        .line:has(> .slotTimestamp):not(:has(> .slotFooter:not(:empty)))
         > .slotBody
         > :global(.mx_EventTile_content)
         > :global(.mx_EventTile_caption)
@@ -2315,8 +2321,11 @@
         }
 
         /* Text in a block of its own (TextualEventView and most other bodies) flows inline, so that the time can follow
-           its last line. A hidden event's source is laid out as a row of its own, and keeps it. */
-        .line > .slotBody > div:not(:global(.mx_ViewSourceEvent)) {
+           its last line. A hidden event's source is laid out as a row of its own, and keeps it. A message a module draws
+           as an informational row holds its text in a block too, which may end in a paragraph. */
+        .line > .slotBody > div:not(:global(.mx_ViewSourceEvent)),
+        .line > .slotBody > div > :global(.mx_EventTile_body),
+        .line > .slotBody > div > :global(.mx_EventTile_body) > p:last-child {
             display: inline;
         }
 
