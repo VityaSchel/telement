@@ -390,16 +390,24 @@ export default class PreferencesUserSettingsTab extends React.Component<EmptyObj
                         formWrap
                     >
                         <SettingsFlag name="urlPreviewsEnabled" level={SettingLevel.DEVICE} />
-                        <SettingsFlag
-                            name="urlPreviewsEnabled_e2ee"
-                            level={SettingLevel.DEVICE}
-                            requires={["urlPreviewsEnabled"]}
-                        />
-                        <SettingsFlag
-                            name="urlPreviewsEnabled_e2ee_bundled_only"
-                            level={SettingLevel.DEVICE}
-                            requires={["urlPreviewsEnabled", "urlPreviewsEnabled_e2ee"]}
-                        />
+                        {/* Telement: each only applies while the toggle above is on, so it sits in under it, with the
+                            Notifications tab's class (_Notifications.pcss) */}
+                        <div className="mx_UserNotifSettings_dependentToggle">
+                            <SettingsFlag
+                                name="urlPreviewsEnabled_e2ee"
+                                level={SettingLevel.DEVICE}
+                                requires={["urlPreviewsEnabled"]}
+                            />
+                        </div>
+                        <div className="mx_UserNotifSettings_dependentToggle">
+                            <div className="mx_UserNotifSettings_dependentToggle">
+                                <SettingsFlag
+                                    name="urlPreviewsEnabled_e2ee_bundled_only"
+                                    level={SettingLevel.DEVICE}
+                                    requires={["urlPreviewsEnabled", "urlPreviewsEnabled_e2ee"]}
+                                />
+                            </div>
+                        </div>
                     </SettingsSubsection>
 
                     <SettingsSubsection heading={_t("settings|preferences|media_heading")} formWrap>

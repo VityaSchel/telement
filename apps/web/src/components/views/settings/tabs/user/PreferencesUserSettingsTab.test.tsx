@@ -314,5 +314,20 @@ describe("PreferencesUserSettingsTab", () => {
             renderTab();
             expect(screen.getByText(LABEL)).toBeInTheDocument();
         });
+
+        it("sits in under previews in encrypted rooms, which sits in under previews, as each needs the one above", () => {
+            renderTab();
+            const depth = (label: string): number => {
+                let depth = 0;
+                for (let row = screen.getByLabelText(label).parentElement; row; row = row.parentElement) {
+                    if (row.classList.contains("mx_UserNotifSettings_dependentToggle")) depth++;
+                }
+                return depth;
+            };
+
+            expect([depth("Enable previews"), depth("Enable previews in encrypted rooms"), depth(LABEL)]).toEqual([
+                0, 1, 2,
+            ]);
+        });
     });
 });

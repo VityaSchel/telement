@@ -617,66 +617,78 @@ exports[`PreferencesUserSettingsTab > should render 1`] = `
                   </div>
                 </div>
                 <div
-                  class="_inline-field"
+                  class="mx_UserNotifSettings_dependentToggle"
                 >
                   <div
-                    class="_inline-field-control"
+                    class="_inline-field"
                   >
                     <div
-                      class="_container"
+                      class="_inline-field-control"
                     >
-                      <input
-                        class="_input"
-                        id="mx_SettingsFlag_aTLcRsQRlYy7"
-                        role="switch"
-                        type="checkbox"
-                      />
                       <div
-                        class="_ui"
-                      />
+                        class="_container"
+                      >
+                        <input
+                          class="_input"
+                          id="mx_SettingsFlag_aTLcRsQRlYy7"
+                          role="switch"
+                          type="checkbox"
+                        />
+                        <div
+                          class="_ui"
+                        />
+                      </div>
                     </div>
-                  </div>
-                  <div
-                    class="_inline-field-body"
-                  >
-                    <label
-                      class="_label"
-                      for="mx_SettingsFlag_aTLcRsQRlYy7"
+                    <div
+                      class="_inline-field-body"
                     >
-                      Enable previews in encrypted rooms
-                    </label>
+                      <label
+                        class="_label"
+                        for="mx_SettingsFlag_aTLcRsQRlYy7"
+                      >
+                        Enable previews in encrypted rooms
+                      </label>
+                    </div>
                   </div>
                 </div>
                 <div
-                  class="_inline-field"
+                  class="mx_UserNotifSettings_dependentToggle"
                 >
                   <div
-                    class="_inline-field-control"
+                    class="mx_UserNotifSettings_dependentToggle"
                   >
                     <div
-                      class="_container"
+                      class="_inline-field"
                     >
-                      <input
-                        class="_input"
-                        disabled=""
-                        id="mx_SettingsFlag_5nfv5bOEPN1s"
-                        role="switch"
-                        type="checkbox"
-                      />
                       <div
-                        class="_ui"
-                      />
+                        class="_inline-field-control"
+                      >
+                        <div
+                          class="_container"
+                        >
+                          <input
+                            class="_input"
+                            disabled=""
+                            id="mx_SettingsFlag_5nfv5bOEPN1s"
+                            role="switch"
+                            type="checkbox"
+                          />
+                          <div
+                            class="_ui"
+                          />
+                        </div>
+                      </div>
+                      <div
+                        class="_inline-field-body"
+                      >
+                        <label
+                          class="_label"
+                          for="mx_SettingsFlag_5nfv5bOEPN1s"
+                        >
+                          Only show bundled previews in encrypted rooms
+                        </label>
+                      </div>
                     </div>
-                  </div>
-                  <div
-                    class="_inline-field-body"
-                  >
-                    <label
-                      class="_label"
-                      for="mx_SettingsFlag_5nfv5bOEPN1s"
-                    >
-                      Only show bundled previews in encrypted rooms
-                    </label>
                   </div>
                 </div>
               </div>
