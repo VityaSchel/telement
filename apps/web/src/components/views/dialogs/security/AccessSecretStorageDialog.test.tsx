@@ -82,6 +82,16 @@ describe("AccessSecretStorageDialog", () => {
         expect(onFinished).toHaveBeenCalledWith({ recoveryKey });
     });
 
+    it("keeps the dialogs' legacy text field rules off the recovery key once it is shown", () => {
+        renderComponent();
+        const input = screen.getByTitle("Recovery key");
+
+        fireEvent.click(screen.getByRole("button", { name: "Show" }));
+
+        expect(input).toHaveAttribute("type", "text");
+        expect(input.parentElement).toHaveClass("mx_no_textinput");
+    });
+
     it("Notifies the user if they input an invalid Recovery Key", async () => {
         const onFinished = vi.fn();
         const checkPrivateKey = vi.fn().mockResolvedValue(false);

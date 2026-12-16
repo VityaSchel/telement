@@ -9,7 +9,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Alert, Form, IconButton, SettingsToggleInput } from "@vector-im/compound-web";
+import { Alert, Form, IconButton, SettingsToggleInput, TooltipProvider } from "@vector-im/compound-web";
 import {
     ArrowDownIcon,
     ArrowLeftIcon,
@@ -54,6 +54,7 @@ import joinRuleSettingsStyles from "../../res/css/views/settings/_JoinRuleSettin
 import keyboardShortcutStyles from "../../res/css/views/settings/_KeyboardShortcut.pcss?raw";
 import settingsFieldsetStyles from "../../res/css/views/settings/_SettingsFieldset.pcss?raw";
 import advancedPanelStyles from "../../res/css/views/settings/encryption/_AdvancedPanel.pcss?raw";
+import accessSecretStorageDialogStyles from "../../res/css/views/dialogs/security/_AccessSecretStorageDialog.pcss?raw";
 import settingsHeaderStyles from "../../res/css/views/settings/_SettingsHeader.pcss?raw";
 import settingsSectionStyles from "../../res/css/views/settings/tabs/_SettingsSection.pcss?raw";
 import settingsTabStyles from "../../res/css/views/settings/tabs/_SettingsTab.pcss?raw";
@@ -100,6 +101,7 @@ const APP_STYLES = [
     filteredDeviceListStyles,
     filteredDeviceListHeaderStyles,
     changeRecoveryKeyStyles,
+    accessSecretStorageDialogStyles,
     encryptionCardStyles,
     imageSizePanelStyles,
     createRoomDialogStyles,
@@ -455,6 +457,46 @@ describe.each(THEMES.map(([theme]) => theme))("Settings content in %s", (theme) 
             expect(style("#cancel").color).toBe(tokenColor("--cpd-color-text-action-accent", container));
             expect(style("#action").color).toBe(tokenColor("--cpd-color-text-critical-primary", container));
             expect(style("#action").backgroundColor).toBe("rgba(0, 0, 0, 0)");
+        });
+    });
+
+    describe("recovery key fields", () => {
+        /** AccessSecretStorageDialog's form, with its help under the field. */
+        const keyPrompt = `
+            <div class="mx_AccessSecretStorageDialog">
+                <form class="mx_AccessSecretStorageDialog_primaryContainer">
+                    <div class="mx_AccessSecretStorageDialog_recoveryKeyEntry">
+                        ${renderToStaticMarkup(createElement(TooltipProvider, null, createElement(Form.PasswordInput, { className: "mx_no_textinput" })))}
+                    </div>
+                    <div class="mx_AccessSecretStorageDialog_recoveryKeyFeedback" id="help">You can use a security phrase too.</div>
+                </form>
+            </div>`;
+
+        it.each([{ name: "the recovery key prompt's", html: keyPrompt }])(
+            "are the one 36px field, the reveal button in its middle, its border the accent when focused: $name",
+            ({ html }) => {
+                const container = render(theme, html);
+                const input = document.querySelector<HTMLInputElement>("input")!;
+                const field = input.getBoundingClientRect();
+                const button = document.querySelector("input + button")!.getBoundingClientRect();
+
+                expect(field.height).toBe(36);
+                expect(button.top - field.top).toBe(field.bottom - button.bottom);
+                expect(getComputedStyle(input).borderTopColor).toBe(
+                    tokenColor("--cpd-color-border-interactive-secondary", container),
+                );
+                input.focus();
+                expect(settledStyle(input).borderTopColor).toBe(tokenColor("--cpd-color-border-focused", container));
+            },
+        );
+
+        it("puts the recovery key prompt's help 4px under its field, in secondary text", () => {
+            const container = render(theme, keyPrompt);
+
+            expect(box("#help").top - box("input").bottom).toBe(4);
+            expect(getComputedStyle(document.querySelector("#help")!).color).toBe(
+                tokenColor("--cpd-color-text-secondary", container),
+            );
         });
     });
 

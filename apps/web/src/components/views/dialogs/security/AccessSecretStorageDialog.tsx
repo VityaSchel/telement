@@ -188,6 +188,8 @@ export default class AccessSecretStorageDialog extends React.PureComponent<IProp
                     <div className="mx_AccessSecretStorageDialog_recoveryKeyEntry">
                         <PasswordInput
                             ref={this.inputRef}
+                            // Telement: keeps the dialogs' legacy text input rules off the key while it is shown
+                            className="mx_no_textinput"
                             id="mx_securityKey"
                             title={_t("encryption|access_secret_storage_dialog|security_key_label")}
                             placeholder={_t("encryption|access_secret_storage_dialog|security_key_label")}
