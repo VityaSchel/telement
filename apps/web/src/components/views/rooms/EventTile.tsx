@@ -26,6 +26,7 @@ import {
     type Room,
     RoomEvent,
     type RoomMember,
+    RoomStateEvent,
     type Thread,
     ThreadEvent,
 } from "matrix-js-sdk/src/matrix";
@@ -294,6 +295,9 @@ interface IState {
     isQuoteExpanded?: boolean;
 
     thread: Thread | null;
+
+    // Telement: kept in state so that pinning or unpinning redraws the tile, which no hover state does anymore
+    isPinned: boolean;
 }
 
 interface EventTileRenderInputs {
@@ -342,6 +346,8 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
             reactions: this.getReactions(),
 
             thread,
+
+            isPinned: PinningUtils.isPinned(MatrixClientPeg.safeGet(), this.props.mxEvent),
         };
 
         this.viewModel = new EventTileViewModel(this.createViewModelDependencies(), this.createViewModelProps());
@@ -424,6 +430,7 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
                 client.on(RoomEvent.Receipt, this.onRoomReceipt);
                 this.isListeningForReceipts = true;
             }
+            client.on(RoomStateEvent.Events, this.onRoomStateEvents);
         }
 
         this.props.mxEvent.on(ThreadEvent.Update, this.updateThread);
@@ -450,6 +457,7 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
         const client = MatrixClientPeg.get();
         if (client) {
             client.removeListener(RoomEvent.Receipt, this.onRoomReceipt);
+            client.removeListener(RoomStateEvent.Events, this.onRoomStateEvents);
             const room = client.getRoom(this.props.mxEvent.getRoomId());
             room?.off(ThreadEvent.New, this.onNewThread);
         }
@@ -558,6 +566,11 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
         if (!permalinkCreator) return;
         const matrixToUrl = permalinkCreator.forEvent(mxEvent.getId()!);
         await copyPlainTextToClipboard(matrixToUrl);
+    };
+
+    private readonly onRoomStateEvents = (ev: MatrixEvent): void => {
+        if (ev.getType() !== EventType.RoomPinnedEvents || ev.getRoomId() !== this.props.mxEvent.getRoomId()) return;
+        this.setState({ isPinned: PinningUtils.isPinned(MatrixClientPeg.safeGet(), this.props.mxEvent) });
     };
 
     private readonly onRoomReceipt = (ev: MatrixEvent, room: Room): void => {
@@ -862,7 +875,7 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
 
     private createRenderInputs(): EventTileRenderInputs {
         const isRedacted = isMessageEvent(this.props.mxEvent) && this.props.isRedacted;
-        const hasPinnedMessageBadge = PinningUtils.isPinned(MatrixClientPeg.safeGet(), this.props.mxEvent);
+        const hasPinnedMessageBadge = this.state.isPinned;
         const hasReactionsRow = !isRedacted;
         const threadState = this.threadState;
         // Use `getSender()` because searched events might not have a proper `sender`.

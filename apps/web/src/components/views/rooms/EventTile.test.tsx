@@ -25,6 +25,7 @@ import {
     type Relations,
     Room,
     RoomMember,
+    RoomStateEvent,
 } from "matrix-js-sdk/src/matrix";
 import {
     type CryptoApi,
@@ -766,6 +767,31 @@ describe("EventTile", () => {
 
             expect(getByTestId(container, "event-tile-slot-timestamp")).toBeInTheDocument();
 
+            expect(screen.queryByRole("img", { name: "Pinned message" })).not.toBeInTheDocument();
+        });
+
+        it("adds and removes the pin of a shown message as the room's pinned messages change", () => {
+            mxEvent = makeTimestampedMessage();
+            getComponent({ layout: Layout.Bubble });
+            const setPinned = (pinned: string[]): void => {
+                const pinnedEvents = mkEvent({
+                    type: EventType.RoomPinnedEvents,
+                    room: room.roomId,
+                    user: "@alice:example.org",
+                    skey: "",
+                    content: { pinned },
+                    event: true,
+                });
+                act(() => {
+                    room.currentState.setStateEvents([pinnedEvents]);
+                    client.emit(RoomStateEvent.Events, pinnedEvents, room.currentState, null);
+                });
+            };
+
+            expect(screen.queryByRole("img", { name: "Pinned message" })).not.toBeInTheDocument();
+            setPinned([mxEvent.getId()!]);
+            expect(screen.getByRole("img", { name: "Pinned message" })).toBeInTheDocument();
+            setPinned([]);
             expect(screen.queryByRole("img", { name: "Pinned message" })).not.toBeInTheDocument();
         });
 
