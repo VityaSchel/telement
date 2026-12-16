@@ -153,6 +153,18 @@ describe("ElementWidgetDriver", () => {
         expect(approvedCapabilities).toEqual(requestedCapabilities);
     });
 
+    it("refuses to exchange bug report requests without asking the user", async () => {
+        const approvedCapabilities = await mkDefaultDriver().validateCapabilities(
+            new Set([
+                "org.matrix.msc2762.send.event:org.matrix.rageshake_request",
+                "org.matrix.msc2762.receive.event:org.matrix.rageshake_request",
+            ]),
+        );
+
+        expect(Modal.createDialog).not.toHaveBeenCalled();
+        expect(approvedCapabilities).toEqual(new Set());
+    });
+
     it("approves capabilities via new widget lifecycle API", async () => {
         const driver = mkDefaultDriver();
 

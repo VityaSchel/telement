@@ -75,6 +75,11 @@ function setRememberedCapabilitiesForWidget(widget: Widget, caps: Capability[]):
     localStorage.setItem(`widget_${widget.id}_approved_caps`, JSON.stringify(caps));
 }
 
+/** Telement: lets a call exchange requests for bug reports, which Telement doesn't have. Refused without asking. */
+const BUG_REPORT_CAPABILITIES = [EventDirection.Send, EventDirection.Receive].map(
+    (direction) => WidgetEventCapability.forRoomEvent(direction, "org.matrix.rageshake_request").raw,
+);
+
 const normalizeTurnServer = ({ urls, username, credential }: IClientTurnServer): ITurnServer => ({
     uris: urls,
     username,
@@ -264,6 +269,11 @@ export class ElementWidgetDriver extends WidgetDriver {
                 missing.delete(cap);
             });
         }
+
+        BUG_REPORT_CAPABILITIES.forEach((cap) => {
+            allowedSoFar.delete(cap);
+            missing.delete(cap);
+        });
 
         // TODO: Do something when the widget requests new capabilities not yet asked for
         let rememberApproved = false;
