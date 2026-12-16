@@ -77,6 +77,12 @@ Please see LICENSE files in the repository root for full details.
             outline-offset: calc(-2 * var(--cpd-border-width-2));
         }
 
+        /* The dialog focuses it as it opens (data-autofocus), which the browser rings as keyboard focus even when a
+           click or tap opened the dialog, so the ring waits for a key press (what-input, MatrixChat.tsx) */
+        :root:not([data-whatinput="keyboard"]) &:focus-visible {
+            outline: none;
+        }
+
         @mixin forcedColorsOutline;
     }
 }

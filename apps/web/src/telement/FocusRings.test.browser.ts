@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import compoundBase from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
 import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
 import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
@@ -145,6 +145,15 @@ describe("Focus rings", () => {
     });
 
     describe("where forced colors drew a transparent outline", () => {
+        beforeEach(() => {
+            // As what-input, which the app loads, marks a key press
+            document.documentElement.dataset.whatinput = "keyboard";
+        });
+
+        afterEach(() => {
+            delete document.documentElement.dataset.whatinput;
+        });
+
         function renderControls(): void {
             themed(
                 "cpd-theme-light",
@@ -180,6 +189,21 @@ describe("Focus rings", () => {
             renderControls();
 
             expect(ring(await keyboardFocus(get("#tab")))).toBe(`solid 2px ${color("--tl-color-on-selection")} -4px`);
+        });
+
+        it("rings the selected settings tab, which the dialog focuses as it opens, only once a key is pressed", async () => {
+            renderControls();
+            const tab = get("#tab");
+            await keyboardFocus(tab);
+            const { dataset } = document.documentElement;
+
+            // what-input marks the pointer in use after the click or tap that opened the dialog
+            for (const input of ["mouse", "touch"]) {
+                dataset.whatinput = input;
+                expect(`${input} ${getComputedStyle(tab).outlineStyle}`).toBe(`${input} none`);
+            }
+            dataset.whatinput = "keyboard";
+            expect(getComputedStyle(tab).outlineStyle).toBe("solid");
         });
 
         describe("in forced colors", () => {
