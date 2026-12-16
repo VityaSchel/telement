@@ -751,6 +751,28 @@ describe("Dialogs", () => {
 
                 expect(box("[data-testid=card]").top - box(".mx_Dialog_title").bottom).toBe(16);
             });
+
+            it("centers every line of a card's title that wraps, as the icon and the text under it", () => {
+                renderDialog(
+                    "",
+                    "",
+                    `<div class="mx_EncryptionCard mx_EncryptionCard_noBorder">
+                        <div class="mx_EncryptionCard_header">
+                            <h2 data-testid="title">Can't confirm? You'll need to reset your digital identity.</h2>
+                        </div>
+                    </div>`,
+                );
+                const title = box("[data-testid=title]");
+                const range = document.createRange();
+                range.selectNodeContents(get("[data-testid=title]"));
+                const lines = [...range.getClientRects()];
+
+                expect(lines.length).toBeGreaterThan(1);
+                for (const line of lines) {
+                    // Within the width of the space a line may end in
+                    expect(Math.abs(line.left - title.left - (title.right - line.right))).toBeLessThan(8);
+                }
+            });
         });
 
         describe("in the login flow's card", () => {
