@@ -50,6 +50,7 @@ import registrationEmailPromptDialogStyles from "../../res/css/views/dialogs/_Re
 import reportRoomDialogStyles from "../../res/css/views/dialogs/_ReportRoomDialog.pcss?raw";
 import roomSettingsDialogStyles from "../../res/css/views/dialogs/_RoomSettingsDialog.pcss?raw";
 import roomUpgradeWarningDialogStyles from "../../res/css/views/dialogs/_RoomUpgradeWarningDialog.pcss?raw";
+import serverPickerDialogStyles from "../../res/css/views/dialogs/_ServerPickerDialog.pcss?raw";
 import settingsDialogStyles from "../../res/css/views/dialogs/_SettingsDialog.pcss?raw";
 import shareDialogStyles from "../../res/css/views/dialogs/_ShareDialog.pcss?raw";
 import unpinAllDialogStyles from "../../res/css/views/dialogs/_UnpinAllDialog.pcss?raw";
@@ -110,6 +111,7 @@ const APP_STYLES = [
     reportRoomDialogStyles,
     roomSettingsDialogStyles,
     roomUpgradeWarningDialogStyles,
+    serverPickerDialogStyles,
     settingsDialogStyles,
     shareDialogStyles,
     unpinAllDialogStyles,
@@ -1258,6 +1260,60 @@ describe("Dialogs", () => {
             ]).toEqual([16, 16]);
             expect(getComputedStyle(row).borderRadius).toBe("8px");
             expect(getComputedStyle(row).backgroundColor).toBe(colorOf("--cpd-color-bg-action-secondary-hovered"));
+        });
+    });
+
+    describe("server picker", () => {
+        /** ServerPickerDialog's form: the intro, the server and the field as options, the help, Continue and the link. */
+        function renderServerPicker(): void {
+            renderDialog(
+                "mx_ServerPickerDialog",
+                "Decide where your account is hosted",
+                `<form class="mx_Dialog_content">
+                    <p>We call the services where you can host your account 'account providers'.</p>
+                    <label class="mx_StyledRadioButton mx_StyledRadioButton_enabled">
+                        <input type="radio" name="defaultChosen" value="true" />
+                        <div><div></div></div>
+                        <div class="mx_StyledRadioButton_content" data-testid="label">server.invalid</div>
+                        <div class="mx_StyledRadioButton_spacer"></div>
+                    </label>
+                    <div class="mx_StyledRadioButton mx_ServerPickerDialog_otherHomeserverRadio mx_StyledRadioButton_enabled">
+                        <label class="mx_StyledRadioButton_innerLabel">
+                            <input type="radio" name="defaultChosen" value="false" checked />
+                            <div><div></div></div>
+                        </label>
+                        <div class="mx_StyledRadioButton_content">
+                            <div class="mx_Field mx_Field_input mx_ServerPickerDialog_otherHomeserver" data-testid="field">
+                                <input id="homeserver" type="text" placeholder="Other account provider" />
+                                <label for="homeserver">Other account provider</label>
+                            </div>
+                        </div>
+                        <div class="mx_StyledRadioButton_spacer"></div>
+                    </div>
+                    <p data-testid="help">Use your preferred account provider if you have one, or host your own Matrix homeserver.</p>
+                    <div class="mx_AccessibleButton mx_AccessibleButton_hasKind mx_AccessibleButton_kind_primary"
+                        role="button" data-testid="continue">Continue</div>
+                    <h2 data-testid="learn">Learn more</h2>
+                    <a href="https://matrix.org" data-testid="link">About account providers</a>
+                </form>`,
+                { fixedWidth: false },
+            );
+        }
+
+        it("starts Continue, Learn more and the link on the 24px edge, and ends Continue and the field on it", () => {
+            renderServerPicker();
+            const body = box("[data-testid=body]");
+            const start = (id: string): number => box(`[data-testid=${id}]`).left - body.left;
+            const end = (id: string): number => body.right - box(`[data-testid=${id}]`).right;
+
+            expect(["continue", "learn", "link"].map(start)).toEqual([24, 24, 24]);
+            expect(["continue", "field", "help"].map(end)).toEqual([24, 24, 24]);
+        });
+
+        it("puts the help under the options' labels, after the radio", () => {
+            renderServerPicker();
+
+            expect(box("[data-testid=help]").left).toBe(box("[data-testid=label]").left);
         });
     });
 

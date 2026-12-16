@@ -23,8 +23,11 @@ Please see LICENSE files in the repository root for full details.
                 margin-bottom: 40px;
             }
 
+            /* Telement: under the option's label, after the 20px radio and its 12px gap (_StyledRadioButton.pcss), and
+               ending on the dialog's edge */
             &:last-of-type {
-                margin: 0 24px 24px;
+                margin-block: 0 var(--cpd-space-6x);
+                margin-inline: var(--cpd-space-8x) 0;
             }
         }
 
@@ -32,12 +35,12 @@ Please see LICENSE files in the repository root for full details.
             font-size: $font-15px;
             font-weight: var(--cpd-font-weight-semibold);
             color: $secondary-content;
-            margin: 16px 0 16px 8px;
+            /* Telement: on the dialog's edge, as everything else in it */
+            margin: 16px 0;
         }
 
         > a {
             color: $accent;
-            margin-left: 8px;
         }
     }
 
@@ -50,6 +53,15 @@ Please see LICENSE files in the repository root for full details.
         input[type="radio"] + div {
             margin-top: auto;
             margin-bottom: auto;
+        }
+
+        /* Telement: the field's line ends on the dialog's edge */
+        > .mx_StyledRadioButton_content {
+            margin-inline-end: 0;
+        }
+
+        > .mx_StyledRadioButton_spacer {
+            display: none;
         }
     }
 
@@ -70,9 +82,10 @@ Please see LICENSE files in the repository root for full details.
         }
     }
 
+    /* Telement: across the dialog, from edge to edge */
     .mx_AccessibleButton_kind_primary {
-        width: calc(100% - 26px);
-        margin: 0 8px;
+        width: 100%;
+        margin: 0;
         padding: 15px 18px;
     }
 }
