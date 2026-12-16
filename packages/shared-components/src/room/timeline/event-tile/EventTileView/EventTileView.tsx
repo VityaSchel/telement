@@ -288,8 +288,11 @@ export function EventTileView({
         return renderRoot(
             <>
                 {renderSlots("timestamp", "padlock", "avatar", "sender")}
-                <div id={root.id} data-testid="event-tile-line" className={lineClassName}>
-                    {renderSlots("contextMenu", "replyChain", "body", "actionBar", "footer", "threadInfo")}
+                {/* Keyed and ordered like the group and bubble line, so a layout switch doesn't remount the message */}
+                <div key="line" id={root.id} data-testid="event-tile-line" className={lineClassName}>
+                    {renderSlots("contextMenu", "replyChain")}
+                    {renderSlot("body")}
+                    {renderSlots("actionBar", "footer", "threadInfo")}
                 </div>
                 {renderSlot("receipt")}
             </>,
@@ -304,7 +307,7 @@ export function EventTileView({
         <>
             {renderSlot("sender")}
             {!avatarFollowsLine && renderSlot("avatar")}
-            <div id={root.id} data-testid="event-tile-line" className={lineClassName}>
+            <div key="line" id={root.id} data-testid="event-tile-line" className={lineClassName}>
                 {renderSlots("contextMenu", "padlock", "replyChain")}
                 {renderBody()}
                 {timestampEndsText && renderLineTimestamp()}

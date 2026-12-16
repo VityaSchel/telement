@@ -12,7 +12,7 @@ import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.
 import "../../../../telement/tokens.css";
 
 import { fireEvent, render, screen } from "@test-utils";
-import type { EventLayout } from "../../EventPresentation";
+import { DEFAULT_EVENT_PRESENTATION, EventPresentationProvider, type EventLayout } from "../../EventPresentation";
 import {
     EventTileView,
     type EventTileViewClassNames,
@@ -831,6 +831,30 @@ describe("EventTileView", () => {
         }
 
         expect(getByTestId("receipt").parentElement?.parentElement).toBe(root);
+    });
+
+    it("keeps the message's line, reply chain and body mounted when the layout changes", () => {
+        const renderInLayout = (layout: EventLayout): React.ReactElement => (
+            <EventPresentationProvider value={{ ...DEFAULT_EVENT_PRESENTATION, layout }}>
+                <EventTileView
+                    {...createProps({
+                        root: { ...renderState, state: { ...renderState.state, isOwnEvent: false } },
+                        slots: createStylingContractSlots(),
+                    })}
+                />
+            </EventPresentationProvider>
+        );
+        const { getByTestId, rerender } = render(renderInLayout("bubble"));
+        const mounted = ["event-tile-line", "styling-contract-replyChain", "styling-contract-body"].map((testId) =>
+            getByTestId(testId),
+        );
+
+        for (const layout of ["irc", "group", "irc", "bubble"] as const) {
+            rerender(renderInLayout(layout));
+            for (const element of mounted) {
+                expect(element.isConnected, `${element.dataset.testid} in the ${layout} layout`).toBe(true);
+            }
+        }
     });
 
     it("forwards root and line interactions", () => {
