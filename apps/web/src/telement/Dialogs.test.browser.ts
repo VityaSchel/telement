@@ -1497,9 +1497,11 @@ describe("Dialogs", () => {
                     </div>
                 </div>
                 <div class="mx_CreateSubspaceDialog">
-                    <div class="mx_CreateSubspaceDialog_footer">
-                        <div class="mx_CreateSubspaceDialog_footer_prompt" data-testid="create-footer">Want to add an existing space instead?</div>
-                    </div>
+                    ${footer(
+                        [{ label: "Cancel" }, { label: "Add" }],
+                        "mx_CreateSubspaceDialog_footer",
+                        '<div class="mx_CreateSubspaceDialog_footer_prompt" data-testid="create-footer">Want to add an existing space instead?</div>',
+                    )}
                 </div>
             `);
             const sizes = ["section", "more", "add-footer", "create-footer"].map((id) => {

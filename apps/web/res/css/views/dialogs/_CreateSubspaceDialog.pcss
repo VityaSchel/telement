@@ -42,27 +42,13 @@ Please see LICENSE files in the repository root for full details.
         }
     }
 
+    /* Telement: the dialogs' shared footer (DialogFooterView), 24px under the content */
     .mx_CreateSubspaceDialog_footer {
-        display: flex;
-        margin-top: 20px;
+        margin-top: var(--cpd-space-6x);
 
         .mx_CreateSubspaceDialog_footer_prompt {
-            flex-grow: 1;
             font: var(--cpd-font-body-sm-regular);
             color: $secondary-content;
-
-            > * {
-                vertical-align: middle;
-            }
-        }
-
-        .mx_AccessibleButton {
-            display: inline-block;
-            align-self: center;
-        }
-
-        .mx_AccessibleButton_kind_primary {
-            margin-left: 16px;
         }
     }
 }

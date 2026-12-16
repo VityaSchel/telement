@@ -9,6 +9,7 @@ Please see LICENSE files in the repository root for full details.
 import React, { type JSX, useRef, useState } from "react";
 import { type Room, JoinRule } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
+import { DialogFooterButton, DialogFooterView } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../languageHandler";
 import BaseDialog from "./BaseDialog";
@@ -165,27 +166,31 @@ const CreateSubspaceDialog: React.FC<IProps> = ({ space, onAddExistingSpaceClick
                     </SpaceCreateForm>
                 </div>
 
-                <div className="mx_CreateSubspaceDialog_footer">
-                    <div className="mx_CreateSubspaceDialog_footer_prompt">
-                        <div>{_t("create_space|subspace_existing_space_prompt")}</div>
-                        <AccessibleButton
-                            kind="link"
-                            onClick={() => {
-                                onAddExistingSpaceClick();
-                                onFinished();
-                            }}
-                        >
-                            {_t("space|add_existing_subspace|space_dropdown_title")}
-                        </AccessibleButton>
-                    </div>
-
-                    <AccessibleButton kind="primary_outline" disabled={busy} onClick={() => onFinished(false)}>
+                {/* Telement: the dialogs' shared footer, the prompt at its start */}
+                <DialogFooterView
+                    className="mx_CreateSubspaceDialog_footer"
+                    start={
+                        <div className="mx_CreateSubspaceDialog_footer_prompt">
+                            <div>{_t("create_space|subspace_existing_space_prompt")}</div>
+                            <AccessibleButton
+                                kind="link"
+                                onClick={() => {
+                                    onAddExistingSpaceClick();
+                                    onFinished();
+                                }}
+                            >
+                                {_t("space|add_existing_subspace|space_dropdown_title")}
+                            </AccessibleButton>
+                        </div>
+                    }
+                >
+                    <DialogFooterButton disabled={busy} onClick={() => onFinished(false)}>
                         {_t("action|cancel")}
-                    </AccessibleButton>
-                    <AccessibleButton kind="primary" disabled={busy} onClick={onCreateSubspaceClick}>
+                    </DialogFooterButton>
+                    <DialogFooterButton disabled={busy} onClick={onCreateSubspaceClick}>
                         {busy ? _t("create_space|subspace_adding") : _t("action|add")}
-                    </AccessibleButton>
-                </div>
+                    </DialogFooterButton>
+                </DialogFooterView>
             </MatrixClientContext.Provider>
         </BaseDialog>
     );

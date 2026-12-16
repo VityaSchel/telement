@@ -376,10 +376,6 @@ describe("App controls", () => {
                 `<div class="mx_AddExistingToSpace"><div class="mx_AddExistingToSpace_footer"><span></span>@</div></div>`,
             ],
             [
-                "Create subspace footer",
-                `<div class="mx_CreateSubspaceDialog"><div class="mx_CreateSubspaceDialog_footer"><span></span>@</div></div>`,
-            ],
-            [
                 "beta card",
                 `<div class="mx_BetaCard"><div class="mx_BetaCard_columns"><div class="mx_BetaCard_columns_description"><div class="mx_BetaCard_buttons">@</div></div></div></div>`,
             ],
