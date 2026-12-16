@@ -216,6 +216,23 @@ describe("<Notifications />", () => {
         expect(screen.queryByText(errorMessage)).toBeNull();
     });
 
+    it("indents the toggles that need the one above them under it, as the Notifications tab does", async () => {
+        const screen = render(
+            <MatrixClientContext.Provider value={cli}>
+                <NotificationSettings2 />
+            </MatrixClientContext.Provider>,
+        );
+        await act(waitForUpdate);
+        const dependent = (label: string): Element | null =>
+            screen.getByLabelText(label).closest(".mx_UserNotifSettings_dependentToggle");
+
+        expect(dependent("Show message preview in desktop notification")).not.toBeNull();
+        expect(dependent("Consider all new activity as an unread message")).not.toBeNull();
+        expect(dependent("Enable desktop notifications for this device")).toBeNull();
+        // Desktop notifications are off by default, which the preview needs
+        expect(screen.getByLabelText("Show message preview in desktop notification")).toBeDisabled();
+    });
+
     describe("form elements actually toggle the model value", () => {
         it("global mute", async () => {
             const label = labelGlobalMute;
