@@ -384,10 +384,6 @@ describe("App controls", () => {
                 `<div class="mx_BetaCard"><div class="mx_BetaCard_columns"><div class="mx_BetaCard_columns_description"><div class="mx_BetaCard_buttons">@</div></div></div></div>`,
             ],
             [
-                "verification in a dialog",
-                `<div class="mx_Dialog"><div class="mx_VerificationPanel_reciprocate_section">@</div></div>`,
-            ],
-            [
                 "verification in the user info",
                 `<div class="mx_UserInfo mx_BaseCard"><div class="mx_VerificationPanel_reciprocate_section">@</div></div>`,
             ],

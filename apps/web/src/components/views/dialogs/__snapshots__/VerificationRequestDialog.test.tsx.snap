@@ -52,25 +52,24 @@ exports[`VerificationRequestDialog > After scanning QR, shows confirmation dialo
         </svg>
       </div>
       <div
-        class="mx_VerificationPanel_reciprocateButtons"
+        class="_footer mx_Dialog_buttons"
       >
-        <div
-          class="mx_AccessibleButton mx_AccessibleButton_hasKind mx_AccessibleButton_kind_primary"
-          role="button"
-          tabindex="0"
-        >
-          Yes, I see a green shield
-        </div>
-        <div
-          class="mx_AccessibleButton"
-          role="button"
-          tabindex="0"
+        <button
+          class="_button"
+          type="button"
         >
           No, I don't see a green shield
-        </div>
+        </button>
+        <button
+          class="_button"
+          type="button"
+        >
+          Yes, I see a green shield
+        </button>
       </div>
     </div>
     <div
+      aria-describedby="react-use-id-1"
       aria-label="Close dialog"
       class="mx_AccessibleButton mx_Dialog_cancelButton"
       role="button"

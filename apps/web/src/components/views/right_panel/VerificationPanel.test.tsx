@@ -11,9 +11,11 @@ Please see LICENSE files in the repository root for full details.
 import { describe, it, expect, beforeEach, vi, type Mocked } from "vitest";
 import { act, render } from "test-utils-rtl";
 import React, { type ComponentProps } from "react";
+import userEvent from "@testing-library/user-event";
 import { User, TypedEventEmitter, Device, type MatrixClient } from "matrix-js-sdk/src/matrix";
 import {
     type EmojiMapping,
+    type ShowQrCodeCallbacks,
     type ShowSasCallbacks,
     VerificationPhase as Phase,
     type VerificationRequest,
@@ -79,6 +81,54 @@ describe("<VerificationPanel />", () => {
             container.getByText("Ask @other:user to scan your code:");
             // it shows a spinner at first; wait for the update which makes it show the QR code
             await expect(container.findByAltText("QR Code")).resolves.toBeVisible();
+        });
+    });
+
+    describe("'Confirm the green shield' step, after the other device scanned the code", () => {
+        let mockVerifier: Mocked<Verifier>;
+        let reciprocate: ShowQrCodeCallbacks;
+
+        beforeEach(() => {
+            mockVerifier = makeMockVerifier();
+            reciprocate = { confirm: vi.fn(), cancel: vi.fn() };
+            mockVerifier.getReciprocateQrCodeCallbacks.mockReturnValue(reciprocate);
+        });
+
+        function renderReciprocate(layout: string) {
+            return renderComponent({
+                request: makeMockVerificationRequest({
+                    verifier: mockVerifier as unknown as VerificationRequest["verifier"],
+                    chosenMethod: "m.reciprocate.v1",
+                }),
+                phase: Phase.Started,
+                member: new User("@other:user"),
+                layout,
+            });
+        }
+
+        it("ends a dialog in the shared footer, the answer that confirms last", async () => {
+            const user = userEvent.setup();
+            const { container, getAllByRole, getByRole } = renderReciprocate("dialog");
+
+            expect(container.querySelector(".mx_Dialog_buttons")).toContainElement(
+                getByRole("button", { name: /^No/ }),
+            );
+            expect(getAllByRole("button").map((button) => button.textContent)).toEqual([
+                "No, I don't see a green shield",
+                "Yes, I see a green shield",
+            ]);
+            await user.click(getByRole("button", { name: "Yes, I see a green shield" }));
+            expect(reciprocate.confirm).toHaveBeenCalled();
+            expect(getByRole("button", { name: "No, I don't see a green shield" })).toBeDisabled();
+        });
+
+        it("keeps the right panel's own buttons", () => {
+            const { container } = renderReciprocate("");
+
+            expect(container.querySelector(".mx_Dialog_buttons")).toBeNull();
+            expect(
+                container.querySelectorAll(".mx_VerificationPanel_reciprocateButtons .mx_AccessibleButton"),
+            ).toHaveLength(2);
         });
     });
 

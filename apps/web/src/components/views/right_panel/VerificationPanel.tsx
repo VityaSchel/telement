@@ -18,6 +18,7 @@ import {
 import { type Device, type RoomMember, type User } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
 import { VerificationMethod } from "matrix-js-sdk/src/types";
+import { DialogFooterButton, DialogFooterView } from "@element-hq/web-shared-components";
 
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import VerificationQRCode from "../elements/crypto/VerificationQRCode";
@@ -228,7 +229,29 @@ export default class VerificationPanel extends React.PureComponent<IProps, IStat
                   displayName: (member as User).displayName || (member as RoomMember).name || member.userId,
               });
         let body: JSX.Element;
-        if (this.state.reciprocateQREvent) {
+        if (this.state.reciprocateQREvent && this.props.layout === "dialog") {
+            // Telement: in a dialog, the shared dialog footer, with the action last
+            body = (
+                <React.Fragment>
+                    <p>{description}</p>
+                    <E2EIcon isUser={true} status={E2EStatus.Verified} size={128} hideTooltip={true} />
+                    <DialogFooterView className="mx_Dialog_buttons">
+                        <DialogFooterButton
+                            disabled={this.state.reciprocateButtonClicked}
+                            onClick={this.onReciprocateNoClick}
+                        >
+                            {_t("encryption|verification|qr_reciprocate_no")}
+                        </DialogFooterButton>
+                        <DialogFooterButton
+                            disabled={this.state.reciprocateButtonClicked}
+                            onClick={this.onReciprocateYesClick}
+                        >
+                            {_t("encryption|verification|qr_reciprocate_yes")}
+                        </DialogFooterButton>
+                    </DialogFooterView>
+                </React.Fragment>
+            );
+        } else if (this.state.reciprocateQREvent) {
             // Element Web doesn't support scanning yet, so assume here we're the client being scanned.
             body = (
                 <React.Fragment>
