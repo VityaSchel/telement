@@ -388,8 +388,11 @@ export default class PasswordLogin extends React.PureComponent<IProps, IState> {
         if (!SdkConfig.get().disable_3pid_login) {
             loginType = (
                 <div className="mx_Login_type_container">
-                    <label className="mx_Login_type_label">{_t("auth|identifier_label")}</label>
+                    <label className="mx_Login_type_label" htmlFor="mx_Login_type">
+                        {_t("auth|identifier_label")}
+                    </label>
                     <Field
+                        id="mx_Login_type"
                         element="select"
                         value={this.state.loginType}
                         onChange={this.onLoginTypeChange}
