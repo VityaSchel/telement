@@ -47,6 +47,10 @@ import eventTileBubbleStyles from "../../../../packages/shared-components/src/ro
 // eslint-disable-next-line no-restricted-imports
 import readMarkerStyles from "../../../../packages/shared-components/src/room/timeline/ReadMarker/ReadMarker.module.css?raw";
 // eslint-disable-next-line no-restricted-imports
+import timelineSeparatorStyles from "../../../../packages/shared-components/src/room/timeline/TimelineSeparator/TimelineSeparator.module.css?raw";
+// eslint-disable-next-line no-restricted-imports
+import dateSeparatorStyles from "../../../../packages/shared-components/src/room/timeline/DateSeparatorView/DateSeparatorView.module.css?raw";
+// eslint-disable-next-line no-restricted-imports
 import reactionsRowStyles from "../../../../packages/shared-components/src/room/timeline/event-tile/reactions/ReactionsRow/ReactionsRow.module.css?raw";
 // eslint-disable-next-line no-restricted-imports
 import reactionsRowButtonStyles from "../../../../packages/shared-components/src/room/timeline/event-tile/reactions/ReactionsRowButton/ReactionsRowButton.module.css?raw";
@@ -411,6 +415,8 @@ describe("Timeline shell", () => {
                 ${moduleCss(roomAvatarEventViewStyles, "RoomAvatarEventView")}
                 ${moduleCss(eventTileBubbleStyles, "EventTileBubble")}
                 ${moduleCss(readMarkerStyles, "ReadMarker")}
+                ${moduleCss(timelineSeparatorStyles, "TimelineSeparator")}
+                ${moduleCss(dateSeparatorStyles, "DateSeparatorView")}
                 ${moduleCss(disambiguatedProfileStyles, "DisambiguatedProfile")}
                 ${moduleCss(reactionsRowStyles, "ReactionsRow")}
                 ${moduleCss(reactionsRowButtonStyles, "ReactionsRowButton")}
@@ -1654,6 +1660,30 @@ describe("Timeline shell", () => {
 
             expect(topic.top - invite.bottom).toBe(12);
             expect(label.left - icon.right).toBe(8);
+        });
+    });
+
+    describe("a date separator", () => {
+        /** A date as DateSeparatorView renders it in TimelineSeparator's pill, with the class names of the views' modules. */
+        const DATE_PILL = `
+            <li><div class="TimelineSeparator_timelineSeparator DateSeparatorView_dateSeparator" role="separator"
+                style="display: flex; justify-content: center">
+                <div class="TimelineSeparator_pill" style="display: flex; align-items: center">
+                    <h2 aria-hidden="true">Today</h2>
+                </div>
+            </div></li>
+        `;
+
+        it.each([
+            ["the default", false],
+            ["the compact", true],
+        ])("is a 24px pill with the date in its middle in %s modern layout", (_name, compact) => {
+            render("group", DATE_PILL);
+            if (compact) document.querySelector(".mx_RoomView_body")!.classList.add("mx_MatrixChat_useCompactLayout");
+            const pill = box(document.querySelector(".TimelineSeparator_pill")!);
+
+            expect(pill.height).toBe(24);
+            expect(Math.abs(middle(textBox(document.querySelector("h2")!)) - middle(pill))).toBeLessThanOrEqual(0.5);
         });
     });
 
