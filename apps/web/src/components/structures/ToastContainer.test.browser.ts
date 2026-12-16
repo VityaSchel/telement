@@ -9,7 +9,13 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Button, IconButton } from "@vector-im/compound-web";
-import { CheckIcon, CloseIcon, ErrorSolidIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
+import {
+    CheckIcon,
+    CloseIcon,
+    ErrorSolidIcon,
+    ExpandIcon,
+    VideoCallSolidIcon,
+} from "@vector-im/compound-design-tokens/assets/web/icons";
 import compoundTokens from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-base.css?raw";
 import compoundSemantic from "@vector-im/compound-design-tokens/assets/web/css/cpd-common-semantic.css?raw";
 import compoundLightTheme from "@vector-im/compound-design-tokens/assets/web/css/cpd-theme-light-base.css?raw";
@@ -23,6 +29,7 @@ import genericToastStyles from "../../../../../packages/shared-components/src/co
 
 import fontSizes from "../../../res/css/_font-sizes.pcss?raw";
 import toastStyles from "../../../res/css/structures/_ToastContainer.pcss?raw";
+import incomingCallToastStyles from "../../../res/css/views/toasts/_IncomingCallToast.pcss?raw";
 import { toBrowserCss } from "../../test/telement/browserCss";
 import { loadInter } from "../../test/telement/fonts";
 
@@ -232,5 +239,109 @@ describe("A toast docked in the room list", () => {
 
         expect(getComputedStyle(document.querySelector(".mx_ToastContainer")!).position).toBe("absolute");
         expect(getComputedStyle(document.querySelector(".description")!).maxWidth).toBe("272px");
+    });
+});
+
+/**
+ * The incoming call toast as ToastContainer and IncomingCallToast render it, its avatar and video switch left out, in
+ * the room list `width` wide when docked, and on its own otherwise.
+ */
+function renderIncomingCallToast(docked: boolean, width = 370): void {
+    const button = (kind: "primary" | "secondary", label: string, Icon: typeof CheckIcon): string =>
+        renderToStaticMarkup(
+            createElement(Button, { kind, size: "md", Icon, className: "mx_IncomingCallToast_actionButton" }, label),
+        );
+    const container = `
+        <div class="mx_ToastContainer" role="alert">
+            <div class="mx_Toast_toast">
+                <div class="mx_Toast_body mx_IncomingCallToast">
+                    <div class="mx_IncomingCallToast_content">
+                        <div class="mx_IncomingCallToast_title">
+                            ${renderToStaticMarkup(createElement(VideoCallSolidIcon, { width: 20, height: 20 }))}
+                            <h2>Incoming video call</h2>
+                            <div class="mx_AccessibleButton mx_IncomingCallToast_expandButton" role="button">
+                                ${renderToStaticMarkup(createElement(ExpandIcon, { width: 16, height: 16 }))}
+                            </div>
+                        </div>
+                        <div class="mx_IncomingCallToast_buttons">
+                            ${button("secondary", "Decline", CloseIcon)}${button("primary", "Join", CheckIcon)}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    document.body.innerHTML = docked
+        ? `<nav class="mx_RoomListPanel cpd-theme-light" style="display: flex; flex-direction: column; width: ${width}px">${container}</nav>`
+        : `<div class="cpd-theme-light">${container}</div>`;
+}
+
+describe("An incoming call toast", () => {
+    let removeInter: () => void;
+
+    beforeAll(async () => {
+        removeInter = await loadInter();
+        stylesheet = document.createElement("style");
+        stylesheet.textContent = `
+            @layer compound-tokens, compound-web, shared-components, app-web;
+            @layer compound-tokens { ${compoundTokens} ${compoundSemantic} ${compoundLightTheme} ${compoundLightSemantic} }
+            @layer compound-web { ${compoundStyles} }
+            @layer shared-components { ${telementTokens} }
+            @layer app-web {
+                ${toBrowserCss(toastStyles, fontSizes)}
+                ${toBrowserCss(incomingCallToastStyles, fontSizes)}
+            }
+        `;
+        document.head.append(stylesheet);
+    });
+
+    afterAll(() => {
+        stylesheet.remove();
+        removeInter();
+    });
+
+    afterEach(() => {
+        document.body.innerHTML = "";
+    });
+
+    function boxes(): { card: DOMRect; decline: DOMRect; join: DOMRect } {
+        const [decline, join] = [...document.querySelectorAll(".mx_IncomingCallToast_actionButton")].map((button) =>
+            button.getBoundingClientRect(),
+        );
+        return { card: document.querySelector(".mx_Toast_toast")!.getBoundingClientRect(), decline, join };
+    }
+
+    it("shares the width of the card docked in the room list between Decline and Join", () => {
+        renderIncomingCallToast(true);
+        const { card, decline, join } = boxes();
+
+        expect(decline.left - card.left).toBe(16);
+        expect(card.right - join.right).toBe(16);
+        expect(join.left - decline.right).toBe(8);
+        expect(join.width).toBe(decline.width);
+        expect(join.top).toBe(decline.top);
+    });
+
+    it("puts Join under Decline in the room list at its narrowest, both inside the card", () => {
+        // The left panel's minimum width
+        renderIncomingCallToast(true, 200);
+        const { card, decline, join } = boxes();
+
+        expect(join.top - decline.bottom).toBe(8);
+        for (const button of [decline, join]) {
+            expect(button.left - card.left).toBe(16);
+            expect(card.right - button.right).toBe(16);
+        }
+    });
+
+    it("shares the floating toast's width between Decline and Join too, at least 131px each", () => {
+        renderIncomingCallToast(false);
+        const { card, decline, join } = boxes();
+
+        expect(decline.left - card.left).toBe(20);
+        expect(card.right - join.right).toBe(20);
+        expect(join.width).toBeCloseTo(decline.width, 1);
+        expect(join.width).toBeGreaterThanOrEqual(131);
+        expect(join.top).toBe(decline.top);
     });
 });

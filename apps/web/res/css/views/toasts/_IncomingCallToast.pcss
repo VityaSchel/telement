@@ -51,6 +51,8 @@ Please see LICENSE files in the repository root for full details.
 
         .mx_IncomingCallToast_buttons {
             display: flex;
+            /* Telement: in a room list too narrow for both, Join goes under Decline rather than past the card */
+            flex-wrap: wrap;
             gap: var(--cpd-space-2x);
             padding-block-start: var(--cpd-space-2x);
         }
@@ -58,6 +60,9 @@ Please see LICENSE files in the repository root for full details.
         .mx_IncomingCallToast_actionButton {
             box-sizing: border-box;
             min-width: 131px;
+            /* Telement: Decline and Join share the toast's width equally, which docked in the room list is wider than
+               both. The basis, not 0, keeps them equal, as only Decline has a border. */
+            flex: 1 1 131px;
         }
     }
 }
