@@ -7,7 +7,7 @@ exports[`DeleteKeyStorageView > Storybook snapshots > renders the busy state 1`]
   >
     <div
       class="Flex-module_flex"
-      style="--mx-flex-display: flex; --mx-flex-direction: column; --mx-flex-align: start; --mx-flex-justify: start; --mx-flex-gap: var(--cpd-space-6x); --mx-flex-wrap: nowrap;"
+      style="--mx-flex-display: flex; --mx-flex-direction: column; --mx-flex-align: stretch; --mx-flex-justify: start; --mx-flex-gap: var(--cpd-space-6x); --mx-flex-wrap: nowrap;"
     >
       <p
         class="_typography_6v6n8_153 _font-body-md-regular_6v6n8_50"
@@ -59,7 +59,7 @@ exports[`DeleteKeyStorageView > Storybook snapshots > renders the default state 
   >
     <div
       class="Flex-module_flex"
-      style="--mx-flex-display: flex; --mx-flex-direction: column; --mx-flex-align: start; --mx-flex-justify: start; --mx-flex-gap: var(--cpd-space-6x); --mx-flex-wrap: nowrap;"
+      style="--mx-flex-display: flex; --mx-flex-direction: column; --mx-flex-align: stretch; --mx-flex-justify: start; --mx-flex-gap: var(--cpd-space-6x); --mx-flex-wrap: nowrap;"
     >
       <p
         class="_typography_6v6n8_153 _font-body-md-regular_6v6n8_50"
@@ -94,7 +94,7 @@ exports[`DeleteKeyStorageView > Storybook snapshots > renders the failed state 1
   >
     <div
       class="Flex-module_flex"
-      style="--mx-flex-display: flex; --mx-flex-direction: column; --mx-flex-align: start; --mx-flex-justify: start; --mx-flex-gap: var(--cpd-space-6x); --mx-flex-wrap: nowrap;"
+      style="--mx-flex-display: flex; --mx-flex-direction: column; --mx-flex-align: stretch; --mx-flex-justify: start; --mx-flex-gap: var(--cpd-space-6x); --mx-flex-wrap: nowrap;"
     >
       <p
         class="_typography_6v6n8_153 _font-body-md-regular_6v6n8_50"

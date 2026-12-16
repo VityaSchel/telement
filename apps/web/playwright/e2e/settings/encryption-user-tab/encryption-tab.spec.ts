@@ -164,7 +164,12 @@ test.describe("Encryption tab", () => {
             });
             await expect(dialog).toBeVisible();
 
-            await expect(dialog).toMatchScreenshot("delete-key-storage-confirm.png");
+            // The dialog's body, as its close button and footer reach past the content
+            await expect(
+                page.locator(".mx_Dialog").filter({
+                    has: page.getByRole("heading", { name: "Are you sure you want to delete key storage?" }),
+                }),
+            ).toMatchScreenshot("delete-key-storage-confirm.png");
 
             const deleteRequestPromises = [
                 page.waitForRequest((req) => req.url().endsWith("/account_data/m.cross_signing.master")),

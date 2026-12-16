@@ -10,6 +10,9 @@ import { composeStories } from "@storybook/react-vite";
 import React from "react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, vi, afterEach, expect } from "vitest";
+// The footer's layout assertion needs the real spacing tokens
+import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
+import "../../telement/tokens.css";
 
 import * as stories from "./DeleteKeyStorageView.stories";
 import {
@@ -66,6 +69,16 @@ describe("DeleteKeyStorageView", () => {
 
             await user.click(screen.getByRole("button", { name: "Cancel" }));
             expect(cancel).toHaveBeenCalledTimes(1);
+        });
+
+        it("puts the footer's buttons at the view's end, the last box 12px past it as in every dialog", () => {
+            const { container } = render(
+                <DeleteKeyStorageView vm={new TestViewModel({ busy: false, failed: false })} />,
+            );
+            const view = container.firstElementChild!.getBoundingClientRect();
+            const deleteButton = screen.getByRole("button", { name: "Delete" }).getBoundingClientRect();
+
+            expect(deleteButton.right - view.right).toBe(12);
         });
 
         it("should disable both buttons while busy", () => {

@@ -56,7 +56,8 @@ export function DeleteKeyStorageView({ vm }: Readonly<DeleteKeyStorageViewProps>
     const { busy, failed } = useViewModel(vm);
 
     return (
-        <Flex direction="column" gap="var(--cpd-space-6x)">
+        // Telement: stretched, so that the footer reaches the end edge and keeps its buttons there
+        <Flex direction="column" align="stretch" gap="var(--cpd-space-6x)">
             <Text>{_t("encryption|delete_key_storage|description")}</Text>
             {failed && (
                 <Text className={styles.error} role="alert">
