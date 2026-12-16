@@ -9,6 +9,7 @@ import React, { type JSX, lazy, type MouseEventHandler } from "react";
 import { Button, HelpMessage, InlineField, InlineSpinner, Label, Root, ToggleControl } from "@vector-im/compound-web";
 import DownloadIcon from "@vector-im/compound-design-tokens/assets/web/icons/download";
 import ShareIcon from "@vector-im/compound-design-tokens/assets/web/icons/share";
+import { ActionRowView } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../../languageHandler";
 import { SettingsSection } from "../shared/SettingsSection";
@@ -102,9 +103,10 @@ function EncryptionDetails({ onResetIdentityClick }: EncryptionDetails): JSX.Ele
                     {_t("settings|encryption|advanced|import_keys")}
                 </Button>
             </div>
-            <Button size="md" kind="tertiary" destructive={true} onClick={onResetIdentityClick}>
+            {/* Telement: a red text row on the card's content edge, as Sign out on the Account tab */}
+            <ActionRowView kind="critical" onClick={onResetIdentityClick}>
                 {_t("settings|encryption|advanced|reset_identity")}
-            </Button>
+            </ActionRowView>
         </div>
     );
 }

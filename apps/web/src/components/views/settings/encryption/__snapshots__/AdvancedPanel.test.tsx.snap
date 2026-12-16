@@ -96,13 +96,19 @@ exports[`<AdvancedPanel /> > <EncryptionDetails /> > should display a spinner wh
     </button>
   </div>
   <button
-    class="_button _destructive"
-    data-kind="tertiary"
-    data-size="md"
-    role="button"
-    tabindex="0"
+    class="_row _interactive _critical"
+    data-settings-row=""
+    type="button"
   >
-    Reset digital identity
+    <span
+      class="_text"
+    >
+      <span
+        class="_label _label"
+      >
+        Reset digital identity
+      </span>
+    </span>
   </button>
 </div>
 `;
@@ -188,13 +194,19 @@ exports[`<AdvancedPanel /> > <EncryptionDetails /> > should display the device k
     </button>
   </div>
   <button
-    class="_button _destructive"
-    data-kind="tertiary"
-    data-size="md"
-    role="button"
-    tabindex="0"
+    class="_row _interactive _critical"
+    data-settings-row=""
+    type="button"
   >
-    Reset digital identity
+    <span
+      class="_text"
+    >
+      <span
+        class="_label _label"
+      >
+        Reset digital identity
+      </span>
+    </span>
   </button>
 </div>
 `;

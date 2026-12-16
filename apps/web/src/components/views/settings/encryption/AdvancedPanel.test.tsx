@@ -60,6 +60,8 @@ describe("<AdvancedPanel />", () => {
             await renderAdvancedPanel(onResetIdentityClick);
 
             const resetIdentityButton = screen.getByRole("button", { name: "Reset digital identity" });
+            // A settings row on the card's content edge, as other destructive settings actions are
+            expect(resetIdentityButton).toHaveAttribute("data-settings-row");
             await user.click(resetIdentityButton);
 
             expect(onResetIdentityClick).toHaveBeenCalled();
