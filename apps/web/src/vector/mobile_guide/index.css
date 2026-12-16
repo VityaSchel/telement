@@ -6,6 +6,8 @@ Please see LICENSE files in the repository root for full details.
 */
 
 @import url("@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css");
+/* Telement's accent in place of Compound's green, as in the app. The package exports only its built stylesheet. */
+@import url("../../../../../packages/shared-components/src/telement/tokens.css");
 
 html {
     min-height: 100%;
