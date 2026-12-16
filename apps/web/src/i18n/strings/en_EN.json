@@ -3213,6 +3213,7 @@
         "room_list": {
             "failed_pin": "Failed to pin room",
             "failed_unpin": "Failed to unpin room",
+            "verification_request_preview": "Verification request",
             "you": "You"
         },
         "room_settings": {

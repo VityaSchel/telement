@@ -247,11 +247,12 @@ Changes to Element's behavior, apart from the features described below. Paths st
   filters. Pinning a room or marking it low priority no longer clears a custom section tag Element set.
 - **Room list rows** follow Telegram for macOS: the name and the time of the last activity over two lines of message
   preview; the time's format follows Telegram Desktop. In group rooms the preview starts with "Sender:" or "You:";
-  one-to-one chats show only the text (Element showed the sender there too). Names are always medium weight: Element's
-  bold and gray names are gone, and only the badges show unread rooms. Both preview lines end before the badges, as
-  Telegram for macOS narrows the whole preview by a badge. The selected room is a solid plate with white content,
-  replacing Element's marker at the panel's edge: the accent in light themes, Telegram's night selection blue in dark
-  ones. The selected space and the selected tab of every settings dialog use the same plate (2026-11-18).
+  one-to-one chats show only the text (Element showed the sender there too). A verification request reads "Verification
+  request", not its fallback text. Names are always medium weight: Element's bold and gray names are gone, and only the
+  badges show unread rooms. Both preview lines end before the badges, as Telegram for macOS narrows the whole preview by
+  a badge. The selected room is a solid plate with white content, replacing Element's marker at the panel's edge: the
+  accent in light themes, Telegram's night selection blue in dark ones. The selected space and the selected tab of every
+  settings dialog use the same plate (2026-11-18).
 - **Drafts and read checks in the room list:** a draft left in a room replaces its preview with a red "Draft:" and the
   draft's text (`telement/room-list/roomDrafts.ts`). When the last message is the user's own, a check before the time
   shows its state, as in Telegram: a clock while sending, one check once the server confirms it, two once any other

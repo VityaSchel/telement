@@ -63,6 +63,10 @@ export class MessageEventPreview implements Preview {
         if (isVideoNote(eventContent)) {
             body = _t("telement|video_note|preview");
         }
+        // Telement: a verification request's body is a fallback for apps that can't verify in the chat
+        if (msgtype === MsgType.KeyVerificationRequest) {
+            body = _t("telement|room_list|verification_request_preview");
+        }
 
         if (msgtype === MsgType.Emote) {
             return _t("event_preview|m.emote", { senderName: getSenderName(event), emote: body });

@@ -89,6 +89,24 @@ describe("MessageEventPreview", () => {
             expect(preview.getTextFor(event)).toBe(`${userId}: Unable to decrypt message`);
         });
 
+        it("names a verification request instead of showing its fallback text", () => {
+            const request = mkEvent({
+                event: true,
+                type: "m.room.message",
+                user: userId,
+                room: "!room:example.com",
+                content: {
+                    msgtype: "m.key.verification.request",
+                    body: `${userId} is requesting to verify your key, but your client does not support in-chat key verification.`,
+                    from_device: "DEVICE",
+                    methods: ["m.sas.v1"],
+                    to: "@bob:example.com",
+                },
+            });
+
+            expect(preview.getTextFor(request)).toBe(`${userId}: Verification request`);
+        });
+
         describe("round video notes", () => {
             const noteKeys = ["org.interferolog.circle", "m.circle"];
             const mkNote = (content: Record<string, unknown>, sender = userId): MatrixEvent =>
