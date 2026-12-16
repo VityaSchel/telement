@@ -38,6 +38,8 @@ import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
 import { cornerRadii, toBrowserCss, unglobal } from "../test/telement/browserCss";
 import { settledStyle, tokenColor } from "../test/telement/computedStyle";
 import { EMPTY_STATE_VIEW_STYLES, emptyStateView } from "../test/telement/emptyStateView";
+import { loadInter } from "../test/telement/fonts";
+import { paintedMiddles } from "../test/telement/paintedPixels";
 
 let stylesheet: HTMLStyleElement;
 let root: Root | undefined;
@@ -150,6 +152,20 @@ function threadRows(menu: HTMLElement): HTMLElement[] {
 }
 
 type ListCard = "threads" | "notifications";
+
+/**
+ * Where the chip's first letter is drawn: across its advance, from 3px inside the chip's top to 3px inside its bottom,
+ * clear of the chip's border.
+ */
+function firstLetter(chip: Element): DOMRect {
+    const text = document.createTreeWalker(chip, NodeFilter.SHOW_TEXT).nextNode()!;
+    const range = document.createRange();
+    range.setStart(text, 0);
+    range.setEnd(text, 1);
+    const letter = range.getBoundingClientRect();
+    const box = chip.getBoundingClientRect();
+    return new DOMRect(letter.left, box.top + 3, letter.width, box.height - 6);
+}
 
 /** The width of Chromium's thin scrollbar on Windows and Linux. */
 const CLASSIC_SCROLLBAR = 11;
@@ -288,6 +304,34 @@ describe("Thread menus", () => {
             );
             for (const tab of menu.querySelectorAll(".mx_ThreadsActivityCentre_tabs li")) {
                 expect(getComputedStyle(tab, "::before").content).toBe("none");
+            }
+        });
+
+        it("draws its tabs' capitals in the middle of the chip, as FilterTabGroup's chips do", async () => {
+            const removeInter = await loadInter();
+            try {
+                const menu = await renderActivityCentre(["Design"]);
+                const tab = menu.querySelectorAll('[role="tab"]')[1];
+                // The menu opens above its trigger and is moved into view a frame later
+                await expect.poll(() => tab.getBoundingClientRect().top).toBeGreaterThan(0);
+                // Beside the menu, on the white page
+                const group = document.createElement("fieldset");
+                group.className = "mx_FilterTabGroup";
+                group.style.cssText = "position: fixed; top: 48px; left: 600px";
+                group.innerHTML = `
+                    <label><input type="radio" name="chips" checked /><span>My threads</span></label>
+                    <label><input type="radio" name="chips" /><span>Other threads</span></label>
+                `;
+                document.body.append(group);
+                const chips = [tab, group.querySelectorAll("span")[1]];
+
+                for (const chip of chips) {
+                    const box = chip.getBoundingClientRect();
+                    const [middle] = await paintedMiddles([firstLetter(chip)]);
+                    expect(Math.abs(middle - (box.top + box.height / 2))).toBeLessThanOrEqual(0.5);
+                }
+            } finally {
+                removeInter();
             }
         });
 

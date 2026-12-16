@@ -102,6 +102,8 @@
 
         [role="tab"] {
             @mixin filterChip;
+            /* A button centers its label by itself, which the chip's top padding would push down */
+            padding-block: 0;
 
             &:focus-visible {
                 outline-offset: var(--cpd-border-width-1);
