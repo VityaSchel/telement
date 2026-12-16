@@ -206,7 +206,7 @@ exports[`<SecurityUserSettingsTab /> > renders security section 1`] = `
               </h3>
             </div>
             <div
-              class="mx_SettingsSubsection_content mx_SettingsSubsection_content_newUi"
+              class="mx_SettingsSubsection_content"
             >
               <form
                 class="_root mx_MediaPreviewAccountSetting_Form"

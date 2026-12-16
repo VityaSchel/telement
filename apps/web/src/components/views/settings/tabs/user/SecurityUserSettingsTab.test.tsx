@@ -213,6 +213,8 @@ describe("<SecurityUserSettingsTab />", () => {
         for (const toggle of ["Hide avatars of room and inviter", "Allow users to invite you to rooms"]) {
             expect(within(group("Moderation and safety")).getByRole("switch", { name: toggle })).toBeInTheDocument();
         }
+        // Its toggles as far apart as the Presence card's, rather than the new UI's wider gap
+        expect(group("Moderation and safety").querySelector(".mx_SettingsSubsection_content_newUi")).toBeNull();
         expect(
             within(group("Show media in timeline")).getByRole("radiogroup", { name: "Show media in timeline" }),
         ).toBeInTheDocument();

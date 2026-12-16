@@ -337,7 +337,8 @@ export default class SecurityUserSettingsTab extends React.Component<EmptyObject
                     ))}
                     <SettingsFlag name="userTimezonePublish" level={SettingLevel.DEVICE} />
                 </SettingsSubsection>
-                <SettingsSubsection heading={_t("common|moderation_and_safety")} legacy={false}>
+                {/* Telement: without legacy={false}, its toggles are as far apart as the Presence card's above */}
+                <SettingsSubsection heading={_t("common|moderation_and_safety")}>
                     <InviteAvatarsAccountSetting />
                     <InviteRulesAccountSetting />
                 </SettingsSubsection>
