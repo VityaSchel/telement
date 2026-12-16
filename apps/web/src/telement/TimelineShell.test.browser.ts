@@ -1203,6 +1203,25 @@ describe("Timeline shell", () => {
                     avatarOf(firstTile()).left,
                 );
             });
+
+            it("keeps the gap after a collapsed summary when the read marker sits between it and the next row", () => {
+                const gapAfterSummary = (between: string): number => {
+                    render(
+                        "bubble",
+                        `<li class="mx_GenericEventListSummary" data-expanded="false" data-layout="bubble">
+                            <div class="mx_EventTile_line"><div class="mx_EventTile_info">
+                                <span class="mx_TextualEvent mx_GenericEventListSummary_summary">Alice joined and left</span>
+                            </div></div>
+                        </li>`,
+                        between,
+                        row("bubble", event("bubble", SHORT), { states: ["stateInfo"] }),
+                    );
+                    return box(firstTile()).top - box(document.querySelector(".mx_GenericEventListSummary")!).bottom;
+                };
+                const marker = '<li class="ReadMarker_readMarker mx_MessagePanel_myReadMarker"></li>';
+
+                expect(gapAfterSummary(marker)).toBe(gapAfterSummary(""));
+            });
         });
     });
 

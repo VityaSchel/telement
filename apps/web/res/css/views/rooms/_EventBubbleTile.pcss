@@ -51,8 +51,10 @@ Please see LICENSE files in the repository root for full details.
     margin-inline-end: var(--EventTile_bubble-margin-inline-end);
 
     /* Keep the following event clear of the expand/collapse control when the
-       summary is collapsed. */
-    &[data-expanded="false"] + .mx_EventTile {
+       summary is collapsed. Telement: the read marker's empty row may sit between them, and the gap mustn't change
+       when it moves. */
+    &[data-expanded="false"] + .mx_EventTile,
+    &[data-expanded="false"] + .mx_MessagePanel_myReadMarker + .mx_EventTile {
         margin-block-start: 20px;
     }
 
