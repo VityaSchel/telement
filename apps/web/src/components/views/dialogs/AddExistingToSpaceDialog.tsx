@@ -12,7 +12,7 @@ import { type Room, EventType } from "matrix-js-sdk/src/matrix";
 import { KnownMembership } from "matrix-js-sdk/src/types";
 import { sleep } from "matrix-js-sdk/src/utils";
 import { logger } from "matrix-js-sdk/src/logger";
-import { CheckIcon, ErrorIcon, RestartIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
+import { ErrorIcon, RestartIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 import { AutoHideScrollbar } from "@element-hq/web-shared-components";
 
 import { _t, _td } from "../../../languageHandler";
@@ -432,7 +432,6 @@ export const SubspaceSelector: React.FC<ISubspaceSelectorProps> = ({ title, spac
                             <div key={space.roomId} className={classes}>
                                 <RoomAvatar room={space} size="24px" />
                                 {space.name || getDisplayAliasForRoom(space) || space.roomId}
-                                {space === value ? <CheckIcon /> : null}
                             </div>
                         );
                     }) as NonEmptyArray<ReactElement & { key: string }>

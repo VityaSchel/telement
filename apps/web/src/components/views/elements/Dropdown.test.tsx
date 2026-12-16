@@ -85,6 +85,18 @@ describe("<Dropdown />", () => {
         expect(onOptionChange).toHaveBeenCalledWith("one");
     });
 
+    it("marks the chosen option, not the highlighted one, with a check at its end", async () => {
+        renderDropdown({ value: "two" });
+
+        await userEvent.click(screen.getByRole("button"));
+        const checks = screen
+            .getAllByRole("option")
+            .map((option) => option.lastElementChild?.classList.contains("mx_Dropdown_option_check") ?? false);
+
+        expect(checks).toEqual([false, true, false]);
+        expect(screen.getByRole("option", { name: "one" })).toHaveClass("mx_Dropdown_option_highlight");
+    });
+
     it("does not open when disabled", async () => {
         renderDropdown({ disabled: true });
 

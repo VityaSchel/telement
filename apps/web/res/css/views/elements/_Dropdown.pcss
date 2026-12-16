@@ -143,6 +143,17 @@ input.mx_Dropdown_option:focus {
     /* Less the inset, the text starts where the closed field's does */
     padding-inline: calc(var(--cpd-space-3x) + var(--cpd-border-width-1) - var(--tl-inset-menu));
     border-radius: var(--tl-radius-row);
+    /* Between the option and the check of the chosen one */
+    column-gap: var(--tl-menu-icon-gap);
+}
+
+/* The chosen option's check at the row's end, a menu icon's size in the text color, as in Telement's other menus */
+.mx_Dropdown_option_check {
+    flex-shrink: 0;
+    inline-size: var(--cpd-space-4x);
+    block-size: var(--cpd-space-4x);
+    margin-inline-start: auto;
+    color: var(--cpd-color-text-primary);
 }
 
 /* Inside the highlight, so the ring keeps clear of the menu's border, as in Telement's other menus */

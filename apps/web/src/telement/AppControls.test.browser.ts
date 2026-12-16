@@ -976,6 +976,29 @@ describe("App controls", () => {
                 );
             });
 
+            it("mark the chosen option with a 16px check at the row's end, as far in as the text starts", () => {
+                render(`
+                    <div class="mx_Dropdown">
+                        <div class="mx_AccessibleButton mx_Dropdown_input mx_no_textinput" role="button" style="width: 360px">
+                            <div class="mx_Dropdown_option"><div>Deutsch</div></div>
+                            <svg class="mx_Dropdown_arrow" viewBox="0 0 24 24"></svg>
+                            <ul class="mx_Dropdown_menu" role="listbox">
+                                ${option("<div>English</div>", true)}
+                                ${option('<div data-testid="chosen">Deutsch</div><svg class="mx_Dropdown_option_check" viewBox="0 0 24 24"></svg>')}
+                            </ul>
+                        </div>
+                    </div>
+                `);
+                const menu = box(get(".mx_Dropdown_menu"));
+                const row = rows()[1];
+                const check = get(".mx_Dropdown_option_check");
+
+                expect([box(check).width, box(check).height]).toEqual([16, 16]);
+                expect(menu.right - box(check).right).toBe(box(get("[data-testid=chosen]")).left - menu.left);
+                expect(middleY(check)).toBe(middleY(row));
+                expect(getComputedStyle(check).color).toBe(colorOf("--cpd-color-text-primary"));
+            });
+
             it("draw the keyboard focus ring inside the highlighted row", async () => {
                 render(openDropdown(["English", "Deutsch", "Español"]));
                 const row = rows()[1];
@@ -1014,7 +1037,7 @@ describe("App controls", () => {
 
         describe("sessions filter", () => {
             const filterOption = (label: string, description = "", selected = false, highlight = false): string =>
-                `<li class="mx_Dropdown_option${highlight ? " mx_Dropdown_option_highlight" : ""}" role="option" tabindex="-1"><div class="mx_FilterDropdown_option"><input type="radio" class="mx_FilterDropdown_optionSelectedIcon" style="inline-size: 20px; block-size: 20px; margin-inline: 0"${selected ? " checked" : ""}><span class="mx_FilterDropdown_optionLabel">${label}</span>${description ? `<span class="mx_FilterDropdown_optionDescription">${description}</span>` : ""}</div></li>`;
+                `<li class="mx_Dropdown_option${highlight ? " mx_Dropdown_option_highlight" : ""}" role="option" tabindex="-1"><div class="mx_FilterDropdown_option"><span class="mx_FilterDropdown_optionLabel">${label}</span>${description ? `<span class="mx_FilterDropdown_optionDescription">${description}</span>` : ""}</div>${selected ? '<svg class="mx_Dropdown_option_check" viewBox="0 0 24 24"></svg>' : ""}</li>`;
             /** FilteredDeviceList's header with the FilterDropdown, as SessionManagerTab shows it. */
             const sessionsHeader = (open: boolean): string => `
                 <div class="mx_FilteredDeviceList">
@@ -1073,14 +1096,13 @@ describe("App controls", () => {
                     expect(cornerRadii(row)).toEqual({ x: 8, y: 8 });
                     const content = row.querySelector<HTMLElement>(".mx_FilterDropdown_option")!;
                     expect(box(content).left - menu.left).toBe(16);
-                    // The descriptions don't wrap, so the menu is wide enough for them beside the radio
+                    // The descriptions don't wrap, so the menu is wide enough for them beside the check
                     expect(content.scrollWidth).toBeLessThanOrEqual(content.clientWidth);
                 }
-                expect(box(get(".mx_FilterDropdown_optionSelectedIcon")).left - menu.left).toBe(16);
-                // The radio is centered on the label's line
-                expect(middleY(filterRows[2].querySelector(".mx_FilterDropdown_optionSelectedIcon")!)).toBe(
-                    middleY(filterRows[2].querySelector(".mx_FilterDropdown_optionLabel")!),
-                );
+                // The chosen filter's check ends 16px from the menu's edge, centered on the label's line
+                const check = get(".mx_Dropdown_option_check");
+                expect(menu.right - box(check).right).toBe(16);
+                expect(middleY(check)).toBe(middleY(filterRows[2].querySelector(".mx_FilterDropdown_optionLabel")!));
                 // The highlight shows on the menu, as in the other dropdowns
                 expect(getComputedStyle(filterRows[0]).backgroundColor).not.toBe(
                     getComputedStyle(menuElement).backgroundColor,

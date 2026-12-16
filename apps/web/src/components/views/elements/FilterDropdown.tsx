@@ -11,7 +11,6 @@ import classNames from "classnames";
 
 import Dropdown, { type DropdownProps } from "./Dropdown";
 import { type NonEmptyArray } from "../../../@types/common";
-import { MenuRadioMark } from "../../../telement/menus/MenuRadioMark";
 
 export type FilterDropdownOption<FilterKeysType extends string> = {
     id: FilterKeysType;
@@ -59,7 +58,7 @@ export const FilterDropdown = <FilterKeysType extends string = string>({
             {
                 options.map(({ id, label, description }) => (
                     <div className="mx_FilterDropdown_option" data-testid={`filter-option-${id}`} key={id}>
-                        <MenuRadioMark className="mx_FilterDropdown_optionSelectedIcon" checked={id === value} />
+                        {/* Telement: the Dropdown marks the chosen filter with a check at the row's end */}
                         <span className="mx_FilterDropdown_optionLabel">{label}</span>
                         {!!description && <span className="mx_FilterDropdown_optionDescription">{description}</span>}
                     </div>

@@ -17,7 +17,7 @@ import React, {
     type Ref,
 } from "react";
 import classnames from "classnames";
-import { ChevronDownIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
+import { CheckIcon, ChevronDownIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import AccessibleButton, { type ButtonEvent } from "./AccessibleButton";
 import { _t } from "../../../languageHandler";
@@ -29,6 +29,8 @@ import { type NonEmptyArray } from "../../../@types/common";
 interface IMenuOptionProps {
     children: ReactElement;
     highlighted?: boolean;
+    /** Telement: whether it is the dropdown's value, which has a check at its end as in Telement's other menus */
+    selected?: boolean;
     dropdownKey: string;
     id?: string;
     inputRef?: Ref<HTMLLIElement>;
@@ -68,6 +70,7 @@ class MenuOption extends React.Component<IMenuOptionProps> {
                 tabIndex={-1}
             >
                 {this.props.children}
+                {this.props.selected && <CheckIcon className="mx_Dropdown_option_check" aria-hidden />}
             </li>
         );
     }
@@ -317,6 +320,7 @@ export default class Dropdown extends React.Component<DropdownProps, IState> {
                     key={child.key}
                     dropdownKey={child.key!}
                     highlighted={highlighted}
+                    selected={child.key === this.props.value}
                     onMouseEnter={this.setHighlightedOption}
                     onClick={this.onMenuOptionClick}
                     inputRef={highlighted ? this.scrollIntoView : undefined}
