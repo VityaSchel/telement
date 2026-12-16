@@ -70,6 +70,12 @@ Please see LICENSE files in the repository root for full details.
     }
 }
 
+/* Telement: choosing between the code and the emoji is a 640px dialog (TELEMENT.md, "Colors, type and components"), so
+   each gets half. "or" is there only when both are, and one card or the no-method note stays a 480px form */
+.mx_Dialog_fixedWidth:has(.mx_VerificationPanel_QRPhase_betweenText) {
+    width: calc(640px - 2 * var(--cpd-space-6x));
+}
+
 /* Special case styling for EncryptionPanel in a Modal dialog */
 .mx_Dialog,
 .mx_CompleteSecurity_body {
@@ -125,6 +131,7 @@ Please see LICENSE files in the repository root for full details.
             > p {
                 margin-top: 0;
                 font-weight: 700;
+                text-align: center;
             }
 
             .mx_VerificationPanel_QRPhase_helpText {

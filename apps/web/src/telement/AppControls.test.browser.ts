@@ -1395,5 +1395,49 @@ describe("App controls", () => {
                 getComputedStyle(get("[data-testid=loaded] .mx_VerificationPanel_QRPhase_startOption")).display,
             ).toBe("flex");
         });
+
+        it("makes choosing how to verify a 640px dialog, the code and the emoji in equal cards with centered titles", () => {
+            render(`
+                <div class="mx_Dialog"><div class="mx_InfoDialog mx_Dialog_fixedWidth">
+                    <div class="mx_VerificationPanel_QRPhase_startOptions">
+                        <div class="mx_VerificationPanel_QRPhase_startOption">
+                            <p>Scan this unique code</p>
+                            <div class="mx_QRCode"><img class="mx_VerificationQRCode" alt="" style="width: 196px; height: 196px"></div>
+                        </div>
+                        <div class="mx_VerificationPanel_QRPhase_betweenText">or</div>
+                        <div class="mx_VerificationPanel_QRPhase_startOption">
+                            <p>Compare unique emoji</p>
+                            <span class="mx_VerificationPanel_QRPhase_helpText">Compare a unique set of emoji if you don't have a camera on either device</span>
+                            ${PRIMARY}
+                        </div>
+                    </div>
+                </div></div>
+            `);
+            const [qr, emoji] = document.querySelectorAll(".mx_VerificationPanel_QRPhase_startOption");
+
+            // 640px less the dialog's 24px edges
+            expect(box(get(".mx_Dialog_fixedWidth")).width).toBe(592);
+            expect(box(qr).width).toBe(box(emoji).width);
+            for (const title of document.querySelectorAll(".mx_VerificationPanel_QRPhase_startOption > p")) {
+                expect(getComputedStyle(title).textAlign).toBe("center");
+            }
+        });
+
+        it("keeps choosing how to verify a 480px dialog when there is only one way or none", () => {
+            render(`
+                <div class="mx_Dialog"><div class="mx_InfoDialog mx_Dialog_fixedWidth" data-testid="emoji">
+                    <div class="mx_VerificationPanel_QRPhase_startOptions">
+                        <div class="mx_VerificationPanel_QRPhase_startOption"><p>Compare unique emoji</p>${PRIMARY}</div>
+                    </div>
+                </div></div>
+                <div class="mx_Dialog"><div class="mx_InfoDialog mx_Dialog_fixedWidth" data-testid="none">
+                    <div class="mx_VerificationPanel_QRPhase_startOptions"><p>Your devices don't support a common way</p></div>
+                </div></div>
+            `);
+
+            // 480px less the dialog's 24px edges
+            expect(box(get("[data-testid=emoji]")).width).toBe(432);
+            expect(box(get("[data-testid=none]")).width).toBe(432);
+        });
     });
 });
