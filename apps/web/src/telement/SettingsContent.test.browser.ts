@@ -461,6 +461,23 @@ describe.each(THEMES.map(([theme]) => theme))("Settings content in %s", (theme) 
     });
 
     describe("recovery key fields", () => {
+        /** KeyForm, in which the Encryption tab and the sign out dialog take the recovery key. */
+        const keyForm = renderToStaticMarkup(
+            createElement(
+                TooltipProvider,
+                null,
+                createElement(
+                    Form.Root,
+                    { className: "mx_KeyForm" },
+                    createElement(
+                        Form.Field,
+                        { name: "recoveryKey" },
+                        createElement(Form.Label, null, "Enter recovery key"),
+                        createElement(Form.PasswordControl, { className: "mx_KeyForm_password mx_no_textinput" }),
+                    ),
+                ),
+            ),
+        );
         /** AccessSecretStorageDialog's form, with its help under the field. */
         const keyPrompt = `
             <div class="mx_AccessSecretStorageDialog">
@@ -472,7 +489,10 @@ describe.each(THEMES.map(([theme]) => theme))("Settings content in %s", (theme) 
                 </form>
             </div>`;
 
-        it.each([{ name: "the recovery key prompt's", html: keyPrompt }])(
+        it.each([
+            { name: "the Encryption tab's", html: `<div class="mx_EncryptionCard">${keyForm}</div>` },
+            { name: "the recovery key prompt's", html: keyPrompt },
+        ])(
             "are the one 36px field, the reveal button in its middle, its border the accent when focused: $name",
             ({ html }) => {
                 const container = render(theme, html);
