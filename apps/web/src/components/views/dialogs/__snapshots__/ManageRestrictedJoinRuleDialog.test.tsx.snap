@@ -181,22 +181,20 @@ exports[`<ManageRestrictedJoinRuleDialog /> > should list spaces which are not p
         You're removing all authorised spaces. Access will default to invite only
       </div>
       <div
-        class="mx_ManageRestrictedJoinRuleDialog_footer_buttons"
+        class="_footer"
       >
-        <div
-          class="mx_AccessibleButton mx_AccessibleButton_hasKind mx_AccessibleButton_kind_primary_outline"
-          role="button"
-          tabindex="0"
+        <button
+          class="_button"
+          type="button"
         >
           Cancel
-        </div>
-        <div
-          class="mx_AccessibleButton mx_AccessibleButton_hasKind mx_AccessibleButton_kind_primary"
-          role="button"
-          tabindex="0"
+        </button>
+        <button
+          class="_button"
+          type="button"
         >
           Confirm
-        </div>
+        </button>
       </div>
     </div>
     <div
@@ -330,22 +328,20 @@ exports[`<ManageRestrictedJoinRuleDialog /> > should render empty state 1`] = `
         You're removing all authorised spaces. Access will default to invite only
       </div>
       <div
-        class="mx_ManageRestrictedJoinRuleDialog_footer_buttons"
+        class="_footer"
       >
-        <div
-          class="mx_AccessibleButton mx_AccessibleButton_hasKind mx_AccessibleButton_kind_primary_outline"
-          role="button"
-          tabindex="0"
+        <button
+          class="_button"
+          type="button"
         >
           Cancel
-        </div>
-        <div
-          class="mx_AccessibleButton mx_AccessibleButton_hasKind mx_AccessibleButton_kind_primary"
-          role="button"
-          tabindex="0"
+        </button>
+        <button
+          class="_button"
+          type="button"
         >
           Confirm
-        </div>
+        </button>
       </div>
     </div>
     <div

@@ -103,21 +103,12 @@ Please see LICENSE files in the repository root for full details.
         }
     }
 
+    /* Telement: the dialogs' shared footer (DialogFooterView), its labels 24px under the list or the warning */
     .mx_ManageRestrictedJoinRuleDialog_footer {
-        margin-top: 20px;
+        margin-top: var(--cpd-space-6x);
 
-        .mx_ManageRestrictedJoinRuleDialog_footer_buttons {
-            display: flex;
-            width: max-content;
-            margin-left: auto;
-
-            .mx_AccessibleButton {
-                display: inline-block;
-
-                & + .mx_AccessibleButton {
-                    margin-left: 24px;
-                }
-            }
+        .mx_ManageRestrictedJoinRuleDialog_section_info {
+            margin-bottom: var(--cpd-space-6x);
         }
     }
 }

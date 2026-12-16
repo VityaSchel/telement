@@ -9,7 +9,8 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import React from "react";
-import { render } from "test-utils-rtl";
+import { render, screen } from "test-utils-rtl";
+import userEvent from "@testing-library/user-event";
 import { getMockClientWithEventEmitter, mockClientMethodsRooms, mockClientMethodsUser } from "test-utils";
 import { Room } from "matrix-js-sdk/src/matrix";
 import { vi, describe, it, expect } from "vitest";
@@ -17,6 +18,7 @@ import { vi, describe, it, expect } from "vitest";
 import ManageRestrictedJoinRuleDialog from "./ManageRestrictedJoinRuleDialog";
 import DMRoomMap from "../../../utils/DMRoomMap";
 import { SDKContextClass } from "../../../contexts/SDKContextClass.ts";
+import { hasModuleClass } from "../../../test/telement/moduleClass";
 
 describe("<ManageRestrictedJoinRuleDialog />", () => {
     const userId = "@alice:server.org";
@@ -42,5 +44,18 @@ describe("<ManageRestrictedJoinRuleDialog />", () => {
         vi.spyOn(SDKContextClass.instance.spaceStore, "spacePanelSpaces", "get").mockReturnValue([space1]);
 
         expect(getComponent().asFragment()).toMatchSnapshot();
+    });
+
+    it("ends in the dialogs' shared footer, Cancel before Confirm", async () => {
+        getComponent();
+        const cancel = screen.getByRole("button", { name: "Cancel" });
+        const confirm = screen.getByRole("button", { name: "Confirm" });
+
+        expect(hasModuleClass(confirm.parentElement!, "footer")).toBe(true);
+        expect([...confirm.parentElement!.children]).toEqual([cancel, confirm]);
+        expect(hasModuleClass(cancel, "button") && hasModuleClass(confirm, "button")).toBe(true);
+
+        await userEvent.click(confirm);
+        expect(onFinished).toHaveBeenCalledWith([]);
     });
 });

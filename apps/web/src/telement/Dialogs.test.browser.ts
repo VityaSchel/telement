@@ -1488,7 +1488,13 @@ describe("Dialogs", () => {
                         <h3 data-testid="section">Rooms</h3>
                         <div class="mx_AccessibleButton mx_AccessibleButton_kind_link" data-testid="more">Show more</div>
                     </div>
-                    <div class="mx_AddExistingToSpace_footer"><span data-testid="add-footer">Want to add a new room instead?</span></div>
+                    <div class="mx_AddExistingToSpace_footer">
+                        ${footer(
+                            [{ label: "Add" }],
+                            "mx_AddExistingToSpace_dialogFooter",
+                            '<span class="mx_AddExistingToSpace_footerPrompt" data-testid="add-footer">Want to add a new room instead?</span>',
+                        )}
+                    </div>
                 </div>
                 <div class="mx_CreateSubspaceDialog">
                     <div class="mx_CreateSubspaceDialog_footer">

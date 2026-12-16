@@ -13,7 +13,7 @@ import { KnownMembership } from "matrix-js-sdk/src/types";
 import { sleep } from "matrix-js-sdk/src/utils";
 import { logger } from "matrix-js-sdk/src/logger";
 import { ErrorIcon, RestartIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
-import { AutoHideScrollbar } from "@element-hq/web-shared-components";
+import { AutoHideScrollbar, DialogFooterButton, DialogFooterView } from "@element-hq/web-shared-components";
 
 import { _t, _td } from "../../../languageHandler";
 import BaseDialog from "./BaseDialog";
@@ -84,6 +84,7 @@ type Renderer = (
 
 interface IAddExistingToSpaceProps {
     space: Room;
+    /** Telement: given only in a dialog, which then ends in the dialogs' shared footer with this at its start */
     footerPrompt?: ReactNode;
     filterPlaceholder: string;
     emptySelectionButton?: ReactNode;
@@ -264,6 +265,17 @@ export const AddExistingToSpace: React.FC<IAddExistingToSpaceProps> = ({
                     })}
                 </div>
             </span>
+        );
+    } else if (footerPrompt) {
+        footer = (
+            <DialogFooterView
+                className="mx_AddExistingToSpace_dialogFooter"
+                start={<span className="mx_AddExistingToSpace_footerPrompt">{footerPrompt}</span>}
+            >
+                <DialogFooterButton disabled={selectedToAdd.size < 1} onClick={addRooms}>
+                    {_t("action|add")}
+                </DialogFooterButton>
+            </DialogFooterView>
         );
     } else {
         let button = emptySelectionButton;

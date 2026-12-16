@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 
 // @vitest-environment happy-dom
 
-import { fireEvent, render } from "test-utils-rtl";
+import { fireEvent, render, screen } from "test-utils-rtl";
 import { type MatrixClient } from "matrix-js-sdk/src/matrix";
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -17,6 +17,7 @@ import { mkRoom, mkSpace, stubClient } from "test-utils";
 import AddExistingToSpaceDialog from "./AddExistingToSpaceDialog";
 import DMRoomMap from "../../../utils/DMRoomMap";
 import { RoomNotificationStateStore } from "../../../stores/notifications/RoomNotificationStateStore";
+import { hasModuleClass } from "../../../test/telement/moduleClass";
 
 describe("<AddExistingToSpaceDialog />", () => {
     beforeEach(() => {
@@ -31,6 +32,22 @@ describe("<AddExistingToSpaceDialog />", () => {
         const client = stubClient();
         const dialog = renderAddExistingToSpaceDialog(client);
         expect(dialog.asFragment()).toMatchSnapshot();
+    });
+
+    it("ends in the dialogs' shared footer, the prompt at its start and Add a text button until a room is chosen", () => {
+        const client = stubClient();
+        vi.mocked(client.getVisibleRooms).mockReturnValue([mkRoom(client, "!room2:example.com")]);
+        renderAddExistingToSpaceDialog(client);
+        const add = screen.getByRole("button", { name: "Add" });
+        const footer = add.parentElement!;
+
+        expect(hasModuleClass(footer, "footer")).toBe(true);
+        expect(hasModuleClass(add, "button")).toBe(true);
+        expect(footer).toHaveTextContent("Want to add a new room instead?");
+        expect(add).toBeDisabled();
+
+        fireEvent.click(screen.getByRole("checkbox"));
+        expect(add).toBeEnabled();
     });
 
     it("should show 'no results' if appropriate", () => {

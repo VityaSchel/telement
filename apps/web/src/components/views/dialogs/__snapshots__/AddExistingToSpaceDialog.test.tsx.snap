@@ -115,26 +115,34 @@ exports[`<AddExistingToSpaceDialog /> > looks as expected 1`] = `
       <div
         class="mx_AddExistingToSpace_footer"
       >
-        <span>
-          <div>
-            Want to add a new room instead?
-          </div>
-          <div
-            class="mx_AccessibleButton mx_AccessibleButton_hasKind mx_AccessibleButton_kind_link"
-            role="button"
-            tabindex="0"
-          >
-            Create a new room
-          </div>
-        </span>
         <div
-          aria-disabled="true"
-          class="mx_AccessibleButton mx_AccessibleButton_hasKind mx_AccessibleButton_kind_primary mx_AccessibleButton_disabled"
-          disabled=""
-          role="button"
-          tabindex="0"
+          class="_footer mx_AddExistingToSpace_dialogFooter"
         >
-          Add
+          <div
+            class="_start"
+          >
+            <span
+              class="mx_AddExistingToSpace_footerPrompt"
+            >
+              <div>
+                Want to add a new room instead?
+              </div>
+              <div
+                class="mx_AccessibleButton mx_AccessibleButton_hasKind mx_AccessibleButton_kind_link"
+                role="button"
+                tabindex="0"
+              >
+                Create a new room
+              </div>
+            </span>
+          </div>
+          <button
+            class="_button"
+            disabled=""
+            type="button"
+          >
+            Add
+          </button>
         </div>
       </div>
     </div>

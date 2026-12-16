@@ -10,13 +10,12 @@ import React, { useMemo, useState } from "react";
 import { Room } from "matrix-js-sdk/src/matrix";
 import { KnownMembership } from "matrix-js-sdk/src/types";
 import { InfoSolidIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
-import { AutoHideScrollbar } from "@element-hq/web-shared-components";
+import { AutoHideScrollbar, DialogFooterButton, DialogFooterView } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../languageHandler";
 import BaseDialog from "./BaseDialog";
 import SearchBox from "../../structures/SearchBox";
 import RoomAvatar from "../avatars/RoomAvatar";
-import AccessibleButton from "../elements/AccessibleButton";
 import StyledCheckbox from "../elements/StyledCheckbox";
 import MatrixClientContext from "../../../contexts/MatrixClientContext";
 import { filterBoolean } from "../../../utils/arrays";
@@ -234,14 +233,13 @@ const ManageRestrictedJoinRuleDialog: React.FC<IProps> = ({ room, selected, onFi
 
                 <div className="mx_ManageRestrictedJoinRuleDialog_footer">
                     {inviteOnlyWarning}
-                    <div className="mx_ManageRestrictedJoinRuleDialog_footer_buttons">
-                        <AccessibleButton kind="primary_outline" onClick={() => onFinished()}>
-                            {_t("action|cancel")}
-                        </AccessibleButton>
-                        <AccessibleButton kind="primary" onClick={() => onFinished(Array.from(newSelected))}>
+                    {/* Telement: the dialogs' shared footer */}
+                    <DialogFooterView>
+                        <DialogFooterButton onClick={() => onFinished()}>{_t("action|cancel")}</DialogFooterButton>
+                        <DialogFooterButton onClick={() => onFinished(Array.from(newSelected))}>
                             {_t("action|confirm")}
-                        </AccessibleButton>
-                    </div>
+                        </DialogFooterButton>
+                    </DialogFooterView>
                 </div>
             </MatrixClientContext.Provider>
         </BaseDialog>
