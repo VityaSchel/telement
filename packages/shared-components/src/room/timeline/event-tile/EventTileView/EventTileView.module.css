@@ -1015,7 +1015,7 @@
         .line:has(> .slotTimestamp):not(.lineEmote, :has(> .slotFooter:not(:empty)))
         > .slotBody
         > :global(.mx_EventTile_content)
-        > :is(:global(.mx_EventTile_body), [data-textual-body-annotation-wrapper]):last-child::after,
+        > :global(.mx_EventTile_body):last-child::after,
     &:where(:not(.stateInfo))
         .line:has(> .slotTimestamp):not(.lineEmote, :has(> .slotFooter:not(:empty)))
         > .slotBody
@@ -1027,7 +1027,7 @@
         > .slotBody
         > :global(.mx_EventTile_content)
         > :global(.mx_EventTile_caption)
-        > :is(:global(.mx_EventTile_body), [data-textual-body-annotation-wrapper]):last-child::after,
+        > :global(.mx_EventTile_body):last-child::after,
     &:where(:not(.stateInfo))
         .line:has(> .slotTimestamp):not(:has(> .slotFooter:not(:empty)))
         > .slotBody
@@ -1042,6 +1042,22 @@
         float: right;
         width: calc(var(--event-tile-bubble-timestamp-width) + var(--event-tile-timestamp-gap));
         height: var(--event-tile-bubble-line-height);
+    }
+
+    /* The edited marker's wrapper is a flex box, where a float would be a flex item, which right-to-left text puts on
+       its left. The wrapper keeps the room as padding on the timestamp's side instead. */
+    &:where(:not(.stateInfo))
+        .line:has(> .slotTimestamp):not(.lineEmote, :has(> .slotFooter:not(:empty)))
+        > .slotBody
+        > :global(.mx_EventTile_content)
+        > [data-textual-body-annotation-wrapper]:last-child,
+    &:where(:not(.stateInfo))
+        .line:has(> .slotTimestamp):not(:has(> .slotFooter:not(:empty)))
+        > .slotBody
+        > :global(.mx_EventTile_content)
+        > :global(.mx_EventTile_caption)
+        > [data-textual-body-annotation-wrapper]:last-child {
+        padding-right: calc(var(--event-tile-bubble-timestamp-width) + var(--event-tile-timestamp-gap));
     }
 
     /* Formatted text that ends in a paragraph makes the room at the end of that paragraph's last line instead, as a

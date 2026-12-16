@@ -28,6 +28,12 @@ import { ImageBodyView, ImageBodyViewState, type ImageBodyViewSnapshot } from ".
 import imageBodyStyles from "../body/MImageBodyView/ImageBodyView.module.css";
 import { VideoBodyView, VideoBodyViewState, type VideoBodyViewSnapshot } from "../body/MVideoBodyView";
 import videoBodyStyles from "../body/MVideoBodyView/VideoBodyView.module.css";
+import {
+    TextualBodyView,
+    TextualBodyViewKind,
+    type TextualBodyViewModel,
+    type TextualBodyViewSnapshot,
+} from "../body/TextualBodyView";
 import previewStyles from "./EventPreviewView/EventPreviewView.module.css";
 import { TextualEventView, type TextualEventViewSnapshot } from "./TextualEventView";
 
@@ -1129,6 +1135,20 @@ describe("EventTileView placement", () => {
             </div>
         </div>
     );
+    const editedTextBody = (text: string): React.ReactElement => (
+        <TextualBodyView
+            vm={
+                new MockViewModel<TextualBodyViewSnapshot>({
+                    kind: TextualBodyViewKind.TEXT,
+                    showEditedMarker: true,
+                    editedMarkerText: "(edited)",
+                }) as TextualBodyViewModel
+            }
+            // The app's wrapped body is a span without its own direction, so the wrapper takes the text's
+            body={<span className="mx_EventTile_body">{text}</span>}
+            className="mx_EventTile_content"
+        />
+    );
 
     interface PlacementTile {
         shape?: EventTileViewProps["root"]["shape"];
@@ -1317,16 +1337,28 @@ describe("EventTileView placement", () => {
         expect(getComputedStyle(line).paddingInlineEnd).toBe(getComputedStyle(textualLine).paddingInlineEnd);
     });
 
+    const shortRtlText = "مرحبا بكم في الغرفة";
+    const wrappedRtlText = "هذه رسالة طويلة باللغة العربية تحتوي على نص كاف لكي تلتف على عدة أسطر داخل الفقاعة الضيقة";
     it.each([
-        ["short", "مرحبا بكم في الغرفة"],
-        ["wrapped", "هذه رسالة طويلة باللغة العربية تحتوي على نص كاف لكي تلتف على عدة أسطر داخل الفقاعة الضيقة"],
-    ])("keeps %s right-to-left text in a bubble clear of the timestamp", (_name, text) => {
-        renderTiles("bubble", { slots: { body: textBody(text) } });
+        ["short right-to-left", textBody(shortRtlText)],
+        ["wrapped right-to-left", textBody(wrappedRtlText)],
+        ["short edited right-to-left", editedTextBody(shortRtlText)],
+        ["wrapped edited right-to-left", editedTextBody(wrappedRtlText)],
+        [
+            "wrapped edited left-to-right",
+            editedTextBody("An edited message with enough words to wrap over a few lines"),
+        ],
+    ])("keeps %s text in a bubble clear of the timestamp", (_name, body) => {
+        renderTiles("bubble", { slots: { body } });
         const range = document.createRange();
         range.selectNodeContents(document.querySelector(".mx_EventTile_body")!);
         const time = timestampRect();
+        const editedMarker = screen.queryByText("(edited)");
 
-        for (const line of Array.from(range.getClientRects())) {
+        for (const line of [
+            ...range.getClientRects(),
+            ...(editedMarker ? [editedMarker.getBoundingClientRect()] : []),
+        ]) {
             const overlaps =
                 line.left < time.right && time.left < line.right && line.top < time.bottom && time.top < line.bottom;
             expect(overlaps).toBe(false);
