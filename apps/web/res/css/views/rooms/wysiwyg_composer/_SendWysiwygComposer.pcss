@@ -8,6 +8,8 @@ Please see LICENSE files in the repository root for full details.
 
 .mx_SendWysiwygComposer {
     flex: 1;
+    /* It may get narrower than its row of formatting buttons, which then wraps, so the buttons beside it stay in view */
+    min-width: 0;
     display: flex;
     flex-direction: column;
     font: var(--cpd-font-body-md-regular);
