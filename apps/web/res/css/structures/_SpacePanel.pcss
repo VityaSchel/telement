@@ -406,6 +406,20 @@ Please see LICENSE files in the repository root for full details.
             mask-repeat: no-repeat;
         }
     }
+
+    /* Threads and Settings, under the spaces' scroll area. Expanded, they leave room for its scrollbar as it does, so
+       their rows end where the spaces' highlights do; collapsed, the circles stay in the middle of the panel. Clipping,
+       they mustn't shrink in a short window. */
+    .mx_SpacePanel_actions {
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+    }
+
+    &:not(.collapsed) .mx_SpacePanel_actions {
+        overflow: hidden;
+        scrollbar-gutter: stable;
+    }
 }
 
 .mx_SpacePanel_contextMenu {

@@ -50,10 +50,11 @@ import { settledStyle, tokenColor } from "../../../test/telement/computedStyle";
 import { loadInter } from "../../../test/telement/fonts";
 
 /**
- * The space panel with a space button above its Threads and Settings buttons, as SpaceButton,
- * ThreadsActivityCentreButton and QuickSettingsButton render them.
+ * The space panel with a space button in its scroll area above its Threads and Settings buttons, as SpaceButton,
+ * ThreadsActivityCentreButton and QuickSettingsButton render them. A `classic` scrollbar takes room beside what it
+ * scrolls, as on Windows and Linux; the test browser's own overlay the content, as on macOS.
  */
-function renderButtons(expanded: boolean): void {
+function renderButtons(expanded: boolean, scrollbar: "overlay" | "classic" = "overlay"): void {
     const renderButton = (
         label: string,
         className: string,
@@ -87,9 +88,9 @@ function renderButtons(expanded: boolean): void {
     const settings = renderButton("Settings", "mx_QuickSettingsButton", SettingsIcon, "mx_QuickSettingsButton_label");
     const narrow = expanded ? "" : "mx_SpaceButton_narrow";
     document.body.innerHTML = `
-        <nav class="mx_SpacePanel cpd-theme-light ${expanded ? "" : "collapsed"}"
+        <nav class="mx_SpacePanel cpd-theme-light ${expanded ? "" : "collapsed"} ${scrollbar}Scrollbars"
             style="height: 400px; ${expanded ? "width: 240px" : ""}">
-            <ul class="mx_SpaceTreeLevel" style="flex: 1">
+            <ul class="mx_AutoHideScrollbar mx_SpaceTreeLevel" role="tree">
                 <li class="mx_SpaceItem ${expanded ? "" : "collapsed"}">
                     <div class="mx_AccessibleButton mx_SpaceButton mx_SpaceButton_active ${narrow}" aria-label="Home">
                         <div class="mx_SpaceButton_selectionWrapper">
@@ -101,8 +102,10 @@ function renderButtons(expanded: boolean): void {
                     </div>
                 </li>
             </ul>
-            <div class="mx_ThreadsActivityCentre_container">${threads}</div>
-            ${settings}
+            <div class="mx_SpacePanel_actions">
+                <div class="mx_ThreadsActivityCentre_container">${threads}</div>
+                ${settings}
+            </div>
         </nav>
     `;
 }
@@ -110,6 +113,9 @@ function renderButtons(expanded: boolean): void {
 function button(label: string): HTMLElement {
     return document.querySelector<HTMLElement>(`[aria-label="${label}"]`)!;
 }
+
+/** The width of Chromium's thin scrollbar on Windows and Linux. */
+const CLASSIC_SCROLLBAR = 11;
 
 let stylesheet: HTMLStyleElement;
 
@@ -122,9 +128,18 @@ describe("SpacePanel button styles", () => {
             @layer compound-web { ${compoundStyles} }
             ${sharedComponentsStyles}
             @layer app-web {
+                ${toBrowserCss(autoHideScrollbarStyles, lightTheme)}
                 ${toBrowserCss(spacePanelStyles, lightTheme)}
                 ${toBrowserCss(quickSettingsButtonStyles, commonStyles, lightTheme)}
                 ${toBrowserCss(threadsActivityCentreStyles, commonStyles, lightTheme)}
+            }
+            /* Chromium draws scrollbars styled this way beside the content, whatever the platform */
+            .classicScrollbars * {
+                scrollbar-width: auto;
+                scrollbar-color: auto;
+            }
+            .classicScrollbars ::-webkit-scrollbar {
+                width: ${CLASSIC_SCROLLBAR}px;
             }
         `;
         document.head.append(stylesheet);
@@ -145,24 +160,27 @@ describe("SpacePanel button styles", () => {
         expect(cornerRadii(button("Settings"))).toEqual({ x: 20, y: 20 });
     });
 
-    it("sizes the collapsed Threads and Settings buttons like the space buttons, with 8px around their icons", () => {
-        renderButtons(false);
-        const ring = document.querySelector(".mx_SpaceButton_selectionWrapper")!.getBoundingClientRect();
+    it.each(["overlay", "classic"] as const)(
+        "sizes the collapsed Threads and Settings buttons like the space buttons, with 8px around their icons, with a scrollbar that %s",
+        (scrollbar) => {
+            renderButtons(false, scrollbar);
+            const ring = document.querySelector(".mx_SpaceButton_selectionWrapper")!.getBoundingClientRect();
 
-        for (const label of ["Threads", "Settings"]) {
-            const box = button(label).getBoundingClientRect();
-            const icon = button(label).querySelector("svg")!.getBoundingClientRect();
-            expect([box.width, box.height]).toEqual([ring.width, ring.height]);
-            expect(box.left + box.width / 2).toBe(ring.left + ring.width / 2);
-            expect([icon.width, icon.height]).toEqual([24, 24]);
-            expect([
-                icon.left - box.left,
-                icon.top - box.top,
-                box.right - icon.right,
-                box.bottom - icon.bottom,
-            ]).toEqual([8, 8, 8, 8]);
-        }
-    });
+            for (const label of ["Threads", "Settings"]) {
+                const box = button(label).getBoundingClientRect();
+                const icon = button(label).querySelector("svg")!.getBoundingClientRect();
+                expect([box.width, box.height]).toEqual([ring.width, ring.height]);
+                expect(box.left + box.width / 2).toBe(ring.left + ring.width / 2);
+                expect([icon.width, icon.height]).toEqual([24, 24]);
+                expect([
+                    icon.left - box.left,
+                    icon.top - box.top,
+                    box.right - icon.right,
+                    box.bottom - icon.bottom,
+                ]).toEqual([8, 8, 8, 8]);
+            }
+        },
+    );
 
     it("spaces the collapsed Threads and Settings buttons 8px apart, as the space buttons are", () => {
         renderButtons(false);
@@ -193,22 +211,29 @@ describe("SpacePanel button styles", () => {
         }
     });
 
-    it("lays the expanded Threads and Settings rows out like the space buttons' highlight, 8px apart", () => {
-        renderButtons(true);
-        const highlight = document.querySelector(".mx_SpaceButton_selectionWrapper")!.getBoundingClientRect();
-        const spaceButton = document.querySelector(".mx_SpaceButton")!;
-        const spaceGap = 2 * parseFloat(getComputedStyle(spaceButton).paddingTop);
+    it.each(["overlay", "classic"] as const)(
+        "lays the expanded Threads and Settings rows out like the space buttons' highlight, 8px apart, with a scrollbar that %s",
+        (scrollbar) => {
+            renderButtons(true, scrollbar);
+            const scroller = document.querySelector(".mx_SpaceTreeLevel")!;
+            expect(scroller.getBoundingClientRect().width - scroller.clientWidth).toBe(
+                scrollbar === "overlay" ? 0 : CLASSIC_SCROLLBAR,
+            );
+            const highlight = document.querySelector(".mx_SpaceButton_selectionWrapper")!.getBoundingClientRect();
+            const spaceButton = document.querySelector(".mx_SpaceButton")!;
+            const spaceGap = 2 * parseFloat(getComputedStyle(spaceButton).paddingTop);
 
-        for (const label of ["Threads", "Settings"]) {
-            const box = button(label).getBoundingClientRect();
-            expect([box.left, box.right, box.height]).toEqual([highlight.left, highlight.right, highlight.height]);
-        }
-        expect(highlight.height).toBe(40);
-        const threads = button("Threads").getBoundingClientRect();
-        const settings = button("Settings").getBoundingClientRect();
-        expect(settings.top - threads.bottom).toBe(spaceGap);
-        expect(spaceGap).toBe(8);
-    });
+            for (const label of ["Threads", "Settings"]) {
+                const box = button(label).getBoundingClientRect();
+                expect([box.left, box.right, box.height]).toEqual([highlight.left, highlight.right, highlight.height]);
+            }
+            expect(highlight.height).toBe(40);
+            const threads = button("Threads").getBoundingClientRect();
+            const settings = button("Settings").getBoundingClientRect();
+            expect(settings.top - threads.bottom).toBe(spaceGap);
+            expect(spaceGap).toBe(8);
+        },
+    );
 
     it("centers the expanded rows' icons on the space avatars, 8px inside the row, with the labels on the names' edge", () => {
         renderButtons(true);

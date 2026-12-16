@@ -467,9 +467,11 @@ const SpacePanel: React.FC = () => {
                             )}
                         </Droppable>
 
-                        <ThreadsActivityCentre displayButtonLabel={!isPanelCollapsed} />
+                        <div className="mx_SpacePanel_actions">
+                            <ThreadsActivityCentre displayButtonLabel={!isPanelCollapsed} />
 
-                        <QuickSettingsButton isPanelCollapsed={isPanelCollapsed} />
+                            <QuickSettingsButton isPanelCollapsed={isPanelCollapsed} />
+                        </div>
                     </nav>
                 </DragDropContext>
             )}
