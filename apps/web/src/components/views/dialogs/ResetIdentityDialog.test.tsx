@@ -12,7 +12,7 @@ import React, { act } from "react";
 import { describe, it, expect, afterEach, vi, type MockedObject } from "vitest";
 import { type CryptoApi } from "matrix-js-sdk/src/crypto-api";
 import { type MatrixClient } from "matrix-js-sdk/src/matrix";
-import { render, RenderResult } from "test-utils-rtl";
+import { render, RenderResult, waitFor } from "test-utils-rtl";
 import { getMockClientWithEventEmitter } from "test-utils";
 
 import { ResetIdentityDialog } from "./ResetIdentityDialog";
@@ -127,6 +127,14 @@ describe("ResetIdentityDialog", () => {
         const dialog = render(<ResetIdentityDialog onFinished={vi.fn()} onReset={vi.fn()} variant="compromised" />);
 
         expect(dialog.container.querySelector(".mx_EncryptionCard")).toHaveClass("mx_EncryptionCard_noBorder");
+    });
+
+    it("opens on the card's title rather than Go back, so a card taller than the window shows its top", async () => {
+        mockClient();
+        const dialog = render(<ResetIdentityDialog onFinished={vi.fn()} onReset={vi.fn()} variant="confirm" />);
+
+        await waitFor(() => expect(dialog.getByRole("heading", { name: warningText("cant_confirm") })).toHaveFocus());
+        expect(dialog.getByRole("button", { name: "Go back" })).not.toHaveFocus();
     });
 
     it("should call onFinished when we click Go back", async () => {

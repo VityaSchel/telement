@@ -102,6 +102,8 @@ export function ResetIdentityDialog({
                     onCancelClick={onCancelOrSignOut}
                     variant={variant}
                     className="mx_EncryptionCard_noBorder"
+                    // Telement: with no close button the dialog would open on Go back, scrolled to the bottom
+                    focusTitle={true}
                 />
             </BaseDialog>
         </MatrixClientContext.Provider>

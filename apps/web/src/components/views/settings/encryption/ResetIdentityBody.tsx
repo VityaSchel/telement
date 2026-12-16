@@ -42,6 +42,11 @@ interface ResetIdentityBodyProps {
      * Extra class name for the card, e.g. `mx_EncryptionCard_noBorder` when shown in a dialog.
      */
     className?: string;
+
+    /**
+     * Whether a dialog showing the card opens with its title focused rather than its first button.
+     */
+    focusTitle?: boolean;
 }
 
 /**
@@ -75,7 +80,13 @@ export type ResetIdentityBodyVariant =
  *
  * Used by {@link ResetIdentityPanel}.
  */
-export function ResetIdentityBody({ onCancelClick, onReset, variant, className }: ResetIdentityBodyProps): JSX.Element {
+export function ResetIdentityBody({
+    onCancelClick,
+    onReset,
+    variant,
+    className,
+    focusTitle,
+}: ResetIdentityBodyProps): JSX.Element {
     const matrixClient = useMatrixClientContext();
 
     // After the user clicks "Continue", we disable the button so it can't be
@@ -88,6 +99,7 @@ export function ResetIdentityBody({ onCancelClick, onReset, variant, className }
             title={titleForVariant(variant)}
             description={descriptionForVariant(variant)}
             className={className}
+            focusTitle={focusTitle}
         >
             <EncryptionCardEmphasisedContent>
                 {variant === "no_encrypted_rooms" ? (

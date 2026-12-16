@@ -45,6 +45,11 @@ interface EncryptionCardProps {
      * border and centers the copy.
      */
     dialog?: boolean;
+    /**
+     * Whether a dialog that opens with the card focuses its title rather than its first button, so that a card taller
+     * than the window opens at its top instead of scrolled down to its footer.
+     */
+    focusTitle?: boolean;
 }
 
 /**
@@ -58,6 +63,7 @@ export function EncryptionCard({
     success = false,
     Icon,
     dialog = false,
+    focusTitle = false,
     children,
 }: PropsWithChildren<EncryptionCardProps>): JSX.Element {
     let iconKind: ComponentProps<typeof BigIcon>["kind"] = "primary";
@@ -77,7 +83,14 @@ export function EncryptionCard({
                 <BigIcon kind={iconKind}>
                     <Icon />
                 </BigIcon>
-                <Heading as="h2" size="sm" weight="semibold">
+                {/* The dialog's focus lock focuses what is marked data-autofocus first */}
+                <Heading
+                    as="h2"
+                    size="sm"
+                    weight="semibold"
+                    tabIndex={focusTitle ? -1 : undefined}
+                    data-autofocus={focusTitle || undefined}
+                >
                     {title}
                 </Heading>
                 {description && <span>{description}</span>}
