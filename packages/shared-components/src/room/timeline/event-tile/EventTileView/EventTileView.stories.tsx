@@ -1297,7 +1297,7 @@ function EventTileViewStoryContent({
                     {renderTile(
                         false,
                         "rich-bob-continuation",
-                        { continuation: true, lastInSection: false },
+                        { continuation: true, lastInSection: true },
                         <StoryShortBody />,
                         undefined,
                         { body: <StoryShortBody />, receipt: <StoryReceipt empty /> },
