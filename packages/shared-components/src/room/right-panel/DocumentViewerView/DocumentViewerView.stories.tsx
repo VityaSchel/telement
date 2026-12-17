@@ -14,7 +14,10 @@ function DocumentViewerStory(props: DocumentViewerViewProps): JSX.Element {
     return (
         <div style={{ width: 420, height: 560 }}>
             <DocumentViewerView {...props}>
-                <div style={{ padding: 16 }}>The document surface, drawn by the viewer built on this shell.</div>
+                {/* Telement: drawn once the document is ready, as the app's viewers draw theirs */}
+                {props.status === "ready" ? (
+                    <div style={{ padding: 16 }}>The document surface, drawn by the viewer built on this shell.</div>
+                ) : null}
             </DocumentViewerView>
         </div>
     );
