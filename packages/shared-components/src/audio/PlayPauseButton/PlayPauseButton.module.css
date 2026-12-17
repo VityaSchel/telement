@@ -14,21 +14,23 @@
     border-radius: 32px;
     /* Telegram's play button: a white glyph on the accent, and in your own bubbles the bubble's blue on white
        (telement/tokens.css). Compound's icon button colors the glyph with these two roles, at rest and when hovered or
-       pressed. */
+       pressed, and with a third when the button is disabled, which fades as a whole instead (below). */
     --cpd-color-icon-primary: var(--tl-color-on-media-play);
     --cpd-color-icon-secondary: var(--tl-color-on-media-play);
+    --cpd-color-icon-disabled: var(--tl-color-on-media-play);
     background-color: var(--tl-color-bg-media-play);
     padding: var(--cpd-space-1-5x);
     box-sizing: border-box;
 }
 
 /* Telement: a deeper accent when hovered and pressed, and a translucent white in your own bubbles (telement/tokens.css).
-   Its own fill would otherwise hide Compound's icon button hover, and the arrow cursor doesn't show it can be clicked. */
-.button:not([disabled]):hover {
+   Its own fill would otherwise hide Compound's icon button hover, and the arrow cursor doesn't show it can be clicked.
+   Compound marks a disabled button with aria-disabled, not the disabled attribute. */
+.button:not([aria-disabled="true"]):hover {
     background-color: var(--tl-color-bg-media-play-hovered);
 }
 
-.button:not([disabled]):active {
+.button:not([aria-disabled="true"]):active {
     background-color: var(--tl-color-bg-media-play-pressed);
 }
 
@@ -37,7 +39,8 @@
     height: 20px;
 }
 
-.button[disabled] svg {
+/* Telement: a disabled button fades as a whole, as the seek bar beside it does */
+.button[aria-disabled="true"] {
     opacity: 0.5;
 }
 
