@@ -86,12 +86,26 @@ export async function screenColor(x: number, y: number): Promise<[number, number
 }
 
 /**
+ * The outline that draws the focus ring of a focused element on `drawnBy`, the element itself or one inside it: its
+ * own, or the one of its ::after for a ring drawn over what it holds, which covers it.
+ */
+async function focusRing(element: HTMLElement, drawnBy: HTMLElement): Promise<CSSStyleDeclaration> {
+    await keyboardFocus(element);
+    const style = getComputedStyle(drawnBy);
+    return style.outlineStyle === "none" ? getComputedStyle(drawnBy, "::after") : style;
+}
+
+/**
  * Focuses the element from the keyboard and returns the colors the screen shows in the middle of its focus ring on
  * each side, left, top, right and bottom, and the ring's own color, which they all are where nothing cuts the ring.
+ * The ring is drawn on `drawnBy`, by default the element itself.
  */
-export async function focusRingSides(element: HTMLElement): Promise<{ sides: string[]; ring: string }> {
-    const { outlineOffset, outlineWidth, outlineColor } = await keyboardFocus(element);
-    const { left, top, right, bottom } = element.getBoundingClientRect();
+export async function focusRingSides(
+    element: HTMLElement,
+    drawnBy: HTMLElement = element,
+): Promise<{ sides: string[]; ring: string }> {
+    const { outlineOffset, outlineWidth, outlineColor } = await focusRing(element, drawnBy);
+    const { left, top, right, bottom } = drawnBy.getBoundingClientRect();
     const [x, y] = [(left + right) / 2, (top + bottom) / 2];
     // From the element's edge to the middle of the ring, which an inset ring has inside the element
     const middle = parseFloat(outlineOffset) + parseFloat(outlineWidth) / 2;
@@ -105,4 +119,39 @@ export async function focusRingSides(element: HTMLElement): Promise<{ sides: str
     // One picture at a time, as pictures taken at once interfere
     for (const [px, py] of points) sides.push(`rgb(${(await screenColor(px, py)).join(", ")})`);
     return { sides, ring: outlineColor };
+}
+
+/**
+ * Focuses the element from the keyboard and returns the colors the screen shows in the middle of its focus ring where
+ * it rounds the top left and top right corners, if it follows curves of the given radii there, and the ring's own
+ * color, which they both are where nothing cuts the ring. They are read from a picture at three times the pixels, so
+ * that the curve's soft edges stay out of them. The ring is drawn on `drawnBy`, by default the element itself.
+ */
+export async function focusRingTopCorners(
+    element: HTMLElement,
+    [leftRadius, rightRadius]: [number, number],
+    drawnBy: HTMLElement = element,
+): Promise<{ corners: string[]; ring: string }> {
+    const { outlineOffset, outlineWidth, outlineColor } = await focusRing(element, drawnBy);
+    const { left, top, right } = drawnBy.getBoundingClientRect();
+    const middle = parseFloat(outlineOffset) + parseFloat(outlineWidth) / 2;
+    // On the corner's diagonal, halfway across the ring, whose middle follows a curve `middle` away from the corner's
+    const inset = (radius: number): number => radius - (radius + middle) / Math.SQRT2;
+    const points = [
+        [left + inset(leftRadius), top + inset(leftRadius)],
+        [right - inset(rightRadius), top + inset(rightRadius)],
+    ];
+    const scale = 3;
+    await setPixelRatio(scale);
+    try {
+        const corners: string[] = [];
+        for (const [x, y] of points) {
+            const { data, width } = await screenPixels({ x: Math.floor(x), y: Math.floor(y), width: 1, height: 1 });
+            const i = (Math.floor((y % 1) * scale) * width + Math.floor((x % 1) * scale)) * 4;
+            corners.push(`rgb(${data[i]}, ${data[i + 1]}, ${data[i + 2]})`);
+        }
+        return { corners, ring: outlineColor };
+    } finally {
+        await resetPixelRatio();
+    }
 }

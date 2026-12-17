@@ -1679,7 +1679,9 @@ cover. Review page with the findings: https://claude.ai/artifact/BVZ6pyrzyasmRRA
   control" apply only in forced colors, as elsewhere they took the ring's place, and never to a focused element: use
   `forcedColorsOutline` in `_common.pcss`. A focused message is marked by its band instead (see
   [radius and spacing](#radius-and-spacing)). A focused panel separator is drawn in the focus color, as its hover gray
-  is under 3:1.
+  is under 3:1. A video's poster and a picture, which their bubble or frame clips, draw the ring inside themselves over
+  the picture, in the page's focus color even in your own bubbles, with a 1px white line inside it so that it shows on
+  any picture; above a caption its top corners follow the bubble's (2026-12-17).
 - **The rest:** four shadows (floating, raised, edge, on media), Compound's tooltip only, two toasts on tokens, eleven
   avatar sizes (14, 16, 20, 24, 32, 36, 40, 48, 64, 80, 120), three durations (100ms, 200ms ease-out, 300ms), with the
   jump highlight's 1.5s fade the one exception (2026-11-23).

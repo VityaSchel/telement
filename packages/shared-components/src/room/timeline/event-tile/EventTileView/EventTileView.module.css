@@ -1242,6 +1242,26 @@
             background-color: var(--cpd-color-bg-subtle-primary);
         }
 
+        /* Telement: the media is square here and the bubble's top corners clip it, so the focus ring drawn inside the
+           media rounds its top corners as the bubble's are, which would cut it otherwise. Under a reply quote it
+           follows the inset media's own corners (below). */
+        --event-tile-media-ring-start-start-radius: var(--event-tile-bubble-corner-radius);
+        --event-tile-media-ring-start-end-radius: var(--event-tile-bubble-corner-radius);
+
+        .stateContinuation:not(.stateOwnEvent, .stateHasReply) & {
+            --event-tile-media-ring-start-start-radius: var(--event-tile-bubble-joined-corner-radius);
+        }
+
+        .stateContinuation.stateOwnEvent:not(.stateHasReply) & {
+            --event-tile-media-ring-start-end-radius: var(--event-tile-bubble-joined-corner-radius);
+        }
+
+        :is(:global(.mx_ImageBody_container), :global(.mx_MVideoBody_container))::after,
+        :is(:global(.mx_ImageBody_container), :global(.mx_MVideoBody_container)) button:focus-visible {
+            border-start-start-radius: var(--event-tile-media-ring-start-start-radius, var(--MBody-border-radius));
+            border-start-end-radius: var(--event-tile-media-ring-start-end-radius, var(--MBody-border-radius));
+        }
+
         > .slotBody > :global(.mx_EventTile_content) > :global(.mx_EventTile_caption) {
             contain: inline-size;
             margin: var(--event-tile-bubble-padding-block) var(--event-tile-bubble-padding-inline);
@@ -1291,6 +1311,9 @@
         /* Under a reply quote the media is inset like the quote, and the quote wraps within the media's width too. */
         .stateHasReply & {
             padding: var(--event-tile-bubble-padding-block) var(--event-tile-bubble-padding-inline);
+
+            --event-tile-media-ring-start-start-radius: initial;
+            --event-tile-media-ring-start-end-radius: initial;
 
             > .slotReplyChain > * {
                 contain: inline-size;
@@ -1878,6 +1901,7 @@
         --event-tile-page-bg-subtle-primary: var(--cpd-color-bg-subtle-primary);
         --event-tile-page-bg-subtle-secondary: var(--cpd-color-bg-subtle-secondary);
         --event-tile-page-icon-critical-primary: var(--cpd-color-icon-critical-primary);
+        --event-tile-page-border-focused: var(--cpd-color-border-focused);
 
         > :is(.slotTimestamp, .slotPadlock, .slotReplyChain, .slotBody, .slotFooter) {
             --cpd-color-text-primary: var(--tl-color-on-bubble-own);
@@ -1964,6 +1988,12 @@
         /* The reply quote's sender, line and text are all white, as in Telegram */
         > .slotReplyChain {
             --cpd-color-text-secondary: var(--tl-color-on-bubble-own);
+        }
+
+        /* Telement: the focus ring of a video's poster or a picture is drawn over the picture, not the bubble's fill,
+           so it keeps the page's color, which its white inner line sets off */
+        > .slotBody :is(button:global(.mx_MVideoBody_container), a:has(:global(.mx_ImageBody_container))) {
+            --cpd-color-border-focused: var(--event-tile-page-border-focused);
         }
 
         /* A message that failed to send keeps the page's red mark after its time, so that it doesn't look sent: a red

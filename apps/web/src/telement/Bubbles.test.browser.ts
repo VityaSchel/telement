@@ -61,8 +61,8 @@ import imageReplyBodyStyles from "../../res/css/views/messages/_MImageReplyBody.
 import stickerBodyStyles from "../../res/css/views/messages/_MStickerBody.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
 import { cornerRadii, moduleCss, toBrowserCss, unglobal } from "../test/telement/browserCss";
-import { tokenColor } from "../test/telement/computedStyle";
-import { focusRingSides } from "../test/telement/paintedPixels";
+import { contrast, tokenColor } from "../test/telement/computedStyle";
+import { focusRingSides, focusRingTopCorners, screenColor } from "../test/telement/paintedPixels";
 import { baselineOf } from "../test/telement/textMetrics";
 
 const timestamp = '<div class="slotTimestamp"><a class="mx_MessageTimestamp content">12:48</a></div>';
@@ -115,29 +115,56 @@ function tile(
     `;
 }
 
-/** A picture as ImageBodyView renders it. */
-function picture(width: number, height: number): string {
+/** A picture as ImageBodyView renders it, holding `content`, such as its image. */
+function picture(width: number, height: number, content = ""): string {
     return `
         <div class="mx_ImageBody ImageBodyView_root">
             <a class="ImageBodyView_link" href="#">
                 <div class="mx_ImageBody_container ImageBodyView_thumbnailContainer"
                     style="width: ${width}px; max-width: 100%; max-height: ${height}px; aspect-ratio: ${width} / ${height}">
-                    <div class="ImageBodyView_mediaContent"></div>
+                    <div class="ImageBodyView_mediaContent">${content}</div>
                 </div>
             </a>
         </div>
     `;
 }
 
-/** A video poster as VideoBodyView renders it. */
-function video(width: number, height: number): string {
+/** A video poster as VideoBodyView renders it, holding `content`, such as its picture. */
+function video(width: number, height: number, content = ""): string {
     return `
         <span class="mx_MVideoBody VideoBodyView_root">
             <button type="button" class="mx_MVideoBody_container VideoBodyView_container VideoBodyView_frame"
-                style="width: ${width}px; max-width: 100%; max-height: ${height}px; aspect-ratio: ${width} / ${height}"></button>
+                style="width: ${width}px; max-width: 100%; max-height: ${height}px; aspect-ratio: ${width} / ${height}">${content}</button>
         </span>
     `;
 }
+
+/** An image all of the color `fill`. */
+const filled = (fill: string): string =>
+    `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"><rect width="100%" height="100%" fill="${fill}"/></svg>`)}`;
+
+/** A video's picture and the play button over it, as VideoBodyView draws them in its poster, the picture all `fill`. */
+const poster = (fill: string): string => `
+    <img class="VideoBodyView_poster" alt="" src="${filled(fill)}" />
+    <span class="VideoBodyView_playButton"></span>
+`;
+
+/** A picture's image as ImageBodyView draws it, all `fill`. */
+const image = (fill: string): string => `<img class="ImageBodyView_image" alt="" src="${filled(fill)}" />`;
+
+/** Waits until the pictures are ready to draw. */
+async function decodePictures(): Promise<void> {
+    await Promise.all(all("img").map((picture) => (picture as HTMLImageElement).decode()));
+}
+
+/**
+ * Media that takes the keyboard's focus and draws its focus ring over its picture, with the picture all of a color:
+ * its markup, the element that takes the focus, and the element whose ::after draws the ring.
+ */
+const FOCUSABLE_MEDIA: Array<[string, (fill: string) => string, string, string]> = [
+    ["a video's poster", (fill) => video(240, 135, poster(fill)), ".VideoBodyView_frame", ".VideoBodyView_frame"],
+    ["a picture", (fill) => picture(240, 160, image(fill)), ".ImageBodyView_link", ".mx_ImageBody_container"],
+];
 
 /**
  * A reactions row of the given number of reactions as ReactionsRowView renders it in a bubble, the first your own.
@@ -441,6 +468,12 @@ function bandOf(row: Element): DOMRect {
     );
 }
 
+/** The radii of the element's top left and top right corners. */
+function topRadii(element: Element): [number, number] {
+    const { borderTopLeftRadius, borderTopRightRadius } = getComputedStyle(element);
+    return [parseFloat(borderTopLeftRadius), parseFloat(borderTopRightRadius)];
+}
+
 function timeOf(line: Element): DOMRect {
     return box(line.querySelector(".slotTimestamp > *")!);
 }
@@ -544,6 +577,31 @@ describe("Bubble layout", () => {
             },
         );
 
+        it.each(HIDDEN_MEDIA)("draws the whole focus ring of a hidden %s's placeholder", async (_name, media) => {
+            render(tile(media, { lineClass: "lineMedia lineTimestampOverMedia" }));
+
+            const { sides, ring } = await focusRingSides(document.querySelector("button")!);
+            expect(sides).toEqual([ring, ring, ring, ring]);
+        });
+
+        it.each(HIDDEN_MEDIA.slice(0, 2))(
+            "draws the whole focus ring of a hidden %s's placeholder over its caption, round at the bubble's top corners",
+            async (_name, media) => {
+                render(
+                    captioned(media, "The view"),
+                    captioned(media, "More", { continuation: true }),
+                    captioned(media, "Mine", { own: true, continuation: true }),
+                );
+
+                for (const button of all("button")) {
+                    const { sides, ring } = await focusRingSides(button);
+                    expect(sides).toEqual([ring, ring, ring, ring]);
+                    const { corners } = await focusRingTopCorners(button, topRadii(button.closest(".line")!));
+                    expect(corners).toEqual([ring, ring]);
+                }
+            },
+        );
+
         it.each(HIDDEN_MEDIA)("puts the eye of a hidden %s 8px before its label, in the accent", (_name, media) => {
             render(tile(media, { lineClass: "lineMedia lineTimestampOverMedia" }));
             const button = document.querySelector("button")!;
@@ -596,6 +654,85 @@ describe("Bubble layout", () => {
                 expectCaptionLikeText(line, frame);
             }
         });
+
+        it.each(FOCUSABLE_MEDIA)(
+            "draws the whole focus ring of %s, alone and over its caption, inside it",
+            async (_name, media, focused, drawnBy) => {
+                const body = media("gray");
+                render(
+                    tile(body, { lineClass: "lineMedia lineTimestampOverMedia" }),
+                    captioned(body, "The view"),
+                    captioned(body, "More", { continuation: true }),
+                    captioned(body, "My desk", { own: true }),
+                    captioned(body, "Mine", { own: true, continuation: true }),
+                );
+                await decodePictures();
+
+                for (const element of all(focused)) {
+                    const ring = element.querySelector<HTMLElement>(drawnBy) ?? element;
+                    const sides = await focusRingSides(element, ring);
+                    expect(sides.sides).toEqual(Array(4).fill(sides.ring));
+                    // Round at the top corners as the bubble that clips the media is
+                    const { corners } = await focusRingTopCorners(element, topRadii(element.closest(".line")!), ring);
+                    expect(corners).toEqual([sides.ring, sides.ring]);
+                }
+            },
+        );
+
+        it.each(
+            FOCUSABLE_MEDIA.flatMap(([name, media, focused, drawnBy]) => [
+                [name, "light", "rgb(244, 244, 244)", media, focused, drawnBy] as const,
+                [name, "dark", "rgb(32, 32, 32)", media, focused, drawnBy] as const,
+            ]),
+        )(
+            "rings %s in the page's focus color with a white line inside it, one of which stands out on a %s picture, in your own bubble too",
+            async (_name, _shade, fill, media, focused, drawnBy) => {
+                const body = media(fill);
+                render(
+                    tile(body, { lineClass: "lineMedia lineTimestampOverMedia" }),
+                    captioned(body, "The view"),
+                    captioned(body, "My desk", { own: true }),
+                );
+                await decodePictures();
+                const pageFocus = tokenColor("--cpd-color-border-focused", document.querySelector("ol")!);
+
+                for (const element of all(focused)) {
+                    const ringElement = element.querySelector<HTMLElement>(drawnBy) ?? element;
+                    const { sides, ring } = await focusRingSides(element, ringElement);
+                    const { left, top, bottom } = box(ringElement);
+                    const inside = `rgb(${(await screenColor(left + 2, (top + bottom) / 2)).join(", ")})`;
+
+                    expect(ring).toBe(pageFocus);
+                    expect(sides[0]).toBe(ring);
+                    expect(inside).toBe("rgb(255, 255, 255)");
+                    expect(Math.max(contrast(ring, fill), contrast(inside, fill))).toBeGreaterThanOrEqual(3);
+                }
+            },
+        );
+
+        it.each(FOCUSABLE_MEDIA)(
+            "rounds the focus ring of %s over a caption under a reply quote as the inset media",
+            async (_name, media, focused, drawnBy) => {
+                const body = media("gray");
+                render(
+                    captioned(body, "The view", { reply: "<blockquote>Where are you?</blockquote>" }),
+                    captioned(body, "Mine", {
+                        own: true,
+                        continuation: true,
+                        reply: "<blockquote>And you?</blockquote>",
+                    }),
+                );
+                await decodePictures();
+
+                for (const element of all(focused)) {
+                    const ringElement = element.querySelector<HTMLElement>(drawnBy) ?? element;
+                    const { sides, ring } = await focusRingSides(element, ringElement);
+                    expect(sides).toEqual([ring, ring, ring, ring]);
+                    const { corners } = await focusRingTopCorners(element, topRadii(ringElement), ringElement);
+                    expect(corners).toEqual([ring, ring]);
+                }
+            },
+        );
 
         it("clips the media to the bubble's top corners and squares its bottom edge onto the caption", () => {
             render(

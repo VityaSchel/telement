@@ -105,6 +105,27 @@ describe("VideoNoteBodyView", () => {
         expect(vm.onPreviewClick).toHaveBeenCalledTimes(1);
     });
 
+    it("rings its preview button focused from the keyboard inside it, round, as the circle it fills clips it", async () => {
+        const vm = new TestVideoNoteViewModel({
+            state: VideoNoteBodyViewState.HIDDEN,
+            diameter: 280,
+            hiddenButtonLabel: "Show video",
+        });
+        render(<VideoNoteBodyView vm={vm} />);
+        const button = screen.getByRole("button", { name: "Show video" });
+
+        await userEvent.tab();
+
+        expect(button.matches(":focus-visible")).toBe(true);
+        const style = getComputedStyle(button);
+        expect([style.outlineStyle, style.outlineWidth, style.outlineOffset, style.borderRadius]).toEqual([
+            "solid",
+            "2px",
+            "-2px",
+            "50%",
+        ]);
+    });
+
     it("loops silently in preview and toggles playback on click", () => {
         const vm = new TestVideoNoteViewModel(readySnapshot);
         const { container } = render(<VideoNoteBodyView vm={vm} />);
