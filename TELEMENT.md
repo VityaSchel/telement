@@ -1499,7 +1499,9 @@ Decided 2026-11-12 after an app inventory found 23 different radius values and t
   supported); icons sit a whole number of pixels inside their box.
 - **Right to left:** Element Web sets only `lang`, never a page direction, so right-to-left work covers message content:
   quotes, code blocks, captions and other right-to-left text. Lines Telement changes use logical properties, but
-  Telement adds no code only to mirror the interface.
+  Telement adds no code only to mirror the interface. The library build keeps `:dir()` as written (`css.lightningcss` in
+  `packages/shared-components/vite.config.ts`): lightningcss would turn it into right-to-left `:lang()` lists for Chrome
+  before 120, which mirrored the whole interface in Hebrew or Persian and never right-to-left text (2026-12-17).
 - **Button geometry** is Compound's md for `AccessibleButton`'s pill kinds, the legacy dialog buttons and, through one
   override, Compound Button's lg size, so its callers don't change.
 - **Where tokens live:** one `:root` file, `packages/shared-components/src/telement/tokens.css`, imported by the
@@ -1764,14 +1766,11 @@ Deferred work:
 - The shared-components story baselines: stories of upstream views Telement restyled still have upstream's baselines,
   and new stories have none. Regenerate them in Docker in one batch and look at each before committing. The Playwright
   baselines were regenerated and reviewed on 2026-12-16.
-- Two bugs Element has too, to fix upstream first:
-    - Right-to-left rules in shared-components follow the interface language, not the text: the library build (Vite's
-      lightningcss, target Chrome 111) rewrites every `:dir(rtl)` into `:lang()` selectors. Raising the target or
-      excluding the `:dir()` rewrite also changes how about 100 other rules are minified, so it needs its own review.
-    - After a restart a room can show the activity dot when a thread reply was redacted while the user was in the
-      room: the main read receipt lands on the hidden redaction, which matrix-js-sdk files under the thread when it
-      replays the cached sync. The end-to-end test "A thread with a redacted unread is still read after restart"
-      fails on Telement because its steps take longer than the 500 ms receipt interval.
+- An Element bug Telement has too, fixed in matrix-js-sdk by a pull request still to be filed: after a restart a room
+  can show the activity dot when a thread reply was deleted while the user was in the room. The sync cache keeps the
+  deleted reply unredacted with its thread relation, so on restart the reply and its redaction go back to the thread and
+  drop out of the room, and the main read receipt on the redaction stops counting. The end-to-end test "A thread with a
+  redacted unread is still read after restart" fails on Telement until a matrix-js-sdk release has the fix.
 
 ## Decision log
 

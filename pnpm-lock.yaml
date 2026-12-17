@@ -1465,6 +1465,9 @@ importers:
       expect:
         specifier: ^30.5.1
         version: 30.5.2
+      lightningcss:
+        specifier: ^1.33.0
+        version: 1.33.0
       oxfmt:
         specifier: 'catalog:'
         version: 0.80.0

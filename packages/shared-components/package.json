@@ -109,6 +109,7 @@
         "@vitejs/plugin-react": "catalog:",
         "@vitest/browser-playwright": "catalog:",
         "expect": "^30.5.1",
+        "lightningcss": "^1.33.0",
         "oxfmt": "catalog:",
         "storybook": "10.6.9",
         "storybook-addon-vis": "^4.0.0",

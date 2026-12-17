@@ -12,6 +12,7 @@ import { defineConfig, esmExternalRequirePlugin, type Plugin } from "vite";
 import dts from "unplugin-dts/vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
+import { Features } from "lightningcss";
 
 const cssLayerOrder = "@layer compound-tokens, compound-web, shared-components, app-web;";
 const sharedComponentsLayer = "shared-components";
@@ -46,6 +47,16 @@ function layerCssAssets(): Plugin {
 }
 
 export default defineConfig({
+    css: {
+        lightningcss: {
+            // Telement: keep `:dir()`. For the target's Chrome, lightningcss turns it into a list of right-to-left
+            // `:lang()`s, which apply to the whole page in a right-to-left language and never to right-to-left text.
+            exclude: Features.DirSelector,
+            // Excluding a selector feature also turns off lightningcss's selector compatibility checks, which changes
+            // how it merges rules. The target needs nesting compiled anyway, and including it keeps the checks on.
+            include: Features.Nesting,
+        },
+    },
     build: {
         lib: {
             // Two entries: the main bundle and a standalone `numbers` utility that callers
