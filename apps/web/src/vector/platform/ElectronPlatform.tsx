@@ -573,7 +573,8 @@ export default class ElectronPlatform extends BasePlatform {
 
     public getSSOCallbackUrl(fragmentAfterLogin?: string): URL {
         const url = super.getSSOCallbackUrl(fragmentAfterLogin);
-        url.protocol = "element";
+        // Telement registers only its build's scheme, not Element's `element://`
+        url.protocol = this.protocol;
         url.searchParams.set(SSO_ID_KEY, this.sessionId);
         return url;
     }

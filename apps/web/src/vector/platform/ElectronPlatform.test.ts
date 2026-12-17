@@ -8,7 +8,18 @@ Please see LICENSE files in the repository root for full details.
 
 // @vitest-environment happy-dom
 
-import { vi, describe, it, expect, beforeAll, beforeEach, afterEach, afterAll, type MockedObject } from "vitest";
+import {
+    vi,
+    describe,
+    it,
+    expect,
+    beforeAll,
+    beforeEach,
+    afterEach,
+    afterAll,
+    onTestFinished,
+    type MockedObject,
+} from "vitest";
 import { logger } from "matrix-js-sdk/src/logger";
 import { MatrixEvent, Room } from "matrix-js-sdk/src/matrix";
 import { waitFor } from "test-utils-rtl";
@@ -88,6 +99,26 @@ describe("ElectronPlatform", () => {
         const platform = tearDownAfterTest(new ElectronPlatform());
         await platform.getConfig();
         expect(platform.getOAuthClientState()).toMatchInlineSnapshot(`":element-desktop-ssoid:session-id"`);
+    });
+
+    it("returns from single sign-on in the browser through the scheme the desktop app registers", async () => {
+        initialiseValues.mockReturnValueOnce({
+            protocol: "dev.hloth.telement",
+            sessionId: "session-id",
+            config: {},
+            supportedSettings: {},
+            supportsBadgeOverlay: false,
+        });
+        const location = vi
+            .spyOn(window, "location", "get")
+            .mockReturnValue(new URL("vector://vector/webapp/#/login") as unknown as Location);
+        onTestFinished(() => location.mockRestore());
+        const platform = tearDownAfterTest(new ElectronPlatform());
+        await platform.initialised;
+
+        expect(platform.getSSOCallbackUrl("/home").href).toBe(
+            "dev.hloth.telement://vector/webapp/?element-desktop-ssoid=session-id#/home",
+        );
     });
 
     it("searches all chats from the menu's Search All Chats", () => {

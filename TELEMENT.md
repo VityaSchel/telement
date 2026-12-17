@@ -608,6 +608,9 @@ runs electron-builder with `VARIANT_PATH=telement/release/build.json`. Extra arg
   directory from the product name (`~/Library/Application Support/Telement` on macOS).
 - Desktop registers only the variant's schemes, where it used to register `element://` whatever the variant said. A
   second scheme in the variant counts as the legacy `scheme://` form, and Telement has none.
+- Single sign-on in the browser (a homeserver without OAuth login, through SSO or CAS) returns to the app through the
+  scheme Desktop reports, as OAuth login does (2026-12-17). Element's web app sent it to `element://`, which Telement
+  doesn't register, so the browser had no app to return to.
 - `apps/desktop/telement/release/config.json` is the web app config embedded in Desktop. Compared with Element's
   (`element.io/release/config.json`):
     - It keeps the matrix.org homeserver, Element's identity server (`vector.im`) and integration manager (Scalar).

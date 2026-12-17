@@ -66,6 +66,16 @@ describe("ProtocolHandler", () => {
             ).toBe(USER_DATA_DIR);
         });
 
+        it("should handle legacy SSO URIs in the build's own scheme when it has no legacy scheme", () => {
+            const handlerWithoutLegacy = new ProtocolHandler(TEST_PROTOCOL);
+            expect(
+                handlerWithoutLegacy.getProfileFromDeeplink([
+                    "Element.app",
+                    `${TEST_PROTOCOL}://vector/webapp/?element-desktop-ssoid=${TEST_SESSION_ID}#/home`,
+                ]),
+            ).toBe(USER_DATA_DIR);
+        });
+
         it("should handle OIDC URIs with response_mode=query", () => {
             expect(
                 handler.getProfileFromDeeplink([
