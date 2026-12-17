@@ -12,6 +12,10 @@ This file covers what is specific to the fork. Upstream documentation ([README.m
 [CONTRIBUTING.md](./CONTRIBUTING.md), [code_style.md](./code_style.md), [developer_guide.md](./developer_guide.md),
 [docs/](./docs)) applies unless this file says otherwise.
 
+The Android and iOS ports are built from the parity specification in [parity/](./parity/README.md): one entry per
+feature, with its behavior, data formats and tests. A change that adds, changes or removes a feature updates its entry
+in the same commit; new features take the next free ID, and IDs are never reused.
+
 ## Remotes and branches
 
 | Name             | What                                                                             |
