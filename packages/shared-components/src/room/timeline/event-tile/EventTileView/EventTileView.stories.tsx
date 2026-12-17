@@ -1106,6 +1106,7 @@ const createRoomStorySlots = ({
 
 const createPreviewStorySlots = ({
     shape,
+    layout,
     slots,
     showActionBar,
     sender,
@@ -1113,6 +1114,7 @@ const createPreviewStorySlots = ({
     timestamp,
 }: {
     shape: EventTileViewProps["root"]["shape"];
+    layout: EventLayout;
     slots: EventTileViewProps["slots"];
     showActionBar: boolean;
     sender?: React.ReactNode;
@@ -1128,6 +1130,8 @@ const createPreviewStorySlots = ({
         actionBar: showActionBar ? slots.actionBar : undefined,
         // The application Thread rendering branch places no thread-info slot.
         threadInfo,
+        // Telement: as in the room, bubbles show no read receipts
+        receipt: layout === "bubble" ? undefined : slots.receipt,
     };
 };
 
@@ -1202,6 +1206,7 @@ function EventTileViewStoryContent({
                   })
                 : createPreviewStorySlots({
                       shape,
+                      layout,
                       slots: tileSlots,
                       showActionBar,
                       sender,
