@@ -2580,13 +2580,13 @@
             --event-tile-thread-margin-inline-end: 0px;
         }
 
-        /* As in the room, the band reaches one avatar gap past the row's start, clear of the avatar there. */
+        /* As in the room, the band reaches one avatar gap past the row's start, clear of the avatar there, and stays
+           under the row's content, the avatar included, as the row stacks its own band and content */
         &::before {
             inset-inline: calc(
                     -1 * (var(--event-tile-thread-margin-inline-start) + var(--event-tile-bubble-avatar-gap))
                 )
                 calc(-1 * var(--event-tile-thread-margin-inline-end));
-            z-index: auto;
         }
 
         /* Positioned so the hover background above cannot paint over it, as in Card. */

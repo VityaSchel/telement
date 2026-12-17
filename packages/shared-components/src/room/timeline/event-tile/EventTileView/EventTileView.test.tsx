@@ -1593,6 +1593,22 @@ describe("EventTileView placement", () => {
                 expect(getComputedStyle(screen.getByTestId("event-tile-slot-avatar")).borderTopWidth).toBe("0px");
                 expect(getComputedStyle(screen.getByTestId("avatar")).boxShadow).toBe("none");
             });
+
+            it.each(["Room", "Thread"] as const)(
+                "keeps the avatar of a selected message over its band in a %s",
+                (shape) => {
+                    renderTiles("bubble", {
+                        shape,
+                        state: { lastInSection: true, selected: true },
+                        slots: { avatar, body: textBody("Hello") },
+                    });
+                    const picture = screen.getByTestId("avatar").getBoundingClientRect();
+
+                    expect(document.elementFromPoint(picture.left + picture.width / 2, picture.top + 4)).toBe(
+                        screen.getByTestId("avatar"),
+                    );
+                },
+            );
         });
 
         it.each([
