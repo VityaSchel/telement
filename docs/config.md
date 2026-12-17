@@ -403,13 +403,6 @@ The VoIP and Jitsi options are:
       allows users to register without email ("passwordless guest users") and to
       federate.
 
-## Bug reporting
-
-The following options under `feedback` may be of interest:
-
-1. `existing_issues_url`: URL for where to find existing issues.
-2. `new_issue_url`: URL for where to submit new issues.
-
 ## Integration managers
 
 Integration managers are embedded applications within Element to help the user configure bots, bridges, and widgets. An integration manager

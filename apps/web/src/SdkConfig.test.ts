@@ -15,28 +15,32 @@ describe("SdkConfig", () => {
         it("should return the default config", () => {
             expect(SdkConfig.get()).toEqual(DEFAULTS);
         });
+
+        it("has no issue tracker, which would be Element's", () => {
+            expect(SdkConfig.get()).not.toHaveProperty("feedback");
+        });
     });
 
     describe("with custom values", () => {
         beforeEach(() => {
             SdkConfig.put({
-                feedback: {
-                    existing_issues_url: "https://existing",
-                } as any,
+                branding: {
+                    logo_link_url: "https://logo",
+                },
             });
         });
 
         it("should return the custom config", () => {
             const customConfig = JSON.parse(JSON.stringify(DEFAULTS));
-            customConfig.feedback.existing_issues_url = "https://existing";
+            customConfig.branding.logo_link_url = "https://logo";
             expect(SdkConfig.get()).toEqual(customConfig);
         });
 
         it("should allow overriding individual fields of sub-objects", () => {
-            const feedback = SdkConfig.getObject("feedback");
-            expect(feedback.get("existing_issues_url")).toMatchInlineSnapshot(`"https://existing"`);
-            expect(feedback.get("new_issue_url")).toMatchInlineSnapshot(
-                `"https://github.com/vector-im/element-web/issues/new/choose"`,
+            const branding = SdkConfig.getObject("branding");
+            expect(branding.get("logo_link_url")).toMatchInlineSnapshot(`"https://logo"`);
+            expect(branding.get("auth_header_logo_url")).toMatchInlineSnapshot(
+                `"themes/element/img/logos/element-logo.svg"`,
             );
         });
     });

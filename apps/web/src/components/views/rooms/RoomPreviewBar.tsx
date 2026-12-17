@@ -571,21 +571,7 @@ class RoomPreviewBar extends React.Component<IProps, IState> {
                 }
                 subTitle = [
                     _t("room|inaccessible_subtitle_1"),
-                    _t(
-                        "room|inaccessible_subtitle_2",
-                        { errcode: String(this.props.error?.errcode) },
-                        {
-                            issueLink: (label) => (
-                                <a
-                                    href={SdkConfig.get().feedback.new_issue_url}
-                                    target="_blank"
-                                    rel="noreferrer noopener"
-                                >
-                                    {label}
-                                </a>
-                            ),
-                        },
-                    ),
+                    _t("telement|room|inaccessible_errcode", { errcode: String(this.props.error?.errcode) }),
                 ];
                 break;
             }

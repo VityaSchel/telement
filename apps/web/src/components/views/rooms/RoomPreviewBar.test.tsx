@@ -232,6 +232,12 @@ describe("<RoomPreviewBar />", () => {
 
             expect(getMessage(component)).toMatchSnapshot();
         });
+        it("names the error code of other errors without sending the user to Element's issue tracker", () => {
+            const message = getMessage(getComponent({ error: new MatrixError({ errcode: "Something_else" }) }))!;
+
+            expect(message).toHaveTextContent("Something_else was returned while trying to access the room or space.");
+            expect(message.querySelector("a")).toBeNull();
+        });
     });
 
     it("renders viewing room message when room an be previewed", () => {

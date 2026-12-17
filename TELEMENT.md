@@ -1757,10 +1757,14 @@ go to the public issue tracker; security reports are written by hand. Removed on
 - **Sentry:** `sentry.ts`, the webpack plugin and Desktop's `@sentry/electron`. View models that take `logger` from
   `@sentry/browser` upstream use matrix-js-sdk's.
 - **Bug reports and feedback:** rageshake log capture and upload, the bug report and feedback dialogs, the user menu's
-  Feedback entry, beta feedback, `/rageshake`, and the "submit debug logs" buttons and links.
+  Feedback entry, beta feedback, `/rageshake`, and the "submit debug logs" buttons and links. Also, since 2026-12-17,
+  the "submit a bug report" link to Element's GitHub issues under a room that can't be opened, which keeps only the
+  sentence naming the error code (`telement|room|inaccessible_errcode`, so other languages show it in English). No link
+  takes its place until this file names Telement's own issue tracker.
 - **Element Call and timing metrics:** the analytics and log settings passed to Element Call, the rageshake capability (which Element Call still asks for, and `ElementWidgetDriver` refuses without asking the user),
   and the `io.element.performance_metric` events sent into rooms.
-- **Config keys:** `posthog`, `analytics_owner`, `sentry`, `bug_report_endpoint_url`, `uisi_autorageshake_app`.
+- **Config keys:** `posthog`, `analytics_owner`, `sentry`, `bug_report_endpoint_url`, `uisi_autorageshake_app`,
+  `feedback` (`existing_issues_url` and `new_issue_url`, which defaulted to Element's GitHub issues; 2026-12-17).
 
 Kept:
 

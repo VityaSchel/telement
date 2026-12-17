@@ -49,12 +49,6 @@ export const DEFAULTS = {
         url: TELEMENT_RELEASES_URL,
     },
 
-    feedback: {
-        existing_issues_url:
-            "https://github.com/vector-im/element-web/issues?q=is%3Aopen+is%3Aissue+sort%3Areactions-%2B1-desc",
-        new_issue_url: "https://github.com/vector-im/element-web/issues/new/choose",
-    },
-
     desktop_builds: {
         available: true,
         logo: "vector-icons/1024.png",

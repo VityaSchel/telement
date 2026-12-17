@@ -1913,7 +1913,6 @@
         "inaccessible": "This room or space is not accessible at this time.",
         "inaccessible_name": "%(roomName)s is not accessible at this time.",
         "inaccessible_subtitle_1": "Try again later, or ask a room or space admin to check if you have access.",
-        "inaccessible_subtitle_2": "%(errcode)s was returned while trying to access the room or space. If you think you're seeing this message in error, please <issueLink>submit a bug report</issueLink>.",
         "intro": {
             "display_topic": "Topic: <topic/>",
             "dm_caption": "Only the two of you are in this conversation, unless either of you invites anyone to join.",
@@ -3207,6 +3206,7 @@
         },
         "room": {
             "enable_encryption_prompt": "<a>Enable encryption in settings</a>.",
+            "inaccessible_errcode": "%(errcode)s was returned while trying to access the room or space.",
             "waiting_for_join_subtitle": "Once invited users have joined Matrix, you will be able to chat and the room will be end-to-end encrypted",
             "waiting_for_join_title": "Waiting for users to join Matrix"
         },
