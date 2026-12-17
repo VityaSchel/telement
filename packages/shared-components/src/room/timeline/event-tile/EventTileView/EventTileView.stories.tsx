@@ -349,8 +349,10 @@ const StoryFileBody = (): React.ReactElement => {
 const StoryInformationalBody = ({
     children = "Alex changed the room name.",
 }: React.PropsWithChildren): React.ReactElement => {
+    // Telement: the text as the app passes it (textForEvent's string), without a block of its own, so that in bubbles the
+    // time follows its last line
     const snapshot: TextualEventViewSnapshot = {
-        content: <div>{children}</div>,
+        content: children,
     };
     const vm = useMockedViewModel(snapshot, {});
     return <TextualEventView vm={vm} />;
