@@ -14,6 +14,8 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const srcRoot = normalizePath(path.join(__dirname, "..", "src"));
 const sharedComponentsLayer = "shared-components";
+const appCssRoot = path.join(__dirname, "..", "..", "..", "apps", "web", "res", "css");
+const appCompoundOverrides = normalizePath(path.join(appCssRoot, "telement", "_CompoundOverrides.pcss"));
 
 // Get a list of available languages so the language selector can display them at runtime
 const languageFiles = fs.readdirSync(path.join(__dirname, "..", "src", "i18n", "strings")).map((f) => f.slice(0, -5));
@@ -55,6 +57,50 @@ function layerSharedComponentCssModules(): Plugin {
     };
 }
 
+/** The body of a mixin without parameters that `@define-mixin` declares in `source`, or undefined if there is none. */
+function mixinBody(source: string, name: string): string | undefined {
+    const start = source.match(new RegExp(`@define-mixin\\s+${name}\\s*\\{`));
+    if (start?.index === undefined) return undefined;
+    let depth = 1;
+    let end = start.index + start[0].length;
+    for (; depth > 0 && end < source.length; end++) {
+        if (source[end] === "{") depth++;
+        else if (source[end] === "}") depth--;
+    }
+    return source.slice(start.index + start[0].length, end - 1);
+}
+
+/**
+ * Telement: the app's overrides of Compound's styles (TELEMENT.md, "Radius and spacing"), so that the stories draw
+ * Compound's menus, letter avatars and fields as the app does. They load in the app's layer, as in the app, with the
+ * app's mixins (`_common.pcss`) expanded as its build does.
+ */
+function appCompoundOverridesLayer(): Plugin {
+    return {
+        name: "telement-app-compound-overrides",
+        enforce: "pre",
+        transform(code, id) {
+            if (normalizePath(id.split("?")[0]) !== appCompoundOverrides) {
+                return;
+            }
+
+            const common = fs.readFileSync(path.join(appCssRoot, "_common.pcss"), "utf8");
+            const expanded = code.replace(/@mixin\s+([\w-]+)\s*;/g, (_, name: string) => {
+                const body = mixinBody(common, name);
+                if (body === undefined) {
+                    throw new Error(`${id} uses the mixin ${name}, which _common.pcss doesn't declare`);
+                }
+                return body;
+            });
+
+            return {
+                code: `@layer app-web {\n${expanded}\n}\n`,
+                map: null,
+            };
+        },
+    };
+}
+
 const config: StorybookConfig = {
     stories: ["../src/**/*.stories.@(js|jsx|mjs|ts|tsx)"],
     addons: [
@@ -81,6 +127,7 @@ const config: StorybookConfig = {
         return mergeConfig(config, {
             plugins: [
                 layerSharedComponentCssModules(),
+                appCompoundOverridesLayer(),
                 {
                     name: "language-middleware",
                     configureServer(server) {

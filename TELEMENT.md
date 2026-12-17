@@ -1510,7 +1510,9 @@ Decided 2026-11-12 after an app inventory found 23 different radius values and t
   (`apps/web/res/css/telement/_CompoundOverrides.pcss`): tooltip radius and arrow (there is none), text-button
   underline, Button's lg size, and the geometry of menus made only of items, separators and titles, or of a group of
   items under something else, such as a search pill. Other upstream styles change only when a file is touched for
-  another reason.
+  another reason. Storybook loads that file too, into the app's layer (`.storybook/main.ts`), so the stories draw
+  Compound's menus, letter avatars and fields as the app does (2026-12-17). It stays in the app: in the library's layer
+  the app's own rules would win over it, such as the live location list's ring around a letter avatar, which it hides.
 - **Tests:** browser tests (`*.test.browser.ts`) measure radii, sizes and painted pixels with the real stylesheets and
   the app's font, so a merge that undoes one fails. In shared-components unit tests Compound's stylesheet loads after
   Telement's and outside the app's cascade layers, so a Telement rule that overrides Compound at equal specificity wins

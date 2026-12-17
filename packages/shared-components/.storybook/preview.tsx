@@ -15,6 +15,8 @@ import "./compound.css";
 import "./app-web-root.css";
 import "./preview.css";
 import "../src/telement/tokens.css";
+// Telement's look of Compound's components, from the app's stylesheet into the app's layer (main.ts)
+import "../../../apps/web/res/css/telement/_CompoundOverrides.pcss";
 import React, { useLayoutEffect } from "react";
 import { TooltipProvider } from "@vector-im/compound-web";
 
