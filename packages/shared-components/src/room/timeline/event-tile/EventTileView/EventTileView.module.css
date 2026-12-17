@@ -1355,6 +1355,22 @@
             padding: 0 !important;
             border: 0;
             background: none;
+            /* With no padding, the focus ring of the play button reaches past the player's edge. A voice message's
+               player contains its paint, so it cuts the ring at the bubble's padding instead. */
+            overflow-clip-margin: var(--event-tile-bubble-padding-block);
+        }
+
+        /* The player's body clips it to trap tall text, and so does the app's content box under a caption, which
+           would cut the focus ring of the player and of its play button at the player's edge: they clip at the
+           bubble's padding instead. Unlike the hidden overflow it replaces, clipping doesn't let the line's flex row
+           shrink the player below its content, so it is allowed to here, or a long name would push it out of a
+           narrow bubble. */
+        > .slotBody > :is(:global(.mx_MAudioBody), :global(.mx_MVoiceMessageBody)),
+        > .slotBody
+            > :global(.mx_EventTile_content):has(> :is(:global(.mx_MAudioBody), :global(.mx_MVoiceMessageBody))) {
+            min-inline-size: 0;
+            overflow: clip !important;
+            overflow-clip-margin: var(--event-tile-bubble-padding-block);
         }
 
         /* The file card has no class names of its own outside its library: it is the only child of the file

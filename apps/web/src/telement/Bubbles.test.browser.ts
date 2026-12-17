@@ -52,6 +52,7 @@ import flexStyles from "../../../../packages/shared-components/src/core/utils/Fl
 // eslint-disable-next-line no-restricted-imports
 import telementTokens from "../../../../packages/shared-components/src/telement/tokens.css?raw";
 import fontSizes from "../../res/css/_font-sizes.pcss?raw";
+import focusRing from "../../res/css/telement/FocusRing.pcss?raw";
 import playbackContainerStyles from "../../res/css/views/audio_messages/_PlaybackContainer.pcss?raw";
 import baseAvatarStyles from "../../res/css/views/avatars/_BaseAvatar.pcss?raw";
 import eventTileStyles from "../../res/css/views/rooms/_EventTile.pcss?raw";
@@ -61,6 +62,7 @@ import stickerBodyStyles from "../../res/css/views/messages/_MStickerBody.pcss?r
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
 import { cornerRadii, moduleCss, toBrowserCss, unglobal } from "../test/telement/browserCss";
 import { tokenColor } from "../test/telement/computedStyle";
+import { focusRingSides } from "../test/telement/paintedPixels";
 import { baselineOf } from "../test/telement/textMetrics";
 
 const timestamp = '<div class="slotTimestamp"><a class="mx_MessageTimestamp content">12:48</a></div>';
@@ -251,14 +253,14 @@ function captioned(media: string, caption: string, options: TileOptions = {}, bo
     return tile(captionContent(media, body), { ...options, lineClass: "lineMedia" });
 }
 
-/** An audio player as AudioPlayerView renders it, in MAudioBody's span. */
-const AUDIO = `
+/** An audio player as AudioPlayerView renders it, in MAudioBody's span, for the file of the given name. */
+const audio = (name: string): string => `
     <span class="mx_MAudioBody">
         <div class="mx_MediaBody MediaBody_mediaBody AudioPlayerView_audioPlayer" role="region" tabindex="0">
             <div class="Flex_flex" style="--mx-flex-display: flex; --mx-flex-align: center; --mx-flex-gap: var(--cpd-space-2x)">
                 <button type="button" class="play" style="width: 32px; height: 32px; flex-shrink: 0"></button>
                 <div class="Flex_flex AudioPlayerView_mediaInfo" style="--mx-flex-display: flex; --mx-flex-direction: column">
-                    <span class="AudioPlayerView_mediaName">Sample Audio</span>
+                    <span class="AudioPlayerView_mediaName">${name}</span>
                     <div class="Flex_flex AudioPlayerView_byline" style="--mx-flex-display: flex">05:00 (3.42 KB)</div>
                 </div>
             </div>
@@ -269,6 +271,8 @@ const AUDIO = `
         </div>
     </span>
 `;
+
+const AUDIO = audio("Sample Audio");
 
 /** A voice message as RecordingPlayback renders it in the timeline, in MVoiceMessageBody's span. */
 const VOICE = `
@@ -408,6 +412,15 @@ function renderAt(width: number, ...tiles: string[]): void {
     `;
 }
 
+/**
+ * The tiles in a timeline of the given width whose message list is the query container bubbles measure, as in the
+ * app, such as a thread in the right panel at its 320px.
+ */
+function renderInTimeline(width: number, ...tiles: string[]): void {
+    renderAt(width, ...tiles);
+    document.querySelector("ol")!.style.containerType = "inline-size";
+}
+
 function all(selector: string): HTMLElement[] {
     return [...document.querySelectorAll<HTMLElement>(selector)];
 }
@@ -472,7 +485,7 @@ describe("Bubble layout", () => {
         stylesheet = document.createElement("style");
         stylesheet.textContent = `
             @layer compound-tokens, compound-web, shared-components, app-web;
-            @layer compound-tokens { ${compoundBase} ${compoundSemantic} ${compoundLightTheme} }
+            @layer compound-tokens { ${compoundBase} ${compoundSemantic} ${compoundLightTheme} ${focusRing} }
             @layer compound-web { ${compoundStyles} }
             @layer shared-components {
                 ${telementTokens}
@@ -913,6 +926,54 @@ describe("Bubble layout", () => {
                 expect(card.left - bubble.left).toBe(8);
                 expect(card.top - bubble.top).toBe(8);
                 expectCaptionLikeText(line, card);
+            }
+        });
+
+        it.each(PLAYERS)(
+            "draw the whole focus ring of the play button of %s, which reaches into the bubble's padding",
+            async (_name, body) => {
+                render(
+                    tile(body, { lineClass: "lineMedia" }),
+                    tile(body, { own: true, lineClass: "lineMedia" }),
+                    captioned(body, "The demo from Friday's rehearsal"),
+                );
+
+                for (const play of all(".play")) {
+                    const { sides, ring } = await focusRingSides(play);
+                    expect(sides).toEqual([ring, ring, ring, ring]);
+                }
+            },
+        );
+
+        it("draws the whole focus ring of an audio player, which takes the keyboard's focus for it", async () => {
+            render(
+                tile(AUDIO, { lineClass: "lineMedia" }),
+                tile(AUDIO, { own: true, lineClass: "lineMedia" }),
+                captioned(AUDIO, "The demo from Friday's rehearsal"),
+            );
+
+            for (const player of all("[role=region]")) {
+                const { sides, ring } = await focusRingSides(player);
+                expect(sides).toEqual([ring, ring, ring, ring]);
+            }
+        });
+
+        it("keep an audio player with a long name inside its bubble and clear of the time in a 320px timeline", () => {
+            const body = audio(`rehearsal-${"take-".repeat(8)}final.ogg`);
+            renderInTimeline(
+                320,
+                tile(body, { lineClass: "lineMedia" }),
+                tile(body, { own: true, lineClass: "lineMedia" }),
+                captioned(body, "The demo from Friday's rehearsal"),
+            );
+
+            for (const line of all(".line")) {
+                const player = box(cardOf(line));
+
+                expect(player.right).toBeLessThanOrEqual(
+                    box(line).right - parseFloat(getComputedStyle(line).paddingInlineEnd),
+                );
+                expect(overlaps(player, timeOf(line))).toBe(false);
             }
         });
 

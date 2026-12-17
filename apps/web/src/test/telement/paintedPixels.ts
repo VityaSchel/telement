@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
 */
 
-import { sendCdp } from "./computedStyle";
+import { keyboardFocus, sendCdp } from "./computedStyle";
 
 /** Renders the page at the given device pixel ratio, as a 2x screen does, until {@link resetPixelRatio}. */
 export async function setPixelRatio(deviceScaleFactor: number): Promise<void> {
@@ -83,4 +83,26 @@ export async function paintedMiddles(boxes: DOMRect[]): Promise<number[]> {
 export async function screenColor(x: number, y: number): Promise<[number, number, number]> {
     const { data } = await screenPixels({ x: Math.round(x), y: Math.round(y), width: 1, height: 1 });
     return [data[0], data[1], data[2]];
+}
+
+/**
+ * Focuses the element from the keyboard and returns the colors the screen shows in the middle of its focus ring on
+ * each side, left, top, right and bottom, and the ring's own color, which they all are where nothing cuts the ring.
+ */
+export async function focusRingSides(element: HTMLElement): Promise<{ sides: string[]; ring: string }> {
+    const { outlineOffset, outlineWidth, outlineColor } = await keyboardFocus(element);
+    const { left, top, right, bottom } = element.getBoundingClientRect();
+    const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+    // From the element's edge to the middle of the ring, which an inset ring has inside the element
+    const middle = parseFloat(outlineOffset) + parseFloat(outlineWidth) / 2;
+    const points = [
+        [left - middle, y],
+        [x, top - middle],
+        [right + middle - 1, y],
+        [x, bottom + middle - 1],
+    ];
+    const sides: string[] = [];
+    // One picture at a time, as pictures taken at once interfere
+    for (const [px, py] of points) sides.push(`rgb(${(await screenColor(px, py)).join(", ")})`);
+    return { sides, ring: outlineColor };
 }
