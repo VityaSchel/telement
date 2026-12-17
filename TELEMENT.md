@@ -460,7 +460,11 @@ them and says any Matrix client works.
 - **Downloads:** "Use Telement Desktop" prompts link to the repository's releases page (2026-12-15). Telement has no
   mobile app, so mobile prompts recommend Element X, and the mobile guide links to
   [matrix.org's client list](https://matrix.org/ecosystem/clients/); its sign-in button still opens Element X through
-  mobile.element.io.
+  mobile.element.io. Element X is the only Element app Telement names (2026-12-17): the mobile guide's
+  `mobile_guide_app_variant` (Element Classic or Element Pro) is gone, and so are the Element Classic App Store banner
+  on the error pages, the web manifest's related apps and the files that tied the web app's domain to Element's apps
+  (`apple-app-site-association`, `.well-known/assetlinks.json`). Desktop's copy of the web build leaves out the copies
+  that earlier builds left in `apps/web/webapp`.
 - **Unchanged on purpose:** "Element Call" (a product name), the Jitsi default `meet.element.io`, and the identity
   server and integration manager, which will be revisited.
 

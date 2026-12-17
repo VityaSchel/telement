@@ -677,8 +677,6 @@ export default (env: string, argv: Record<string, any>): webpack.Configuration =
 
             new CopyWebpackPlugin({
                 patterns: [
-                    "res/apple-app-site-association",
-                    { from: ".well-known/**", context: path.resolve(__dirname, "res") },
                     "res/jitsi_external_api.min.js",
                     "res/jitsi_external_api.min.js.LICENSE.txt",
                     "res/manifest.json",

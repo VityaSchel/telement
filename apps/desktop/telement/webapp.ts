@@ -20,6 +20,9 @@ import { parseArgs } from "node:util";
 
 import { telegramCredentials } from "../src/telement/telegramCredentials.ts";
 
+/** The file that web builds before 2026-12-17 copied into the build to tie the web app's domain to Element's apps. */
+const ELEMENT_APP_ASSOCIATION = "apple-app-site-association";
+
 /** Where the web app's build has the Element Call widget, which its webpack configuration copies from a package. */
 const ELEMENT_CALL = path.join("widgets", "element-call");
 
@@ -147,7 +150,8 @@ function findElementCall(webDir: string): string {
 /**
  * Copies the web app that `webDir` has built to `destination`. Webpack never clears the build's directory, so it keeps
  * what every earlier build has written there. This copies only the bundle that index.html loads, the translations that
- * languages.json names, and the files of the Element Call widget that the installed version has.
+ * languages.json names, and the files of the Element Call widget that the installed version has. It leaves out hidden
+ * files and folders, and the apple-app-site-association that earlier builds left behind.
  */
 export function copyWebapp(webDir: string, destination: string): void {
     const build = path.join(webDir, "webapp");
@@ -158,8 +162,8 @@ export function copyWebapp(webDir: string, destination: string): void {
     function isCurrent(source: string): boolean {
         const file = path.relative(build, source);
         const [entry, child] = file.split(path.sep);
-        if (entry.startsWith(".")) return entry === ".well-known";
-        if (child === undefined) return true;
+        if (entry.startsWith(".")) return false;
+        if (child === undefined) return entry !== ELEMENT_APP_ASSOCIATION;
         if (entry === "bundles") return child === bundle;
         if (entry === "i18n") return translations.has(child);
         const fileInElementCall = path.relative(ELEMENT_CALL, file);

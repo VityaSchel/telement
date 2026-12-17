@@ -60,6 +60,7 @@ describe("web app of Desktop", () => {
             write("web/webapp/bundles/1d91/bundle.js");
             write("web/webapp/.well-known/matrix/client");
             write("web/webapp/.DS_Store");
+            write("web/webapp/apple-app-site-association");
             write("web/webapp/fonts/Inter.2a6b0f1.woff2");
             write("web/webapp/i18n/languages.json", { "en": "en_EN.8fd7681.json", "zh-hans": "zh_Hans.14cae28.json" });
             write("web/webapp/i18n/en_EN.8fd7681.json");
@@ -79,7 +80,6 @@ describe("web app of Desktop", () => {
         it("takes only the bundle that index.html loads of the bundles of earlier builds", () => {
             copyWebapp(webDir, destination);
             expect(list(destination).filter((file) => !/^(i18n|widgets)\//.test(file))).toEqual([
-                ".well-known/matrix/client",
                 "bundles/0b3e/bundle.js",
                 "fonts/Inter.2a6b0f1.woff2",
                 "index.html",

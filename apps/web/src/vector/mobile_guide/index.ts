@@ -12,7 +12,6 @@ import "@fontsource/inter/600.css";
 import { logger } from "matrix-js-sdk/src/logger";
 
 import { getVectorConfig } from "../getconfig";
-import { MobileAppVariant, mobileApps, updateMobilePage } from "./mobile-apps.ts";
 
 function onBackToElementClick(): void {
     sessionStorage.setItem("skip_mobile_redirect", "true");
@@ -50,10 +49,6 @@ async function initPage(): Promise<void> {
     const wkConfig = config?.["default_server_config"]; // overwritten later under some conditions
     let serverName = config?.["default_server_name"];
     const defaultHsUrl = config?.["default_hs_url"];
-    const defaultIsUrl = config?.["default_is_url"];
-
-    const appVariant = (config?.["mobile_guide_app_variant"] as MobileAppVariant) ?? MobileAppVariant.X;
-    const metadata = mobileApps[appVariant] ?? mobileApps[MobileAppVariant.X]; // Additional fallback in case mobile_guide_app_variant has an unexpected value.
 
     const incompatibleOptions = [wkConfig, serverName, defaultHsUrl].filter((i) => !!i);
     if (defaultHsUrl && (wkConfig || serverName)) {
@@ -67,15 +62,10 @@ async function initPage(): Promise<void> {
     }
 
     let hsUrl: string | undefined;
-    let isUrl: string | undefined;
 
     if (!serverName && typeof wkConfig?.["m.homeserver"]?.["base_url"] === "string") {
         hsUrl = wkConfig["m.homeserver"]["base_url"];
         serverName = wkConfig["m.homeserver"]["server_name"];
-
-        if (typeof wkConfig["m.identity_server"]?.["base_url"] === "string") {
-            isUrl = wkConfig["m.identity_server"]["base_url"];
-        }
     }
 
     if (serverName) {
@@ -85,18 +75,10 @@ async function initPage(): Promise<void> {
             const wkConfig = await result.json();
             if (wkConfig?.["m.homeserver"]) {
                 hsUrl = wkConfig["m.homeserver"]["base_url"];
-
-                if (wkConfig["m.identity_server"]) {
-                    isUrl = wkConfig["m.identity_server"]["base_url"];
-                }
             }
         } catch (e) {
             if (wkConfig?.["m.homeserver"]) {
                 hsUrl = wkConfig["m.homeserver"]["base_url"] || undefined;
-
-                if (wkConfig["m.identity_server"]) {
-                    isUrl = wkConfig["m.identity_server"]["base_url"] || undefined;
-                }
             } else {
                 logger.error(e);
                 return renderConfigError("Unable to fetch homeserver configuration");
@@ -106,7 +88,6 @@ async function initPage(): Promise<void> {
 
     if (defaultHsUrl) {
         hsUrl = defaultHsUrl;
-        isUrl = defaultIsUrl;
     }
 
     if (!hsUrl) {
@@ -114,23 +95,20 @@ async function initPage(): Promise<void> {
     }
 
     if (hsUrl && !hsUrl.endsWith("/")) hsUrl += "/";
-    if (isUrl && !isUrl.endsWith("/")) isUrl += "/";
 
-    let deepLinkUrl = `https://mobile.element.io${metadata.deepLinkPath}`;
-
-    if (metadata.usesLegacyDeepLink) {
-        deepLinkUrl += `?hs_url=${encodeURIComponent(hsUrl)}`;
-        if (isUrl) {
-            deepLinkUrl += `&is_url=${encodeURIComponent(isUrl)}`;
-        }
-    } else if (serverName) {
+    let deepLinkUrl = "https://mobile.element.io/element";
+    if (serverName) {
         deepLinkUrl += `?account_provider=${serverName}`;
     }
 
-    // Not part of updateMobilePage as the link is only shown on mobile_guide and not on mobile.element.io
     document.getElementById("back_to_element_button")!.onclick = onBackToElementClick;
 
-    updateMobilePage(metadata, deepLinkUrl, serverName ?? hsUrl);
+    const server = serverName ?? hsUrl;
+    if (server) {
+        document.getElementById("header_title")!.innerText = `Join ${server} with a Matrix client`;
+    }
+    document.getElementById("step2_container")!.style.display = "block";
+    (document.getElementById("deep_link_button") as HTMLAnchorElement).href = deepLinkUrl;
 }
 
 void initPage();
