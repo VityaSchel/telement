@@ -1525,9 +1525,12 @@ Decided 2026-11-12 after an app inventory found 23 different radius values and t
       button and, only when the collapsed height (30% of the window) hides lines, the expand button. A reply's quote
       shows the code alone. Blocks in the editor and the Markdown viewer match sent ones.
     - **Bubble size and contents:** text stops at 480px, Telegram's measure, and a bubble ends at least 64px from the
-      timeline's far side (2026-11-23). Reactions sit inside the bubble at its bottom, with the time at the end of their
-      last line; messages drawn without a bubble (stickers, emotes, maps, pictures without a caption) keep them
-      underneath. Messages of only emoji have no bubble and carry the dark time badge of pictures (2026-11-20).
+      timeline's far side (2026-11-23). An audio or voice bubble is no wider than a text bubble at its widest, the
+      column for its time included, so a narrow timeline (a thread, or the room beside the right panel) cuts the file's
+      name or the waveform short rather than letting the bubble run past its edge (2026-12-17). Reactions sit inside the
+      bubble at its bottom, with the time at the end of their last line; messages drawn without a bubble (stickers,
+      emotes, maps, pictures without a caption) keep them underneath. Messages of only emoji have no bubble and carry
+      the dark time badge of pictures (2026-11-20).
     - **Bubble runs:** other people's avatar sits beside the last bubble of their run, the sender's name on the first;
       your own messages have no avatar. Bubbles of a run meet with 4px corners on the sender's side, and the last one
       has a Telegram tail there.
@@ -1788,6 +1791,12 @@ Deferred work:
   deleted reply unredacted with its thread relation, so on restart the reply and its redaction go back to the thread and
   drop out of the room, and the main read receipt on the redaction stops counting. The end-to-end test "A thread with a
   redacted unread is still read after restart" fails on Telement until a matrix-js-sdk release has the fix.
+- File bubbles in a narrow timeline: since audio and voice bubbles stop at a text bubble's width (2026-12-17), file
+  bubbles can be wider than them. A file bubble keeps Telegram's 268px minimum unless its cap is less, and its cap is a
+  text bubble's widest content plus the card's inset and the time's column (shared-components'
+  `EventTileView.module.css`). So someone else's file bubble with a long name ends 34px past their text and audio
+  bubbles, and your own file bubble runs past the end of a timeline narrower than 317px: by 7px at 310px and by 25px at
+  280px. Decide how wide a file bubble may be, then fit it to the timeline as audio was.
 
 ## Decision log
 

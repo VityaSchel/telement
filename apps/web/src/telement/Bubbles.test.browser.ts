@@ -54,12 +54,14 @@ import telementTokens from "../../../../packages/shared-components/src/telement/
 import fontSizes from "../../res/css/_font-sizes.pcss?raw";
 import focusRing from "../../res/css/telement/FocusRing.pcss?raw";
 import playbackContainerStyles from "../../res/css/views/audio_messages/_PlaybackContainer.pcss?raw";
+import waveformStyles from "../../res/css/views/audio_messages/_Waveform.pcss?raw";
 import baseAvatarStyles from "../../res/css/views/avatars/_BaseAvatar.pcss?raw";
 import eventTileStyles from "../../res/css/views/rooms/_EventTile.pcss?raw";
 import textualEventStyles from "../../res/css/views/messages/_TextualEvent.pcss?raw";
 import imageReplyBodyStyles from "../../res/css/views/messages/_MImageReplyBody.pcss?raw";
 import stickerBodyStyles from "../../res/css/views/messages/_MStickerBody.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
+import { PLAYBACK_WAVEFORM_SAMPLES } from "../audio/consts";
 import { cornerRadii, moduleCss, toBrowserCss, unglobal } from "../test/telement/browserCss";
 import { contrast, tokenColor } from "../test/telement/computedStyle";
 import { focusRingSides, focusRingTopCorners, screenColor } from "../test/telement/paintedPixels";
@@ -301,16 +303,18 @@ const audio = (name: string): string => `
 
 const AUDIO = audio("Sample Audio");
 
-/** A voice message as RecordingPlayback renders it in the timeline, in MVoiceMessageBody's span. */
-const VOICE = `
+/** A voice message as RecordingPlayback renders it in the timeline, in MVoiceMessageBody's span, with `bars` waveform bars. */
+const voice = (bars = 0): string => `
     <span class="mx_MVoiceMessageBody">
         <div class="mx_MediaBody MediaBody_mediaBody mx_VoiceMessagePrimaryContainer">
             <button type="button" class="play" style="width: 32px; height: 32px; flex-shrink: 0"></button>
-            <div class="mx_RecordingPlayback_timelineLayoutMiddle"><div class="mx_Waveform"></div></div>
+            <div class="mx_RecordingPlayback_timelineLayoutMiddle"><div class="mx_Waveform">${'<span class="mx_Waveform_bar"></span>'.repeat(bars)}</div></div>
             <span class="mx_Clock">0:07</span>
         </div>
     </span>
 `;
+
+const VOICE = voice();
 
 /** The file's size as MediaPreviewComponents' Body renders it: LinkedText, in Compound's body text. */
 const FILE_SIZE = renderToStaticMarkup(
@@ -544,6 +548,7 @@ describe("Bubble layout", () => {
                 ${toBrowserCss(textualEventStyles, lightTheme)}
                 ${toBrowserCss(baseAvatarStyles)}
                 ${toBrowserCss(playbackContainerStyles, fontSizes, lightTheme)}
+                ${toBrowserCss(waveformStyles)}
                 ${toBrowserCss(imageReplyBodyStyles, lightTheme)}
                 ${toBrowserCss(stickerBodyStyles)}
             }
@@ -1095,22 +1100,32 @@ describe("Bubble layout", () => {
             }
         });
 
-        it("keep an audio player with a long name inside its bubble and clear of the time in a 320px timeline", () => {
+        it("end an audio player with a long name and a whole voice message where a text bubble of the same sender ends in a 320px timeline, inside it and clear of the time", () => {
             const body = audio(`rehearsal-${"take-".repeat(8)}final.ogg`);
-            renderInTimeline(
-                320,
-                tile(body, { lineClass: "lineMedia" }),
-                tile(body, { own: true, lineClass: "lineMedia" }),
-                captioned(body, "The demo from Friday's rehearsal"),
-            );
+            const fullVoice = voice(PLAYBACK_WAVEFORM_SAMPLES);
+            const text = `<div class="mx_EventTile_content">${plain("Long enough to fill a bubble as wide as a bubble can be in a timeline this narrow")}</div>`;
+            const senders = [false, true].map((own) => [
+                tile(text, { own }),
+                tile(body, { own, lineClass: "lineMedia" }),
+                tile(fullVoice, { own, lineClass: "lineMedia" }),
+                captioned(body, "The demo from Friday's rehearsal", { own }),
+            ]);
+            renderInTimeline(320, ...senders.flat());
+            const timeline = box(document.querySelector("ol")!);
+            const lines = all(".line");
 
-            for (const line of all(".line")) {
-                const player = box(cardOf(line));
+            for (let i = 0; i < lines.length; i += senders[0].length) {
+                const textBubble = box(lines[i]);
+                for (const line of lines.slice(i + 1, i + senders[0].length)) {
+                    const player = box(cardOf(line));
 
-                expect(player.right).toBeLessThanOrEqual(
-                    box(line).right - parseFloat(getComputedStyle(line).paddingInlineEnd),
-                );
-                expect(overlaps(player, timeOf(line))).toBe(false);
+                    expect([box(line).left, box(line).right]).toEqual([textBubble.left, textBubble.right]);
+                    expect(box(line).right).toBeLessThanOrEqual(timeline.right);
+                    expect(player.right).toBeLessThanOrEqual(
+                        box(line).right - parseFloat(getComputedStyle(line).paddingInlineEnd),
+                    );
+                    expect(overlaps(player, timeOf(line))).toBe(false);
+                }
             }
         });
 
@@ -1215,7 +1230,7 @@ describe("Bubble layout", () => {
             expect(box(line).width).toBeLessThan(box(line.closest("li")!).width * 0.7);
         });
 
-        it("is as wide as an audio bubble can be for a name too long for it, and cuts the name short only there", () => {
+        it("is as wide as a text bubble's widest content with an audio bubble's padding and time column for a name too long for it, and cuts the name short only there", () => {
             const name = `quarterly-report-${"and-appendix-".repeat(12)}final.pdf`;
             render(
                 tile(file(name), { lineClass: "lineMedia" }),

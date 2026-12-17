@@ -1430,9 +1430,22 @@
         }
     }
 
+    /* Telement: a player's bubble is no wider than a text bubble at its widest, padding included. Its padding holds the
+       time's column, wider than a text bubble's, so a narrow timeline cuts an audio file's name or a voice message's
+       waveform short instead of pushing the bubble past the timeline's end. */
+    .lineMedia:has(
+        > .slotBody > :is(:global(.mx_MAudioBody), :global(.mx_MVoiceMessageBody)),
+        > .slotBody > :global(.mx_EventTile_content) > :is(:global(.mx_MAudioBody), :global(.mx_MVoiceMessageBody))
+    ) {
+        box-sizing: border-box;
+        max-inline-size: calc(var(--event-tile-bubble-line-max-width) + 2 * var(--event-tile-bubble-padding-inline));
+    }
+
     /* A file bubble is as wide as the file's name needs, as in Telegram: at least Telegram's 268px (msgFileMinWidth,
-       here less the bubble's padding) and at most as wide as the bubbles of the other cards, audio and voice, where the
-       name is cut short. The card fills it. A card with a preview above the name keeps its own width. As in Telegram,
+       here less the bubble's padding) and at most a text bubble's widest content plus the card's inset at its start
+       and the time's column at its end, where the name is cut short. Audio and voice bubbles stop at a text bubble's
+       width, so a file bubble can be wider than theirs, and a narrow timeline can push it past its end (TELEMENT.md,
+       deferred work). The card fills it. A card with a preview above the name keeps its own width. As in Telegram,
        there is no column for the timestamp: the card ends where a caption does, which leaves the name the column's
        room, and the timestamp sits at the end of the card's last line, the file's size, or of the caption's. */
     .lineMedia:has(
