@@ -8,7 +8,11 @@
 import React from "react";
 import { fireEvent, render, screen } from "@test-utils";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+// The row geometry needs Compound's menu styles and Telement's spacing tokens
+import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
+import compoundStyles from "@vector-im/compound-web/dist/style.css?raw";
+import "../../../telement/tokens.css";
 
 import { type DateSeparatorViewModel, type DateSeparatorViewSnapshot } from "./DateSeparatorView";
 import { DateSeparatorContextMenuView } from "./DateSeparatorContextMenuView";
@@ -63,6 +67,13 @@ function renderMenu({
 }
 
 describe("DateSeparatorContextMenuView", () => {
+    beforeAll(() => {
+        // Under the view's own styles, as Compound's layer is in the app
+        const style = document.createElement("style");
+        style.textContent = `@layer compound-web { ${compoundStyles} }`;
+        document.head.append(style);
+    });
+
     it("renders menu actions and date picker when open", () => {
         renderMenu({ open: true, jumpToEnabled: true });
 
@@ -178,5 +189,21 @@ describe("DateSeparatorContextMenuView", () => {
 
         expect(vm.onDatePicked).toHaveBeenCalledWith("2025-01-12");
         expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+
+    it("insets every row 4px from both sides of the menu, the date picker's label on the other rows' content edge", () => {
+        renderMenu();
+        const edge = screen.getByRole("menu").getBoundingClientRect();
+        const row = screen.getByTestId("jump-to-date-last-week");
+        const picker = screen.getByTestId("jump-to-date-picker");
+        const label = (item: HTMLElement): number => item.querySelector("span")!.getBoundingClientRect().left;
+
+        for (const item of [row, picker]) {
+            const box = item.getBoundingClientRect();
+            expect([box.left - edge.left, edge.right - box.right]).toEqual([4, 4]);
+            expect(getComputedStyle(item).borderRadius).toBe("8px");
+        }
+        expect(label(picker)).toBe(label(row));
+        expect(label(row) - edge.left).toBe(16);
     });
 });

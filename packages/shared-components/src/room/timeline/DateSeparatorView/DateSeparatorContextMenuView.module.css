@@ -17,8 +17,10 @@
     }
 }
 
-/* 32px rows with 8px highlights, their content 16px from the menu's edge, in regular text */
+/* 32px rows with 8px highlights, their content 16px from the menu's edge, in regular text. Compound makes an item as
+   wide as the menu, which the inset would push 4px past its end. */
 .picker_menu_item {
+    inline-size: auto;
     min-block-size: var(--tl-menu-row-size);
     margin-inline: var(--tl-inset-menu);
     padding: var(--cpd-space-1x) var(--cpd-space-3x);

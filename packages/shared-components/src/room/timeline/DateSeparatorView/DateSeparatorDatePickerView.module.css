@@ -5,8 +5,13 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
+/* Telement: inset and rounded as the menu's other rows are (DateSeparatorContextMenuView.module.css), so that its label
+   starts on their content edge, 16px from the menu's edge, and its highlight sits as theirs do */
 .picker_menu_item {
-    padding: var(--cpd-space-3x) var(--cpd-space-5x);
+    inline-size: auto;
+    margin-inline: var(--tl-inset-menu);
+    padding: var(--cpd-space-3x);
+    border-radius: var(--tl-radius-row);
 }
 
 .picker_form {
