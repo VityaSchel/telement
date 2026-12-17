@@ -337,6 +337,17 @@ input[class*="_control_"] + button[class*="_action_"] {
 }
 
 /*
+ * In the live location list and your own sharing status, letter avatars keep upstream's ring, which marks a live
+ * sharer there, as photos do (_BeaconListItem.pcss, _DialogOwnBeaconStatus.pcss).
+ */
+:is(.mx_BeaconListItem_avatar, .mx_DialogOwnBeaconStatus_avatar):is(
+    [class*="_avatar-imageless_"],
+    [class*="_avatar_"][data-initial]
+) {
+    border-color: $location-live-color;
+}
+
+/*
  * Until its photo has loaded, an avatar shows its letter avatar, as Telegram does, rather than a blank circle, and a
  * photo that fails to load leaves the letter. Avatar (shared-components) puts the letter in data-initial meanwhile. The
  * letter is drawn over the photo's place, 1px inside the edge as the letter avatar's border puts it, so nothing moves

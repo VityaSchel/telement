@@ -1512,7 +1512,7 @@ Decided 2026-11-12 after an app inventory found 23 different radius values and t
   items under something else, such as a search pill. Other upstream styles change only when a file is touched for
   another reason. Storybook loads that file too, into the app's layer (`.storybook/main.ts`), so the stories draw
   Compound's menus, letter avatars and fields as the app does (2026-12-17). It stays in the app: in the library's layer
-  the app's own rules would win over it, such as the live location list's ring around a letter avatar, which it hides.
+  the app's own rules would win over it.
 - **Tests:** browser tests (`*.test.browser.ts`) measure radii, sizes and painted pixels with the real stylesheets and
   the app's font, so a merge that undoes one fails. In shared-components unit tests Compound's stylesheet loads after
   Telement's and outside the app's cascade layers, so a Telement rule that overrides Compound at equal specificity wins
@@ -1589,7 +1589,9 @@ cover. Review page with the findings: https://claude.ai/artifact/BVZ6pyrzyasmRRA
   (2026-12-15): an account that chose one gets the light theme.
 - **Letter avatars** are Telegram's: a gradient from its avatar palette with white initials in both themes, as
   Compound's pastel and dark circles had no contrast with hovered rows (1.0:1). An avatar shows its letters until its
-  photo loads and keeps them if the photo fails (`Avatar` in shared-components `telement/core`, 2026-11-23).
+  photo loads and keeps them if the photo fails (`Avatar` in shared-components `telement/core`, 2026-11-23). In the
+  live location list and your own sharing status, letter avatars keep upstream's purple ring, which marks a live sharer
+  there as it does around photos (2026-12-17).
 - **Color roles:** one Compound token per role, light and dark from Compound, named `--tl-color-*` in
   `telement/tokens.css`: one secondary text color (`text-secondary`) for meta, previews, captions, timestamps and
   placeholders; one divider (`separator-primary`); one hover fill; one pressed fill, also for keyboard selection in

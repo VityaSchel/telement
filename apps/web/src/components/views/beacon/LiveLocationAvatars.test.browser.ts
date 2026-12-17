@@ -16,13 +16,21 @@ import beaconListItemStyles from "../../../../res/css/components/views/beacon/_B
 import beaconStatusStyles from "../../../../res/css/components/views/beacon/_BeaconStatus.pcss?raw";
 import dialogOwnBeaconStatusStyles from "../../../../res/css/components/views/beacon/_DialogOwnBeaconStatus.pcss?raw";
 import styledLiveBeaconIconStyles from "../../../../res/css/components/views/beacon/_StyledLiveBeaconIcon.pcss?raw";
+import compoundOverrides from "../../../../res/css/telement/_CompoundOverrides.pcss?raw";
 import liveLocationIcon from "../../../../res/img/location/live-location.svg?raw";
 import { toBrowserCss } from "../../../test/telement/browserCss";
+import { tokenColor } from "../../../test/telement/computedStyle";
 import { renderThemed } from "../../../test/telement/dom";
 import { COMPOUND_TOKENS, THEMES } from "../../../test/telement/themes";
 
 /** In the order _components.pcss imports them. */
-const APP_STYLES = [beaconListItemStyles, beaconStatusStyles, dialogOwnBeaconStatusStyles, styledLiveBeaconIconStyles];
+const APP_STYLES = [
+    beaconListItemStyles,
+    beaconStatusStyles,
+    dialogOwnBeaconStatusStyles,
+    styledLiveBeaconIconStyles,
+    compoundOverrides,
+];
 
 const PHOTO =
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Crect width='32' height='32' fill='%23ccc'/%3E%3C/svg%3E";
@@ -135,6 +143,14 @@ afterEach(() => {
     document.body.innerHTML = "";
 });
 
+/** The ring that marks a live sharer in each theme, $location-live-color. */
+const RING_COLORS: [string, string][] = [
+    ["cpd-theme-light", "#7a47f1"],
+    ["cpd-theme-dark", "#5c56f5"],
+    ["cpd-theme-light-hc", "#571cc4"],
+    ["cpd-theme-dark-hc", "#5c56f5"],
+];
+
 describe.each(PLACES)("A live sharer's avatar in %s", (_, component, around) => {
     const render = (kind: AvatarKind): string => around(avatar(`${component}_avatar`, kind));
 
@@ -156,6 +172,19 @@ describe.each(PLACES)("A live sharer's avatar in %s", (_, component, around) => 
             width: photo.width,
             height: photo.height,
         }).toEqual({ left: 2, top: 2, width: 28, height: 28 });
+    });
+
+    describe.each(RING_COLORS)("in %s", (theme, ring) => {
+        it.each(KINDS)("has the 2px ring that marks a live sharer with a %s", (_, kind) => {
+            const avatar = renderThemed(theme, render(kind)).querySelector(".mx_BaseAvatar")!;
+
+            const style = getComputedStyle(avatar);
+            for (const side of ["Top", "Right", "Bottom", "Left"] as const) {
+                expect(style[`border${side}Style`]).toBe("solid");
+                expect(style[`border${side}Width`]).toBe("2px");
+                expect(style[`border${side}Color`]).toBe(tokenColor(ring));
+            }
+        });
     });
 });
 
