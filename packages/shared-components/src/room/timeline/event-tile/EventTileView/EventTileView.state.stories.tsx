@@ -379,7 +379,7 @@ export const Video: Story = {
     ),
     args: {
         shape: "Room",
-        roomMessages: "media",
+        roomMessages: "bob",
         line: { media: true, timestampOverMedia: true },
         state: { hasReply: false },
         slots: { ...minimalRoomSlots, body: <StoryVideoBody /> },
