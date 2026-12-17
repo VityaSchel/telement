@@ -28,6 +28,8 @@ export function SettingsStoryCard({ children }: { children: ReactNode }): JSX.El
                 data-testid="card"
                 style={{
                     display: "grid",
+                    // As the app's card: a row's long value ends in an ellipsis instead of widening the card
+                    gridTemplateColumns: "minmax(0, 1fr)",
                     gap: "var(--cpd-space-4x)",
                     width: 480,
                     boxSizing: "border-box",
