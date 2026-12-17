@@ -7,9 +7,10 @@ Please see LICENSE files in the repository root for full details.
 
 import React from "react";
 import { composeStories } from "@storybook/react-vite";
+import type { CDPSession } from "@vitest/browser-playwright";
 import { fireEvent, render, screen } from "@test-utils";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { commands, userEvent } from "vitest/browser";
+import { cdp, commands, userEvent } from "vitest/browser";
 import "@vector-im/compound-design-tokens/assets/web/css/compound-design-tokens.css";
 import "../../../tokens.css";
 
@@ -56,6 +57,25 @@ const readySnapshot: VideoNoteBodyViewSnapshot = {
 
 function getVideo(container: HTMLElement): HTMLVideoElement {
     return container.querySelector("video")!;
+}
+
+/** The red of the color the screen shows at a point of the page, from a picture of the screen. */
+async function screenRed(x: number, y: number): Promise<number> {
+    // The test runs in an iframe of the page that CDP takes a picture of, which may scale it
+    const frame = window.frameElement!.getBoundingClientRect();
+    const scale = frame.width / document.documentElement.clientWidth;
+    const { data } = await (cdp() as CDPSession).send("Page.captureScreenshot", {
+        format: "png",
+        clip: { x: frame.x + Math.floor(x) * scale, y: frame.y + Math.floor(y) * scale, width: 1, height: 1, scale: 1 },
+    });
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    return context.getImageData(0, 0, 1, 1).data[0];
 }
 
 describe("VideoNoteBodyView", () => {
@@ -300,6 +320,39 @@ describe("VideoNoteBodyView", () => {
             expect(container.querySelector(`.${styles.muted}`)).toBeNull();
         });
     });
+
+    it.each([360, 150])(
+        "draws what has played of a %ipx note as one arc clockwise from the top, in screen pixels at any size",
+        async (diameter) => {
+            const vm = new TestVideoNoteViewModel({
+                ...readySnapshot,
+                diameter,
+                playbackState: VideoNotePlaybackState.PAUSED,
+                progress: 0.4,
+            });
+            const { container } = render(<VideoNoteBodyView vm={vm} />);
+            const circle = container.querySelector<HTMLElement>(`.${styles.circle}`)!;
+            // On black, where the ring's white shows
+            circle.style.background = "black";
+            const { left, top, width } = circle.getBoundingClientRect();
+            const ring = container.querySelector<SVGCircleElement>(`.${styles.progressValue}`)!;
+            const radius = (width / 2) * 0.97;
+
+            /** Whether the ring is drawn at the given angle, clockwise from the top. */
+            const drawnAt = async (degrees: number): Promise<boolean> => {
+                const angle = (degrees * Math.PI) / 180;
+                const red = await screenRed(
+                    left + width / 2 + radius * Math.sin(angle),
+                    top + width / 2 - radius * Math.cos(angle),
+                );
+                return red > 128;
+            };
+
+            expect(getComputedStyle(ring).strokeWidth).toBe("3px");
+            for (const degrees of [20, 90, 130]) expect(await drawnAt(degrees), `${degrees}°`).toBe(true);
+            for (const degrees of [160, 200, 270, 340]) expect(await drawnAt(degrees), `${degrees}°`).toBe(false);
+        },
+    );
 
     it("shows the upload in its middle, and cancels it", () => {
         const vm = new TestVideoNoteViewModel({

@@ -516,16 +516,18 @@ export function VideoNoteBodyView({ vm, className, host }: Readonly<VideoNoteBod
                         onEnded={vm.onEnded}
                     />
                     {!inPreview && (
-                        <svg className={styles.progress} viewBox="0 0 100 100" aria-hidden="true">
+                        // In the note's own pixels, with no viewBox: the 3px line keeps its width at every size, and
+                        // pathLength counts the pixels it is dashed in. A viewBox with a line that doesn't scale drew
+                        // the part played in pieces, as its dashes were in screen pixels and pathLength in its units.
+                        <svg className={styles.progress} aria-hidden="true">
                             <circle
                                 className={styles.progressValue}
-                                cx="50"
-                                cy="50"
-                                r="48.5"
+                                cx="50%"
+                                cy="50%"
+                                r="48.5%"
                                 pathLength={1}
                                 strokeDasharray="1"
                                 strokeDashoffset={1 - clamp(progress, 0, 1)}
-                                vectorEffect="non-scaling-stroke"
                             />
                         </svg>
                     )}
