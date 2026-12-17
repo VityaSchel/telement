@@ -29,6 +29,7 @@ import messageComposerStyles from "../../../res/css/views/rooms/_MessageComposer
 import sendMessageComposerStyles from "../../../res/css/views/rooms/_SendMessageComposer.pcss?raw";
 import sendWysiwygComposerStyles from "../../../res/css/views/rooms/wysiwyg_composer/_SendWysiwygComposer.pcss?raw";
 import editorStyles from "../../../res/css/views/rooms/wysiwyg_composer/components/_Editor.pcss?raw";
+import focusRing from "../../../res/css/telement/FocusRing.pcss?raw";
 import telegramComposerStyles from "../../../res/css/telement/_TelegramComposer.pcss?raw";
 import threadPanelStyles from "../../../res/css/views/right_panel/_ThreadPanel.pcss?raw";
 import replyPreviewStyles from "../../../res/css/views/rooms/_ReplyPreview.pcss?raw";
@@ -41,6 +42,7 @@ import inlineSpinnerStyles from "../../../res/css/views/elements/_InlineSpinner.
 import lightTheme from "../../../res/themes/light/css/_light.pcss?raw";
 import { toBrowserCss } from "../../test/telement/browserCss";
 import { settledStyle, tokenColor } from "../../test/telement/computedStyle";
+import { focusRingSides } from "../../test/telement/paintedPixels";
 
 const ICON = `<svg width="20" height="20"></svg>`;
 
@@ -420,7 +422,7 @@ describe("Telegram composer with a voice message", () => {
         stylesheet = document.createElement("style");
         stylesheet.textContent = `
             @layer compound-tokens, compound-web, shared-components, app-web;
-            @layer compound-tokens { ${compoundTokens} ${compoundSemantic} ${compoundLightTheme} }
+            @layer compound-tokens { ${compoundTokens} ${compoundSemantic} ${compoundLightTheme} ${focusRing} }
             @layer compound-web { ${compoundStyles} }
             @layer shared-components { ${telementTokens} ${mediaBodyStyles} ${playPauseButtonStyles} }
             @layer app-web {
@@ -464,5 +466,12 @@ describe("Telegram composer with a voice message", () => {
                 expect(box("[data-testid=voice]").bottom).toBeLessThanOrEqual(row.bottom);
             },
         );
+
+        it("draws the whole focus ring of the play button of the recorded voice message", async () => {
+            renderVoiceComposer(richText, "recorded");
+
+            const { sides, ring } = await focusRingSides(document.querySelector("[data-testid=voice] button")!);
+            expect(sides).toEqual([ring, ring, ring, ring]);
+        });
     });
 });
