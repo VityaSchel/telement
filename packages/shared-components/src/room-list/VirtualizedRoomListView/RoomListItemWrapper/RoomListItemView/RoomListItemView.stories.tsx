@@ -272,6 +272,7 @@ export const Invitation: Story = {
     args: {
         name: "Secret Project",
         messagePreview: "Bob invited you",
+        messagePreviewSender: undefined,
         notification: {
             hasAnyNotificationOrActivity: true,
             isUnsentMessage: false,
@@ -289,6 +290,7 @@ export const Invitation: Story = {
 export const UnsentMessage: Story = {
     args: {
         messagePreview: "Failed to send message",
+        messagePreviewSender: undefined,
         notification: {
             hasAnyNotificationOrActivity: true,
             isUnsentMessage: true,

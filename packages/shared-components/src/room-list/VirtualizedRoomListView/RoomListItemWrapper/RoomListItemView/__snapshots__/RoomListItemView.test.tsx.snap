@@ -250,14 +250,7 @@ exports[`<RoomListItemView /> > renders Invitation story 1`] = `
               aria-hidden="true"
               class="RoomListItemView-module_hiddenLines"
             />
-            <span>
-              <span
-                class="RoomListItemView-module_sender"
-              >
-                Alice:
-              </span>
-               Bob invited you
-            </span>
+            Bob invited you
           </div>
         </div>
       </div>
@@ -919,14 +912,7 @@ exports[`<RoomListItemView /> > renders UnsentMessage story 1`] = `
               aria-hidden="true"
               class="RoomListItemView-module_hiddenLines"
             />
-            <span>
-              <span
-                class="RoomListItemView-module_sender"
-              >
-                Alice:
-              </span>
-               Failed to send message
-            </span>
+            Failed to send message
           </div>
         </div>
       </div>
