@@ -58,10 +58,13 @@ Please see LICENSE files in the repository root for full details.
     color: var(--cpd-color-text-critical-primary);
 }
 
-/* The one hover and pressed fills (telement/tokens.css), red for a destructive button as for a menu's red items */
+/* The one hover and pressed fills (telement/tokens.css), red for a destructive button as for a menu's red items. On the
+   gray fills an accent label takes the accent's step for gray */
 @media (hover) {
     .button:not(:disabled, [aria-disabled="true"]):hover {
         background-color: var(--cpd-color-bg-action-secondary-hovered);
+
+        --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
     }
 
     .destructive:not(:disabled, [aria-disabled="true"]):hover {
@@ -71,6 +74,8 @@ Please see LICENSE files in the repository root for full details.
 
 .button:not(:disabled, [aria-disabled="true"]):active {
     background-color: var(--cpd-color-bg-action-secondary-pressed);
+
+    --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
 }
 
 .destructive:not(:disabled, [aria-disabled="true"]):active {

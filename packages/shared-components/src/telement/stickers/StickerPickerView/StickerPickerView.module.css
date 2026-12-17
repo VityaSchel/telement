@@ -98,8 +98,11 @@ Please see LICENSE files in the repository root for full details.
     letter-spacing: var(--cpd-font-letter-spacing-body-sm);
     cursor: pointer;
 
+    /* On the gray, the label takes the accent's step for gray (tokens.css) */
     &:hover {
         background-color: var(--cpd-color-bg-subtle-primary);
+
+        --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
     }
 
     &:focus-visible {

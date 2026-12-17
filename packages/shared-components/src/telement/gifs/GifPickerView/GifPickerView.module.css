@@ -102,7 +102,8 @@ Please see LICENSE files in the repository root for full details.
     block-size: auto;
 }
 
-/* Retry under a state's line or at the grid's end, a text button in the accent */
+/* Retry under a state's line or at the grid's end, a text button in the accent, which takes its step for gray on the
+   gray hover fill (tokens.css) */
 .textButton {
     padding: var(--cpd-space-1x) var(--cpd-space-2x);
     border: none;
@@ -115,6 +116,8 @@ Please see LICENSE files in the repository root for full details.
 
     &:hover {
         background-color: var(--cpd-color-bg-subtle-primary);
+
+        --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
     }
 }
 

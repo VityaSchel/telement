@@ -21,6 +21,7 @@ import styles from "./MarkdownViewerView.module.css";
 import shellStyles from "../DocumentViewerView/DocumentViewerView.module.css";
 import { I18nApi } from "../../../core/i18n/I18nApi";
 import { I18nContext } from "../../../core/i18n/i18nContext";
+import { compositeColor, contrastOver, tokenColor } from "../../../test/utils/styles";
 
 const defaultProps: MarkdownViewerViewProps = {
     status: "loading",
@@ -131,6 +132,33 @@ describe("MarkdownViewerView", () => {
             style.borderBottomRightRadius,
             style.borderBottomLeftRadius,
         ]).toEqual(["4px", "4px", "4px", "4px"]);
+    });
+
+    it("writes links on gray, in a header cell, in a code block or on inline code, in the accent's step for gray", () => {
+        renderInBox(
+            '<table><tr><th><a href="#a">Name</a></th></tr><tr><td><a href="#b">Alice</a></td></tr></table>' +
+                '<pre><code><a href="#c">pnpm i18n</a></code></pre>' +
+                '<p>Run <a href="#d"><code>pnpm i18n</code></a></p>',
+        );
+        const content = screen.getByTestId("markdown-content");
+        const canvas = tokenColor("--cpd-color-bg-canvas-default", content);
+        const onGray = tokenColor("--tl-color-text-accent-on-gray", content);
+        const link = (href: string): Element => content.querySelector(`a[href="${href}"]`)!;
+        const grounds: [Element, Element][] = [
+            [link("#a"), content.querySelector("th")!],
+            [link("#c"), content.querySelector("pre")!],
+            [link("#d").querySelector("code")!, link("#d").querySelector("code")!],
+        ];
+
+        // A link on the page keeps the page's accent
+        expect(getComputedStyle(link("#b")).color).toBe(tokenColor("--cpd-color-text-link-external", content));
+        for (const [text, ground] of grounds) {
+            const color = getComputedStyle(text).color;
+            expect(color).toBe(onGray);
+            expect(
+                contrastOver(color, compositeColor(canvas, getComputedStyle(ground).backgroundColor)),
+            ).toBeGreaterThanOrEqual(4.5);
+        }
     });
 
     describe("quotes", () => {

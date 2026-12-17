@@ -42,7 +42,15 @@ import memberTileViewStyles from "../../res/css/views/rooms/_MemberTileView.pcss
 import messageComposerStyles from "../../res/css/views/rooms/_MessageComposer.pcss?raw";
 import pinnedBannerStyles from "../../res/css/views/rooms/_PinnedMessageBanner.pcss?raw";
 import { toBrowserCss } from "../test/telement/browserCss";
-import { composite, contrastOver, hoveredFill, pressedFill, sendCdp, tokenColor } from "../test/telement/computedStyle";
+import {
+    composite,
+    contrastOver,
+    hoveredFill,
+    mouseButton,
+    pressedFill,
+    sendCdp,
+    tokenColor,
+} from "../test/telement/computedStyle";
 import { get } from "../test/telement/dom";
 
 /** In the order _components.pcss imports them, after _common.pcss. */
@@ -367,5 +375,32 @@ describe("Hover and pressed fills", () => {
         expect(await hoveredFill(get("#main"), get("#banner"))).toBe(color("--cpd-color-bg-action-tertiary-hovered"));
         expect(await pressedFill(get("#main"), get("#banner"))).toBe(color("--cpd-color-bg-action-tertiary-selected"));
         expect(await hoveredFill(get("#viewAll"), get("#banner"))).toBe(color("--cpd-color-bg-canvas-default"));
+    });
+
+    it("writes the pinned message banner's title in the accent's step for gray on the banner's fills", async () => {
+        themed(
+            "cpd-theme-light",
+            `<div class="mx_PinnedMessageBanner" id="banner">
+                <button class="mx_PinnedMessageBanner_main" type="button" id="main">
+                    <div class="mx_PinnedMessageBanner_title" id="title">Pinned message</div>
+                    <div class="mx_PinnedMessageBanner_message">A pinned message</div>
+                </button>
+            </div>`,
+        );
+        const title = (): string => getComputedStyle(get("#title")).color;
+        expect(title()).toBe(color("--cpd-color-text-action-accent"));
+
+        const hovered = await hoveredFill(get("#main"), get("#banner"));
+        expect(title()).toBe(color("--tl-color-text-accent-on-gray"));
+        expect(contrastOver(title(), hovered)).toBeGreaterThanOrEqual(4.5);
+
+        await mouseButton("mousePressed", get("#main"));
+        const pressed = getComputedStyle(get("#banner")).backgroundColor;
+        const pressedTitle = title();
+        await mouseButton("mouseReleased", get("#main"));
+        expect(pressed).toBe(color("--cpd-color-bg-action-tertiary-selected"));
+        expect(pressedTitle).toBe(color("--tl-color-text-accent-on-gray"));
+        // As the accent is on white
+        expect(contrastOver(pressedTitle, pressed)).toBeGreaterThanOrEqual(4.1);
     });
 });

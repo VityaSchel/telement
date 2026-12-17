@@ -67,7 +67,7 @@ describe("Thread summary's chevron", () => {
 
 describe("The summary of the thread open beside the timeline", () => {
     it.each(["cpd-theme-light", "cpd-theme-dark", "cpd-theme-light-hc", "cpd-theme-dark-hc"])(
-        "is drawn as selected in %s: a 2px accent border, and its count and icon in the accent",
+        "is drawn as selected in %s: a 2px accent border, and its count and icon in the accent's step for its gray",
         (theme) => {
             render(
                 <div className={theme}>
@@ -82,8 +82,8 @@ describe("The summary of the thread open beside the timeline", () => {
 
             expect(style.borderTopColor).toBe(accent);
             expect(style.boxShadow).toBe(`${accent} 0px 0px 0px 1px inset`);
-            expect(getComputedStyle(count).color).toBe(tokenColor("--cpd-color-text-action-accent", summary));
-            expect(getComputedStyle(icon).color).toBe(tokenColor("--cpd-color-text-action-accent", summary));
+            expect(getComputedStyle(count).color).toBe(tokenColor("--tl-color-text-accent-on-gray", summary));
+            expect(getComputedStyle(icon).color).toBe(tokenColor("--tl-color-text-accent-on-gray", summary));
             // The ring is inside its border, so it is still a 40px row
             expect(summary.getBoundingClientRect().height).toBe(40);
         },

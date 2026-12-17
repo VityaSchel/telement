@@ -127,6 +127,11 @@ Please see LICENSE files in the repository root for full details.
         font: var(--cpd-font-body-sm-semibold);
 
         @mixin forcedColorsOutline;
+
+        /* Telement: on the gray hover fill, the accent's step for gray (telement/tokens.css) */
+        &:hover {
+            color: var(--tl-color-text-accent-on-gray);
+        }
     }
 }
 

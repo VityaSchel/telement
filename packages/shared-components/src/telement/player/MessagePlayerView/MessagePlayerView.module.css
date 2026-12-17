@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 /*
  * Matches the pinned messages banner (_PinnedMessageBanner.pcss): height with its border, padding, background, border,
- * shadow and hover fill.
+ * shadow and hover fill, on which a changed speed takes the accent's step for gray (tokens.css).
  */
 .pane {
     position: relative;
@@ -24,10 +24,14 @@ Please see LICENSE files in the repository root for full details.
 
     &:has(> .main:hover) {
         background-color: var(--cpd-color-bg-action-tertiary-hovered);
+
+        --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
     }
 
     &:has(> .main:active) {
         background-color: var(--cpd-color-bg-action-tertiary-selected);
+
+        --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
     }
 }
 
@@ -95,6 +99,8 @@ Please see LICENSE files in the repository root for full details.
 
     &:hover {
         background-color: var(--cpd-color-bg-subtle-secondary);
+
+        --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
     }
 
     &:focus-visible {

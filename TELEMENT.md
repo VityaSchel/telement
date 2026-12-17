@@ -1577,6 +1577,14 @@ cover. Review page with the findings: https://claude.ai/artifact/BVZ6pyrzyasmRRA
   themes fill with step 800 (#0183d3, 4.05:1), dark high contrast with step 600 (7:1). Compound's dark primary buttons
   keep their light fill and dark text. Status glyphs next to the room name are gray, as they aren't actions
   (2026-11-18). To come: the system accent color in its place where the OS has one (CSS exposes it as `AccentColor`).
+- **Accent on gray** (2026-12-17): accent text and links on Telement's gray fills (other people's bubbles, notices,
+  hidden media, link previews, inline code, the open thread summary, help on the settings pane, the new notification
+  settings' banner, and the hover and pressed fills of rows, text buttons and the pinned message and player banners)
+  take the scale's next step in light themes, #1470b5 (`--tl-color-text-accent-on-gray`): 4.7:1 on #f0f2f5, and 4.2:1
+  on #e1e6ec, the hover fill of text buttons and the pressed fill of rows, where #2481cc is 3.7:1 and 3.3:1. On white
+  the accent stays #2481cc. Dark and high contrast themes keep their accent, 4.7:1 or more on their
+  own grays. Each gray surface points Compound's accent text and link colors at the token in its own CSS; your own
+  bubbles turn it white, and other people's bubbles over a wallpaper, which are white, keep the accent.
 - **Themes:** Element's custom themes and the legacy-light and legacy-dark themes they were built on are removed
   (2026-12-15): an account that chose one gets the light theme.
 - **Letter avatars** are Telegram's: a gradient from its avatar palette with white initials in both themes, as
@@ -2020,6 +2028,7 @@ Deferred work:
 | 2026-12-14 | All the fork's commits were reviewed: one tidy commit and 41 bug fixes.                                                                     | [Changing upstream code](#changing-upstream-code)                                    |
 | 2026-12-15 | Element's custom themes and the legacy light and dark themes are deleted; an account that chose one gets the light theme.                   | [Colors, type and components](#colors-type-and-components)                           |
 | 2026-12-15 | The pack editor doesn't save an existing pack without stickers; it is deleted instead.                                                      | [Stickers pane](#stickers-pane)                                                      |
+| 2026-12-17 | Accent text on gray fills is a step deeper in light themes, #1470b5 (4.7:1 on #f0f2f5); on white it stays #2481cc.                          | [Colors, type and components](#colors-type-and-components)                           |
 
 ## Upstream merge log
 

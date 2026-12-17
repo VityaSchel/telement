@@ -28,7 +28,7 @@ import messageComposerStyles from "../../res/css/views/rooms/_MessageComposer.pc
 import roomHeaderStyles from "../../res/css/views/rooms/_RoomHeader.pcss?raw";
 import telegramComposerStyles from "../../res/css/telement/_TelegramComposer.pcss?raw";
 import { toBrowserCss } from "../test/telement/browserCss";
-import { settledStyle, tokenColor } from "../test/telement/computedStyle";
+import { contrastOver, settledStyle, tokenColor } from "../test/telement/computedStyle";
 import { COMPOUND_TOKENS, THEMES } from "../test/telement/themes";
 
 const APP_STYLES = [roomHeaderStyles, messageComposerStyles, emojiButtonStyles, telegramComposerStyles].join("\n");
@@ -159,7 +159,7 @@ describe.each(THEMES.map(([theme]) => theme))("Controls whose panel, call, menu 
         expect(getComputedStyle(pile).color).toBe(accent);
     });
 
-    it("keep the accent on the gray hover fill when hovered", async () => {
+    it("keep the accent on the gray hover fill when hovered, the member count in its step for gray", async () => {
         const container = render(theme, openControls());
         const accent = tokenColor("--cpd-color-icon-accent-primary", container);
         const hover = tokenColor("--cpd-color-bg-subtle-primary", container);
@@ -173,7 +173,10 @@ describe.each(THEMES.map(([theme]) => theme))("Controls whose panel, call, menu 
             ]);
         }
         await userEvent.hover(byLabel("3 members"));
-        expect(getComputedStyle(byLabel("3 members")).backgroundColor).toBe(hover);
-        expect(getComputedStyle(byLabel("3 members")).color).toBe(accent);
+        const count = getComputedStyle(byLabel("3 members"));
+        expect(count.backgroundColor).toBe(hover);
+        expect(count.color).toBe(tokenColor("--tl-color-text-accent-on-gray", container));
+        // The hover fill is the deeper gray, where the accent's step for gray is 4.1:1 or more
+        expect(contrastOver(count.color, hover)).toBeGreaterThanOrEqual(4.1);
     });
 });

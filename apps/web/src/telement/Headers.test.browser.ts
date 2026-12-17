@@ -48,7 +48,7 @@ import imageViewStyles from "../../res/css/views/elements/_ImageView.pcss?raw";
 import legacyCallHeaderStyles from "../../res/css/views/voip/_LegacyCallViewHeader.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
 import { cornerRadii, toBrowserCss } from "../test/telement/browserCss";
-import { tokenColor } from "../test/telement/computedStyle";
+import { compositeColor, contrastOver, tokenColor } from "../test/telement/computedStyle";
 import { loadInter } from "../test/telement/fonts";
 import { paintedMiddles } from "../test/telement/paintedPixels";
 
@@ -292,7 +292,7 @@ describe("Telement's headers", () => {
         });
 
         it.each(["cpd-theme-light", "cpd-theme-dark"])(
-            "draws the toggled face pile's count in the accent on the header's background, as the toggled buttons draw their glyph (%s)",
+            "draws the toggled face pile's count in the accent, as the toggled buttons draw their glyph, in its step for gray when hovered (%s)",
             async (theme) => {
                 render(h("div", { style: { width: "900px" } }, roomHeader(true)), theme);
                 const header = document.querySelector<HTMLElement>(".mx_RoomHeader")!;
@@ -303,8 +303,16 @@ describe("Telement's headers", () => {
                 expect(toggled.backgroundColor).toBe(getComputedStyle(header).backgroundColor);
                 expect(toggled.color).toBe(tokenColor("--cpd-color-text-action-accent", pile));
                 await userEvent.hover(pile);
-                expect(getComputedStyle(pile).backgroundColor).toBe(tokenColor("--cpd-color-bg-subtle-primary", pile));
-                expect(getComputedStyle(pile).color).toBe(tokenColor("--cpd-color-text-action-accent", pile));
+                const hovered = getComputedStyle(pile);
+                expect(hovered.backgroundColor).toBe(tokenColor("--cpd-color-bg-subtle-primary", pile));
+                expect(hovered.color).toBe(tokenColor("--tl-color-text-accent-on-gray", pile));
+                // The hover fill is the deeper gray, where the accent's step for gray is 4.1:1 or more
+                expect(
+                    contrastOver(
+                        hovered.color,
+                        compositeColor(getComputedStyle(header).backgroundColor, hovered.backgroundColor),
+                    ),
+                ).toBeGreaterThanOrEqual(4.1);
             },
         );
     });

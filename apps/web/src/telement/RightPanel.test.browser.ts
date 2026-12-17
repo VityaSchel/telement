@@ -50,7 +50,7 @@ import thirdPartyMemberInfoStyles from "../../res/css/views/rooms/_ThirdPartyMem
 import compoundOverrides from "../../res/css/telement/_CompoundOverrides.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
 import { cornerRadii, toBrowserCss } from "../test/telement/browserCss";
-import { settledStyle, tokenColor } from "../test/telement/computedStyle";
+import { compositeColor, contrastOver, mouseButton, settledStyle, tokenColor } from "../test/telement/computedStyle";
 import { EMPTY_STATE_VIEW_STYLES, emptyStateView } from "../test/telement/emptyStateView";
 
 /** The right panel's width less its 1px border, which is what the cards inside it get. */
@@ -295,6 +295,20 @@ describe("Right panel", () => {
 
             expect(style.color).toBe(tokenColor("--tl-accent-900", card));
             expect(style.textDecorationLine).toBe("none");
+        });
+
+        it("writes the topic's Edit link in the accent's step for gray on Compound's pressed pill", async () => {
+            const card = renderRoomSummaryCard();
+            const link = card.querySelector<HTMLElement>(".mx_RoomSummaryCard_topic_edit a")!;
+            const page = getComputedStyle(card).backgroundColor;
+
+            await mouseButton("mousePressed", link);
+            const { color, backgroundColor } = settledStyle(link);
+            await mouseButton("mouseReleased", link);
+            expect(backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+            expect(color).toBe(tokenColor("--tl-color-text-accent-on-gray", card));
+            // The pressed pill is the deeper gray, where the accent's step for gray is 4.1:1 or more
+            expect(contrastOver(color, compositeColor(page, backgroundColor))).toBeGreaterThanOrEqual(4.1);
         });
 
         it("keeps the place of the encryption badge, unseen, until it is known, so that nothing moves once it is", () => {

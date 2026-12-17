@@ -37,7 +37,15 @@ import settingsInfoRowStyles from "../../res/css/telement/_SettingsInfoRow.pcss?
 import settingsSearchStyles from "../../res/css/telement/_SettingsSearch.pcss?raw";
 import userSelectStyles from "../../res/css/telement/_UserSelect.pcss?raw";
 import { cornerRadii, moduleCss, toBrowserCss } from "../test/telement/browserCss";
-import { compositeColor, contrastOver, sendCdp, textBox, tokenColor } from "../test/telement/computedStyle";
+import {
+    compositeColor,
+    contrastOver,
+    hoveredFill,
+    mouseButton,
+    sendCdp,
+    textBox,
+    tokenColor,
+} from "../test/telement/computedStyle";
 import { loadInter } from "../test/telement/fonts";
 import { box, get, renderSettingsPanel } from "../test/telement/settingsDialog";
 import { FOUND_CLASS, revealSetting } from "./settings/revealSetting";
@@ -284,6 +292,52 @@ describe.each(THEMES.map(([theme]) => theme))("Settings rows in %s", (theme) => 
                 expect(opacityAt(1700)).toBeLessThan(1);
                 expect(opacityAt(2000)).toBe(0);
             });
+        });
+    });
+
+    describe("an accent row", () => {
+        // Out of the test's frame, so that what the next test draws doesn't start hovered
+        afterEach(async () => {
+            await sendCdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+        });
+
+        function renderAccentRow(): { row: HTMLElement; label: HTMLElement; card: string } {
+            renderTab(theme, section("", subsection("Versions", row("Check for update", "accent"))));
+            const card = getComputedStyle(get("[data-card]")).backgroundColor;
+            return { row: get("[data-settings-row]"), label: get("[data-text]"), card };
+        }
+
+        // The accent as the card has it, which a row that took the step for gray at rest would change for its label
+        it("writes its label in the accent on the card", () => {
+            const { label } = renderAccentRow();
+            expect(getComputedStyle(label).color).toBe(
+                tokenColor("--cpd-color-text-action-accent", get("[data-card]")),
+            );
+        });
+
+        // The accent's step for gray is 4.5:1 on the hover fill in every theme, and 4.1:1, as the accent is on white,
+        // on the light themes' pressed fill
+        it("keeps its label at 4.5:1 on the hover fill", async () => {
+            const { row: accentRow, label, card } = renderAccentRow();
+            const ground = compositeColor(card, await hoveredFill(accentRow));
+            const color = getComputedStyle(label).color;
+
+            expect(color).toBe(tokenColor("--tl-color-text-accent-on-gray", label));
+            expect(contrastOver(color, ground)).toBeGreaterThanOrEqual(4.5);
+        });
+
+        it("keeps its label at 4.1:1 on the pressed fill", async () => {
+            const { row: accentRow, label, card } = renderAccentRow();
+            await mouseButton("mousePressed", accentRow);
+            const pressed = accentRow.matches(":active");
+            const ground = compositeColor(card, getComputedStyle(accentRow).backgroundColor);
+            const color = getComputedStyle(label).color;
+            await mouseButton("mouseReleased", accentRow);
+
+            expect(pressed).toBe(true);
+            expect(ground).not.toBe(compositeColor(card, await hoveredFill(accentRow)));
+            expect(color).toBe(tokenColor("--tl-color-text-accent-on-gray", label));
+            expect(contrastOver(color, ground)).toBeGreaterThanOrEqual(4.1);
         });
     });
 

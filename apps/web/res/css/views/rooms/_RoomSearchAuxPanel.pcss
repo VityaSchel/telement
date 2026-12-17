@@ -61,6 +61,11 @@ Please see LICENSE files in the repository root for full details.
         font: inherit;
         color: var(--cpd-color-text-action-accent);
         text-decoration: none;
+
+        /* Telement: on the gray of Compound's pressed pill, the accent's step for gray (telement/tokens.css) */
+        &:active {
+            color: var(--tl-color-text-accent-on-gray);
+        }
     }
 
     /* Telement: the place of the result the timeline shows, before the arrows that step through the results */

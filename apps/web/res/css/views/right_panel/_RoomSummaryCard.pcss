@@ -52,10 +52,15 @@ Please see LICENSE files in the repository root for full details.
             margin-inline-start: -0.25rem;
         }
 
-        /* "Add topic" and "Edit" stand on their own, so they are text buttons in the accent, without an underline */
+        /* "Add topic" and "Edit" stand on their own, so they are text buttons in the accent, without an underline. On
+           the gray of Compound's pressed pill the accent takes its step for gray (telement/tokens.css) */
         .mx_RoomSummaryCard_topic_link {
             color: var(--cpd-color-text-action-accent);
             text-decoration: none;
+
+            &:active {
+                color: var(--tl-color-text-accent-on-gray);
+            }
         }
 
         p {

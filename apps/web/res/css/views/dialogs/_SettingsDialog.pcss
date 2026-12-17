@@ -34,6 +34,21 @@ Please see LICENSE files in the repository root for full details.
         overflow: hidden;
     }
 
+    /* Telement: accent text and links in the help under the cards, which sits on the gray pane, take the accent's step
+       for gray (telement/tokens.css). Help inside a card, such as a fieldset's, and a description that is its group's
+       card keep the card's accent */
+    .mx_TabbedView_tabsOnLeft
+        .mx_TabbedView_tabPanel
+        :is(
+            .mx_SettingsSection_help,
+            .mx_SettingsSubsection:has(> .mx_SettingsSubsection_content) > .mx_SettingsSubsection_description,
+            .mx_SettingsFieldset_description,
+            .mx_SetIntegrationManager .mx_SettingsSubsection_text
+        ):not(:is(.mx_SettingsSubsection_content, .mx_SettingsFieldset_content, .mx_SettingsSection_content) *) {
+        --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
+        --cpd-color-text-link-external: var(--tl-color-text-accent-on-gray);
+    }
+
     .mx_TabbedView .mx_SettingsTab {
         box-sizing: border-box;
         min-width: 580px;

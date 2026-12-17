@@ -52,12 +52,15 @@ Please see LICENSE files in the repository root for full details.
         text-overflow: ellipsis;
         white-space: nowrap;
 
+        /* Telement: on the gray fills, the label takes the accent's step for gray (telement/tokens.css) */
         &:hover {
             background: var(--cpd-color-bg-action-secondary-hovered);
+            color: var(--tl-color-text-accent-on-gray);
         }
 
         &:active {
             background: var(--cpd-color-bg-action-secondary-pressed);
+            color: var(--tl-color-text-accent-on-gray);
         }
 
         &:focus-visible {

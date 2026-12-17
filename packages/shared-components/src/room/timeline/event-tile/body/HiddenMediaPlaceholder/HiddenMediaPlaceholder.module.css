@@ -19,11 +19,16 @@
     background-color: var(--cpd-color-bg-subtle-secondary);
     /* The app's 13px type, as a hidden picture's label, rather than the browser's own button font */
     font: var(--cpd-font-body-sm-medium);
+
+    /* Telement: the label takes the accent's step for the gray, and the page's accent on the page's color */
+    --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
 }
 
 .button:hover,
 .button:focus-visible {
     background-color: var(--cpd-color-bg-canvas-default);
+
+    --cpd-color-text-action-accent: inherit;
 }
 
 /* The icon sits a button's 8px before its label, as in a hidden picture or video */

@@ -9,11 +9,17 @@
 
     margin-bottom: var(--cpd-space-1x);
 
+    /* Telement: the label is text in the accent's text color, which takes its step for gray in other people's gray
+       bubbles and on the button's own gray hover and pressed fills (telement/tokens.css) */
     .toggleButton[data-kind="tertiary"] {
         margin-left: auto;
         margin-right: auto;
         text-decoration: none;
-        color: var(--cpd-color-icon-accent-primary);
+        color: var(--cpd-color-text-action-accent);
         font-weight: var(--cpd-font-weight-regular);
+
+        &:is(:hover, :active) {
+            --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
+        }
     }
 }

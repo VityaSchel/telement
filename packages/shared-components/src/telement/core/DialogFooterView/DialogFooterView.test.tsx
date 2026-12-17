@@ -18,7 +18,7 @@ import "../../tokens.css";
 
 import * as stories from "./DialogFooterView.stories";
 import { DialogFooterButton, DialogFooterView } from "./DialogFooterView";
-import { tokenColor } from "../../../test/utils/styles";
+import { compositeColor, contrastOver, tokenColor } from "../../../test/utils/styles";
 
 /** What a color token resolves to inside the story's dialog. */
 const dialogColor = (token: string): string => tokenColor(token, screen.getByTestId("dialog"));
@@ -226,5 +226,19 @@ describe("DialogFooterView", () => {
         expect(fill(leave)).toBe(dialogColor("--tl-color-bg-menu-critical-hovered"));
         expect(fill(cancel)).toBe("rgba(0, 0, 0, 0)");
         await pointer.unhover(leave);
+    });
+
+    it("writes a hovered button's accent label in the accent's step for gray, at 4.5:1 on the hover gray", async () => {
+        render(<Destructive />);
+        const cancel = screen.getByRole("button", { name: "Cancel" });
+        const dialog = getComputedStyle(screen.getByTestId("dialog")).backgroundColor;
+
+        expect(getComputedStyle(cancel).color).toBe(dialogColor("--cpd-color-text-action-accent"));
+        await pointer.hover(cancel);
+        for (const animation of cancel.getAnimations()) animation.finish();
+        const { color, backgroundColor } = getComputedStyle(cancel);
+        expect(color).toBe(dialogColor("--tl-color-text-accent-on-gray"));
+        expect(contrastOver(color, compositeColor(dialog, backgroundColor))).toBeGreaterThanOrEqual(4.5);
+        await pointer.unhover(cancel);
     });
 });

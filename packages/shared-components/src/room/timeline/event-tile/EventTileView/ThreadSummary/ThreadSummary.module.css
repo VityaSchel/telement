@@ -40,7 +40,7 @@
 }
 
 /* Telement: the open thread's summary looks selected: a 2px accent border (an inset ring adds the second pixel, so the
-   row keeps its size) and an accent count and icon */
+   row keeps its size) and an accent count and icon, in the accent's step for the summary's gray */
 .threadSummary.open {
     border-color: var(--cpd-color-border-accent-primary);
     box-shadow: inset 0 0 0 1px var(--cpd-color-border-accent-primary);
@@ -48,7 +48,7 @@
 
 .threadSummary.open .repliesAmount,
 .threadSummary.open .threadIcon {
-    color: var(--cpd-color-text-action-accent);
+    color: var(--tl-color-text-accent-on-gray);
 }
 
 .threadSummary:hover .chevron,

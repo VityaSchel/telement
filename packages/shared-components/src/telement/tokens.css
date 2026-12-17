@@ -247,6 +247,31 @@ Please see LICENSE files in the repository root for full details.
 }
 
 /*
+ * Accent text and links on a gray fill: other people's bubbles, notices, hidden media, link previews, inline code, the
+ * settings pane, and the hover and pressed fills of rows and text buttons. The light accent is 3.7:1 on the #f0f2f5
+ * gray, so there it takes the next step, #1470b5: 4.7:1 on that gray, and 4.2:1 on #e1e6ec, the hover fill of text
+ * buttons and the pressed fill of rows, where the accent is 3.3:1. The other themes' accents keep 4.5:1 or more on
+ * their own grays (dark at least 4.7:1, light high contrast 5:1, dark high contrast 6.4:1), so they stay. A gray
+ * surface points Compound's accent text and link colors at this one.
+ */
+:root,
+.cpd-theme-light.cpd-theme-light {
+    --tl-color-text-accent-on-gray: var(--tl-accent-1000);
+}
+
+.cpd-theme-dark.cpd-theme-dark,
+.cpd-theme-light-hc.cpd-theme-light-hc,
+.cpd-theme-dark-hc.cpd-theme-dark-hc {
+    --tl-color-text-accent-on-gray: var(--tl-accent-900);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --tl-color-text-accent-on-gray: var(--tl-accent-900);
+    }
+}
+
+/*
  * One hover and one pressed fill for rows, menu items and tabs, as strong as the room list's; icon buttons and chips
  * press a step deeper, and reaction chips take deeper accents.
  */

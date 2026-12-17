@@ -6,6 +6,11 @@
     overflow: clip;
     background: var(--cpd-color-bg-subtle-secondary);
 
+    /* Telement: accent text and links on the card's gray take the accent's step for gray (telement/tokens.css), which
+       is white in your own bubbles */
+    --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
+    --cpd-color-text-link-external: var(--tl-color-text-accent-on-gray);
+
     .below {
         display: flex;
         margin: var(--cpd-space-3x);

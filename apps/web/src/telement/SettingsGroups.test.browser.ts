@@ -69,6 +69,7 @@ import settingsHeaderStyles from "../../res/css/views/settings/_SettingsHeader.p
 import spellCheckLanguagesStyles from "../../res/css/views/settings/_SpellCheckLanguages.pcss?raw";
 import themeChoicePanelStyles from "../../res/css/views/settings/_ThemeChoicePanel.pcss?raw";
 import userProfileSettingsStyles from "../../res/css/views/settings/_UserProfileSettings.pcss?raw";
+import settingsBannerStyles from "../../res/css/views/settings/tabs/_SettingsBanner.pcss?raw";
 import settingsSectionStyles from "../../res/css/views/settings/tabs/_SettingsSection.pcss?raw";
 import settingsTabStyles from "../../res/css/views/settings/tabs/_SettingsTab.pcss?raw";
 import notificationSettingsTabStyles from "../../res/css/views/settings/tabs/room/_NotificationSettingsTab.pcss?raw";
@@ -123,6 +124,7 @@ const APP_STYLES = [
     spellCheckLanguagesStyles,
     themeChoicePanelStyles,
     userProfileSettingsStyles,
+    settingsBannerStyles,
     settingsSectionStyles,
     settingsTabStyles,
     notificationSettingsTabStyles,
@@ -535,6 +537,50 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
             box("#server-row").left,
             firstLineBox("#server-help").left,
         ]).toEqual([edge, edge, edge]);
+    });
+
+    it("writes links in help on the pane in the accent's step for gray, and keeps the accent on a card", () => {
+        const container = renderTab(
+            theme,
+            section(
+                "preferences",
+                "",
+                subsection(
+                    "keyboard",
+                    "Keyboard shortcuts",
+                    `<div>Use Ctrl + F to search timeline</div>`,
+                    `To view all keyboard shortcuts, <div role="button" tabindex="0" id="shortcuts"
+                        class="mx_AccessibleButton mx_AccessibleButton_hasKind mx_AccessibleButton_kind_link_inline"
+                        >click here</div>.`,
+                ) +
+                    subsection(
+                        "find",
+                        "How to find you",
+                        `<fieldset class="mx_SettingsFieldset">
+                            <legend class="mx_SettingsFieldset_legend">Identity server</legend>
+                            <div class="mx_SettingsFieldset_content"><div>Enter a new identity server</div></div>
+                            <div class="mx_SettingsFieldset_description">
+                                <div class="mx_SettingsSubsection_text"><a href="#" id="in-card">Learn more</a></div>
+                            </div>
+                        </fieldset>`,
+                        `<a href="#" id="on-pane">Learn more</a>`,
+                    ) +
+                    subsection("faq", "FAQ", "", `For help, <a href="#" id="faq-link">see here</a>.`),
+            ),
+        );
+        const pane = getComputedStyle(get(".mx_TabbedView_tabPanel")).backgroundColor;
+        const card = cardColor(container);
+        const color = (id: string): string => getComputedStyle(get(id)).color;
+
+        for (const id of ["#shortcuts", "#on-pane"]) {
+            expect(color(id)).toBe(tokenColor("--tl-color-text-accent-on-gray", container));
+            expect(contrastOver(color(id), pane)).toBeGreaterThanOrEqual(4.5);
+        }
+        // A fieldset's help inside another group's card, and a description that is its group's card, are on the card
+        for (const id of ["#in-card", "#faq-link"]) {
+            expect(color(id)).toBe(tokenColor("--cpd-color-text-link-external", container));
+            expect(contrastOver(color(id), card)).toBeGreaterThanOrEqual(4.1);
+        }
     });
 
     it("draws a new-style section's content on a card, as Encryption's panels", () => {
@@ -1911,6 +1957,24 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
     });
 
     describe("the user Notifications tab", () => {
+        it("writes the link in the new notification settings' banner in the accent's step for gray, as the banner is gray", () => {
+            const container = renderTab(
+                theme,
+                `<div class="mx_SettingsBanner">
+                    <div class="mx_SettingsBanner_content">Notification settings are new. <a href="https://element.io/help#settings2" class="mx_ExternalLink" target="_blank">Learn more</a></div>
+                    <div class="mx_AccessibleButton mx_AccessibleButton_hasKind mx_AccessibleButton_kind_primary_outline" role="button">Proceed</div>
+                </div>`,
+            );
+            const banner = get(".mx_SettingsBanner");
+            const color = getComputedStyle(get(".mx_SettingsBanner a")).color;
+
+            expect(color).toBe(tokenColor("--tl-color-text-accent-on-gray", banner));
+            // The banner's gray is the hover fill's step, where the accent's step for gray is 4.1:1 or more
+            expect(
+                contrastOver(color, compositeColor(cardColor(container), getComputedStyle(banner).backgroundColor)),
+            ).toBeGreaterThanOrEqual(4.1);
+        });
+
         /** A rule's row, as Notifications renders the grid's radios. */
         const radio = (value: string): string => `
             <label class="mx_StyledRadioButton mx_StyledRadioButton_enabled">

@@ -31,6 +31,8 @@ import mediaPreviewGroupStyles from "../../../../packages/shared-components/src/
 // eslint-disable-next-line no-restricted-imports
 import mediaPreviewTileStyles from "../../../../packages/shared-components/src/room/timeline/event-tile/MediaPreviewGroupView/MediaPreviewTile/MediaPreviewTile.module.css?raw";
 // eslint-disable-next-line no-restricted-imports
+import linkedTextStyles from "../../../../packages/shared-components/src/core/utils/LinkedText/LinkedText.module.css?raw";
+// eslint-disable-next-line no-restricted-imports
 import tileContainerStyles from "../../../../packages/shared-components/src/room/timeline/event-tile/call/ongoing/components/TileContainer/TileContainer.module.css?raw";
 // eslint-disable-next-line no-restricted-imports
 import callIconStyles from "../../../../packages/shared-components/src/room/timeline/event-tile/call/ongoing/components/CallIcon/CallIcon.module.css?raw";
@@ -52,6 +54,7 @@ import pollBodyStyles from "../../res/css/views/messages/_MPollBody.pcss?raw";
 import newRoomIntroStyles from "../../res/css/views/rooms/_NewRoomIntro.pcss?raw";
 import lightTheme from "../../res/themes/light/css/_light.pcss?raw";
 import { moduleCss, toBrowserCss, unglobal } from "../test/telement/browserCss";
+import { compositeColor, contrastOver, tokenColor } from "../test/telement/computedStyle";
 import { loadInter } from "../test/telement/fonts";
 import { LAYOUT_CLASS, type Layout, option } from "../test/telement/timeline";
 
@@ -147,6 +150,21 @@ const LINK_PREVIEW: Card = {
     `,
 };
 
+/** A link preview whose description has a link in it, as MediaPreviewComponents' Body renders it with LinkedText. */
+const LINKED_PREVIEW: Card = {
+    selector: ".MediaPreviewTile_tile",
+    body: () => `
+        <div class="mx_MTextBody mx_EventTile_content">
+            <div class="mx_EventTile_body translate" dir="auto">Release notes are up</div>
+            <div class="mx_TextualBody_urlPreviews MediaPreviewGroupView_container">
+                <div class="MediaPreviewTile_tile"><div class="MediaPreviewTile_below">
+                    <p class="LinkedText_container">Read them on <a href="https://element.io">element.io</a></p>
+                </div></div>
+            </div>
+        </div>
+    `,
+};
+
 /** An m.file event's card, as PreviewFileBody renders it. */
 const FILE_CARD: Card = {
     selector: ".MediaPreviewTile_tile",
@@ -194,6 +212,19 @@ const EVENT_CARD: Card = {
             <svg width="16" height="16" viewBox="0 0 16 16"><rect width="16" height="16"></rect></svg>
             <div class="EventTileBubble_title">Encryption enabled</div>
             <div class="EventTileBubble_subtitle">Messages in this room are end-to-end encrypted.</div>
+        </div>
+    `,
+};
+
+/** A notice that asks for an action, as EncryptionEventView renders EventTileBubble with a link in its subtitle. */
+const LINKED_NOTICE: Card = {
+    selector: ".EventTileBubble_container",
+    state: "stateBubbleContainer",
+    body: () => `
+        <div class="EventTileBubble_container mx_EventTileBubble mx_cryptoEvent">
+            <svg width="16" height="16" viewBox="0 0 16 16"><rect width="16" height="16"></rect></svg>
+            <div class="EventTileBubble_title">Encryption not enabled</div>
+            <div class="EventTileBubble_subtitle"><a href="#">Enable encryption in settings</a></div>
         </div>
     `,
 };
@@ -275,6 +306,7 @@ describe("Timeline cards", () => {
                 ${moduleCss(playPauseButtonStyles, "PlayPauseButton")}
                 ${moduleCss(mediaPreviewGroupStyles, "MediaPreviewGroupView")}
                 ${moduleCss(mediaPreviewTileStyles, "MediaPreviewTile")}
+                ${moduleCss(linkedTextStyles, "LinkedText")}
                 ${moduleCss(tileContainerStyles, "TileContainer")}
                 ${moduleCss(callIconStyles, "CallIcon")}
                 ${moduleCss(tombstoneStyles, "TombstoneCommon")}
@@ -393,6 +425,38 @@ describe("Timeline cards", () => {
             );
         });
     });
+
+    it.each<Layout>(["bubble", "group", "irc"])(
+        "writes a notice's link in the accent's step for gray, at 4.5:1 on the notice, in the %s layout",
+        (layout) => {
+            render(layout, LINKED_NOTICE);
+            const notice = card(LINKED_NOTICE);
+            const color = getComputedStyle(notice.querySelector("a")!).color;
+            const ground = compositeColor(
+                tokenColor("--cpd-color-bg-canvas-default", notice),
+                getComputedStyle(notice).backgroundColor,
+            );
+
+            expect(color).toBe(tokenColor("--tl-color-text-accent-on-gray", notice));
+            expect(contrastOver(color, ground)).toBeGreaterThanOrEqual(4.5);
+        },
+    );
+
+    it.each<Layout>(["group", "irc"])(
+        "writes the links in a link preview's description in the accent's step for gray, at 4.5:1 on its card, in the %s layout",
+        (layout) => {
+            render(layout, LINKED_PREVIEW);
+            const preview = card(LINKED_PREVIEW);
+            const color = getComputedStyle(preview.querySelector("a")!).color;
+            const ground = compositeColor(
+                tokenColor("--cpd-color-bg-canvas-default", preview),
+                getComputedStyle(preview).backgroundColor,
+            );
+
+            expect(color).toBe(tokenColor("--tl-color-text-accent-on-gray", preview));
+            expect(contrastOver(color, ground)).toBeGreaterThanOrEqual(4.5);
+        },
+    );
 
     it("lays a live location out in bubbles, as wide as a location map", () => {
         const map = (): DOMRect => box(document.querySelector(".mx_MBeaconBody_map")!);

@@ -17,6 +17,11 @@
     display: grid;
     grid-template-columns: 24px minmax(0, 1fr) min-content min-content;
 
+    /* Telement: accent text and links on the notice's gray, such as "Enable encryption in settings", take the accent's
+       step for gray */
+    --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
+    --cpd-color-text-link-external: var(--tl-color-text-accent-on-gray);
+
     svg {
         position: relative;
         grid-column: 1;

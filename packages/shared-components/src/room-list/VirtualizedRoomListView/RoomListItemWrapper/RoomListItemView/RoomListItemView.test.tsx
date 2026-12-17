@@ -18,6 +18,7 @@ import { describe, it, expect, vi } from "vitest";
 
 import * as stories from "./RoomListItemView.stories";
 import styles from "./RoomListItemView.module.css";
+import { compositeColor, contrastOver, tokenColor } from "../../../../test/utils/styles";
 
 const {
     Default,
@@ -110,6 +111,28 @@ describe("<RoomListItemView />", () => {
         expect(typing).toHaveClass(styles.typing);
         expect(typing.parentElement).toHaveClass(styles.preview);
         expect(screen.queryByText(/Hey everyone!/)).toBeNull();
+    });
+
+    it("should write who is typing in the accent, and in the accent's step for gray on the hovered row's plate", async () => {
+        const { container } = render(<Typing />);
+        const typing = screen.getByText("Alice is typing …");
+        const row = container.querySelector<HTMLElement>(`.${styles.roomListItem}`)!;
+        const plate = container.querySelector<HTMLElement>(`.${styles.container}`)!;
+
+        expect(getComputedStyle(typing).color).toBe(tokenColor("--cpd-color-text-action-accent", container));
+        await browserUser.hover(row);
+        const color = getComputedStyle(typing).color;
+        expect(color).toBe(tokenColor("--tl-color-text-accent-on-gray", container));
+        expect(
+            contrastOver(
+                color,
+                compositeColor(
+                    tokenColor("--cpd-color-bg-canvas-default", container),
+                    getComputedStyle(plate).backgroundColor,
+                ),
+            ),
+        ).toBeGreaterThanOrEqual(4.5);
+        await browserUser.unhover(row);
     });
 
     it("should show the user's draft after a red label instead of the message preview", () => {

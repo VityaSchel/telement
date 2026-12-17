@@ -1230,13 +1230,13 @@ describe("Bubble layout", () => {
         const formatted = `<div class="mx_EventTile_content"><div class="mx_EventTile_body markdown-body"><p>See ${link}</p></div></div>`;
         const linked = `<div class="mx_EventTile_content"><div class="mx_EventTile_body LinkedText_container">See ${link}</div></div>`;
 
-        it("are the accent in other people's bubbles, in formatted text and in linkified text", () => {
+        it("are the accent's step for gray in other people's bubbles, in formatted text and in linkified text", () => {
             render(tile(formatted), tile(linked));
             const links = all("a[href]");
 
             expect(links).toHaveLength(2);
             for (const element of links) {
-                expect(getComputedStyle(element).color).toBe(tokenColor("--tl-accent-900", element));
+                expect(getComputedStyle(element).color).toBe(tokenColor("--tl-color-text-accent-on-gray", element));
             }
         });
 

@@ -32,7 +32,15 @@ import messageComposerStyles from "../../../res/css/views/rooms/_MessageComposer
 import sendMessageComposerStyles from "../../../res/css/views/rooms/_SendMessageComposer.pcss?raw";
 import lightTheme from "../../../res/themes/light/css/_light.pcss?raw";
 import { toBrowserCss } from "../../test/telement/browserCss";
-import { contrastOver, hoveredFill, pressedFill, settledStyle, tokenColor } from "../../test/telement/computedStyle";
+import {
+    compositeColor,
+    contrastOver,
+    hoveredFill,
+    mouseButton,
+    pressedFill,
+    settledStyle,
+    tokenColor,
+} from "../../test/telement/computedStyle";
 
 const THEMES = ["cpd-theme-light", "cpd-theme-dark", "cpd-theme-light-hc", "cpd-theme-dark-hc"];
 
@@ -171,6 +179,28 @@ describe("Unpin all messages", () => {
         expect(contrastOver(settledStyle(row).backgroundColor, page)).toBeGreaterThan(1.05);
         expect(await pressedFill(row)).toBe(tokenColor("--cpd-color-bg-action-secondary-pressed", scope));
     });
+
+    // 4.5:1 on the hover fill, and 4.1:1, as the accent is on white, on the deeper pressed one
+    it.each(THEMES)(
+        "writes its label in the accent's step for gray on the hover and pressed fills (%s)",
+        async (theme) => {
+            const scope = render(theme);
+            const row = get(".mx_PinnedMessagesCard_unpin");
+            const page = getComputedStyle(scope).backgroundColor;
+            const onGray = tokenColor("--tl-color-text-accent-on-gray", scope);
+
+            await hoveredFill(row);
+            const hovered = settledStyle(row);
+            expect(hovered.color).toBe(onGray);
+            expect(contrastOver(onGray, compositeColor(page, hovered.backgroundColor))).toBeGreaterThanOrEqual(4.5);
+            await mouseButton("mousePressed", row);
+            const pressed = settledStyle(row);
+            const [color, fill] = [pressed.color, pressed.backgroundColor];
+            await mouseButton("mouseReleased", row);
+            expect(color).toBe(onGray);
+            expect(contrastOver(onGray, compositeColor(page, fill))).toBeGreaterThanOrEqual(4.1);
+        },
+    );
 
     it("rings inside itself when the keyboard is on it, where the card would clip a ring around it", async () => {
         render();

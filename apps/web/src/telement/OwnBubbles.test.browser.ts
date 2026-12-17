@@ -588,6 +588,41 @@ describe("Your own bubbles", () => {
             }
         });
 
+        it("writes links and hidden media's label in others' gray bubbles in the accent's step for gray", async () => {
+            const link = '<a href="https://telegram.org">telegram.org</a>';
+            const hidden = `
+                <div class="mx_EventTile_content">
+                    <div class="mx_ImageBody ImageBodyView_root"><div class="mx_ImageBody_container ImageBodyView_thumbnailContainer" style="width: 240px; aspect-ratio: 3 / 2">
+                        <div class="ImageBodyView_mediaContent"><button type="button" class="ImageBodyView_hiddenButton"><div class="ImageBodyView_hiddenButtonContent">Show image</div></button></div>
+                    </div></div>
+                    <div class="mx_MTextBody mx_EventTile_caption TextualBody_root" data-event-layout="bubble"><div class="mx_EventTile_body" dir="auto">My desk</div></div>
+                </div>
+            `;
+            const list = render(
+                tile(formatted(`<p>See ${link}</p>`), { own: false }),
+                tile(plain(`See ${link}`), { own: false }),
+                tile(hidden, { own: false, lineClass: "lineMedia" }),
+            );
+            const onGray = tokenColor("--tl-color-text-accent-on-gray", list);
+
+            for (const element of list.querySelectorAll("a[href]")) {
+                expect(color(element)).toBe(onGray);
+                expect(contrastOver(color(element), fill(element.closest(".line")))).toBeGreaterThanOrEqual(4.5);
+            }
+
+            // The placeholder takes the next gray in a caption's bubble, where the accent's step for gray is 4.1:1 or
+            // more, as the accent is on white. Hovered, it takes the page's color, and its label keeps the bubble's
+            const button = list.querySelector("button")!;
+            const label = (): string => color(button.querySelector(".ImageBodyView_hiddenButtonContent"));
+            expect(fill(button)).toBe(tokenColor("--cpd-color-bg-subtle-primary", list));
+            expect(label()).toBe(onGray);
+            expect(contrastOver(label(), fill(button))).toBeGreaterThanOrEqual(4.1);
+            await userEvent.hover(button);
+            expect(fill(button)).toBe(tokenColor("--cpd-color-bg-canvas-default", list));
+            expect(label()).toBe(onGray);
+            expect(contrastOver(label(), fill(button))).toBeGreaterThanOrEqual(4.5);
+        });
+
         it("draws mentions, yours too, as white pills in the bubble's color, without an underline", () => {
             const nonMember = pill(
                 "@carol:example.org",
@@ -638,6 +673,94 @@ describe("Your own bubbles", () => {
                     getComputedStyle(list.querySelector(".mx_EventTile_codeBlockHeader")!).borderBottomColor,
                 ).slice(0, 3),
             ).toEqual([255, 255, 255]);
+        });
+
+        it.each(["Group", "Irc", "Bubble"] as const)(
+            "writes a link on inline code or in a code block in the accent's step for gray in the %s layout, as on gray",
+            (layout) => {
+                const link = '<a href="https://example.org">pnpm i18n</a>';
+                const list = render(
+                    tile(
+                        formatted(
+                            `<p>Run <a href="https://example.org"><code>pnpm i18n</code></a></p><pre><code>${link}</code></pre>`,
+                        ),
+                        {
+                            own: false,
+                            layout,
+                        },
+                    ),
+                );
+                const onGray = tokenColor("--tl-color-text-accent-on-gray", list);
+                const ground =
+                    fill(list.querySelector(".line")) === TRANSPARENT ? fill(list) : fill(list.querySelector(".line"));
+                const page = compositeColor(tokenColor("--cpd-color-bg-canvas-default", list), ground);
+                const inline = list.querySelector("a code")!;
+                const inBlock = list.querySelector("pre a")!;
+
+                // The code's grays are a step deeper than a bubble's, where the accent's step for gray is 4.1:1 or
+                // more, as the accent is on white
+                expect(color(inline)).toBe(onGray);
+                expect(contrastOver(color(inline), compositeColor(page, fill(inline)))).toBeGreaterThanOrEqual(4.1);
+                expect(color(inBlock)).toBe(onGray);
+                expect(
+                    contrastOver(color(inBlock), compositeColor(page, fill(list.querySelector("pre")))),
+                ).toBeGreaterThanOrEqual(4.1);
+            },
+        );
+
+        it.each(["Group", "Irc"] as const)(
+            "writes links in the accent's step for gray on the %s layout's band, while a message is hovered or edited",
+            async (layout) => {
+                const text = plain('See <a href="https://telegram.org">telegram.org</a>');
+                const list = render(
+                    tile(text, { own: false, layout }),
+                    tile(text, { own: false, layout, states: ["stateEditing"] }),
+                );
+                const [hovered, editing] = list.querySelectorAll(".line");
+                const page = tokenColor("--cpd-color-bg-canvas-default", list);
+
+                expect(color(hovered.querySelector("a[href]"))).toBe(
+                    tokenColor("--cpd-color-text-link-external", list),
+                );
+                await userEvent.hover(hovered);
+                for (const line of [hovered, editing]) {
+                    const link = color(line.querySelector("a[href]"));
+                    expect(fill(line)).not.toBe(TRANSPARENT);
+                    expect(link).toBe(tokenColor("--tl-color-text-accent-on-gray", list));
+                    expect(contrastOver(link, compositeColor(page, fill(line)))).toBeGreaterThanOrEqual(4.5);
+                }
+            },
+        );
+
+        it("writes links in the accent's step for gray on a hovered notification's gray", async () => {
+            const list = render(
+                tile(plain('See <a href="https://telegram.org">telegram.org</a>'), {
+                    own: false,
+                    layout: "Group",
+                    states: ["shapeNotification"],
+                }),
+            );
+            const row = list.querySelector<HTMLElement>(".root")!;
+            const page = tokenColor("--cpd-color-bg-canvas-default", list);
+
+            await userEvent.hover(row);
+            const link = color(row.querySelector("a[href]"));
+            expect(fill(row)).toBe(tokenColor("--cpd-color-bg-subtle-secondary", list));
+            expect(link).toBe(tokenColor("--tl-color-text-accent-on-gray", list));
+            expect(contrastOver(link, compositeColor(page, fill(row)))).toBeGreaterThanOrEqual(4.5);
+        });
+
+        it("writes a link on inline code or in a code block white in your own bubble", () => {
+            const list = render(
+                tile(
+                    formatted(
+                        '<p>Run <a href="https://example.org"><code>pnpm i18n</code></a></p><pre><code><a href="https://example.org">pnpm i18n</a></code></pre>',
+                    ),
+                ),
+            );
+
+            expect(color(list.querySelector("a code"))).toBe(WHITE);
+            expect(color(list.querySelector("pre a"))).toBe(WHITE);
         });
 
         it("draws a reply quote's line, sender and text in white, as Telegram does", () => {

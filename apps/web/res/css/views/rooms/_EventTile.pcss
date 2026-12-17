@@ -177,6 +177,13 @@ $left-gutter: 64px;
             white-space: pre-wrap; /* don't collapse spaces in inline code blocks */
         }
 
+        /* Telement: a link on inline code's gray or in a code block's takes the accent's step for gray
+           (telement/tokens.css), which your own bubbles make white */
+        a code,
+        pre a {
+            color: var(--tl-color-text-accent-on-gray);
+        }
+
         pre {
             /* have to use overlay rather than auto otherwise Linux and Windows */
             /* Chrome gets very confused about vertical spacing: */

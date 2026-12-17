@@ -261,6 +261,9 @@
 .roomListItem[data-state="open"],
 /* While the more options menu is open */
 .roomListItem:has(.hoverMenu > button[data-state="open"]) {
+    /* Telement: "typing…" on the gray plate takes the accent's step for gray */
+    --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
+
     .container {
         background-color: var(--plate-color);
     }

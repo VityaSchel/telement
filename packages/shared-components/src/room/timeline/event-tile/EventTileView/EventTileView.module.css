@@ -47,6 +47,8 @@
         var(--event-tile-bubble-tail-width) - var(--event-tile-bubble-line-margin-inline-end)
     );
     --event-tile-bubble-other-background: var(--cpd-color-gray-300);
+    /* Telement: accent text and links on that gray (telement/tokens.css), the page's accent where bubbles are white */
+    --event-tile-bubble-other-text-accent: var(--tl-color-text-accent-on-gray);
     --event-tile-bubble-self-background: var(--tl-color-bg-bubble-own);
     --event-tile-bubble-self-highlighted-background: var(--tl-color-bg-bubble-own-highlighted);
 
@@ -450,6 +452,10 @@
     &:hover .line,
     &:focus-within .line {
         background-color: var(--event-tile-state-hover-background);
+
+        /* Telement: accent text and links on the gray band take the accent's step for gray */
+        --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
+        --cpd-color-text-link-external: var(--tl-color-text-accent-on-gray);
     }
 
     &.stateHighlighted .line {
@@ -458,6 +464,9 @@
 
     &.stateEditing .line {
         background-color: var(--event-tile-state-hover-background);
+
+        --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
+        --cpd-color-text-link-external: var(--tl-color-text-accent-on-gray);
     }
 
     &.stateSelected .line,
@@ -820,6 +829,10 @@
     &:hover .line,
     &:focus-within .line {
         background-color: var(--event-tile-state-hover-background);
+
+        /* Telement: accent text and links on the gray band take the accent's step for gray */
+        --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
+        --cpd-color-text-link-external: var(--tl-color-text-accent-on-gray);
     }
 
     &.stateHighlighted .line {
@@ -828,6 +841,9 @@
 
     &.stateEditing .line {
         background-color: var(--event-tile-state-hover-background);
+
+        --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
+        --cpd-color-text-link-external: var(--tl-color-text-accent-on-gray);
     }
 
     &.stateSelected .line,
@@ -994,6 +1010,14 @@
         background: var(--event-tile-bubble-other-background);
     }
 
+    /* Telement: accent text and links in other people's gray bubbles take the accent's step for gray. Your own bubbles
+       turn them white, and rows without a bubble keep the page's accent. */
+    &:not(.stateNoBubble, .stateBubbleContainer, .stateLeftAlignedBubble, .stateAlignedBetweenBubbles, .stateInfo)
+        > .line:not(.lineMedia) {
+        --cpd-color-text-action-accent: var(--event-tile-bubble-other-text-accent);
+        --cpd-color-text-link-external: var(--event-tile-bubble-other-text-accent);
+    }
+
     /* Text bubbles keep room for the timestamp only at the end of their last line, as Telegram does: the
        time sits there when it fits and moves to a line of its own when it doesn't. Other bubbles keep a
        column free for it instead. The room is a float on the timestamp's side, which is always the right in
@@ -1136,7 +1160,8 @@
 
     /* Hovered, hidden media's placeholder takes the page's color, which sets it apart from the hover band of the other
        layouts. Here a row has no band, and media without a caption has no bubble, so the placeholder would vanish into
-       the page and leave its label floating; it takes the next gray instead. A caption's bubble is handled below. */
+       the page and leave its label floating; it takes the next gray instead, its label the accent's step for gray. A
+       caption's bubble is handled below. */
     .lineMedia:not(:has(:global(.mx_EventTile_caption)))
         :is(
             :global(.mx_ImageBody_container),
@@ -1145,6 +1170,8 @@
         )
         button:is(:hover, :focus-visible) {
         background-color: var(--cpd-color-bg-subtle-primary);
+
+        --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
     }
 
     /* Cards and media round to the bubble's corner here, and to 8 (the app's --MBody-border-radius) in the other
@@ -1175,6 +1202,9 @@
     ) {
         min-inline-size: min(160px, var(--event-tile-bubble-line-max-width));
         background: var(--event-tile-bubble-other-background);
+
+        --cpd-color-text-action-accent: var(--event-tile-bubble-other-text-accent);
+        --cpd-color-text-link-external: var(--event-tile-bubble-other-text-accent);
 
         > .slotBody {
             border-radius: inherit;
@@ -1308,6 +1338,9 @@
         padding: var(--event-tile-bubble-padding-block);
         padding-inline-end: var(--event-tile-timestamp-gutter);
         background: var(--event-tile-bubble-other-background);
+
+        --cpd-color-text-action-accent: var(--event-tile-bubble-other-text-accent);
+        --cpd-color-text-link-external: var(--event-tile-bubble-other-text-accent);
 
         &:has(
             > .slotBody > :global(.mx_EventTile_content) > :global(.mx_EventTile_caption),
@@ -1836,6 +1869,7 @@
             --cpd-color-text-action-primary: var(--tl-color-on-bubble-own);
             --cpd-color-text-action-accent: var(--tl-color-on-bubble-own);
             --cpd-color-text-link-external: var(--tl-color-on-bubble-own);
+            --tl-color-text-accent-on-gray: var(--tl-color-on-bubble-own);
             --cpd-color-text-critical-primary: var(--tl-color-on-bubble-own);
             --cpd-color-text-badge-accent: var(--tl-color-on-bubble-own);
             --cpd-color-text-on-solid-primary: var(--event-tile-bubble-self-background);
@@ -2876,6 +2910,10 @@
     /* States. */
     &:hover {
         background-color: var(--event-tile-preview-hover-background);
+
+        /* Telement: accent text and links on the gray take the accent's step for gray */
+        --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
+        --cpd-color-text-link-external: var(--tl-color-text-accent-on-gray);
     }
 
     &::after {

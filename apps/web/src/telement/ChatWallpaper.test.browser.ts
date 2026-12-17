@@ -36,6 +36,10 @@ import videoNoteBodyViewStyles from "../../../../packages/shared-components/src/
 // eslint-disable-next-line no-restricted-imports
 import chatWallpaperViewStyles from "../../../../packages/shared-components/src/telement/wallpaper/ChatWallpaperView/ChatWallpaperView.module.css?raw";
 // eslint-disable-next-line no-restricted-imports
+import mediaPreviewTileStyles from "../../../../packages/shared-components/src/room/timeline/event-tile/MediaPreviewGroupView/MediaPreviewTile/MediaPreviewTile.module.css?raw";
+// eslint-disable-next-line no-restricted-imports
+import linkedTextStyles from "../../../../packages/shared-components/src/core/utils/LinkedText/LinkedText.module.css?raw";
+// eslint-disable-next-line no-restricted-imports
 import {
     CHAT_WALLPAPER_PRESETS,
     type ChatWallpaperLook,
@@ -135,7 +139,7 @@ const MESSAGES = `
         </div></div>
     </li>
     <li class="root mx_EventTile layoutBubble" data-testid="bubble">
-        <div class="line mx_EventTile_line"><div class="slotBody">Great work, everyone</div></div>
+        <div class="line mx_EventTile_line"><div class="slotBody">Great work, <a href="#">everyone</a></div></div>
     </li>
     <li class="mx_WhoIsTypingTile" data-testid="typing">
         <div class="mx_WhoIsTypingTile_avatars">${avatar(24)}</div>
@@ -293,6 +297,8 @@ describe("Chat wallpapers in the timeline", () => {
                 ${unglobal(dateSeparatorStyles)}
                 ${unglobal(chatWallpaperViewStyles)}
                 ${moduleCss(videoNoteBodyViewStyles, "VideoNoteBodyView")}
+                ${moduleCss(mediaPreviewTileStyles, "MediaPreviewTile")}
+                ${moduleCss(linkedTextStyles, "LinkedText")}
             }
             /* In the order of _components.pcss, which puts Telement's own files before the views' */
             @layer app-web {
@@ -494,17 +500,41 @@ describe("Chat wallpapers in the timeline", () => {
         });
     });
 
-    it("draws other people's bubbles white in light themes and keeps their gray in dark ones", () => {
+    it("draws others' bubbles white in light themes and keeps their gray in dark ones, each with its accent", () => {
         const bubble = (): string => style(element("bubble").querySelector(".line")!).backgroundColor;
+        const link = (): string => style(element("bubble").querySelector("a")!).color;
 
         render("cpd-theme-light", "gradient");
         expect(bubble()).toBe(tokenColor("--cpd-color-bg-canvas-default", theme()));
+        expect(link()).toBe(tokenColor("--cpd-color-text-link-external", theme()));
 
         render("cpd-theme-dark", "gradient");
         expect(bubble()).toBe(tokenColor("--cpd-color-gray-300", theme()));
+        expect(link()).toBe(tokenColor("--tl-color-text-accent-on-gray", theme()));
 
         render("cpd-theme-light");
         expect(bubble()).toBe(tokenColor("--cpd-color-gray-300", theme()));
+        expect(link()).toBe(tokenColor("--tl-color-text-accent-on-gray", theme()));
+        expect(link()).not.toBe(tokenColor("--cpd-color-text-link-external", theme()));
+    });
+
+    it("writes the links in a link preview's description in the accent's step for gray on its card, in others' white bubbles too", () => {
+        render("cpd-theme-light", "gradient");
+        const line = element("bubble").querySelector(".line")!;
+        line.querySelector(".slotBody")!.insertAdjacentHTML(
+            "beforeend",
+            `<div class="MediaPreviewTile_tile"><div class="MediaPreviewTile_below">
+                <p class="LinkedText_container">Read it on <a href="https://element.io">element.io</a></p>
+            </div></div>`,
+        );
+        const card = line.querySelector(".MediaPreviewTile_tile")!;
+        const color = style(card.querySelector("a")!).color;
+
+        expect(style(line).backgroundColor).toBe(tokenColor("--cpd-color-bg-canvas-default", theme()));
+        expect(color).toBe(tokenColor("--tl-color-text-accent-on-gray", theme()));
+        expect(
+            contrastOver(color, compositeColor(style(line).backgroundColor, style(card).backgroundColor)),
+        ).toBeGreaterThanOrEqual(4.5);
     });
 
     it("leaves the timeline as on the page over the pattern alone, which is nearly the page itself", () => {

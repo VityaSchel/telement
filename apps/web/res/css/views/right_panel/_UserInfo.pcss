@@ -151,9 +151,14 @@ Please see LICENSE files in the repository root for full details.
             color: var(--cpd-color-text-secondary);
         }
 
-        /* Telement: a standalone text button is accent text, as Telegram's flat actions are */
+        /* Telement: a standalone text button is accent text, as Telegram's flat actions are, in the accent's step for
+           gray on Compound's gray hover and pressed fills (telement/tokens.css) */
         .mx_UserInfo_verify_button:not([aria-disabled="true"]) {
             color: var(--cpd-color-text-action-accent);
+
+            &:is(:hover, :active) {
+                color: var(--tl-color-text-accent-on-gray);
+            }
         }
     }
 

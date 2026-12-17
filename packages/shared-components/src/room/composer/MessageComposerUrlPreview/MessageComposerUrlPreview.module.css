@@ -129,6 +129,11 @@
     align-self: center;
     color: var(--cpd-color-text-action-accent);
     text-decoration: none;
+
+    /* Telement: on the button's gray hover and pressed fills, the accent's step for gray (telement/tokens.css) */
+    &:is(:hover, :active) {
+        --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
+    }
 }
 
 .removePreview {

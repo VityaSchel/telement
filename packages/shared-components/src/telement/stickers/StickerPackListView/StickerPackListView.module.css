@@ -104,7 +104,8 @@ Please see LICENSE files in the repository root for full details.
     font-feature-settings: normal;
 }
 
-/* A text button at the row's end in the accent, or in red to delete, its label on the card's edge */
+/* A text button at the row's end in the accent, or in red to delete, its label on the card's edge. On its gray hover
+   fill the accent takes its step for gray (tokens.css), as on the import row's fills */
 .action {
     flex: none;
     min-block-size: var(--tl-control-size);
@@ -120,6 +121,8 @@ Please see LICENSE files in the repository root for full details.
 
     &:hover:not(:disabled) {
         background-color: var(--cpd-color-bg-subtle-primary);
+
+        --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
     }
 
     &:focus-visible {
@@ -152,6 +155,7 @@ Please see LICENSE files in the repository root for full details.
             background-color: var(--cpd-color-bg-action-secondary-hovered);
 
             --cpd-color-text-secondary: var(--tl-color-text-secondary-on-hovered);
+            --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
         }
     }
 
@@ -159,6 +163,7 @@ Please see LICENSE files in the repository root for full details.
         background-color: var(--cpd-color-bg-action-secondary-pressed);
 
         --cpd-color-text-secondary: var(--tl-color-text-secondary-on-pressed);
+        --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
     }
 
     :root:not([data-whatintent="mouse"]) &:has(.importButton:focus-visible) {
@@ -167,6 +172,7 @@ Please see LICENSE files in the repository root for full details.
         background-color: var(--cpd-color-bg-action-secondary-hovered);
 
         --cpd-color-text-secondary: var(--tl-color-text-secondary-on-hovered);
+        --cpd-color-text-action-accent: var(--tl-color-text-accent-on-gray);
     }
 }
 

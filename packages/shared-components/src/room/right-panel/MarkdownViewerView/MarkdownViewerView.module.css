@@ -80,6 +80,13 @@ Please see LICENSE in the repository root for full details.
     color: var(--cpd-color-text-link-external);
 }
 
+/* Telement: a link on the gray of a header cell or a code block, or a link's inline code, takes the accent's step for
+   gray (telement/tokens.css) */
+.content :is(th, pre) a,
+.content a code {
+    color: var(--tl-color-text-accent-on-gray);
+}
+
 .content code {
     padding: 0 var(--cpd-space-1x);
     font-family: var(--cpd-font-family-mono);
