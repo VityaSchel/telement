@@ -56,10 +56,6 @@ export const WithoutTimestamp: Story = {
     },
 };
 
-export const Hover: Story = {
-    parameters: { pseudo: { hover: true } },
-};
-
 export const Separator: Story = {
     render: (args) => (
         <ul role="listbox" style={{ all: "unset", listStyle: "none" }}>
