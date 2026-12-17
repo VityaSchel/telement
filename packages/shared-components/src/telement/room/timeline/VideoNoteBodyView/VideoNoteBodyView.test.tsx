@@ -546,6 +546,20 @@ describe("VideoNoteBodyView", () => {
             });
         });
 
+        it("keeps its cross and the focus ring around it inside its circle, which clips them", () => {
+            const { circle } = renderInTimeline(new TestVideoNoteViewModel(floatingSnapshot));
+            const note = circle.getBoundingClientRect();
+            const cross = screen.getByRole("button", { name: "Stop video message" }).getBoundingClientRect();
+            const fromMiddle = Math.hypot(
+                cross.left + cross.width / 2 - (note.left + note.width / 2),
+                cross.top + cross.height / 2 - (note.top + note.height / 2),
+            );
+
+            expect(cross.width).toBe(28);
+            // The app's focus ring is 2px wide and 1px outside (FocusRing.pcss)
+            expect(fromMiddle + cross.width / 2 + 3).toBeLessThanOrEqual(note.width / 2);
+        });
+
         it("stops from its cross", () => {
             const vm = new TestVideoNoteViewModel(floatingSnapshot);
             renderInTimeline(vm);

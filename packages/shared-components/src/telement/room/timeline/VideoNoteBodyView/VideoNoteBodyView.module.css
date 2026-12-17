@@ -202,11 +202,12 @@ Please see LICENSE files in the repository root for full details.
     transition: stroke-dashoffset 0.2s linear;
 }
 
-/* The floating note's stop button, at its top right while hovered or focused */
+/* The floating note's stop button, at its top right while hovered or focused. Far enough in that the circle, which
+   clips it, cuts neither the button nor the focus ring 3px around it. */
 .stop {
     position: absolute;
-    top: 18px;
-    right: 18px;
+    top: 28px;
+    right: 28px;
     display: flex;
     align-items: center;
     justify-content: center;
