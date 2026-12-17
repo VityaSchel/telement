@@ -979,6 +979,8 @@ Code: `apps/web/src/telement/video-notes/`, with the record button in
     - Scrolled out of the timeline, or in other chats, it plays on in a floating circle that can be dragged to a corner
       (2026-12-13, the player, see [Behavior changes](#behavior-changes)). The circle's element moves to the page while
       it floats: the timeline holds anything fixed in it (`container-type`), and a new element would restart the video.
+      Its ×, which stops it and shows while the floating circle is hovered or the × has keyboard focus, sits 28px in
+      from the top and right, so the circle cuts neither the button nor its focus ring (2026-12-17).
 - **Elsewhere:** the room list, notifications, thread summaries, the pinned banner and the threads activity say "Video
   message". A reply quotes a note with a small round still (a plain circle while media is hidden). Search results and
   the Forward dialog show the whole circle; export keeps the attachment.
@@ -1591,17 +1593,23 @@ cover. Review page with the findings: https://claude.ai/artifact/BVZ6pyrzyasmRRA
   hidden media, link previews, inline code, the open thread summary, help on the settings pane, the new notification
   settings' banner, and the hover and pressed fills of rows, text buttons and the pinned message and player banners)
   take the scale's next step in light themes, #1470b5 (`--tl-color-text-accent-on-gray`): 4.7:1 on #f0f2f5, and 4.2:1
-  on #e1e6ec, the hover fill of text buttons and the pressed fill of rows, where #2481cc is 3.7:1 and 3.3:1. On white
-  the accent stays #2481cc. Dark and high contrast themes keep their accent, 4.7:1 or more on their
-  own grays. Each gray surface points Compound's accent text and link colors at the token in its own CSS; your own
-  bubbles turn it white, and other people's bubbles over a wallpaper, which are white, keep the accent.
+  on the darker #e1e6ec (code and hidden media in other people's bubbles, the new notification settings' banner, the
+  hover fill of text buttons and the pressed fill of rows), where #2481cc is 3.7:1 and 3.3:1. The darker gray keeps
+  #1470b5, the user's pick over #045f9f there alone (5.3:1), which would set those spots a shade darker than the accent
+  text around them (2026-12-17). On white the accent stays #2481cc. Dark and high contrast themes keep their accent,
+  4.7:1 or more on their own grays. Each gray surface points Compound's accent text and link colors at the token in its
+  own CSS; your own bubbles turn it white, and other people's bubbles over a wallpaper, which are white, keep the
+  accent.
 - **Themes:** Element's custom themes and the legacy-light and legacy-dark themes they were built on are removed
   (2026-12-15): an account that chose one gets the light theme.
 - **Letter avatars** are Telegram's: a gradient from its avatar palette with white initials in both themes, as
   Compound's pastel and dark circles had no contrast with hovered rows (1.0:1). An avatar shows its letters until its
   photo loads and keeps them if the photo fails (`Avatar` in shared-components `telement/core`, 2026-11-23). In the
-  live location list and your own sharing status, letter avatars keep upstream's purple ring, which marks a live sharer
-  there as it does around photos (2026-12-17).
+  live location list and your own sharing status, avatars and the live location icon that stands in for one when a
+  place is shared keep their 32px, which upstream's `flex: 0 0` squeezed to a 4px dot and an 8px sliver, as Compound's
+  avatar and an svg clip; the icon sits as far from the text as an avatar. Letter avatars there keep upstream's purple
+  ring, which marks a live sharer as it does around photos (2026-12-17). A photo there fills the ring's inside:
+  Compound's 32px photo overran it by 4px and sat 2px off the ring's center.
 - **Color roles:** one Compound token per role, light and dark from Compound, named `--tl-color-*` in
   `telement/tokens.css`: one secondary text color (`text-secondary`) for meta, previews, captions, timestamps and
   placeholders; one divider (`separator-primary`); one hover fill; one pressed fill, also for keyboard selection in
@@ -1656,6 +1664,9 @@ cover. Review page with the findings: https://claude.ai/artifact/BVZ6pyrzyasmRRA
       let go.
     - A toggle that needs the one above it is indented under it and disabled while that one is off. The room Polls tab
       is gone; the Polls dialog has its filter.
+    - **The compact layout's switch** stays, disabled, while the layout isn't Modern. Its hint saying so is in the
+      secondary text (5.2:1 on the light card, 4.65:1 on the dark one), not Compound's disabled gray, which is under
+      4.5:1 (2026-12-17).
 - **Menus:** one menu spec for every floating menu and dropdown (the geometry under
   [Radius and spacing](#radius-and-spacing)) and one dense list spec for autocomplete, receipts and search results. The
   selected option has a check at the row's end, as in Telegram's menus; no menu has radios (2026-11-21). Only submenus
@@ -2053,6 +2064,12 @@ Deferred work:
 | 2026-12-15 | Element's custom themes and the legacy light and dark themes are deleted; an account that chose one gets the light theme.                   | [Colors, type and components](#colors-type-and-components)                           |
 | 2026-12-15 | The pack editor doesn't save an existing pack without stickers; it is deleted instead.                                                      | [Stickers pane](#stickers-pane)                                                      |
 | 2026-12-17 | Accent text on gray fills is a step deeper in light themes, #1470b5 (4.7:1 on #f0f2f5); on white it stays #2481cc.                          | [Colors, type and components](#colors-type-and-components)                           |
+| 2026-12-17 | The compact layout's switch stays, disabled, with its hint in the secondary text (5.2:1 light, 4.65:1 dark), not Compound's disabled gray.  | [Colors, type and components](#colors-type-and-components)                           |
+| 2026-12-17 | Accent text on the darker gray #e1e6ec stays #1470b5 (4.2:1 there), as on #f0f2f5, rather than #045f9f there alone.                         | [Colors, type and components](#colors-type-and-components)                           |
+| 2026-12-17 | A video's poster and a picture ring keyboard focus inside themselves, in the page's focus color with a white line inside.                   | [Colors, type and components](#colors-type-and-components)                           |
+| 2026-12-17 | The floating video message's × sits 28px in from its corner, so the circle cuts neither it nor its focus ring.                              | [Video messages](#video-messages-round-video-notes)                                  |
+| 2026-12-17 | An audio or voice bubble is no wider than a text bubble, its time column included, so it stays inside a narrow timeline.                    | [Radius and spacing](#radius-and-spacing)                                            |
+| 2026-12-17 | The live location list and your own sharing status draw avatars at 32px; letter avatars there keep upstream's purple ring.                  | [Colors, type and components](#colors-type-and-components)                           |
 
 ## Upstream merge log
 
