@@ -61,7 +61,14 @@ type Story = StoryObj<typeof meta>;
 
 export const Empty: Story = {};
 
-/** The results show while the field has focus: focus it to see them. */
+/** The results show while the field has focus, so the stories with a query focus it and wait for `shown`. */
+const focusField =
+    (shown: string): Story["play"] =>
+    async ({ canvas }) => {
+        await userEvent.click(canvas.getByRole("combobox", { name: "Search settings" }));
+        await waitFor(() => expect(canvas.getByText(shown)).toBeVisible());
+    };
+
 export const WithResults: Story = {
     args: {
         query: "preview",
@@ -72,10 +79,12 @@ export const WithResults: Story = {
         ],
         activeIndex: 1,
     },
+    play: focusField("Font size"),
 };
 
 export const NoResults: Story = {
     args: { query: "wallpaper" },
+    play: focusField("No results"),
 };
 
 /** With room for an icon only, above tabs that are only icons. */
