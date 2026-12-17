@@ -1173,7 +1173,9 @@ function EventTileViewStoryContent({
         const interaction = tileInteractions[suffix] ?? { hovered: false, focused: false };
         const showActionBar =
             shape === "ThreadsList" || tileState.actionBarFocused || interaction.hovered || interaction.focused;
-        const timestamp = hideTimestampStoryOverride ? undefined : <StoryTimestamp linked />;
+        // The app gives the events it aligns between bubbles, MatrixRTC notifications, no time
+        const timestamp =
+            hideTimestampStoryOverride || tileState.alignedBetweenBubbles ? undefined : <StoryTimestamp linked />;
         const startsRun = layout === "irc" || !tileState.continuation;
         // In bubbles the app gives a message's avatar to the last of its sender's run, beside its bubble
         const hasRunAvatar = layout === "bubble" && !tileState.info ? !!tileState.lastInSection : startsRun;
