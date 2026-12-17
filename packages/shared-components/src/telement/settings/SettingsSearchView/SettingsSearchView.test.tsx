@@ -176,12 +176,14 @@ describe("SettingsSearchView", () => {
         expect(screen.getByRole("dialog")).toHaveFocus();
     });
 
-    it("says when nothing matches", async () => {
+    it("says when nothing matches, in the list's place rather than as a list of no options", async () => {
         const field = renderSearch(searchViewModel({ results: [] }));
         await userEvent.click(field);
 
-        expect(screen.getByRole("listbox")).toHaveTextContent("No results");
-        expect(screen.queryAllByRole("option")).toHaveLength(0);
+        expect(screen.getByRole("status")).toHaveTextContent("No results");
+        expect(screen.queryByRole("listbox")).toBeNull();
+        expect(field).toHaveAttribute("aria-expanded", "false");
+        expect(field).not.toHaveAttribute("aria-activedescendant");
     });
 
     it("opens the results 4px under the field as a 12px menu of 32px rows, their text 16px from its edge", async () => {

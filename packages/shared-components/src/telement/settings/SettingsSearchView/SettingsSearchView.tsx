@@ -94,6 +94,8 @@ export function SettingsSearchView({ vm, compact = false, className }: Readonly<
     const label = _t("telement|settings_search|placeholder");
 
     const open = focused && query.trim() !== "";
+    // A query that matches nothing says so in the list's place, as a list of no options isn't a list
+    const listed = open && results.length > 0;
     const activeResult = results[activeIndex];
     const optionId = (index: number): string => `${listId}-${index}`;
 
@@ -122,7 +124,7 @@ export function SettingsSearchView({ vm, compact = false, className }: Readonly<
         switch (event.key) {
             case "ArrowDown":
             case "ArrowUp":
-                if (!open || results.length === 0) return;
+                if (!listed) return;
                 event.preventDefault();
                 vm.moveActive(event.key === "ArrowDown" ? 1 : -1);
                 break;
@@ -178,12 +180,17 @@ export function SettingsSearchView({ vm, compact = false, className }: Readonly<
                     placeholder={label}
                     onKeyDown={onKeyDown}
                     role="combobox"
-                    aria-expanded={open}
+                    aria-expanded={listed}
                     aria-controls={listId}
                     aria-autocomplete="list"
-                    aria-activedescendant={open && activeResult ? optionId(activeIndex) : undefined}
+                    aria-activedescendant={listed && activeResult ? optionId(activeIndex) : undefined}
                 />
-                {open && (
+                {open && !listed && (
+                    <div className={styles.results} role="status">
+                        <p className={styles.empty}>{_t("telement|settings_search|no_results")}</p>
+                    </div>
+                )}
+                {listed && (
                     <ul
                         ref={listRef}
                         id={listId}
@@ -191,11 +198,6 @@ export function SettingsSearchView({ vm, compact = false, className }: Readonly<
                         role="listbox"
                         aria-label={_t("telement|settings_search|results")}
                     >
-                        {results.length === 0 && (
-                            <li className={styles.empty} role="presentation">
-                                {_t("telement|settings_search|no_results")}
-                            </li>
-                        )}
                         {results.map((result, index) => {
                             const setting = result.path[result.path.length - 1];
                             const where = result.path.slice(0, -1);
