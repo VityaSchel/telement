@@ -16,6 +16,7 @@ import {
     Field,
     Form,
     Heading,
+    HelpMessage,
     IconButton,
     InlineField,
     Label,
@@ -1807,6 +1808,38 @@ describe.each(THEMES.map(([theme]) => theme))("Settings groups in %s", (theme) =
                 </div>
             </div>
         `;
+
+        it("writes why the compact layout is off in the secondary text, at 4.5:1 on the card, not the disabled gray", () => {
+            const compact = renderToStaticMarkup(
+                createElement(
+                    Form.Root,
+                    {},
+                    createElement(
+                        InlineField,
+                        {
+                            name: "compactLayout",
+                            control: createElement(ToggleControl, { name: "compactLayout", disabled: true }),
+                        },
+                        createElement(Label, {}, "Show compact text and messages"),
+                        createElement(
+                            HelpMessage,
+                            { className: "mx_LayoutSwitcher_compactLayoutHint" },
+                            "Modern layout must be selected to use this feature.",
+                        ),
+                    ),
+                ),
+            );
+            const container = renderTab(
+                theme,
+                section("appearance", "", stretched("layout", "Message layout", compact)),
+            );
+            const hint = get(".mx_LayoutSwitcher_compactLayoutHint");
+            const color = getComputedStyle(hint).color;
+
+            expect(color).toBe(tokenColor("--cpd-color-text-secondary", hint));
+            expect(color).not.toBe(tokenColor("--cpd-color-text-disabled", hint));
+            expect(contrastOver(color, cardColor(container))).toBeGreaterThanOrEqual(4.5);
+        });
 
         it("stretches the layout cards across their group's card", () => {
             renderTab(theme, section("appearance", "", stretched("layout", "Message layout", layouts)));

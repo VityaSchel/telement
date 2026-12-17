@@ -879,7 +879,7 @@ exports[`AppearanceUserSettingsTab > should render 1`] = `
                       Show compact text and messages
                     </label>
                     <span
-                      class="_message _help-message"
+                      class="_message _help-message mx_LayoutSwitcher_compactLayoutHint"
                       id="radix-react-use-id-8"
                     >
                       Modern layout must be selected to use this feature.
