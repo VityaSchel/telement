@@ -19,18 +19,28 @@ Please see LICENSE files in the repository root for full details.
 }
 
 .mx_BeaconListItem_avatarIcon {
-    flex: 0 0;
+    /* Telement: a basis of 0 left only the icon's border and padding, as an svg clips; auto keeps its 32px */
+    flex: 0 0 auto;
     height: 32px;
     width: 32px;
+    /* Telement: at its 32px the icon would touch the sharer's name, which sits as far from it as from an avatar */
+    margin-right: var(--cpd-space-2x);
 }
 
 .mx_BeaconListItem_avatar {
-    flex: 0 0;
+    /* Telement: a basis of 0 left only the avatar's 2px borders, as Compound's avatar clips; auto keeps its 32px */
+    flex: 0 0 auto;
     box-sizing: border-box;
 
     margin-right: var(--cpd-space-2x);
     border: 2px solid $location-live-color;
     border-radius: 50%;
+
+    /* Telement: Compound sizes the photo to the whole avatar, so the ring cut it off-center; it fills the ring */
+    > img {
+        inline-size: 100%;
+        block-size: 100%;
+    }
 }
 
 .mx_BeaconListItem_info {

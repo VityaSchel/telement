@@ -27,19 +27,27 @@ Please see LICENSE files in the repository root for full details.
 }
 
 .mx_DialogOwnBeaconStatus_avatarIcon {
-    flex: 0 0;
+    /* Telement: a basis of 0 left only the icon's border and padding, as an svg clips; auto keeps its 32px */
+    flex: 0 0 auto;
     height: 32px;
     width: 32px;
     margin: var(--cpd-space-2x) 0 var(--cpd-space-2x) 0;
 }
 
 .mx_DialogOwnBeaconStatus_avatar {
-    flex: 0 0;
+    /* Telement: a basis of 0 left only the avatar's 2px borders, as Compound's avatar clips; auto keeps its 32px */
+    flex: 0 0 auto;
     box-sizing: border-box;
 
     border: 2px solid $location-live-color;
     border-radius: 50%;
     margin: var(--cpd-space-2x) 0 var(--cpd-space-2x) 0;
+
+    /* Telement: Compound sizes the photo to the whole avatar, so the ring cut it off-center; it fills the ring */
+    > img {
+        inline-size: 100%;
+        block-size: 100%;
+    }
 }
 
 .mx_DialogOwnBeaconStatus_status {
