@@ -37,8 +37,8 @@ const MINISIGN_PUBLIC_KEY_FILE = path.join(import.meta.dirname, "release", "mini
 
 /**
  * Forgejo's apt repository of the telement organization, and where the deb of each release goes in it. Releases after
- * 1.12.37-1 go here, to the owner of the repository; the valegram organization's apt repository keeps 1.12.37-1 for the
- * installs whose source line names it.
+ * 1.12.37-1 go here, to the owner of the repository; the valegram organization's apt repository, which had 1.12.37-1,
+ * is deleted with that organization.
  */
 const APT_REPOSITORY = "https://git.hloth.dev/api/packages/telement/debian";
 const APT_DISTRIBUTION = "stable";

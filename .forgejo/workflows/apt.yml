@@ -35,7 +35,7 @@ jobs:
             GNUPGHOME: /tmp/telement-apt-gnupg
             # The key that signs Telement's releases, also at https://hloth.dev/pgp
             SIGNER_FINGERPRINT: 036F7D224297D873A4FCE9DA299E9A450132A28C
-            # The telement organization's from the release after 1.12.37-1; valegram's keeps 1.12.37-1 for old installs
+            # The telement organization's from the release after 1.12.37-1; valegram's, which had 1.12.37-1, is deleted
             APT_REPOSITORY: https://git.hloth.dev/api/packages/telement/debian
             APT_POOL: stable/main
         steps:

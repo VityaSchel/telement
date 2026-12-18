@@ -29,7 +29,7 @@ echo "deb [signed-by=/etc/apt/keyrings/telement.asc] https://git.hloth.dev/api/p
 sudo apt update && sudo apt install telement-desktop
 ```
 
-If your `telement.list` names `valegram`, that source stops at 1.12.37-1: run the first two lines again.
+If your `telement.list` names `valegram`, that source no longer exists: run the first two lines again.
 
 </details>
 

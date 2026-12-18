@@ -412,8 +412,9 @@ attached to the latest release, so they update once to a version that checks sig
       `files` (one entry with `url`, `sha512` and `size`), `path`, `sha512` (the installer's SHA-512 in base64),
       `releaseDate`, `releaseName` and, with notes, `releaseNotes`.
 - Old installs read them at `https://git.hloth.dev/valegram/telement/releases/download/latest/<feed>`, the
-  repository's address before it moved to `telement/telement-desktop` (2026-12-18), which they reach only through
-  Forgejo's redirect; nothing may ever be created at `valegram/telement`. A feed's file URL is that release's own
+  repository's address before it moved to `telement/telement-desktop` (2026-12-18), which they reach only through a
+  301 from git.hloth.dev's Caddy that keeps the path and query (the valegram organization is being deleted there). A
+  feed's file URL is that release's own
   download (`…/releases/download/telement-v<version>/<file>`), which newer releases don't replace.
 - Feeds are attached last, after the files and their signatures, so `latest` never names a file that isn't there yet.
 - `release.ts --file-base <URL>` writes test feeds that point at a local server, only for the files present, and signs
@@ -538,8 +539,8 @@ key; publishing a release puts its deb in Telement's apt repository after checki
   key it keeps for the organization), package `telement-desktop`. Upload endpoint
   `https://git.hloth.dev/api/packages/telement/debian/pool/stable/main/upload`. Releases after 1.12.37-1 go there
   (2026-12-18). Up to 1.12.37-1 they went to the valegram organization's repository,
-  `https://git.hloth.dev/api/packages/valegram/debian` (signed with valegram's key), which keeps 1.12.37-1; installs
-  with that source line get later versions only after adding the new key and source line.
+  `https://git.hloth.dev/api/packages/valegram/debian`, which is being deleted with that organization (there were no
+  apt users); an install with that source line needs the new key and source line.
 - No Matrix data.
 
 **Settings:** None.

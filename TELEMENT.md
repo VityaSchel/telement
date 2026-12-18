@@ -28,11 +28,12 @@ in the same commit; new features take the next free ID, and IDs are never reused
 - `origin` is [telement/telement-desktop](https://git.hloth.dev/telement/telement-desktop)
   (`ssh://git@git.hloth.dev/telement/telement-desktop.git`), with a read-only mirror on GitHub,
   [telement-messenger/telement-desktop](https://github.com/telement-messenger/telement-desktop). Both moved from
-  `valegram/telement` on 2026-12-18. On git.hloth.dev the old paths `valegram/telement` and `hloth/telement` answer 301
-  to the new one for the web, the API, release downloads and git over HTTPS, but not over SSH. Installed 1.12.37-1
-  builds find their updates only through the redirect from `valegram/telement` (see [Updates](#updates)), and older
-  links use both, so keep the `valegram` organization and never create a repository at `valegram/telement` or
-  `hloth/telement`: one there would take its redirect's place.
+  `valegram/telement` on 2026-12-18. The valegram organization is leaving git.hloth.dev (it moves to
+  git.valegram.org), so the server's Caddy forwards `/valegram/telement…` and `/valegram/telegram-stickers-zip…` to
+  `telement/…` with a 301 that keeps the path and query; Forgejo's own redirect answers for `hloth/telement` while the
+  user `hloth` exists. Neither covers git over SSH. Installed 1.12.37-1 builds find their updates only through the
+  `valegram/telement` forward (see [Updates](#updates)), so the Caddy rule stays for as long as they are in use, and
+  nothing may ever be created at `hloth/telement`.
 - `main` takes upstream **release tags** (`vX.Y.Z`) through signed merge commits, never upstream `develop`. A release
   candidate (`vX.Y.Z-rc.N`) goes in only when a Telement release shouldn't wait for the final one, as with 1.12.37-1
   (2026-12-10); the final release later merges as the small difference from it.
@@ -698,9 +699,9 @@ releases signed with Telement's own minisign key. The code is `src/telement/forg
 
     Forgejo signs the repository with a key it keeps for the organization. The tar.gz doesn't update. Up to 1.12.37-1
     the deb was in the valegram organization's apt repository; from the next release it goes to telement's, the owner
-    of the Telement repository (2026-12-18, the user's choice). Packages belong to an owner, each owner signs with its
-    own key, and nothing redirects between them, so valegram's apt repository keeps 1.12.37-1, and its installs get
-    later versions only once they run the first two lines above again, as the README says.
+    of the Telement repository (2026-12-18, the user's choice). The valegram organization and its apt repository are
+    being deleted (2026-12-18; there were no apt users), so an install whose source line names valegram has to run the
+    first two lines above again, as the README says.
 
     From 2026-12-12, publishing a release adds its deb: `.forgejo/workflows/apt.yml` runs on a single-use Hetzner
     machine of the [Forgejo Actions orchestrator](https://git.hloth.dev/hloth/forgejo-actions-orchestrator) (its config
@@ -839,8 +840,7 @@ its name by choice.
 - [Updates](#updates): with the older installs' feeds, 1.12.37-1 on macOS and on a clean Windows 11 updated to a local
   1.12.37-2 (2026-12-11, no SmartScreen or admin prompt). With signatures (2026-12-12), the Mac app refused bad
   signatures and installed a good one; that updater's Windows path hasn't run on Windows yet. No published release has
-  updated an installed app yet. The valegram apt repository serves 1.12.37-1; telement's has no package yet
-  (2026-12-18).
+  updated an installed app yet. Telement's apt repository has no package until the first upload to it (2026-12-18).
 - The [media helper](#media-helper) (2026-12-07) has run only on macOS arm64. Its Windows and Linux builds,
   cross-compiled on the Mac, and its x86_64 Mac build have never run.
 
@@ -2093,8 +2093,8 @@ Deferred work:
 | 2026-12-17 | The floating video message's × sits 28px in from its corner, so the circle cuts neither it nor its focus ring.                              | [Video messages](#video-messages-round-video-notes)                                  |
 | 2026-12-17 | An audio or voice bubble is no wider than a text bubble, its time column included, so it stays inside a narrow timeline.                    | [Radius and spacing](#radius-and-spacing)                                            |
 | 2026-12-17 | The live location list and your own sharing status draw avatars at 32px; letter avatars there keep upstream's purple ring.                  | [Colors, type and components](#colors-type-and-components)                           |
-| 2026-12-18 | The repository moved to `telement/telement-desktop`; `valegram/telement` and `hloth/telement` stay free, so their redirects keep working.   | [Remotes and branches](#remotes-and-branches)                                        |
-| 2026-12-18 | Releases after 1.12.37-1 go to the telement organization's apt repository; valegram's keeps 1.12.37-1.                                      | [Updates](#updates)                                                                  |
+| 2026-12-18 | The repository moved to `telement/telement-desktop`; Caddy forwards `valegram/telement`, `hloth/telement` stays free.                       | [Remotes and branches](#remotes-and-branches)                                        |
+| 2026-12-18 | Releases after 1.12.37-1 go to the telement organization's apt repository; valegram's is deleted.                                           | [Updates](#updates)                                                                  |
 
 ## Upstream merge log
 
