@@ -141,7 +141,7 @@ would go on: [Emoji.tsx](../packages/shared-components/src/core/EmojiPicker/Emoj
 - Electron derives the data folder from the product name: `~/Library/Application Support/Telement` on macOS,
   `%APPDATA%\Telement` on Windows. `pnpm start` in `apps/desktop` uses it too, so it never opens Element Desktop's data.
 - Installer metadata: author Viktor Shchelochkov <hi@hloth.dev>, homepage https://telement.hloth.dev, repository
-  https://git.hloth.dev/valegram/telement, license AGPL-3.0-only.
+  https://git.hloth.dev/telement/telement-desktop, license AGPL-3.0-only.
 - macOS permission prompts: camera "Telement uses the camera for video messages and calls."; microphone "Telement uses
   the microphone for voice and video messages and calls."
 - Known gap: the `ELEMENT_PROFILE_DIR` environment variable is shared with Element Desktop; when it is set, both apps
@@ -204,7 +204,7 @@ pointer, and then the text says any Matrix client works.
   static pages say "Telement can't load" and "Something went wrong and Telement was unable to load."; the incompatible
   browser page links "Go to telement.hloth.dev".
 - The browser console's developer note: "If you know what you're doing, Telement is open-source, be sure to check out
-  its source code (https://git.hloth.dev/valegram/telement) and contribute!"
+  its source code (https://git.hloth.dev/telement/telement-desktop) and contribute!"
 - Upstream strings that hardcoded "Element" moved to `telement|…` keys; other languages show those in English until
   Telement has translations.
 - Kept as Element's: "Element Call" (a product name), Element X in the mobile prompts (TL-FND-007) and Element's help
@@ -243,9 +243,9 @@ pointer, and then the text says any Matrix client works.
 **Behavior:**
 
 - The logo links to https://telement.hloth.dev.
-- The login footer has a "Source code" link to https://git.hloth.dev/valegram/telement, which the console note names
-  too.
-- "Use Telement Desktop" and download prompts link to https://git.hloth.dev/valegram/telement/releases (since
+- The login footer has a "Source code" link to https://git.hloth.dev/telement/telement-desktop, which the console note
+  names too.
+- "Use Telement Desktop" and download prompts link to https://git.hloth.dev/telement/telement-desktop/releases (since
   2026-12-15), with `vector-icons/1024.png` as their logo.
 - Link previews of the web app (`og:image`) use https://telement.hloth.dev/logo.png; Element's `opengraph.png` is
   deleted. The OAuth logo is the same URL, which serves `apps/web/res/vector-icons/1024.png`; the site root still
@@ -319,7 +319,7 @@ and desktop download prompts point to Telement's releases.
 **Data and interop:**
 
 - `desktop_builds`: `available` true, `logo` `vector-icons/1024.png`; `url`, `url_macos`, `url_win64`, `url_win64arm`
-  and `url_linux` all https://git.hloth.dev/valegram/telement/releases.
+  and `url_linux` all https://git.hloth.dev/telement/telement-desktop/releases.
 - `mobile_builds`: `ios` https://apps.apple.com/app/element-x-secure-chat-call/id1631335820, `android`
   https://play.google.com/store/apps/details?id=io.element.android.x, `fdroid`
   https://f-droid.org/packages/io.element.android.x.
@@ -437,7 +437,7 @@ reports to Element.
         "m.identity_server": { "base_url": "https://vector.im" }
     },
     "brand": "Telement",
-    "update_base_url": "https://git.hloth.dev/api/v1/repos/valegram/telement/releases/latest",
+    "update_base_url": "https://git.hloth.dev/api/v1/repos/telement/telement-desktop/releases/latest",
     "branding": {
         "auth_header_logo_url": "vector-icons/1024.png",
         "logo_link_url": "https://telement.hloth.dev"

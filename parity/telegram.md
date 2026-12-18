@@ -634,7 +634,7 @@ Constants: `DOWNLOADS_AT_ONCE` 5, `SETS_AT_ONCE` 3, `PREVIEWS_AT_ONCE` 4, `PROGR
 - Differs from upstream: Element has no sticker import.
 
 **Data and interop:** The manifest, as the parser reads it (format spec `FORMAT.md` in the bot's repository,
-https://git.hloth.dev/valegram/telegram-stickers-zip):
+https://git.hloth.dev/telement/telegram-stickers-zip):
 
 ```json
 {

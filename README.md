@@ -6,7 +6,7 @@ Telement is a Telegram-style Element fork for Matrix.
 <img src="telement/readme/conversation-light.webp" alt="A group chat in the light theme, next to the chat list" width="350" />
 <img src="telement/readme/conversation-dark.webp" alt="The same chat in the dark theme on a wallpaper, with GIFs from GIPHY open" width="350" />
 
-**[Download from releases](https://git.hloth.dev/valegram/telement/releases)**
+**[Download from releases](https://git.hloth.dev/telement/telement-desktop/releases)**
 
 ## Features
 

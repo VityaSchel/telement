@@ -351,8 +351,9 @@ the background, and installs only a file signed with Telement's own minisign key
 
 **Data and interop:**
 
-- Feed: `https://git.hloth.dev/api/v1/repos/valegram/telement/releases/latest`. Forgejo fields read: `tag_name`,
-  `body`, `published_at`, `draft`, `prerelease`, and `assets[]` with `name`, `browser_download_url` and `size`.
+- Feed: `https://git.hloth.dev/api/v1/repos/telement/telement-desktop/releases/latest`. Forgejo fields read:
+  `tag_name`, `body`, `published_at`, `draft`, `prerelease`, and `assets[]` with `name`, `browser_download_url` and
+  `size`.
 - Release notes are the `body` above its first line of exactly `---` (where the PGP-signed checksums start), trimmed.
 - Public key `RWTMKmwrWlqjPD4/IFkym2rXNdY5Nf0Q6xHQAIZTUMV86N0My59MNsHr` (`updateKey.ts`, the second line of
   `telement/release/minisign.pub`).
@@ -410,9 +411,10 @@ attached to the latest release, so they update once to a version that checks sig
     - `telement-windows-x86_64.yml`, electron-updater's YAML for the channel `telement-windows-x86_64`: `version`,
       `files` (one entry with `url`, `sha512` and `size`), `path`, `sha512` (the installer's SHA-512 in base64),
       `releaseDate`, `releaseName` and, with notes, `releaseNotes`.
-- Old installs read them at `https://git.hloth.dev/valegram/telement/releases/download/latest/<feed>`; a feed's file
-  URL is that release's own download (`…/releases/download/telement-v<version>/<file>`), which newer releases don't
-  replace.
+- Old installs read them at `https://git.hloth.dev/valegram/telement/releases/download/latest/<feed>`, the
+  repository's address before it moved to `telement/telement-desktop` (2026-12-18), which they reach only through
+  Forgejo's redirect; nothing may ever be created at `valegram/telement`. A feed's file URL is that release's own
+  download (`…/releases/download/telement-v<version>/<file>`), which newer releases don't replace.
 - Feeds are attached last, after the files and their signatures, so `latest` never names a file that isn't there yet.
 - `release.ts --file-base <URL>` writes test feeds that point at a local server, only for the files present, and signs
   nothing.
@@ -533,7 +535,8 @@ key; publishing a release puts its deb in Telement's apt repository after checki
 - Apt: `deb [signed-by=/etc/apt/keyrings/telement.asc] https://git.hloth.dev/api/packages/valegram/debian stable
   main`, key `https://git.hloth.dev/api/packages/valegram/debian/repository.key` (Forgejo signs the repository with a
   key it keeps for the organization), package `telement-desktop`. Upload endpoint
-  `https://git.hloth.dev/api/packages/valegram/debian/pool/stable/main/upload`.
+  `https://git.hloth.dev/api/packages/valegram/debian/pool/stable/main/upload`. The packages belong to the valegram
+  organization, so they stayed there when the repository moved to `telement/telement-desktop`.
 - No Matrix data.
 
 **Settings:** None.

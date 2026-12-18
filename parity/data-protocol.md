@@ -1136,14 +1136,14 @@ gone, and Telement's names and links as defaults.
     - `brand`: `Telement`; `branding.logo_link_url`: `https://telement.hloth.dev`. `branding.auth_header_logo_url`
       keeps Element's default; Desktop's shipped config overrides it (below).
     - `desktop_builds`: available, logo `vector-icons/1024.png`, and every URL (`url`, `url_macos`, `url_win64`,
-      `url_win64arm`, `url_linux`) `https://git.hloth.dev/valegram/telement/releases`. `desktopBuilds`, which has only
-      `available`, `logo` and `url`: the same logo and URL.
+      `url_win64arm`, `url_linux`) `https://git.hloth.dev/telement/telement-desktop/releases`. `desktopBuilds`, which
+      has only `available`, `logo` and `url`: the same logo and URL.
     - `mobile_builds`: Element X (`https://apps.apple.com/app/element-x-secure-chat-call/id1631335820`,
       `https://play.google.com/store/apps/details?id=io.element.android.x`,
       `https://f-droid.org/packages/io.element.android.x`). A Telement mobile app would replace these.
 - Desktop's shipped config (`apps/desktop/telement/release/config.json`) against Element Desktop's: `brand`
   `Telement`; `update_base_url` changed from Element's package server to Forgejo's latest-release API,
-  `https://git.hloth.dev/api/v1/repos/valegram/telement/releases/latest` (TL-NTF-004); adds `branding`
+  `https://git.hloth.dev/api/v1/repos/telement/telement-desktop/releases/latest` (TL-NTF-004); adds `branding`
   (`auth_header_logo_url` `vector-icons/1024.png`, `logo_link_url` `https://telement.hloth.dev`) and `oidc_metadata`
   (`client_uri` `https://telement.hloth.dev`, `logo_uri` `https://telement.hloth.dev/logo.png`); drops
   `bug_report_endpoint_url`, `uisi_autorageshake_app`, `posthog`, `terms_and_conditions_links`, `privacy_policy_url`,
@@ -1462,8 +1462,8 @@ and no others.
       the app reloads. GIPHY sees the user's IP address and queries, nothing that names their Matrix account.
     - Telegram, Desktop only, during an account import: the media helper's MTProto session (grammers), kept in memory
       and logged out when the import ends (TL-TGM-002).
-    - Telement's Forgejo, Desktop only: `https://git.hloth.dev/api/v1/repos/valegram/telement/releases/latest`, 30
-      seconds after start, then hourly, with minisign-checked downloads (TL-NTF-004).
+    - Telement's Forgejo, Desktop only: `https://git.hloth.dev/api/v1/repos/telement/telement-desktop/releases/latest`,
+      30 seconds after start, then hourly, with minisign-checked downloads (TL-NTF-004).
 - Kept from Element on purpose, to revisit (TL-FND-010): the identity server `https://vector.im`, the Scalar
   integration manager (`scalar.vector.im`), Jitsi at `meet.element.io`, Element Call (the embedded package unless
   `Developer.elementCallUrl` is set), Element's help pages, `web_base_url` `app.element.io`, and the mobile guide's

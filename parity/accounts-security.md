@@ -231,8 +231,8 @@ never claims Element's `element://` or `io.element.desktop`, so it installs and 
   help button, which opens "Server options".
 - The "Sign in with" menu is a `<select>` whose label is tied to it (`id` `mx_Login_type`), so screen readers name it
   "Sign in with"; upstream's label named nothing.
-- Footer: one link, "Source code" (`https://git.hloth.dev/valegram/telement`), then upstream's "Powered by Matrix"
-  (`https://matrix.org`). Upstream's default links were Blog, Mastodon and GitHub. A config's
+- Footer: one link, "Source code" (`https://git.hloth.dev/telement/telement-desktop`), then upstream's "Powered by
+  Matrix" (`https://matrix.org`). Upstream's default links were Blog, Mastodon and GitHub. A config's
   `branding.auth_footer_links` still replaces the default.
 - The page is as tall as the app, not the window, so on macOS, whose hidden-inset title bar takes the window's top, the
   footer stays inside the window (upstream used `100vh` and pushed it out).

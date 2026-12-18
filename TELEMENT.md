@@ -25,6 +25,14 @@ in the same commit; new features take the next free ID, and IDs are never reused
 | `main`           | Default branch: the latest merged upstream release plus all Telement work.       |
 | `feature/<name>` | Work in progress, branched off `main`.                                           |
 
+- `origin` is [telement/telement-desktop](https://git.hloth.dev/telement/telement-desktop)
+  (`ssh://git@git.hloth.dev/telement/telement-desktop.git`), with a read-only mirror on GitHub,
+  [telement-messenger/telement-desktop](https://github.com/telement-messenger/telement-desktop). Both moved from
+  `valegram/telement` on 2026-12-18. On git.hloth.dev the old paths `valegram/telement` and `hloth/telement` answer 301
+  to the new one for the web, the API, release downloads and git over HTTPS, but not over SSH. Installed 1.12.37-1
+  builds find their updates only through the redirect from `valegram/telement` (see [Updates](#updates)), and older
+  links use both, so keep the `valegram` organization and never create a repository at `valegram/telement` or
+  `hloth/telement`: one there would take its redirect's place.
 - `main` takes upstream **release tags** (`vX.Y.Z`) through signed merge commits, never upstream `develop`. A release
   candidate (`vX.Y.Z-rc.N`) goes in only when a Telement release shouldn't wait for the final one, as with 1.12.37-1
   (2026-12-10); the final release later merges as the small difference from it.
@@ -655,10 +663,10 @@ are updated by hand once. From the version after 1.12.37-1 (decided 2026-12-12, 
 releases signed with Telement's own minisign key. The code is `src/telement/forgejoUpdater.ts`.
 
 - **Finding a release:** `update_base_url` in `telement/release/config.json` is Forgejo's latest release API,
-  `https://git.hloth.dev/api/v1/repos/valegram/telement/releases/latest` (the newest non-draft, non-prerelease). When
-  its tag (`telement-v<version>`) is above the app's version by its four numbers, the app takes this platform's file:
-  `telement-v<version>-macos-arm64.zip`, `-macos-x86_64.zip` or `-windows-x86_64-setup.exe`. A release whose file has no
-  `.minisig` beside it is refused.
+  `https://git.hloth.dev/api/v1/repos/telement/telement-desktop/releases/latest` (the newest non-draft,
+  non-prerelease). When its tag (`telement-v<version>`) is above the app's version by its four numbers, the app takes
+  this platform's file: `telement-v<version>-macos-arm64.zip`, `-macos-x86_64.zip` or `-windows-x86_64-setup.exe`. A
+  release whose file has no `.minisig` beside it is refused.
 - **Checking it:** the media helper's `verify` command checks the `.minisig` against the app's built-in public key
   (`src/telement/updateKey.ts`, the second line of `telement/release/minisign.pub`) and that its trusted comment names
   the file (`file:<name>`), so a release signed under another version's name fails. Electron's BoringSSL can't, as it
@@ -677,7 +685,8 @@ releases signed with Telement's own minisign key. The code is `src/telement/forg
 - **Installs up to 1.12.37-1** read the latest release's feeds `telement-macos-arm64.json`, `telement-macos-x86_64.json`
   and `telement-windows-x86_64.yml` under `https://git.hloth.dev/valegram/telement/releases/download/latest/`
   (Squirrel.Mac on macOS, electron-updater on Windows). Every release keeps these feeds until nobody runs those
-  versions, so they update once, to a version that checks signatures.
+  versions, so they update once, to a version that checks signatures. That address is the repository's before it moved
+  (see [Remotes and branches](#remotes-and-branches)): they reach it only through Forgejo's redirect.
 - **Linux:** Electron has no updater there. The deb is in the valegram organization's Forgejo apt repository
   (distribution `stable`, component `main`), which apt updates with the rest of the system:
 
@@ -687,17 +696,20 @@ releases signed with Telement's own minisign key. The code is `src/telement/forg
     sudo apt update && sudo apt install telement-desktop
     ```
 
-    Forgejo signs the repository with a key it keeps for the organization. The tar.gz doesn't update.
+    Forgejo signs the repository with a key it keeps for the organization. The tar.gz doesn't update. The apt
+    repository stayed in valegram when the Telement repository moved: packages belong to an owner, each owner signs with
+    its own key, and nothing redirects between them, so moving it would leave every apt user on the last version here.
 
     From 2026-12-12, publishing a release adds its deb: `.forgejo/workflows/apt.yml` runs on a single-use Hetzner
     machine of the [Forgejo Actions orchestrator](https://git.hloth.dev/hloth/forgejo-actions-orchestrator) (its config
-    on git.hloth.dev lists `valegram/telement`, `max_vms = { hetzner = 1 }` and the machine
-    `["debian", "4c8g", "hetzner"]`). It builds nothing: it reads the release's PGP-signed checksums from the release
-    text, checks them against the key pinned by fingerprint in `.forgejo/release-signing-key.asc`, checks the deb's
-    SHA-256, package name and version, and uploads it unless the repository already lists that version. Only the upload
-    step gets `PACKAGES_TOKEN`, the `write:package` token of a bot user in valegram (the user's choice, as Configs
-    advised: a token of the user's own account could write to every package namespace they reach). Rerun it for a tag
-    with the workflow's Run workflow button.
+    on git.hloth.dev must list `telement/telement-desktop` with `max_vms = { hetzner = 1 }` and the machine
+    `["debian", "4c8g", "hetzner"]`; runner registration doesn't follow the redirect from the old `valegram/telement`).
+    It builds nothing: it reads the release's PGP-signed checksums from the release text, checks them against the key
+    pinned by fingerprint in `.forgejo/release-signing-key.asc`, checks the deb's SHA-256, package name and version, and
+    uploads it unless the repository already lists that version. Only the upload step gets `PACKAGES_TOKEN`, the
+    `write:package` token of a bot user in valegram (the user's choice, as Configs advised: a token of the user's own
+    account could write to every package namespace they reach). Rerun it for a tag with the workflow's Run workflow
+    button.
 
 - **Releasing:**
     1. Put the release's files, under release names (`telement-v<version>-macos-arm64.zip` and so on), in one directory,
@@ -1248,7 +1260,7 @@ Code: `apps/web/src/telement/video-notes/`, with the record button in
     - The muxer is Telement's own (`webmWriter.ts`): webm-muxer (MIT) is deprecated in favor of Mediabunny, which is
       MPL-2.0 and 12 MB unpacked.
 - **Telegram import** (decided 2026-12-01; animated and video stickers since 2026-12-02):
-    - It takes the zip the user's [telegram-stickers-zip](https://git.hloth.dev/valegram/telegram-stickers-zip) bot
+    - It takes the zip the user's [telegram-stickers-zip](https://git.hloth.dev/telement/telegram-stickers-zip) bot
       sends (format in its `FORMAT.md`): Telegram's original files, named by a counter and stored with their sizes and
       CRC-32 in the local headers (no data descriptors), plus a `manifest.json`. Stickers over Telegram's size limits
       are left out, so the zip can hold fewer stickers than the set. The bot never converts media; Telement does.
@@ -2074,6 +2086,7 @@ Deferred work:
 | 2026-12-17 | The floating video message's × sits 28px in from its corner, so the circle cuts neither it nor its focus ring.                              | [Video messages](#video-messages-round-video-notes)                                  |
 | 2026-12-17 | An audio or voice bubble is no wider than a text bubble, its time column included, so it stays inside a narrow timeline.                    | [Radius and spacing](#radius-and-spacing)                                            |
 | 2026-12-17 | The live location list and your own sharing status draw avatars at 32px; letter avatars there keep upstream's purple ring.                  | [Colors, type and components](#colors-type-and-components)                           |
+| 2026-12-18 | The repository moved to `telement/telement-desktop`; `valegram/telement` and `hloth/telement` stay free, so their redirects keep working.   | [Remotes and branches](#remotes-and-branches)                                        |
 
 ## Upstream merge log
 

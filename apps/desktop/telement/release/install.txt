@@ -18,4 +18,4 @@ them. Do one of these:
 
 This copy doesn't update itself: get new versions from the releases page. On
 Debian and Ubuntu, Telement's apt repository installs it and keeps it up to
-date: https://git.hloth.dev/valegram/telement#download
+date: https://git.hloth.dev/telement/telement-desktop

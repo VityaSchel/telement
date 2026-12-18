@@ -34,7 +34,8 @@ const hasMinisign = spawnSync("minisign", ["-v"]).status === 0;
 /**
  * Where releases up to 1.12.37-1 look for their feeds: the latest release's. Later ones ask Forgejo's API for the
  * latest release and check signatures, but those older installs update only through the feeds, which every release
- * therefore keeps until nobody runs them.
+ * therefore keeps until nobody runs them. It is the repository's address before it moved, built into those installs,
+ * which reach telement/telement-desktop through Forgejo's redirect.
  */
 const LEGACY_FEED_BASE = "https://git.hloth.dev/valegram/telement/releases/download/latest/";
 
@@ -76,7 +77,7 @@ describe("release", () => {
 
     it("points at a file of the release itself, which a newer release doesn't replace", () => {
         expect(releaseFileUrl("1.12.37-1", "telement-v1.12.37-1-macos-arm64.zip")).toBe(
-            "https://git.hloth.dev/valegram/telement/releases/download/telement-v1.12.37-1/telement-v1.12.37-1-macos-arm64.zip",
+            "https://git.hloth.dev/telement/telement-desktop/releases/download/telement-v1.12.37-1/telement-v1.12.37-1-macos-arm64.zip",
         );
     });
 

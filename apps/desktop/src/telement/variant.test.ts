@@ -261,7 +261,9 @@ describe("Telement desktop variant", () => {
     });
 
     it("takes updates from Telement's releases, not Element's", () => {
-        expect(config.update_base_url).toBe("https://git.hloth.dev/api/v1/repos/valegram/telement/releases/latest");
+        expect(config.update_base_url).toBe(
+            "https://git.hloth.dev/api/v1/repos/telement/telement-desktop/releases/latest",
+        );
     });
 
     it("names the homeserver matrix.org even when an offline start can't look it up, like Element's config", () => {

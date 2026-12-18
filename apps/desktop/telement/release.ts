@@ -30,12 +30,15 @@ import { parseArgs } from "node:util";
 import { macFeedAsset, updateFileName, WINDOWS_FEED_ASSET } from "../src/telement/updateFeed.ts";
 
 /** Where the files of each release are, under its tag. */
-const RELEASE_DOWNLOADS = "https://git.hloth.dev/valegram/telement/releases/download/";
+const RELEASE_DOWNLOADS = "https://git.hloth.dev/telement/telement-desktop/releases/download/";
 
 /** The public key whose signatures the app's updater accepts, as a minisign public key file. */
 const MINISIGN_PUBLIC_KEY_FILE = path.join(import.meta.dirname, "release", "minisign.pub");
 
-/** Forgejo's apt repository of the valegram organization, and where the deb of each release goes in it. */
+/**
+ * Forgejo's apt repository of the valegram organization, and where the deb of each release goes in it. It stayed there
+ * when the repository moved to telement: packages belong to an owner, and every apt user's source line names this one.
+ */
 const APT_REPOSITORY = "https://git.hloth.dev/api/packages/valegram/debian";
 const APT_DISTRIBUTION = "stable";
 const APT_COMPONENT = "main";

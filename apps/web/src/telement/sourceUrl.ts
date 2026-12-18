@@ -6,7 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 /** Where Telement's source code is. */
-export const TELEMENT_SOURCE_URL = "https://git.hloth.dev/valegram/telement";
+export const TELEMENT_SOURCE_URL = "https://git.hloth.dev/telement/telement-desktop";
 
 /** Where Telement Desktop's builds are. */
 export const TELEMENT_RELEASES_URL = `${TELEMENT_SOURCE_URL}/releases`;

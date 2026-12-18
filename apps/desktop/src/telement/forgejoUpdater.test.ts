@@ -23,10 +23,11 @@ import {
     type VerifyFile,
 } from "./forgejoUpdater.js";
 
-const API = "https://git.hloth.dev/api/v1/repos/valegram/telement/releases/latest";
+const API = "https://git.hloth.dev/api/v1/repos/telement/telement-desktop/releases/latest";
 const ZIP = "telement-v1.12.38-1-macos-arm64.zip";
 const SETUP = "telement-v1.12.38-1-windows-x86_64-setup.exe";
-const download = (name: string): string => `https://git.hloth.dev/valegram/telement/releases/download/t/${name}`;
+const download = (name: string): string =>
+    `https://git.hloth.dev/telement/telement-desktop/releases/download/t/${name}`;
 
 /** Forgejo's answer for a release with these files, each a few bytes of its own name. */
 function release(version: string, names: string[], extra: object = {}): object {

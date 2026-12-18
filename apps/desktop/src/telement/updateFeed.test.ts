@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import { updateFeedUrl, updateFileName, WINDOWS_FEED_ASSET } from "./updateFeed.js";
 
+/** The feed base built into installs up to 1.12.37-1, the repository's address before it moved. */
 const BASE = "https://git.hloth.dev/valegram/telement/releases/download/latest/";
 
 describe("updateFeedUrl", () => {
