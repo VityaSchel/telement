@@ -687,18 +687,20 @@ releases signed with Telement's own minisign key. The code is `src/telement/forg
   (Squirrel.Mac on macOS, electron-updater on Windows). Every release keeps these feeds until nobody runs those
   versions, so they update once, to a version that checks signatures. That address is the repository's before it moved
   (see [Remotes and branches](#remotes-and-branches)): they reach it only through Forgejo's redirect.
-- **Linux:** Electron has no updater there. The deb is in the valegram organization's Forgejo apt repository
+- **Linux:** Electron has no updater there. The deb is in the telement organization's Forgejo apt repository
   (distribution `stable`, component `main`), which apt updates with the rest of the system:
 
     ```sh
-    sudo curl -fsSL https://git.hloth.dev/api/packages/valegram/debian/repository.key -o /etc/apt/keyrings/telement.asc
-    echo "deb [signed-by=/etc/apt/keyrings/telement.asc] https://git.hloth.dev/api/packages/valegram/debian stable main" | sudo tee /etc/apt/sources.list.d/telement.list
+    sudo curl -fsSL https://git.hloth.dev/api/packages/telement/debian/repository.key -o /etc/apt/keyrings/telement.asc
+    echo "deb [signed-by=/etc/apt/keyrings/telement.asc] https://git.hloth.dev/api/packages/telement/debian stable main" | sudo tee /etc/apt/sources.list.d/telement.list
     sudo apt update && sudo apt install telement-desktop
     ```
 
-    Forgejo signs the repository with a key it keeps for the organization. The tar.gz doesn't update. The apt
-    repository stayed in valegram when the Telement repository moved: packages belong to an owner, each owner signs with
-    its own key, and nothing redirects between them, so moving it would leave every apt user on the last version here.
+    Forgejo signs the repository with a key it keeps for the organization. The tar.gz doesn't update. Up to 1.12.37-1
+    the deb was in the valegram organization's apt repository; from the next release it goes to telement's, the owner
+    of the Telement repository (2026-12-18, the user's choice). Packages belong to an owner, each owner signs with its
+    own key, and nothing redirects between them, so valegram's apt repository keeps 1.12.37-1, and its installs get
+    later versions only once they run the first two lines above again, as the README says.
 
     From 2026-12-12, publishing a release adds its deb: `.forgejo/workflows/apt.yml` runs on a single-use Hetzner
     machine of the [Forgejo Actions orchestrator](https://git.hloth.dev/hloth/forgejo-actions-orchestrator) (its config
@@ -706,10 +708,14 @@ releases signed with Telement's own minisign key. The code is `src/telement/forg
     `["debian", "4c8g", "hetzner"]`; runner registration doesn't follow the redirect from the old `valegram/telement`).
     It builds nothing: it reads the release's PGP-signed checksums from the release text, checks them against the key
     pinned by fingerprint in `.forgejo/release-signing-key.asc`, checks the deb's SHA-256, package name and version, and
-    uploads it unless the repository already lists that version. Only the upload step gets `PACKAGES_TOKEN`, the
-    `write:package` token of a bot user in valegram (the user's choice, as Configs advised: a token of the user's own
-    account could write to every package namespace they reach). Rerun it for a tag with the workflow's Run workflow
-    button.
+    uploads it unless the repository already lists that version. A release runs the workflow as it is at the release's
+    tag, not on `main`, so the tagged commit names the apt repository the deb goes to. Only the upload step gets
+    `PACKAGES_TOKEN`, the `write:package` token of a bot user in a telement team that may write packages (the user's
+    choice, as Configs advised: a token of the user's own account could write to every package namespace they reach).
+    Forgejo gives an account that can't sign in no access to packages, so the bot stays active, without Prohibit login,
+    and with 2FA if the server requires it for everyone. Each deb, about 120 MiB, counts against the telement
+    organization's quota. Rerun it for a tag with the workflow's Run workflow button, which runs it as it is on the
+    branch picked there.
 
 - **Releasing:**
     1. Put the release's files, under release names (`telement-v<version>-macos-arm64.zip` and so on), in one directory,
@@ -833,7 +839,8 @@ its name by choice.
 - [Updates](#updates): with the older installs' feeds, 1.12.37-1 on macOS and on a clean Windows 11 updated to a local
   1.12.37-2 (2026-12-11, no SmartScreen or admin prompt). With signatures (2026-12-12), the Mac app refused bad
   signatures and installed a good one; that updater's Windows path hasn't run on Windows yet. No published release has
-  updated an installed app yet. The apt repository serves 1.12.37-1.
+  updated an installed app yet. The valegram apt repository serves 1.12.37-1; telement's has no package yet
+  (2026-12-18).
 - The [media helper](#media-helper) (2026-12-07) has run only on macOS arm64. Its Windows and Linux builds,
   cross-compiled on the Mac, and its x86_64 Mac build have never run.
 
@@ -2087,6 +2094,7 @@ Deferred work:
 | 2026-12-17 | An audio or voice bubble is no wider than a text bubble, its time column included, so it stays inside a narrow timeline.                    | [Radius and spacing](#radius-and-spacing)                                            |
 | 2026-12-17 | The live location list and your own sharing status draw avatars at 32px; letter avatars there keep upstream's purple ring.                  | [Colors, type and components](#colors-type-and-components)                           |
 | 2026-12-18 | The repository moved to `telement/telement-desktop`; `valegram/telement` and `hloth/telement` stay free, so their redirects keep working.   | [Remotes and branches](#remotes-and-branches)                                        |
+| 2026-12-18 | Releases after 1.12.37-1 go to the telement organization's apt repository; valegram's keeps 1.12.37-1.                                      | [Updates](#updates)                                                                  |
 
 ## Upstream merge log
 

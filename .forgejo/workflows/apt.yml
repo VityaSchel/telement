@@ -1,7 +1,7 @@
 name: apt
 
-# Puts a published release's deb in valegram's apt repository, once its PGP-signed checksum checks out. It builds
-# nothing: the deb is the one attached to the release.
+# Puts a published release's deb in the telement organization's apt repository, once its PGP-signed checksum checks
+# out. It builds nothing: the deb is the one attached to the release.
 on:
     release:
         types: [published]
@@ -35,8 +35,8 @@ jobs:
             GNUPGHOME: /tmp/telement-apt-gnupg
             # The key that signs Telement's releases, also at https://hloth.dev/pgp
             SIGNER_FINGERPRINT: 036F7D224297D873A4FCE9DA299E9A450132A28C
-            # Packages belong to an owner, so this stayed under valegram when the repository moved; apt sources name it
-            APT_REPOSITORY: https://git.hloth.dev/api/packages/valegram/debian
+            # The telement organization's from the release after 1.12.37-1; valegram's keeps 1.12.37-1 for old installs
+            APT_REPOSITORY: https://git.hloth.dev/api/packages/telement/debian
             APT_POOL: stable/main
         steps:
             - name: Verify CI environment

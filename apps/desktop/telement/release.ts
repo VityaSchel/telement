@@ -36,10 +36,11 @@ const RELEASE_DOWNLOADS = "https://git.hloth.dev/telement/telement-desktop/relea
 const MINISIGN_PUBLIC_KEY_FILE = path.join(import.meta.dirname, "release", "minisign.pub");
 
 /**
- * Forgejo's apt repository of the valegram organization, and where the deb of each release goes in it. It stayed there
- * when the repository moved to telement: packages belong to an owner, and every apt user's source line names this one.
+ * Forgejo's apt repository of the telement organization, and where the deb of each release goes in it. Releases after
+ * 1.12.37-1 go here, to the owner of the repository; the valegram organization's apt repository keeps 1.12.37-1 for the
+ * installs whose source line names it.
  */
-const APT_REPOSITORY = "https://git.hloth.dev/api/packages/valegram/debian";
+const APT_REPOSITORY = "https://git.hloth.dev/api/packages/telement/debian";
 const APT_DISTRIBUTION = "stable";
 const APT_COMPONENT = "main";
 

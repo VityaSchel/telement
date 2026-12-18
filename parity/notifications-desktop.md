@@ -526,17 +526,20 @@ key; publishing a release puts its deb in Telement's apt repository after checki
     - downloads the deb, checks its SHA-256 against the signed list, and that its package is `telement-desktop` at the
       release's version;
     - skips the upload when the repository already lists that version; else uploads it with `PACKAGES_TOKEN` (the
-      `write:package` token of a bot user in valegram, given only to that step) and checks it is listed.
+      `write:package` token of a bot user in the telement organization, given only to that step) and checks it is
+      listed.
 - Platform signing: macOS apps are signed with a Developer ID, notarized and stapled, and since 1.12.37 so is the DMG.
   Windows builds are unsigned, so SmartScreen warns.
 
 **Data and interop:**
 
-- Apt: `deb [signed-by=/etc/apt/keyrings/telement.asc] https://git.hloth.dev/api/packages/valegram/debian stable
-  main`, key `https://git.hloth.dev/api/packages/valegram/debian/repository.key` (Forgejo signs the repository with a
+- Apt: `deb [signed-by=/etc/apt/keyrings/telement.asc] https://git.hloth.dev/api/packages/telement/debian stable
+  main`, key `https://git.hloth.dev/api/packages/telement/debian/repository.key` (Forgejo signs the repository with a
   key it keeps for the organization), package `telement-desktop`. Upload endpoint
-  `https://git.hloth.dev/api/packages/valegram/debian/pool/stable/main/upload`. The packages belong to the valegram
-  organization, so they stayed there when the repository moved to `telement/telement-desktop`.
+  `https://git.hloth.dev/api/packages/telement/debian/pool/stable/main/upload`. Releases after 1.12.37-1 go there
+  (2026-12-18). Up to 1.12.37-1 they went to the valegram organization's repository,
+  `https://git.hloth.dev/api/packages/valegram/debian` (signed with valegram's key), which keeps 1.12.37-1; installs
+  with that source line get later versions only after adding the new key and source line.
 - No Matrix data.
 
 **Settings:** None.
@@ -547,7 +550,7 @@ key; publishing a release puts its deb in Telement's apt repository after checki
   [release-checksums.py](../.forgejo/scripts/release-checksums.py),
   [release-signing-key.asc](../.forgejo/release-signing-key.asc)
 - TELEMENT.md: [Updates](../TELEMENT.md#updates) › Releasing, The signing key; [Building](../TELEMENT.md#building) ›
-  Signing, Notarization; [CI](../TELEMENT.md#ci); decision log 2026-12-12.
+  Signing, Notarization; [CI](../TELEMENT.md#ci); decision log 2026-12-12, 2026-12-18.
 - Tests: `release.test.ts` ("takes %s", "refuses %s", "points at a file of the release itself, which a newer release
   doesn't replace", "prints the upload of the deb to the stable main component of the apt repository, without a token",
   "names every file the release lacks before it writes a feed or signs anything", `signFiles`).

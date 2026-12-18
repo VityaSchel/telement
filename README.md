@@ -24,10 +24,12 @@ All releases are signed with GPG. macOS releases are notarized.
 <summary>apt repository installation (Debian, Ubuntu)</summary>
 
 ```sh
-sudo curl -fsSL https://git.hloth.dev/api/packages/valegram/debian/repository.key -o /etc/apt/keyrings/telement.asc
-echo "deb [signed-by=/etc/apt/keyrings/telement.asc] https://git.hloth.dev/api/packages/valegram/debian stable main" | sudo tee /etc/apt/sources.list.d/telement.list
+sudo curl -fsSL https://git.hloth.dev/api/packages/telement/debian/repository.key -o /etc/apt/keyrings/telement.asc
+echo "deb [signed-by=/etc/apt/keyrings/telement.asc] https://git.hloth.dev/api/packages/telement/debian stable main" | sudo tee /etc/apt/sources.list.d/telement.list
 sudo apt update && sudo apt install telement-desktop
 ```
+
+If your `telement.list` names `valegram`, that source stops at 1.12.37-1: run the first two lines again.
 
 </details>
 

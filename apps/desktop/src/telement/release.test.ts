@@ -113,7 +113,7 @@ describe("release", () => {
     it("prints the upload of the deb to the stable main component of the apt repository, without a token", () => {
         expect(aptUploadCommand("/r/telement-v1.12.37-1-linux-x86_64.deb")).toBe(
             'curl --user <forgejo-user>:<token> --upload-file "/r/telement-v1.12.37-1-linux-x86_64.deb" ' +
-                "https://git.hloth.dev/api/packages/valegram/debian/pool/stable/main/upload",
+                "https://git.hloth.dev/api/packages/telement/debian/pool/stable/main/upload",
         );
     });
 
